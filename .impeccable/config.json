@@ -20,6 +20,15 @@
         ],
         "createdAt": "2026-11-28T21:35:39.828Z",
         "reason": "Existing landing identity documented in docs/landing-page.md and original site/style.css"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "site/src/styles/site.css"
+        ],
+        "createdAt": "2026-11-28T21:45:40.699Z",
+        "reason": "DESIGN.md Transport Keys specifies a 4px physical bottom edge that flips to a top edge when pressed, with 2px radius; these unchanged upstream transport controls moved from site/style.css to site/src/styles/site.css"
       }
     ]
   }
