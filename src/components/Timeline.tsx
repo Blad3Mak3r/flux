@@ -1,6 +1,6 @@
 import { CONTROL_RAIL_H, ControlLayer } from "../show/ControlLayer";
 import { MARKER_RAIL_H, MarkLines, MarkerLane } from "../marks/MarkerLane";
-import { beatGrid, useBeatMap } from "../state/tempoMap";
+import { useBeatMap } from "../state/tempoMap";
 import { openSetlists, openShowControls } from "../state/ui";
 import { ListIcon, LoopIcon } from "./icons";
 import { useVoice } from "../voice/store";
@@ -33,9 +33,11 @@ import { seek } from "../transport/playback";
 import { Graticule } from "./Graticule";
 import { Playhead } from "./Playhead";
 import { Ruler } from "./Ruler";
-import { TrackHeader, TrackLane, laneHeight } from "./TrackRow";
+import { TrackHeader, laneHeight } from "./TrackHeader";
+import { TrackLane } from "./TrackRow";
 import { ZoomFitIcon, ZoomInIcon, ZoomOutIcon } from "./icons";
-import { MOD_KEY, addTracksMenu, emptyMenu } from "./menus";
+import { useKeyHint } from "../keymap/keys";
+import { addTracksMenu, emptyMenu } from "./menus";
 
 const ZOOM_STEP = 1.25;
 /** Room past the last item, so there is always somewhere to drop the next one. */
@@ -62,6 +64,8 @@ function contentEnd(
       }
     } else if (track.kind.type === "video") {
       for (const clip of track.kind.clips) end = Math.max(end, clip.start + videoClipLength(clip, video[clip.asset], fps, guess));
+    } else if (track.kind.type === "dmx") {
+      for (const scene of track.kind.scenes) end = Math.max(end, scene.at + (scene.fade ?? 0) + 25);
     } else {
       for (const event of track.kind.events) end = Math.max(end, event.at + 25);
     }
@@ -125,6 +129,7 @@ function DropLine({ pxPerFrame }: { pxPerFrame: number }) {
 
 export function Timeline() {
   const t = useT();
+  const zoomFitHint = useKeyHint("zoomFit");
   const scroller = useRef<HTMLDivElement>(null);
   const headers = useRef<HTMLDivElement>(null);
   const [viewWidth, setViewWidth] = useState(900);
@@ -137,16 +142,9 @@ export function Timeline() {
   const pxPerFrame = useUi((ui) => ui.zoom);
   const bars = useUi((ui) => ui.ruler === "bars");
   const { frameRate, start } = timeline.timecode;
-  const { bpm, beatsPerBar, beatUnit } = timeline.tempo;
-  const exactFps = realFps(frameRate);
-  const later = useBeatMap((map) => map.later);
-  const hasChanges = Boolean(timeline.tempoChanges?.length);
-  // Kept by identity while nothing it is made of changes, so the ticks are not redrawn for nothing.
-  const grid = useMemo<BeatGrid | null>(
-    () => (bars ? beatGrid(timeline, later) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the grid is made of exactly these
-    [bars, bpm, beatsPerBar, beatUnit, exactFps, later, hasChanges],
-  );
+  const segments = useBeatMap((map) => map.segments);
+  // Kept by identity while the backend's answer is, so the ticks are not redrawn for nothing.
+  const grid = useMemo<BeatGrid | null>(() => (bars && segments.length ? { segments } : null), [bars, segments]);
   const fps = nominalFps(frameRate);
   const guessLength = GUESS_SECONDS * fps;
   const zoomPercent = Math.round((pxPerFrame / DEFAULT_PX_PER_FRAME) * 100);
@@ -338,7 +336,7 @@ export function Timeline() {
                 className="icon-button"
                 onClick={() => void zoomToFit()}
                 aria-label={t("timeline.zoomFit")}
-                title={`${t("timeline.zoomFit")} (${MOD_KEY}+0)`}
+                title={zoomFitHint ? `${t("timeline.zoomFit")} (${zoomFitHint})` : t("timeline.zoomFit")}
               >
                 <ZoomFitIcon />
               </button>

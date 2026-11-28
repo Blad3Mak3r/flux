@@ -286,14 +286,15 @@ pub async fn clip_edit(
     .map_err(|err| ProjectError::Io(io::Error::other(err)))?
 }
 
-/// Renames a track or a clip, or changes a clip's fade curves or volume envelope (see [`ItemOp`]);
-/// the answer is the project with the edit made, or the reason it was refused.
+/// Edits the tracks, clips and notes of the active timeline, and the project's audio files and name
+/// (see [`ItemOp`]); the answer is the project with the edit made and the id of what it created, or
+/// the reason it was refused.
 #[tauri::command]
 pub async fn item_edit(
     session: State<'_, SharedSession>,
     project: Project,
     op: ItemOp,
-) -> Result<ProjectState> {
+) -> Result<CueEdited> {
     run(&session, move |s| {
         s.update(project);
         s.item_edit(op)
@@ -365,7 +366,7 @@ pub async fn marks_edit(
     session: State<'_, SharedSession>,
     project: Project,
     op: MarksOp,
-) -> Result<ProjectState> {
+) -> Result<CueEdited> {
     run(&session, move |s| {
         s.update(project);
         s.marks_edit(op)
@@ -382,6 +383,12 @@ pub fn tempo_segments(project: Project, timeline: String) -> Vec<BeatSegment> {
             let (num, den) = timeline.timecode.frame_rate.fraction();
             TempoMap::of(timeline).beat_segments(num as f64 / den as f64)
         })
+}
+
+/// The frame count that typed timecode text means at `rate`, `None` when it is not a timecode.
+#[tauri::command]
+pub fn parse_timecode(text: String, rate: flux_core::FrameRate) -> Option<u64> {
+    flux_core::Timecode::parse_frames(&text, rate)
 }
 
 /// The frame of the marker before or after `from` on a timeline, `None` when there is none that way.
@@ -426,6 +433,21 @@ pub async fn cue_edit(
     run(&session, move |s| {
         s.update(project);
         s.cue_edit(op)
+    })
+    .await
+}
+
+/// Edits the DMX tracks and destinations (see [`DmxOp`]); the answer is the project with the edit
+/// made, and the id of what it created.
+#[tauri::command]
+pub async fn dmx_edit(
+    session: State<'_, SharedSession>,
+    project: Project,
+    op: flux_project::DmxOp,
+) -> Result<CueEdited> {
+    run(&session, move |s| {
+        s.update(project);
+        s.dmx_edit(op)
     })
     .await
 }
@@ -653,7 +675,7 @@ pub fn vj_preview(
 /// What the inspector and the effects browser are drawn from: how many effects a stack holds, the
 /// categories effects are listed in, and every kind with its category and each setting's range,
 /// unit and default; and what a modulation is made of (shapes, bands, limits and the fields of a
-/// layer and a clip that can be modulated).
+/// layer and a clip that can be modulated); and how each kind of mapping target is driven.
 #[tauri::command]
 pub fn vj_effect_catalog() -> serde_json::Value {
     serde_json::json!({
@@ -661,6 +683,7 @@ pub fn vj_effect_catalog() -> serde_json::Value {
         "categories": flux_project::vj_effects::CATEGORIES,
         "effects": flux_project::vj_effects::catalog(),
         "modulation": flux_project::vj_modulation::catalog(),
+        "targets": flux_project::vj_mapping::target_kinds(),
     })
 }
 
