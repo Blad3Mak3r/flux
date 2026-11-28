@@ -13,7 +13,11 @@
     "test": "node --test \"src/**/*.test.mjs\" \"scripts/**/*.test.mjs\"",
     "test:ui": "vitest run",
     "docs:dev": "npm --prefix docs run dev",
-    "docs:build": "npm --prefix docs run build"
+    "docs:build": "npm --prefix docs run build",
+    "site:dev": "npm --prefix site run dev",
+    "site:build": "npm --prefix site run build",
+    "site:preview": "npm --prefix site run preview",
+    "pages:build": "npm run site:build && npm run docs:build && node scripts/assemble-pages.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

@@ -1,7 +1,7 @@
 /* FLUX landing. The stage frames real captures of the Bench Instrument UI. */
 @font-face {
   font-family: "Archivo";
-  src: url("fonts/archivo-latin-wdth-normal.woff2") format("woff2");
+  src: url("/fonts/archivo-latin-wdth-normal.woff2") format("woff2");
   font-weight: 100 900;
   font-stretch: 62% 125%;
   font-display: swap;
@@ -309,9 +309,6 @@ h1 .ph { color: var(--phosphor); }
   outline-offset: 3px;
 }
 .hero-figure figcaption { margin-inline: auto; }
-@media (min-width: 800px) {
-  .hero-frame { transform: perspective(1400px) rotateX(5deg); }
-}
 
 /* Workflow index. A CUE project has two workflows. */
 .mode-index {
@@ -507,4 +504,32 @@ figcaption { margin-top: 14px; font-size: 0.875rem; line-height: 1.5; color: var
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; }
+}
+
+/* The complete comparison turns face-on; its divider remains independently draggable. */
+.hero-figure { perspective: 1400px; }
+.hero-frame { transform-origin: center center; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-figure[data-motion] .hero-frame {
+    transform: rotateX(var(--showcase-angle, 20deg)) scale(var(--showcase-scale, 0.94));
+  }
+}
+.bar-inner {
+  max-width: var(--width);
+  border: 1px solid transparent;
+  transition: max-width 300ms cubic-bezier(0.16, 1, 0.3, 1), padding 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.bar[data-compact] { border-bottom-color: transparent; }
+.bar[data-compact] .bar-inner {
+  max-width: 960px;
+  padding-inline: 20px;
+  background: var(--stage);
+  border-color: var(--stage-rule);
+  border-radius: 6px;
+}
+@media (max-width: 660px) {
+  .bar[data-compact] .bar-inner { padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar-inner { transition: none; }
 }

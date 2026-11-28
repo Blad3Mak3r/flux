@@ -20,6 +20,7 @@ export default defineConfig({
     logo: "/flux-symbol.svg",
     siteTitle: "FLUX",
     nav: [
+      { text: "FLUX website", link: "../", target: "_self" },
       { text: "Use FLUX", link: "/setlists", activeMatch: "/(timeline-editing|setlists|video-output|dmx-lighting|remote-control|audio-routing|voice-operator|diagnostics)" },
       { text: "VJ mode", link: "/vj-mode", activeMatch: "/vj-" },
       { text: "Integrate", link: "/osc-api", activeMatch: "/(osc-api|fxtc-format|timecode-signals)" },

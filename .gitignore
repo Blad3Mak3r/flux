@@ -32,3 +32,7 @@ dist-ssr
 # Docs site (VitePress)
 docs/.vitepress/cache
 docs/.vitepress/dist
+
+# Public site build output
+site/.astro/
+_site/

@@ -96,7 +96,7 @@ const ES = {
   st1: "Proyectos .flx con varias líneas de tiempo", st2: "Pistas de audio y notas, detección de tempo, metrónomo",
   st3: "Generación de LTC y MTC, con un transporte completo", st4: "Pistas de cues MIDI y OSC", st5: "Vista Live y setlists con GO",
   st6: "Pistas de voz del operador", st7: "Control remoto MIDI y OSC, con pads iluminados",
-  st9: "Pistas de iluminación DMX por Art-Net y sACN",
+  st10: "Pistas de iluminación DMX por Art-Net y sACN",
   st8: "Pistas de vídeo en varias pantallas, con slices, bordes suaves y máscaras",
   st9: "Lanzamiento de clips, mezcla por capas y mapping de VJ",
   st_off: "Aún no construido",
@@ -336,3 +336,31 @@ const heroRange = $(".hero-comparison-range", heroComparison);
 heroRange.addEventListener("input", () => {
   heroComparison.style.setProperty("--position", `${heroRange.value}%`);
 });
+
+// Scroll schedules at most one frame; the panel stays flat without motion or JavaScript.
+(() => {
+  const header = $(".bar");
+  const showcase = $(".hero-figure");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let visible = true;
+  let frame = 0;
+  function update() {
+    frame = 0;
+    header.toggleAttribute("data-compact", window.scrollY > 100);
+    showcase.toggleAttribute("data-motion", !reduced.matches);
+    if (reduced.matches || !visible) return;
+    const bounds = showcase.getBoundingClientRect();
+    const travel = Math.min(bounds.height, window.innerHeight * 0.6);
+    const progress = Math.max(0, Math.min(1, (window.innerHeight - bounds.top) / travel));
+    showcase.style.setProperty("--showcase-angle", `${20 * (1 - progress)}deg`);
+    showcase.style.setProperty("--showcase-scale", String(0.94 + 0.06 * progress));
+  }
+  function schedule() { if (!frame) frame = requestAnimationFrame(update); }
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); }).observe(showcase);
+  }
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  reduced.addEventListener("change", schedule);
+  update();
+})();

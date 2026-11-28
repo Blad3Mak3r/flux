@@ -1,3 +1,8 @@
+---
+import { version } from "../../../package.json";
+import "../styles/site.css";
+const base = import.meta.env.BASE_URL;
+---
 <!doctype html>
 <html lang="en">
 <head>
@@ -13,10 +18,10 @@
 <meta property="og:url" content="https://blad3mak3r.github.io/flux/">
 <meta property="og:image" content="https://blad3mak3r.github.io/flux/img/edit-1440.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="img/flux-symbol.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
-<script src="site.js" defer></script>
+<link rel="icon" href={base + "img/flux-symbol.svg"} type="image/svg+xml">
+<link rel="preload" href={base + "fonts/archivo-latin-wdth-normal.woff2"} as="font" type="font/woff2" crossorigin>
+
+<script>import "../scripts/site.js";</script>
 </head>
 <body>
 <a class="skip" href="#general" data-i18n="skip">Skip to content</a>
@@ -24,13 +29,13 @@
 <header class="bar">
   <div class="bar-inner">
     <a class="brand" href="#general" aria-label="FLUX">
-      <img src="img/flux-symbol.svg" alt="" width="28" height="28">
+      <img src={base + "img/flux-symbol.svg"} alt="" width="28" height="28">
       <span>FLUX</span>
     </a>
     <nav class="links" aria-label="Main navigation" data-i18n-aria="nav_label">
       <a href="#cue">CUE</a>
       <a href="#vj">VJ</a>
-      <a href="docs/" data-i18n="docs">Docs</a>
+      <a href={base + "docs/"} data-i18n="docs">Docs</a>
     </nav>
     <div class="lang" role="group" aria-label="Language" data-i18n-aria="lang_label">
       <button type="button" data-lang="en" aria-pressed="true" lang="en" title="English">EN</button>
@@ -51,15 +56,15 @@
       <a class="btn btn-2" href="#modes" data-i18n="explore">Explore the modes</a>
     </div>
     <p class="release">
-      <a href="https://github.com/Blad3Mak3r/flux/releases/latest">v<span data-version>0.2.2</span></a>
+      <a href="https://github.com/Blad3Mak3r/flux/releases/latest">v<span data-version>{version}</span></a>
       <span>Windows · Linux</span>
     </p>
     <figure class="hero-figure">
       <div class="hero-frame">
         <div class="hero-comparison" id="hero-comparison">
-          <img class="hero-comparison-image" src="img/vj-workspace.webp" width="1920" height="1032" alt="FLUX VJ workspace with visual clips, layers, monitors and effects" data-i18n-alt="hero_vj_alt">
+          <img class="hero-comparison-image" src={base + "img/vj-workspace.webp"} width="1920" height="1032" alt="FLUX VJ workspace with visual clips, layers, monitors and effects" data-i18n-alt="hero_vj_alt">
           <div class="hero-comparison-cue">
-            <img class="hero-comparison-image" src="img/edit-1440.jpg" srcset="img/edit-1440.jpg 1440w, img/edit-2880.jpg 2880w" sizes="(min-width: 1200px) 1080px, 92vw" width="2880" height="1800" fetchpriority="high" alt="FLUX Edit view with audio, video, notes, MIDI and OSC on a timeline" data-i18n-alt="hero_alt">
+            <img class="hero-comparison-image" src={base + "img/edit-1440.jpg"} srcset={`${base}img/edit-1440.jpg 1440w, ${base}img/edit-2880.jpg 2880w`} sizes="(min-width: 1200px) 1080px, 92vw" width="2880" height="1800" fetchpriority="high" alt="FLUX Edit view with audio, video, notes, MIDI and OSC on a timeline" data-i18n-alt="hero_alt">
           </div>
           <span class="hero-comparison-label hero-comparison-label-cue" aria-hidden="true">CUE</span>
           <span class="hero-comparison-label hero-comparison-label-vj" aria-hidden="true">VJ</span>
@@ -97,12 +102,12 @@
     <div>
       <p class="prose" data-i18n="vj_p">Start a VJ show to busk from a clip grid. Launch one clip or a whole column, mix video, images, generators and live inputs in layers, then send the composition to your screens.</p>
       <div class="vj-links">
-        <a class="text-link" href="docs/vj-mode" data-i18n="vj_guide">Read the VJ guide</a>
+        <a class="text-link" href={base + "docs/vj-mode"} data-i18n="vj_guide">Read the VJ guide</a>
         <a href="https://github.com/Blad3Mak3r/flux#getting-started" data-i18n="source">Run it from source</a>
       </div>
     </div>
     <figure class="fig">
-      <img class="shot" src="img/vj-workspace.webp" width="1920" height="1032" loading="lazy" alt="FLUX VJ workspace with visual clips, layers, monitors and effects" data-i18n-alt="vj_alt">
+      <img class="shot" src={base + "img/vj-workspace.webp"} width="1920" height="1032" loading="lazy" alt="FLUX VJ workspace with visual clips, layers, monitors and effects" data-i18n-alt="vj_alt">
       <figcaption data-i18n="vj_caption">The VJ workspace with clips, layers and visual monitors.</figcaption>
     </figure>
   </div>
@@ -124,14 +129,14 @@
       <div><dt data-i18n="e4_t">Operator speech</dt><dd data-i18n="e4">Write dialogue and attach generated speech (ElevenLabs, with your own API key) or imported and recorded audio. Generated speech is archived in the project, so it plays offline.</dd></div>
       <div><dt data-i18n="e5_t">Routing</dt><dd data-i18n="e5">Send each track to a named destination or to Silent. Each computer maps destinations to its own interfaces and channels.</dd></div>
   </dl>
-  <a class="text-link" href="docs/timeline-editing" data-i18n="timeline_guide">Read the timeline guide</a>
+  <a class="text-link" href={base + "docs/timeline-editing"} data-i18n="timeline_guide">Read the timeline guide</a>
 </section>
 
 <section id="live" class="wrap" aria-labelledby="h-live">
   <h2 id="h-live"><span data-i18n="h_live">Run cues from the booth</span></h2>
   <p class="prose" data-i18n="live_p">Use Ctrl+1 for Edit and Ctrl+2 for Live. In Live, see the running cue, what is on standby and how long you have until the next cue.</p>
   <figure class="fig fig-live">
-    <img src="img/live-1440.jpg" srcset="img/live-1440.jpg 1440w, img/live-2880.jpg 2880w" sizes="(min-width: 1100px) 1100px, 100vw" width="2880" height="1800" loading="lazy" alt="FLUX Live view: a large timecode readout and transport on top, the running cue with its countdown on the left, the cue list on the right" data-i18n-alt="live_alt">
+    <img src={base + "img/live-1440.jpg"} srcset={`${base}img/live-1440.jpg 1440w, ${base}img/live-2880.jpg 2880w`} sizes="(min-width: 1100px) 1100px, 100vw" width="2880" height="1800" loading="lazy" alt="FLUX Live view: a large timecode readout and transport on top, the running cue with its countdown on the left, the cue list on the right" data-i18n-alt="live_alt">
     <figcaption><span data-i18n="fig4">The Live view running a prepared setlist of the same show. A real screenshot of the app.</span></figcaption>
   </figure>
   <dl class="three cue-details">
@@ -139,7 +144,7 @@
     <div><dt data-i18n="l2_t">The running cue</dt><dd data-i18n="l2">The cue that is playing with its countdown, what is on standby, and the operator notes.</dd></div>
     <div><dt data-i18n="l3_t">The whole cue list</dt><dd data-i18n="l3">Follow the full running order with the current and upcoming cues marked.</dd></div>
   </dl>
-  <a class="text-link" href="docs/setlists" data-i18n="setlist_guide">Read the setlists guide</a>
+  <a class="text-link" href={base + "docs/setlists"} data-i18n="setlist_guide">Read the setlists guide</a>
 </section>
 
 <section id="outputs" class="wrap" aria-labelledby="h-outputs">
@@ -223,7 +228,7 @@
   <h2 id="h-video"><span data-i18n="h_video">Put it on the screens</span></h2>
   <p class="prose" data-i18n="video_p">Map timeline video or a VJ composition onto monitors and projectors. Cut the picture into slices, pin each slice to its surface, blend overlapping projectors and mask areas that should stay dark.</p>
   <figure class="fig fig-live">
-    <img src="img/outputs-1440.jpg" srcset="img/outputs-1440.jpg 1440w, img/outputs-2880.jpg 2880w" sizes="(min-width: 1100px) 1100px, 100vw" width="2880" height="805" loading="lazy" alt="Two projector outputs side by side: each shows its half of the picture, fading to black where the two overlap, and the left one has a rectangle masked out" data-i18n-alt="outputs_alt">
+    <img src={base + "img/outputs-1440.jpg"} srcset={`${base}img/outputs-1440.jpg 1440w, ${base}img/outputs-2880.jpg 2880w`} sizes="(min-width: 1100px) 1100px, 100vw" width="2880" height="805" loading="lazy" alt="Two projector outputs side by side: each shows its half of the picture, fading to black where the two overlap, and the left one has a rectangle masked out" data-i18n-alt="outputs_alt">
     <figcaption><span data-i18n="fig5v">Two projector outputs of the sample show. Each fades out where it overlaps the other, so the two blend into one picture, and the left one masks out a stage door. Real output windows of the app.</span></figcaption>
   </figure>
   <div class="split">
@@ -235,7 +240,7 @@
       <div><dt data-i18n="v5_t">Test pattern</dt><dd data-i18n="v5">A test card with each slice outlined and named, the picture size, the time of day and a sweep, to line up the projectors.</dd></div>
     </dl>
     <figure class="fig">
-      <img class="shot" src="img/mapping-780.jpg" srcset="img/mapping-780.jpg 780w, img/mapping-1560.jpg 1560w" sizes="(min-width: 1100px) 640px, 100vw" width="1560" height="1160" loading="lazy" alt="The mapping editor: the picture with a slice on the left, the screen with the slice's corners on the right, and fields for the slice in pixels and its soft edge" data-i18n-alt="mapping_alt">
+      <img class="shot" src={base + "img/mapping-780.jpg"} srcset={`${base}img/mapping-780.jpg 780w, ${base}img/mapping-1560.jpg 1560w`} sizes="(min-width: 1100px) 640px, 100vw" width="1560" height="1160" loading="lazy" alt="The mapping editor: the picture with a slice on the left, the screen with the slice's corners on the right, and fields for the slice in pixels and its soft edge" data-i18n-alt="mapping_alt">
       <figcaption><span data-i18n="fig6">The mapping editor of one screen. Drag or type each value in pixels. A real screenshot of the app.</span></figcaption>
     </figure>
   </div>
@@ -312,7 +317,7 @@
         <li data-i18n="st2">Audio and notes tracks, tempo detection, metronome</li>
         <li data-i18n="st3">LTC and MTC generation, with a full transport</li>
         <li data-i18n="st4">MIDI and OSC cue tracks</li>
-        <li data-i18n="st9">DMX lighting tracks over Art-Net and sACN</li>
+        <li data-i18n="st10">DMX lighting tracks over Art-Net and sACN</li>
         <li data-i18n="st5">Live view and setlists with GO</li>
         <li data-i18n="st6">Spoken operator tracks</li>
         <li data-i18n="st7">MIDI and OSC remote control, with lit pads</li>
@@ -335,7 +340,7 @@
   <p class="prose" data-i18n="order_p">FLUX is in early development. Pick the installer for your system on the latest release page: the Windows setup, or the Linux AppImage, DEB or RPM.</p>
   <div class="order">
     <dl>
-      <div><dt data-i18n="o_version">Version</dt><dd class="m"><span data-version>0.2.2</span></dd></div>
+      <div><dt data-i18n="o_version">Version</dt><dd class="m"><span data-version>{version}</span></dd></div>
       <div><dt data-i18n="o_platforms">Platforms</dt><dd data-i18n="o_platforms_v">Windows, Linux</dd></div>
       <div><dt data-i18n="o_format">Project file</dt><dd class="m">.flx</dd></div>
     </dl>
@@ -343,7 +348,7 @@
   </div>
   <p class="links2">
     <a href="https://github.com/Blad3Mak3r/flux#getting-started" data-i18n="source">Run it from source</a>
-    <a href="docs/" data-i18n="docs_all">Read the docs</a>
+    <a href={base + "docs/"} data-i18n="docs_all">Read the docs</a>
     <a href="https://github.com/Blad3Mak3r/flux/issues" data-i18n="issues">Report an issue</a>
   </p>
 </section>
@@ -351,9 +356,9 @@
 </main>
 
 <footer class="foot">
-  <img src="img/flux-symbol.svg" alt="" width="24" height="24">
+  <img src={base + "img/flux-symbol.svg"} alt="" width="24" height="24">
   <span class="brand-t">FLUX</span>
-  <span class="m">v<span data-version>0.2.2</span></span>
+  <span class="m">v<span data-version>{version}</span></span>
   <span class="sp"></span>
   <span data-i18n="license">Licensed under the GNU General Public License v3.0 or later.</span>
   <a href="https://github.com/Blad3Mak3r/flux">GitHub</a>

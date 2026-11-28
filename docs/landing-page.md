@@ -4,21 +4,23 @@ The public site is published to GitHub Pages from one workflow, `.github/workflo
 
 | URL | Source | Built with |
 | --- | --- | --- |
-| `https://blad3mak3r.github.io/flux/` | `site/` | Nothing: plain HTML, CSS and JavaScript, copied as is. |
+| `https://blad3mak3r.github.io/flux/` | `site/` | Astro, static HTML with bundled CSS and JavaScript. |
 | `https://blad3mak3r.github.io/flux/docs/` | `docs/` | VitePress, from the guides in this folder. |
 
-All paths in `site/` are relative and the docs are built with `base: "/flux/docs/"`, so both work under the `/flux/`
-project path. This file, `releasing.md` and `superpowers/` are excluded from the docs site (`srcExclude` in
-`docs/.vitepress/config.mts`).
+Astro uses base /flux/; VitePress uses /flux/docs/. Each has isolated dependencies and builds independently.
+One assembly publishes the documentation under the landing's docs path. The FLUX website link in the docs returns
+to the landing on the same origin. This guide and the release/process documents stay excluded from the docs site.
 
 ## Publishing
 
-The workflow runs when `site/` or `docs/` change on `main`, or by hand from Actions > Pages > Run workflow. It builds the
-docs, copies `site/` and the docs output into one `_site/` folder (docs under `_site/docs/`) and deploys that. Once per
+The workflow runs when site/, docs/, the root package version or the assembly script change on main, or by hand
+from Actions > Pages > Run workflow. It installs each site's isolated dependencies and runs npm run pages:build:
+Astro and VitePress build first, then scripts/assemble-pages.mjs combines their outputs in _site/ (docs under
+_site/docs/). Assembly validates landing resource paths and creates .nojekyll for the _astro/ assets. Once per
 repository: **Settings > Pages > Build and deployment > Source: GitHub Actions**.
 
-The CI `Docs` job builds the docs on every pull request. It fails on a dead link or on a page Vue cannot parse (a bare
-`<placeholder>` outside backticks is read as a tag).
+The CI Public site job tests assembly and builds both sites on every pull request. VitePress fails on dead links
+and on pages Vue cannot parse.
 
 ## The landing page (`site/`)
 
@@ -27,20 +29,27 @@ launching clips and mixing visuals on the fly. Each section links to its corresp
 
 | File | Holds |
 | --- | --- |
-| `site/index.html` | The page and English strings, including the mode sections, download links and the inline signal path diagram. |
-| `site/style.css` | The landing layout, dark palette, grid background and screenshot frames. |
-| `site/site.js` | Spanish translations, the EN/ES selector, the CUE/VJ image comparison and the demo clock. |
-| `site/img/` | FLUX screenshots and the F symbol. The video guide uses copies of some screenshots in `docs/screenshots/`. |
-| `site/fonts/` | Archivo (variable, latin), self-hosted, with its OFL licence. |
+| `site/src/pages/index.astro` | The page and English strings, including the mode sections, download links and the inline signal path diagram. |
+| `site/src/styles/site.css` | The landing layout, dark palette, grid background and screenshot frames. |
+| `site/src/scripts/site.js` | Spanish translations, the EN/ES selector, the CUE/VJ image comparison and the demo clock. |
+| `site/public/img/` | FLUX screenshots and the F symbol. The video guide uses copies of some screenshots in `docs/screenshots/`. |
+| `site/public/fonts/` | Archivo (variable, latin), self-hosted, with its OFL licence. |
 
-The version shown on the page (three `<span data-version>`) is written by `scripts/set-version.mjs` with the rest, so a
-release updates it. Do not edit it by hand.
+The three version labels read the root package.json at build time. scripts/set-version.mjs updates that source
+with the other app versions; no separate landing version needs synchronizing.
+
+The CUE/VJ comparison panel starts inclined by 20 degrees and turns face-on as it enters the viewport. Scroll moves
+the whole frame; the existing divider still compares the screenshots by mouse, touch and keyboard. It does not
+switch modes automatically. The frame is flat without JavaScript or when reduced motion is requested. Scroll and
+resize events schedule at most one animation frame, with panel work skipped while offscreen. The header narrows
+after scrolling and keeps the existing mobile navigation, language and download controls. The current near-black
+landing, Archivo headline, grid, CUE/VJ copy, real screenshots and their provenance remain the visual authority.
 
 - Check product claims against the README and the guides. The browser timecode demo and signal path diagram explain
   the CUE clock. Screenshots show FLUX running sample shows.
-- Every visible string has an English default in the HTML and a Spanish entry in `site/site.js`, keyed by `data-i18n`.
+- Every visible string has an English default in the HTML and a Spanish entry in `site/src/scripts/site.js`, keyed by `data-i18n`.
   Add both when adding text.
-- If the site moves to a custom domain, update the `og:url` and `og:image` addresses in `site/index.html` and `base` in
+- If the site moves to a custom domain, update the `og:url` and `og:image` addresses in `site/src/pages/index.astro` and `base` in
   the docs config.
 
 ## The docs site (`docs/`)
@@ -81,12 +90,13 @@ Use sample media you can redistribute and match the pixel density when adding a 
 
 ## Preview locally
 
-```bash
-# landing page (from the repository root)
-python -m http.server 4173 --directory site
+Install the isolated packages with npm --prefix site ci and npm --prefix docs ci.
 
-# docs (once: npm --prefix docs ci)
-npm run docs:dev
-```
+- Run npm run site:dev for the Astro development server.
+- Run npm run docs:dev for VitePress.
+- Run npm run pages:build for the production builds and combined artifact.
+- Run npm run site:preview for the built landing page.
 
-Then open <http://127.0.0.1:4173/> for the landing page and <http://localhost:5174/flux/docs/> for the docs.
+Astro's URLs end in /flux/; VitePress uses /flux/docs/. The default landing preview serves only site/dist/.
+To inspect the assembled site with its documentation, run Astro preview from site/ with --outDir ../_site.
+Both the documentation home and clean guide URLs such as /flux/docs/setlists must work on direct navigation.
