@@ -29,6 +29,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run test:ui
       - run: npm run build
 
   # The public site: Astro landing and VitePress docs, assembled as one Pages artifact.

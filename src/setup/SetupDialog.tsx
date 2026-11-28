@@ -2,6 +2,7 @@ import { VoicePage } from "../voice/VoicePanel";
 import { VideoPage } from "./VideoPage";
 import { SnapshotPage } from "./SnapshotPage";
 import { RecordingsPage } from "./RecordingsPage";
+import { ShortcutsPage } from "./ShortcutsPage";
 import { usePreferences } from "../preferences/store";
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
@@ -16,9 +17,12 @@ import { SETUP_GROUPS, groupOf, isAvailable, isListed } from "./outputs";
 import { useDoc } from "../state/store";
 import type { SetupGroup, SetupSection } from "./outputs";
 import { ControlPage } from "./ControlPage";
+import { DmxPage } from "./DmxPage";
 import { AnalysisPage } from "./AnalysisPage";
 import { TimecodeInPage } from "./TimecodeInPage";
-import { AudioOutputsPage, AudioPage, GeneralPage, GraphicsPage, LtcPage, MetronomePage, MidiClockPage, MtcPage, OscPage, ProjectPage, TimelinePage } from "./pages";
+import { AudioOutputsPage, AudioPage, MetronomePage } from "./AudioPages";
+import { LtcPage, MidiClockPage, MtcPage, OscPage } from "./OutputPages";
+import { GeneralPage, GraphicsPage, ProjectPage, TimelinePage } from "./ShowPages";
 
 function Page({ section, devices }: { section: SetupSection; devices: Devices }) {
   switch (section) {
@@ -42,6 +46,8 @@ function Page({ section, devices }: { section: SetupSection; devices: Devices })
       return <MidiClockPage devices={devices} />;
     case "osc":
       return <OscPage />;
+    case "dmx":
+      return <DmxPage />;
     case "video":
       return <VideoPage />;
     case "snapshots":
@@ -60,6 +66,8 @@ function Page({ section, devices }: { section: SetupSection; devices: Devices })
       return <ControlPage part="artnet" />;
     case "graphics":
       return <GraphicsPage />;
+    case "shortcuts":
+      return <ShortcutsPage />;
     case "general":
       return <GeneralPage />;
     default:
@@ -133,6 +141,7 @@ const NAV_LABEL: Partial<Record<SetupSection, MessageKey>> = {
   mtc: "setup.nav.mtc",
   midiClock: "setup.nav.midiClock",
   osc: "setup.nav.osc",
+  dmx: "setup.nav.dmx",
   controlMidi: "setup.nav.controlMidi",
   controlOsc: "setup.nav.osc",
   controlArtnet: "setup.nav.artnet",
