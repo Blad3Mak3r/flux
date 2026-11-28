@@ -1,3 +1,8 @@
+---
+import { version } from "../../../package.json";
+import "../styles/site.css";
+const base = import.meta.env.BASE_URL;
+---
 <!doctype html>
 <html lang="en">
 <head>
@@ -13,22 +18,23 @@
 <meta property="og:url" content="https://blad3mak3r.github.io/flux/">
 <meta property="og:image" content="https://blad3mak3r.github.io/flux/img/edit-1440.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="img/flux-symbol.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
-<script src="site.js" defer></script>
+<link rel="icon" href={base + "img/flux-symbol.svg"} type="image/svg+xml">
+<link rel="preload" href={base + "fonts/archivo-latin-wdth-normal.woff2"} as="font" type="font/woff2" crossorigin>
+
+<script>import "../scripts/site.js";</script>
 </head>
 <body>
 <a class="skip" href="#general" data-i18n="skip">Skip to content</a>
 
 <header class="bar">
+<div class="bar-inner">
   <a class="brand" href="#general" aria-label="FLUX">
-    <img src="img/flux-symbol.svg" alt="" width="28" height="28">
+    <img src={base + "img/flux-symbol.svg"} alt="" width="28" height="28">
     <span>FLUX</span>
   </a>
-  <span class="rev"><span data-i18n="rev">Data sheet, rev.</span> <span data-version>0.2.2</span></span>
+  <span class="rev"><span data-i18n="rev">Data sheet, rev.</span> <span data-version>{version}</span></span>
   <nav class="links" aria-label="Project">
-    <a href="docs/" data-i18n="docs">Docs</a>
+    <a href={base + "docs/"} data-i18n="docs">Docs</a>
     <a href="https://github.com/Blad3Mak3r/flux">GitHub</a>
   </nav>
   <div class="lang" role="group" aria-label="Language" data-i18n-aria="lang_label">
@@ -36,6 +42,7 @@
     <button type="button" data-lang="es" aria-pressed="false" lang="es" title="Español">ES</button>
   </div>
   <a class="btn btn-sm" href="https://github.com/Blad3Mak3r/flux/releases/latest" data-i18n="download">Download</a>
+</div>
 </header>
 
 <div class="sheet">
@@ -64,7 +71,7 @@
     <p class="lead" data-i18n="lead">A desktop app that turns songs, events and cues into one project with a master timecode clock: QLab's cue model on a REAPER-style timeline.</p>
     <div class="order" id="order-strip">
       <dl>
-        <div><dt data-i18n="o_version">Version</dt><dd class="m"><span data-version>0.2.2</span></dd></div>
+        <div><dt data-i18n="o_version">Version</dt><dd class="m"><span data-version>{version}</span></dd></div>
         <div><dt data-i18n="o_platforms">Platforms</dt><dd data-i18n="o_platforms_v">Windows, Linux</dd></div>
         <div><dt data-i18n="o_format">Project file</dt><dd class="m">.flx</dd></div>
       </dl>
@@ -72,6 +79,13 @@
     </div>
     <p class="note" data-i18n="o_note">Opens the latest GitHub Release. Early development; there is no macOS build yet.</p>
   </div>
+
+  <figure class="fig showcase" id="showcase">
+    <div class="showcase-stage">
+      <img class="showcase-panel" src={base + "img/edit-1440.jpg"} srcset={`${base}img/edit-1440.jpg 1440w, ${base}img/edit-2880.jpg 2880w`} sizes="(min-width: 1100px) 1100px, 100vw" width="2880" height="1800" fetchpriority="high" alt="FLUX Edit view while playing: audio, video, notes, MIDI and OSC cues on one timeline" data-i18n-alt="showcase_alt">
+    </div>
+    <figcaption data-i18n="showcase_caption">FLUX playing a sample show. A real screenshot of the app.</figcaption>
+  </figure>
 
   <figure class="fig fig1">
     <div class="win" id="readout-win">
@@ -159,7 +173,7 @@
 <section id="edit" aria-labelledby="h-edit">
   <h2 id="h-edit"><i class="sn" aria-hidden="true">03</i><span data-i18n="h_edit">Build it on a timeline</span></h2>
   <figure class="fig fig-live">
-    <img src="img/edit-1440.jpg" srcset="img/edit-1440.jpg 1440w, img/edit-2880.jpg 2880w" sizes="(min-width: 1100px) 1100px, 100vw" width="2880" height="1800" loading="lazy" alt="FLUX Edit view while playing: the timecode readout and transport on top, then an audio track with its waveform, a video track with thumbnails, operator notes, MIDI Show Control cues and OSC cues under a moving playhead" data-i18n-alt="edit_alt">
+    <img src={base + "img/edit-1440.jpg"} srcset={`${base}img/edit-1440.jpg 1440w, ${base}img/edit-2880.jpg 2880w`} sizes="(min-width: 1100px) 1100px, 100vw" width="2880" height="1800" loading="lazy" alt="FLUX Edit view while playing: the timecode readout and transport on top, then an audio track with its waveform, a video track with thumbnails, operator notes, MIDI Show Control cues and OSC cues under a moving playhead" data-i18n-alt="edit_alt">
     <figcaption><b>Fig. 3</b> <span data-i18n="fig3">The Edit view playing a sample show: audio, video, notes, MIDI and OSC on one timeline. A real screenshot of the app.</span></figcaption>
   </figure>
   <dl class="specs wide">
@@ -176,7 +190,7 @@
   <h2 id="h-live"><i class="sn" aria-hidden="true">04</i><span data-i18n="h_live">Run it from the booth</span></h2>
   <p class="prose" data-i18n="live_p">Switch from Edit to Live with one control (Ctrl+1, Ctrl+2). Live is read-only apart from going to a cue, built to be read from across the room.</p>
   <figure class="fig fig-live">
-    <img src="img/live-1440.jpg" srcset="img/live-1440.jpg 1440w, img/live-2880.jpg 2880w" sizes="(min-width: 1100px) 1100px, 100vw" width="2880" height="1800" loading="lazy" alt="FLUX Live view: a large timecode readout and transport on top, the running cue with its countdown on the left, the cue list on the right" data-i18n-alt="live_alt">
+    <img src={base + "img/live-1440.jpg"} srcset={`${base}img/live-1440.jpg 1440w, ${base}img/live-2880.jpg 2880w`} sizes="(min-width: 1100px) 1100px, 100vw" width="2880" height="1800" loading="lazy" alt="FLUX Live view: a large timecode readout and transport on top, the running cue with its countdown on the left, the cue list on the right" data-i18n-alt="live_alt">
     <figcaption><b>Fig. 4</b> <span data-i18n="fig4">The Live view running a prepared setlist of the same show. A real screenshot of the app.</span></figcaption>
   </figure>
   <dl class="three">
@@ -191,7 +205,7 @@
   <h2 id="h-video"><i class="sn" aria-hidden="true">05</i><span data-i18n="h_video">Put it on the screens</span></h2>
   <p class="prose" data-i18n="video_p">Video tracks play their clips frame by frame from the same clock as the timecode, with their sound in the routing. Each screen is a window on a display of its own: cut the picture into slices, pin each slice to the surface it lands on, blend two projectors into one picture and black out what should stay dark, as on a media server.</p>
   <figure class="fig fig-live">
-    <img src="img/outputs-1440.jpg" srcset="img/outputs-1440.jpg 1440w, img/outputs-2880.jpg 2880w" sizes="(min-width: 1100px) 1100px, 100vw" width="2880" height="805" loading="lazy" alt="Two projector outputs side by side: each shows its half of the picture, fading to black where the two overlap, and the left one has a rectangle masked out" data-i18n-alt="outputs_alt">
+    <img src={base + "img/outputs-1440.jpg"} srcset={`${base}img/outputs-1440.jpg 1440w, ${base}img/outputs-2880.jpg 2880w`} sizes="(min-width: 1100px) 1100px, 100vw" width="2880" height="805" loading="lazy" alt="Two projector outputs side by side: each shows its half of the picture, fading to black where the two overlap, and the left one has a rectangle masked out" data-i18n-alt="outputs_alt">
     <figcaption><b>Fig. 5</b> <span data-i18n="fig5v">Two projector outputs of the sample show. Each fades out where it overlaps the other, so the two blend into one picture, and the left one masks out a stage door. Real output windows of the app.</span></figcaption>
   </figure>
   <div class="split">
@@ -203,7 +217,7 @@
       <div><dt data-i18n="v5_t">Test pattern</dt><dd data-i18n="v5">A test card with each slice outlined and named, the picture size, the time of day and a sweep, to line up the projectors.</dd></div>
     </dl>
     <figure class="fig">
-      <img class="shot" src="img/mapping-780.jpg" srcset="img/mapping-780.jpg 780w, img/mapping-1560.jpg 1560w" sizes="(min-width: 1100px) 640px, 100vw" width="1560" height="1160" loading="lazy" alt="The mapping editor: the picture with a slice on the left, the screen with the slice's corners on the right, and fields for the slice in pixels and its soft edge" data-i18n-alt="mapping_alt">
+      <img class="shot" src={base + "img/mapping-780.jpg"} srcset={`${base}img/mapping-780.jpg 780w, ${base}img/mapping-1560.jpg 1560w`} sizes="(min-width: 1100px) 640px, 100vw" width="1560" height="1160" loading="lazy" alt="The mapping editor: the picture with a slice on the left, the screen with the slice's corners on the right, and fields for the slice in pixels and its soft edge" data-i18n-alt="mapping_alt">
       <figcaption><b>Fig. 6</b> <span data-i18n="fig6">The mapping editor of one screen. Drag or type each value in pixels. A real screenshot of the app.</span></figcaption>
     </figure>
   </div>
@@ -303,7 +317,7 @@
   <p class="prose" data-i18n="order_p">FLUX is in early development. Pick the installer for your system on the latest release page: the Windows setup, or the Linux AppImage, DEB or RPM.</p>
   <div class="order">
     <dl>
-      <div><dt data-i18n="o_version">Version</dt><dd class="m"><span data-version>0.2.2</span></dd></div>
+      <div><dt data-i18n="o_version">Version</dt><dd class="m"><span data-version>{version}</span></dd></div>
       <div><dt data-i18n="o_platforms">Platforms</dt><dd data-i18n="o_platforms_v">Windows, Linux</dd></div>
       <div><dt data-i18n="o_format">Project file</dt><dd class="m">.flx</dd></div>
     </dl>
@@ -311,7 +325,7 @@
   </div>
   <p class="links2">
     <a href="https://github.com/Blad3Mak3r/flux#getting-started" data-i18n="source">Run it from source</a>
-    <a href="docs/" data-i18n="docs_all">Read the docs</a>
+    <a href={base + "docs/"} data-i18n="docs_all">Read the docs</a>
     <a href="https://github.com/Blad3Mak3r/flux/issues" data-i18n="issues">Report an issue</a>
   </p>
 </section>
@@ -320,7 +334,7 @@
 </div>
 
 <footer class="foot">
-  <img src="img/flux-symbol.svg" alt="" width="24" height="24">
+  <img src={base + "img/flux-symbol.svg"} alt="" width="24" height="24">
   <span class="brand-t">FLUX</span>
   <span data-i18n="foot">Build the show. Run the show. Trust the clock.</span>
   <span class="sp"></span>

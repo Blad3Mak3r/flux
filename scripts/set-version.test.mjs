@@ -56,3 +56,10 @@ test("a file that lost its version fails loudly", () => {
   texts["README.md"] = texts["README.md"].replace("early development (`", "early development (");
   assert.throws(() => currentVersion(texts), /README\.md: expected 1 version/);
 });
+
+test("the landing derives its displayed version from the root package", () => {
+  const page = readFileSync(join(root, "site/src/pages/index.astro"), "utf8");
+  assert.ok(page.includes('import { version } from "../../../package.json"'));
+  assert.equal([...page.matchAll(/<span data-version>\{version\}<\/span>/g)].length, 3);
+  assert.equal("site/index.html" in TARGETS, false);
+});

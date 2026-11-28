@@ -31,9 +31,9 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # The docs site (docs/, VitePress). The build fails on a dead link or a markdown page Vue cannot parse.
+  # The public site: Astro landing and VitePress docs, assembled as one Pages artifact.
   docs:
-    name: Docs
+    name: Public site
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -41,9 +41,13 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: docs/package-lock.json
+          cache-dependency-path: |
+            site/package-lock.json
+            docs/package-lock.json
+      - run: npm ci --prefix site
       - run: npm ci --prefix docs
-      - run: npm run build --prefix docs
+      - run: node --test scripts/assemble-pages.test.mjs
+      - run: npm run pages:build
 
   backend:
     name: Backend (${{ matrix.os }})

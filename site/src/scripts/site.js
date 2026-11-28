@@ -9,6 +9,8 @@ const ES = {
   lang_label: "Idioma", toc_label: "Secciones",
   toc_general: "General", toc_outputs: "Salidas", toc_edit: "Edición", toc_live: "Directo", toc_video: "Vídeo", toc_setlists: "Setlists",
   toc_remote: "Control remoto", toc_project: "Archivo de proyecto", toc_specs: "Especificaciones", toc_order: "Descarga",
+  showcase_alt: "Vista Edit de FLUX reproduciendo: audio, vídeo, notas y cues MIDI y OSC en una línea de tiempo",
+  showcase_caption: "FLUX reproduciendo un show de ejemplo. Una captura real de la app.",
   h1a: "Construye el show.", h1b: "Ejecuta el show.", h1c: "Confía en el reloj.",
   lead: "Una app de escritorio que convierte canciones, eventos y cues en un único proyecto con un reloj maestro de timecode: el modelo de cues de QLab sobre una línea de tiempo al estilo REAPER.",
   o_version: "Versión", o_platforms: "Plataformas", o_platforms_v: "Windows, Linux", o_format: "Archivo de proyecto",
@@ -330,3 +332,32 @@ const demo = (() => {
 for (const b of $$(".lang button")) b.addEventListener("click", () => setLang(b.dataset.lang, true));
 const fromBrowser = (navigator.language || "").toLowerCase().startsWith("es") ? "es" : "en";
 setLang(saved.get() || fromBrowser, false);
+
+// Scroll only schedules work when the panel is visible; reduced motion stays face-on.
+(() => {
+  const header = $(".bar");
+  const showcase = $("#showcase");
+  const stage = $(".showcase-stage", showcase);
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let visible = true;
+  let frame = 0;
+  function update() {
+    frame = 0;
+    header.toggleAttribute("data-compact", window.scrollY > 100);
+    showcase.toggleAttribute("data-motion", !reduced.matches);
+    if (reduced.matches || !visible) return;
+    const bounds = stage.getBoundingClientRect();
+    const travel = Math.min(bounds.height, window.innerHeight * 0.6);
+    const progress = Math.max(0, Math.min(1, (window.innerHeight - bounds.top) / travel));
+    showcase.style.setProperty("--showcase-angle", `${20 * (1 - progress)}deg`);
+    showcase.style.setProperty("--showcase-scale", String(0.94 + 0.06 * progress));
+  }
+  function schedule() { if (!frame) frame = requestAnimationFrame(update); }
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); }).observe(stage);
+  }
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule);
+  reduced.addEventListener("change", schedule);
+  update();
+})();

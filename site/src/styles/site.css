@@ -1,7 +1,7 @@
 /* FLUX landing: the Bench Instrument (see DESIGN.md), dark only. No glow, no cards, 2px radius at most. */
 @font-face {
   font-family: "Archivo";
-  src: url("fonts/archivo-latin-wdth-normal.woff2") format("woff2");
+  src: url("/fonts/archivo-latin-wdth-normal.woff2") format("woff2");
   font-weight: 100 900;
   font-stretch: 62% 125%;
   font-display: swap;
@@ -30,7 +30,7 @@
   --measure: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
   --display: "Archivo", system-ui, "Segoe UI", Arial, sans-serif;
 
-  --bar: 56px;
+  --bar: 72px;
   --gutter: clamp(16px, 4vw, 48px);
 }
 
@@ -71,10 +71,16 @@ a:hover { text-decoration-color: var(--phosphor); }
 
 /* Top bar */
 .bar {
-  position: sticky; top: 0; z-index: 20; height: var(--bar);
-  display: flex; align-items: center; gap: 24px; padding: 0 var(--gutter);
-  background: var(--panel-lo); border-bottom: 1px solid var(--rule);
+  position: sticky; top: 0; z-index: 20; min-height: var(--bar);
+  padding: 0 var(--gutter); background: var(--panel);
 }
+.bar-inner {
+  display: flex; align-items: center; gap: 24px;
+  min-height: var(--bar); max-width: 1400px; margin: 0 auto; padding: 12px 24px;
+  background: var(--panel-lo); border: 1px solid var(--rule);
+  transition: max-width 300ms cubic-bezier(0.16, 1, 0.3, 1), padding 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.bar[data-compact] .bar-inner { max-width: 960px; padding-block: 8px; }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; font: 700 0.9375rem/1 var(--ui); letter-spacing: 0.16em; }
 .rev { font: 600 0.75rem/1 var(--ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); margin-right: auto; }
 .rev [data-version] { font-family: var(--measure); letter-spacing: 0.04em; color: var(--ink); }
@@ -147,9 +153,10 @@ h3 { font-size: 1rem; font-weight: 700; font-stretch: 100%; letter-spacing: 0.01
 /* Hero */
 .hero { display: grid; gap: 32px 56px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 1000px) {
-  .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 520px); grid-template-areas: "title title" "fig fig" "copy controls"; }
+  .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 520px); grid-template-areas: "title title" "copy copy" "showcase showcase" "fig controls"; }
   .hero h1 { grid-area: title; }
   .hero .fig1 { grid-area: fig; }
+  .hero .showcase { grid-area: showcase; }
   .hero-copy { grid-area: copy; }
   .hero .controls { grid-area: controls; }
 }
@@ -214,6 +221,7 @@ figcaption b { color: var(--ink); font-family: var(--measure); font-weight: 600;
 .rates input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: -2px; }
 .jump { display: flex; gap: 16px; align-items: flex-start; margin-top: 14px; }
 .hero-copy .lead { margin-bottom: 28px; }
+@media (min-width: 1000px) { .hero-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 40px; align-items: start; } .hero-copy .lead { margin: 0; grid-row: span 2; } }
 .jump .btn { flex: none; }
 .jump p { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--ink-dim); min-height: 3.6em; }
 .fig1 figcaption { margin-top: 12px; }
@@ -307,12 +315,29 @@ figcaption b { color: var(--ink); font-family: var(--measure); font-weight: 600;
 .foot .sp { flex: 1; }
 .foot a { color: var(--ink-dim); }
 
-@media (max-width: 760px) {
-  .rev, .links { display: none; }
-  .bar { gap: 12px; }
-  .brand { margin-right: auto; }
+@media (max-width: 900px) {
+  :root { --bar: 116px; }
+  .rev { display: none; }
+  .bar { padding-inline: 12px; }
+  .bar-inner, .bar[data-compact] .bar-inner { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 8px 12px; }
+  .brand { margin: 0; }
+  .links { grid-column: 1; grid-row: 2; gap: 20px; }
+  .lang { grid-column: 2; grid-row: 1; justify-self: end; }
+  .bar-inner > .btn { grid-column: 2; grid-row: 2; }
+  .links a { display: inline-flex; align-items: center; min-height: 44px; }
+  .lang button { min-width: 44px; height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; }
+}
+
+/* One focal sequence: the sample show turns face-on as it enters the viewport. */
+.showcase-stage { perspective: 1200px; }
+.showcase-panel {
+  width: 100%; height: auto; border: 2px solid var(--rule-strong);
+  background: var(--screen); transform-origin: center center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .showcase[data-motion] .showcase-panel { transform: rotateX(var(--showcase-angle, 20deg)) scale(var(--showcase-scale, 0.94)); }
 }
