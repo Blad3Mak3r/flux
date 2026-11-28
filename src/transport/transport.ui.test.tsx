@@ -27,8 +27,10 @@ describe("Transport", () => {
     await renderApp();
     await userEvent.click(transport().getByRole("button", { name: /Play/ }));
     await settle();
-    expect(commands()).toContain("output_start");
-    expect(commands()[commands().length - 1]).toBe("transport_play");
+    // media_list and output_set_clips refresh in the background on their own timers, so they are left out.
+    const play = commands().filter((c) => /^(output_attach|output_start|transport_)/.test(c));
+    expect(play).toContain("output_start");
+    expect(play[play.length - 1]).toBe("transport_play");
   });
 
   it("Pause and Stop send their own commands", async () => {
