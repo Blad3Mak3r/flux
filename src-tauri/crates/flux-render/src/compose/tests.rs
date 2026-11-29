@@ -80,7 +80,7 @@ fn headless() -> Option<(wgpu::Device, wgpu::Queue, wgpu::TextureFormat)> {
 fn drawn<'a>(layers: &[(&'a wgpu::BindGroup, Blend, Range<u32>)]) -> Vec<Drawn<'a>> {
     layers
         .iter()
-        .map(|(group, _, range)| Drawn::Picture(group, range.clone()))
+        .map(|(group, _, range)| Drawn::Picture((*group).clone(), range.clone()))
         .collect()
 }
 
@@ -199,6 +199,9 @@ fn a_composition_with_effects_should_draw_on_a_real_device() {
     queue.write_buffer(&vertex_buffer, 0, &vertex_bytes(&data));
 
     let post = Post {
+        graph: None,
+        graph_effects: None,
+        graph_signals: Default::default(),
         program: effects::Effects::default(),
         stages: vec![
             Stage::Feedback(Feedback {
@@ -246,6 +249,7 @@ fn a_composition_with_effects_should_draw_on_a_real_device() {
                     },
                     &sampler,
                     &layout,
+                    None,
                 );
                 queue.submit([encoder.finish()]);
             }
@@ -394,8 +398,8 @@ fn a_composition_with_effects_should_draw_on_a_real_device() {
         mapped_at_creation: false,
     });
     queue.write_buffer(&grouped, 0, &vertex_bytes(&data));
-    let flat = render(&none, 1, &grouped, &[Drawn::Picture(&picture, 0..6)]);
-    let group = [Drawn::Group(vec![(&picture, 0..6)], 6..12)];
+    let flat = render(&none, 1, &grouped, &[Drawn::Picture(picture.clone(), 0..6)]);
+    let group = [Drawn::Group(vec![(picture.clone(), 0..6)], 6..12, None)];
     let mixed = render(&none, 1, &grouped, &group);
     for (x, y) in [(32, 32), (2, 2)] {
         let (a, b) = (at(&flat, x, y), at(&mixed, x, y));
@@ -403,8 +407,8 @@ fn a_composition_with_effects_should_draw_on_a_real_device() {
     }
     // Multiplied by white, the grey below stays, even where the group has nothing.
     let grey = [
-        Drawn::Picture(&picture, 18..24),
-        Drawn::Group(vec![(&picture, 0..6)], 12..18),
+        Drawn::Picture(picture.clone(), 18..24),
+        Drawn::Group(vec![(picture, 0..6)], 12..18, None),
     ];
     let image = render(&none, 1, &grouped, &grey);
     let (corner, centre) = (at(&image, 2, 2), at(&image, 32, 32));

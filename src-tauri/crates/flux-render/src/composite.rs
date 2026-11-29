@@ -102,6 +102,8 @@ pub fn composite_items(
                         opacity: group.opacity,
                         blend: group.blend,
                         effects: group.effects,
+                        graph: None,
+                        graph_effects: None,
                         nearest: false,
                     },
                     &tables,

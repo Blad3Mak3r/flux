@@ -168,6 +168,8 @@ impl Compose {
         };
         Self {
             format,
+            graph_programs: None,
+            graph_pipeline: None,
             feedback: pass("fs_feedback", None),
             trails: pass("fs_trails", None),
             bright: pass("fs_bright", None),
@@ -213,6 +215,7 @@ impl Compose {
         sampler: &wgpu::Sampler,
         picture_layout: &wgpu::BindGroupLayout,
         size: (u32, u32),
+        with_mixer: bool,
     ) -> Targets {
         use wgpu::TextureUsages as U;
         let work = [0, 1].map(|n| {
@@ -296,8 +299,31 @@ impl Compose {
             )
         });
         let (w0, w1) = (&work[0].view, &work[1].view);
+        let mixer = with_mixer.then(|| {
+            let clear = image(
+                device,
+                self.format,
+                size,
+                U::RENDER_ATTACHMENT | U::TEXTURE_BINDING | U::COPY_SRC,
+                "empty mixer input",
+            );
+            let layer = image(
+                device,
+                self.format,
+                size,
+                U::RENDER_ATTACHMENT | U::TEXTURE_BINDING | U::COPY_DST,
+                "current mixer input",
+            );
+            MixerTargets {
+                clear_picture: picture(&clear.view, sampler),
+                with_layer: [pair(w0, &layer.view), pair(w1, &layer.view)],
+                layer,
+                clear,
+            }
+        });
         Targets {
             size,
+            mixer,
             as_picture: [picture(w0, sampler), picture(w1, sampler)],
             as_picture_crisp: [picture(w0, &self.nearest), picture(w1, &self.nearest)],
             inner_picture: [
@@ -363,6 +389,7 @@ impl Compose {
         inputs: Inputs<'_>,
         sampler: &wgpu::Sampler,
         picture_layout: &wgpu::BindGroupLayout,
+        mut ordered_effects: Option<&mut crate::graph_effects::Renderer>,
     ) {
         let Inputs {
             device,
@@ -375,8 +402,34 @@ impl Compose {
             composition,
         } = inputs;
         let size = work_size(composition, device.limits().max_texture_dimension_2d);
-        if self.targets.as_ref().is_none_or(|t| t.size != size) {
-            self.targets = Some(self.make_targets(device, sampler, picture_layout, size));
+        let with_mixer = post.has_graph_mixer();
+        if let Some(graph) = &post.graph {
+            if self.graph_programs.as_ref() != Some(&graph.programs) {
+                // A device can reject a valid WGSL module. Keep the previous accepted revision
+                // for the same pass, and retry only when the graph changes again.
+                let old_is_same_pass = self
+                    .graph_programs
+                    .as_ref()
+                    .is_some_and(|old| old.blend == graph.programs.blend);
+                let pipeline = graph
+                    .programs
+                    .pipeline(device, &self.post_layout, self.format);
+                if pipeline.is_some() || !old_is_same_pass {
+                    self.graph_pipeline = pipeline;
+                }
+                self.graph_programs = Some(graph.programs.clone());
+            }
+        } else {
+            self.graph_programs = None;
+            self.graph_pipeline = None;
+        }
+        if self
+            .targets
+            .as_ref()
+            .is_none_or(|t| t.size != size || with_mixer && t.mixer.is_none())
+        {
+            self.targets =
+                Some(self.make_targets(device, sampler, picture_layout, size, with_mixer));
             self.history_valid = false;
         }
         let Some(targets) = self.targets.as_ref() else {
@@ -392,6 +445,32 @@ impl Compose {
             ((settings.len() as u64 - 1) * SLOT) as u32
         };
         let aspect = size.0 as f32 / size.1 as f32;
+        let graph_pass =
+            post.graph
+                .as_ref()
+                .zip(self.graph_pipeline.as_ref())
+                .map(|(graph, pipeline)| {
+                    let [seconds, beats, bpm, bass, mid, treble, level] = graph.values;
+                    let offset = setting(&[
+                        seconds,
+                        beats,
+                        bpm,
+                        bass,
+                        mid,
+                        treble,
+                        level,
+                        aspect,
+                        1.0 / size.1 as f32,
+                    ]);
+                    (pipeline, offset)
+                });
+        let mixer = with_mixer
+            .then_some(graph_pass)
+            .flatten()
+            .zip(targets.mixer.as_ref());
+        if let Some((_, targets)) = mixer {
+            clear_to(encoder, &targets.clear.view, wgpu::Color::TRANSPARENT);
+        }
 
         if !self.history_valid {
             clear(encoder, &targets.history.view);
@@ -404,9 +483,10 @@ impl Compose {
         let mut current = 0;
         clear(encoder, &targets.work[0].view);
         for step in layers {
+            let processed;
             let (group, range) = match step {
-                Drawn::Picture(group, range) => (*group, range),
-                Drawn::Group(pictures, range) => {
+                Drawn::Picture(group, range) => (group, range),
+                Drawn::Group(pictures, range, chain) => {
                     let mut inner = 0;
                     clear_to(encoder, &targets.inner[0].view, wgpu::Color::TRANSPARENT);
                     for (group, range) in pictures {
@@ -418,15 +498,51 @@ impl Compose {
                         self.over(encoder, vertices, size, pair, group, range.clone());
                         inner = 1 - inner;
                     }
-                    (&targets.inner_picture[inner], range)
+                    let source = crate::graph_effects::Source {
+                        view: targets.inner[inner].view.clone(),
+                        picture: targets.inner_picture[inner].clone(),
+                    };
+                    processed =
+                        chain
+                            .zip(ordered_effects.as_deref_mut())
+                            .and_then(|(chain, renderer)| {
+                                renderer.run(
+                                    encoder,
+                                    (MAX_LAYERS, size),
+                                    &source,
+                                    chain,
+                                    post.graph_signals,
+                                )
+                            });
+                    (
+                        processed.map_or(&targets.inner_picture[inner], |image| &image.picture),
+                        range,
+                    )
                 }
             };
-            let pair = Pair {
-                from: &targets.work[current],
-                to: &targets.work[1 - current],
-                backdrop: &targets.as_picture[current],
-            };
-            self.over(encoder, vertices, size, pair, group, range.clone());
+            if let Some(((pipeline, offset), mixer)) = mixer {
+                let pair = Pair {
+                    from: &mixer.clear,
+                    to: &mixer.layer,
+                    backdrop: &mixer.clear_picture,
+                };
+                self.over(encoder, vertices, size, pair, group, range.clone());
+                fullscreen(
+                    encoder,
+                    &targets.work[1 - current].view,
+                    Some(wgpu::Color::BLACK),
+                    pipeline,
+                    &mixer.with_layer[current],
+                    offset,
+                );
+            } else {
+                let pair = Pair {
+                    from: &targets.work[current],
+                    to: &targets.work[1 - current],
+                    backdrop: &targets.as_picture[current],
+                };
+                self.over(encoder, vertices, size, pair, group, range.clone());
+            }
             current = 1 - current;
         }
 
@@ -465,9 +581,28 @@ impl Compose {
         }
 
         // 3. The program of the other effects.
-        if !post.program.is_identity() {
+        let processed = post
+            .graph_effects
+            .as_ref()
+            .and_then(|(stack, library, time)| {
+                let chain = crate::GraphEffects::new(stack, Some(library), *time)?;
+                let source = crate::graph_effects::Source {
+                    view: targets.work[current].view.clone(),
+                    picture: targets.as_picture[current].clone(),
+                };
+                ordered_effects?.run(
+                    encoder,
+                    (MAX_LAYERS + 1, size),
+                    &source,
+                    chain,
+                    post.graph_signals,
+                )
+            });
+        if processed.is_some() || !post.program.is_identity() {
             let mut all = [effects::Effects::default().pack(); MAX_LAYERS];
-            all[0] = post.program.pack();
+            if processed.is_none() {
+                all[0] = post.program.pack();
+            }
             queue.write_buffer(&self.program_effects, 0, &crate::effect_bytes(&all));
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("composition program"),
@@ -483,7 +618,8 @@ impl Compose {
                 ..Default::default()
             });
             pass.set_pipeline(&self.plain);
-            pass.set_bind_group(0, &targets.as_picture[current], &[]);
+            let source = processed.map_or(&targets.as_picture[current], |image| &image.picture);
+            pass.set_bind_group(0, source, &[]);
             pass.set_bind_group(1, &self.program_group, &[]);
             pass.set_vertex_buffer(0, vertices.slice(..));
             pass.draw(program, 0..1);
@@ -572,6 +708,18 @@ impl Compose {
                 Some(wgpu::Color::BLACK),
                 &self.mix,
                 &targets.with_bloom[current],
+                offset,
+            );
+            current = 1 - current;
+        }
+
+        if let Some((pipeline, offset)) = graph_pass.filter(|_| !with_mixer) {
+            fullscreen(
+                encoder,
+                &targets.work[1 - current].view,
+                Some(wgpu::Color::BLACK),
+                pipeline,
+                &targets.work_alone[current],
                 offset,
             );
             current = 1 - current;

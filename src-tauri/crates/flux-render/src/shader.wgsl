@@ -641,3 +641,17 @@ fn fs_blend(in: Out) -> @location(0) vec4f {
     let light = (1.0 - c) * below.a * b + c * ((1.0 - below.a) * s + below.a * made);
     return vec4f(from_gamma(light / max(cover, 0.000001)), cover);
 }
+
+struct EffectPassOut {
+    @builtin(position) pos: vec4f,
+    @location(0) uv: vec2f,
+};
+
+@vertex fn vs_effect_pass(@builtin(vertex_index) i: u32) -> EffectPassOut {
+    let uv = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+    return EffectPassOut(vec4f(2.0 * uv.x - 1.0, 1.0 - 2.0 * uv.y, 0.0, 1.0), uv);
+}
+
+@fragment fn fs_effect_pass(in: EffectPassOut) -> @location(0) vec4f {
+    return shade(0u, in.uv);
+}

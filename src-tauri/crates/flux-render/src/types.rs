@@ -8,6 +8,9 @@ pub struct Picture<'a> {
     pub width: u32,
     pub height: u32,
     pub rgba: &'a [u8],
+    /// A GPU source in place of uploaded RGBA.
+    pub graph: Option<GraphSource<'a>>,
+    pub graph_effects: Option<GraphEffects<'a>>,
     /// Where it sits in the composition, `[x, y, width, height]` as fractions of it (see
     /// [`placement`]); outside it, what is below shows.
     pub place: [f32; 4],
@@ -22,6 +25,12 @@ pub struct Picture<'a> {
     pub nearest: bool,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct GraphSource<'a> {
+    pub patch: &'a flux_project::graph::Patch,
+    pub time: Time,
+}
+
 /// A group of pictures, as Resolume's layer groups: the pictures are mixed together over a clear
 /// picture first, and that mix is drawn like a picture of its own, with the group's effects, blend
 /// and opacity.
@@ -29,6 +38,7 @@ pub struct Picture<'a> {
 pub struct Group<'a> {
     /// The pictures, the first at the bottom.
     pub pictures: Vec<Picture<'a>>,
+    pub graph_effects: Option<GraphEffects<'a>>,
     /// How much the mix covers what is below, 0 to 1.
     pub opacity: f32,
     pub blend: Blend,

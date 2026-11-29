@@ -100,6 +100,7 @@ pub fn picture(generator: &Generator, index: u64, moment: Moment) -> Frame {
         }
         // The picture of no signal; the deck swaps in the device's own when it has one.
         Generator::LiveInput { .. } => (1, 1, vec![0, 0, 0]),
+        Generator::Graph { .. } => unreachable!("drawn on the GPU"),
         Generator::Text { .. } => unreachable!("drawn above"),
     };
     let rgba = rgb
