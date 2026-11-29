@@ -1,0 +1,54 @@
+# Graph editor
+
+[Leer en español](./vj-graph-editor-es.md)
+
+Open a [VJ project](./vj-mode.md) and choose **View → Graph editor**. The editor opens in its own window. Open a graph under **Project graphs**, or choose a **Graph template** and click **New graph**.
+
+## Plan the graph
+
+Choose what the graph will produce and where you will use it.
+
+| Template | Starting point | Where to use it |
+| --- | --- | --- |
+| **Generator** | **Solid color** already set as the output | Under **Generators → Graph generators**, drag the applied graph onto a cell to create a clip. |
+| **Effect** | **Input A** passes through the incoming image | Under **Effects → Graph effects**, add the applied graph to a clip, layer, group or composition effects stack. |
+| **Mixer** | **Input A** passes through the image accumulated so far. **Input B** supplies the layer image being blended in. | Apply the graph, then select **Use for layer blending** in the editor. **Restore standard blending** turns the custom mixer off. |
+
+## Build and preview
+
+1. Use **Add node** to find a node by name. Drag its title to position it on the canvas. Select a node to edit its numeric inputs in the **Inspector**. An empty numeric field uses the default shown in the field.
+2. Click a node's **Output**, then click a compatible input on another node. Connect **Image** to **Image** and **Number** to **Number**. To remove a wire, select the receiving node and click **Disconnect** next to the input in the Inspector.
+3. Select the image-producing node that should supply the final picture and click **Use as graph output**. The graph needs an image output and connections without loops.
+4. Click **Render preview** to capture a single frame of the draft. Render again after changing the graph or to sample the clock at another moment. Effects and mixers use sample images for their inputs.
+
+For generators, **New clip duration (s)** sets the initial length of clips created from that graph. To change the length of an existing clip, use its clip inspector.
+
+For patterned images, add **Rings**, **Checkerboard**, **Waves**, **Spiral** or **Tunnel**. Connect image sources to **A** and **B**, then adjust the node's numeric controls to shape the pattern.
+
+### Time, tempo and audio
+
+- **Time** gives elapsed seconds. In a generator clip, it follows the clip's playback position.
+- **Tempo** gives the current show BPM. **Beat** gives the running beat position. Connect either to a numeric input, using **Multiply**, **Add** or **Sine** to shape the signal. For example, multiply **Beat** by about `6.2832` and send that to **Sine** for one cycle per beat.
+- **Bass**, **Mid**, **Treble** and **Audio level** supply the analysed audio levels. Set the source in **Preferences → Audio analysis** and keep the level meter open while testing. The analysis stays running while the meter is open or a grid parameter has an audio modulation. For example, connect **Bass** through **Multiply** to **Tint → Red** to vary the red channel with the low frequencies. See [Modulation](./vj-mode.md#modulation).
+
+## Make a circle generator
+
+1. Choose the **Generator** template, click **New graph** and enter a name, such as **Green Circle**.
+2. Add **Circle**. Click **Solid color → Graph output**, then **Circle → Image**.
+3. Select **Circle** and set **Radius** to `0.35`. Click **Use as graph output**. Leave the solid color's inputs at their defaults, or select it and change its red, green and blue values.
+4. Enter `8` in **New clip duration (s)** and click **Render preview**. The preview should show a coloured circle against a dark background.
+5. Click **Apply graph**. In the main VJ window, find **Green Circle** under **Generators → Graph generators**, drag it onto an empty cell and launch the clip.
+
+## Customize a built-in preset
+
+1. Under **Built-in presets** in the Graph editor, choose **Line Weave** and click **Edit a copy**. The draft opens with **(copy)** in its name.
+2. Select **Instances** and change **Columns** from `16` to `8` to double the spacing between lines. Click **Render preview** to inspect the result.
+3. Rename the draft and click **Apply graph**. Both the built-in and your new generator are available under **Generators → Graph generators**. Drag your version to a cell to use it.
+
+Try **Chromatic Drift** to experiment with colour. Its four **Solid color** nodes feed two **Gradient** nodes. Change a colour and render again to see it in the blend. The [generator reference](./vj-generators.md#graph-graph) lists all nine built-in presets.
+
+## Undo, save and share
+
+- The editor has its own draft history. Use **Undo** and **Redo**, or **Ctrl+Z** and **Ctrl+Shift+Z**. On macOS, use **Command** in place of **Ctrl**. The main VJ window's history records applied project changes.
+- **Apply graph** adds or updates the graph in the open project. To keep it on disk, save the VJ project from the main window.
+- **Export graph…** writes the current valid graph, including draft edits, to a `.flxgraph` file. **Import graph…** opens that file as a new draft. Apply it to add a separate graph to the current project.
