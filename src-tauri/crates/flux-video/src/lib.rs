@@ -13,6 +13,7 @@ mod layers;
 mod mapping;
 mod player;
 mod record;
+mod still;
 mod thumbs;
 
 pub use audio::audio_wav;
@@ -24,6 +25,7 @@ pub use layers::{Cue, GroupLook, Layer, Probe, layers, upcoming};
 pub use mapping::{Rate, source_frame, timeline_frames};
 pub use player::{PlayerStats, VideoPlayer};
 pub use record::{Config as RecordConfig, Counters as RecordCounters, Recorder, encoded_size};
+pub use still::{first_frame, info};
 pub use thumbs::{POSTER_HEIGHT, THUMB_HEIGHT, Thumbs, jpeg, poster, thumbnails, thumbnails_with};
 
 /// Starts FFmpeg's global state. Safe to call more than once; [`VideoFile::open`] calls it.

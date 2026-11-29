@@ -1729,6 +1729,7 @@ dependencies = [
  "flux-capture",
  "flux-core",
  "flux-project",
+ "flux-svg",
  "flux-text",
  "jpeg-encoder",
  "serde_json",

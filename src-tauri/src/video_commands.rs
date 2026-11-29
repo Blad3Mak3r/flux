@@ -92,9 +92,8 @@ fn probe(
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .video_path(asset, cache)?;
-    let video = flux_video::VideoFile::open(&path)
+    let info = flux_video::info(&path)
         .map_err(|err| ProjectError::Invalid(format!("{}: {err}", asset.name)))?;
-    let info = video.info();
     let probe = VideoProbe {
         frames: info.frames,
         rate_num: info.rate.num,

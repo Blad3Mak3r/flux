@@ -9,19 +9,25 @@ use flux_project::playhead::Tick;
 
 use flux_project::generator::{Generator, LiveRate, LiveSize};
 use flux_project::vj::Vj;
-use flux_project::{Timeline, TrackKind};
+use flux_project::{Timeline, TrackKind, VideoFit};
+use flux_svg::Svg;
 
 use crate::decode::Frame;
 use crate::generate::{self, Moment};
 use crate::grid::GridPlay;
 use crate::layers::{Cue, Layer, layers, upcoming};
+use crate::mapping::Rate;
 use crate::player::VideoPlayer;
+use crate::still::{SVG_RATE, open_svg};
 
 /// How far ahead a clip's file is opened and its first frame decoded: two seconds at 30 fps.
 pub const PRELOAD_FRAMES: u64 = 60;
 
 /// How many pictures of a generator clip the deck keeps.
 const KEPT_PICTURES: usize = 4;
+
+/// The longest side an SVG is drawn at: a texture's limit.
+const SVG_LONGEST: f32 = 8192.0;
 
 /// Gives the file on disk of a video asset id.
 type Resolve = Box<dyn Fn(&str) -> Option<PathBuf> + Send>;
@@ -43,6 +49,9 @@ pub struct VideoDeck {
     resolve: Resolve,
     /// One player per clip id, so two clips of the same file never fight over one decoder.
     players: HashMap<String, VideoPlayer>,
+    /// One parsed SVG per clip id, with the picture last drawn of it: an SVG is drawn again, as
+    /// vectors, only when the size it covers changes.
+    svgs: HashMap<String, SvgClip>,
     /// Clips whose file could not be opened, kept so it is not retried on every call.
     failed: HashMap<String, PathBuf>,
     /// The last few pictures of each generator clip shown, made again only when it changes. More
@@ -52,6 +61,83 @@ pub struct VideoDeck {
     /// The open live inputs by device name, one for all the clips that show the same device. A
     /// device is closed when no clip shown uses it.
     lives: HashMap<String, Live>,
+}
+
+/// An SVG clip: the drawing and the picture of it at the size it covers now.
+struct SvgClip {
+    asset: String,
+    svg: Svg,
+    /// The pixel size of `frame`.
+    size: (u32, u32),
+    frame: Option<Arc<Frame>>,
+}
+
+impl SvgClip {
+    /// The picture of the drawing as `fit` and `scale` size it into a composition of `composition`
+    /// pixels, drawn again only when that size is not the last one. Its `index` counts the
+    /// drawings, so the screens know when it is new.
+    fn picture(&mut self, composition: (u32, u32), fit: VideoFit, scale: f32) -> Arc<Frame> {
+        // Without a composition (a timeline's cue) it is drawn for full HD.
+        let (cw, ch) = match composition {
+            (0, _) | (_, 0) => (1920.0, 1080.0),
+            (w, h) => (w as f32, h as f32),
+        };
+        let (w, h) = self.svg.size();
+        let (width, height, scale) = match fit {
+            VideoFit::Fit => {
+                let s = (cw / w).min(ch / h);
+                (w * s, h * s, scale)
+            }
+            VideoFit::Fill => {
+                let s = (cw / w).max(ch / h);
+                (w * s, h * s, scale)
+            }
+            VideoFit::Stretch => (cw, ch, scale),
+            VideoFit::None => (w, h, scale),
+        };
+        let scale = if scale.is_finite() {
+            scale.max(0.0)
+        } else {
+            1.0
+        };
+        let (width, height) = (width * scale, height * scale);
+        let cap = (SVG_LONGEST / width.max(height)).min(1.0);
+        let size = (
+            ((width * cap).round() as u32).max(1),
+            ((height * cap).round() as u32).max(1),
+        );
+        if let Some(frame) = self.frame.as_ref().filter(|_| self.size == size) {
+            return Arc::clone(frame);
+        }
+        let index = self.frame.as_ref().map_or(0, |frame| frame.index + 1);
+        let frame = Arc::new(Frame {
+            index,
+            width: size.0,
+            height: size.1,
+            rgba: self.svg.rasterise(size.0, size.1, fit != VideoFit::Stretch),
+            alpha: true,
+        });
+        self.size = size;
+        self.frame = Some(Arc::clone(&frame));
+        frame
+    }
+}
+
+/// The rate and length the layers are made from, of the video or SVG of `asset` that is open.
+fn probe_of(
+    players: &HashMap<String, VideoPlayer>,
+    svgs: &HashMap<String, SvgClip>,
+    asset: &str,
+) -> Option<(Rate, u64)> {
+    players
+        .values()
+        .find(|player| player.asset() == asset)
+        .map(|player| (player.info().rate, player.info().frames))
+        .or_else(|| {
+            svgs.values()
+                .any(|svg| svg.asset == asset)
+                .then_some((SVG_RATE, 1))
+        })
 }
 
 /// A live input and the newest of its pictures made into a [`Frame`].
@@ -76,6 +162,7 @@ impl VideoDeck {
         Self {
             resolve: Box::new(resolve),
             players: HashMap::new(),
+            svgs: HashMap::new(),
             failed: HashMap::new(),
             generated: HashMap::new(),
             lives: HashMap::new(),
@@ -96,13 +183,8 @@ impl VideoDeck {
         if let Cue::At(position) = cue {
             self.keep_players_near(timeline, position);
         }
-        let players = &self.players;
-        let probe = |clip_asset: &str| {
-            players
-                .values()
-                .find(|player| player.asset() == clip_asset)
-                .map(|player| (player.info().rate, player.info().frames))
-        };
+        let (players, svgs) = (&self.players, &self.svgs);
+        let probe = |asset: &str| probe_of(players, svgs, asset);
         let shown = layers(timeline, cue, &probe);
         if let Cue::At(position) = cue {
             for next in upcoming(timeline, position, PRELOAD_FRAMES, &probe) {
@@ -146,10 +228,13 @@ impl VideoDeck {
                         };
                         self.generate(&layer.clip, generator, moment)
                     }
-                    None => self.players.get(&layer.clip).and_then(|player| {
-                        player.request(layer.frame);
-                        player.latest()
-                    }),
+                    None => match self.svgs.get_mut(&layer.clip) {
+                        Some(svg) => Some(svg.picture(size, layer.fit, layer.scale)),
+                        None => self.players.get(&layer.clip).and_then(|player| {
+                            player.request(layer.frame);
+                            player.latest()
+                        }),
+                    },
                 };
                 Shown { layer, frame }
             })
@@ -230,13 +315,8 @@ impl VideoDeck {
     ) -> Vec<Shown> {
         let playing = play.clips(vj, now.time);
         self.keep_players(&playing);
-        let players = &self.players;
-        let probe = |asset: &str| {
-            players
-                .values()
-                .find(|player| player.asset() == asset)
-                .map(|player| (player.info().rate, player.info().frames))
-        };
+        let (players, svgs) = (&self.players, &self.svgs);
+        let probe = |asset: &str| probe_of(players, svgs, asset);
         let shown = play.layers(vj, now, &probe);
         self.pictures(shown, size)
     }
@@ -279,14 +359,38 @@ impl VideoDeck {
     fn keep_players(&mut self, near: &[(&str, &str)]) {
         self.players
             .retain(|clip, _| near.iter().any(|(id, _)| id == clip));
+        self.svgs
+            .retain(|clip, _| near.iter().any(|(id, _)| id == clip));
         for &(clip, asset) in near {
-            if self.players.contains_key(clip) || self.failed.contains_key(clip) {
+            if self.players.contains_key(clip)
+                || self.svgs.contains_key(clip)
+                || self.failed.contains_key(clip)
+            {
                 continue;
             }
             let Some(path) = (self.resolve)(asset) else {
                 self.failed.insert(clip.to_owned(), PathBuf::new());
                 continue;
             };
+            if flux_svg::is_svg(&path) {
+                match open_svg(&path) {
+                    Ok(svg) => {
+                        self.svgs.insert(
+                            clip.to_owned(),
+                            SvgClip {
+                                asset: asset.to_owned(),
+                                svg,
+                                size: (0, 0),
+                                frame: None,
+                            },
+                        );
+                    }
+                    Err(_) => {
+                        self.failed.insert(clip.to_owned(), path);
+                    }
+                }
+                continue;
+            }
             match VideoPlayer::open(&path) {
                 Ok(player) => {
                     self.players
@@ -303,6 +407,44 @@ impl VideoDeck {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_svg_is_drawn_again_only_when_its_size_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("logo.svg");
+        std::fs::write(
+            &path,
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><rect width="100" height="50" fill="#f00"/></svg>"##,
+        )
+        .unwrap();
+        let mut clip = SvgClip {
+            asset: "a".into(),
+            svg: open_svg(&path).unwrap(),
+            size: (0, 0),
+            frame: None,
+        };
+        let first = clip.picture((1920, 1080), VideoFit::Fit, 1.0);
+        assert_eq!((first.width, first.height, first.alpha), (1920, 960, true));
+        assert!(Arc::ptr_eq(
+            &first,
+            &clip.picture((1920, 1080), VideoFit::Fit, 1.0)
+        ));
+        let bigger = clip.picture((1920, 1080), VideoFit::Fit, 2.0);
+        assert_eq!((bigger.width, bigger.height, bigger.index), (3840, 1920, 1));
+        let capped = clip.picture((1920, 1080), VideoFit::Fit, 100.0);
+        assert_eq!(capped.width, 8192);
+        let fill = clip.picture((1920, 1080), VideoFit::Fill, 1.0);
+        assert_eq!((fill.width, fill.height), (2160, 1080));
+        let stretch = clip.picture((1920, 1080), VideoFit::Stretch, 1.0);
+        assert_eq!((stretch.width, stretch.height), (1920, 1080));
+        assert_eq!(
+            &stretch.rgba[..4],
+            [255, 0, 0, 255],
+            "the whole picture is the drawing"
+        );
+        let own = clip.picture((1920, 1080), VideoFit::None, 1.0);
+        assert_eq!((own.width, own.height), (100, 50));
+    }
 
     #[test]
     fn a_live_input_without_a_device_shows_black_and_opens_nothing() {

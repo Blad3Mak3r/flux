@@ -79,7 +79,7 @@ fn stage(
     rate: flux_project::FrameRate,
 ) -> Option<Staged> {
     let frames = if kind == MediaKind::Video {
-        let info = flux_video::VideoFile::open(path).ok()?.info().clone();
+        let info = flux_video::info(path).ok()?;
         flux_video::timeline_frames(info.frames, info.rate, rate)
     } else {
         0

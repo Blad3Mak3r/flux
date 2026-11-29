@@ -62,6 +62,8 @@ pub enum VideoError {
     Thread(#[from] std::io::Error),
     #[error("the thumbnails could not be encoded: {0}")]
     Encode(String),
+    #[error("the SVG could not be read: {0}")]
+    Svg(String),
     #[error("this FFmpeg cannot write HAP")]
     NoHap,
     #[error("the conversion was cancelled")]

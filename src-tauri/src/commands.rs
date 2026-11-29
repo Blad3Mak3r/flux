@@ -549,9 +549,8 @@ pub async fn project_import_image(
 
 /// Opens a video with FFmpeg and logs what it is; a file it cannot decode is refused with the reason.
 pub(crate) fn check_video(path: &Path) -> Result<()> {
-    let video = flux_video::VideoFile::open(path)
+    let info = flux_video::info(path)
         .map_err(|err| ProjectError::Invalid(format!("{}: {err}", path.display())))?;
-    let info = video.info();
     log::info!(
         "video {}x{} {} at {}/{} fps, {} frames",
         info.width,

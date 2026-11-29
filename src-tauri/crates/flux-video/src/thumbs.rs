@@ -48,6 +48,9 @@ fn strip(
     max: u64,
     progress: &mut dyn FnMut(f32),
 ) -> Result<Thumbs, VideoError> {
+    if flux_svg::is_svg(path) {
+        return svg_strip(path, height);
+    }
     let mut file = VideoFile::open(path)?;
     let info = file.info().clone();
     let width = (u64::from(info.width) * u64::from(height))
@@ -95,6 +98,28 @@ fn strip(
         every,
         seconds: every as f64 * f64::from(info.rate.den) / f64::from(info.rate.num.max(1)),
         jpeg,
+    })
+}
+
+/// A strip of one picture for an SVG, drawn at the thumbnail's size, over black.
+fn svg_strip(path: &Path, height: u32) -> Result<Thumbs, VideoError> {
+    let svg = crate::still::open_svg(path)?;
+    let (w, h) = svg.size();
+    let width = ((w * height as f32 / h).round() as u32).clamp(1, height * 4);
+    let mut rgba = svg.rasterise(width, height, true);
+    for pixel in rgba.as_chunks_mut::<4>().0 {
+        let a = u16::from(pixel[3]);
+        for c in &mut pixel[..3] {
+            *c = (u16::from(*c) * a / 255) as u8;
+        }
+    }
+    Ok(Thumbs {
+        width,
+        height,
+        count: 1,
+        every: 1,
+        seconds: 0.0,
+        jpeg: jpeg(&rgba, width.min(u32::from(u16::MAX)) as u16, height as u16)?,
     })
 }
 
