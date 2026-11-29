@@ -45,8 +45,9 @@ Each reading updates once a second. An unavailable reading does not stop the oth
 | **Clips** | A video, a still image or a [generator](vj-generators.md), at most one per cell. |
 
 The strip above the layers has three live controls. **X** ejects all active clips over their respective layer
-transitions. **B** (Blackout) turns the composition picture black while the clips and their audio continue. Press it again
-to restore the picture. The horizontal **M** fader scales every layer's picture and sound by the same factor, keeping
+transitions and is disabled when no active clip can be ejected. **B** (Blackout) turns the composition picture black
+while the clips and their audio continue. Press it again to restore the picture. The horizontal **M** fader scales every
+layer's picture and sound by the same factor, keeping
 the individual layer settings. Right-click it to return it to full. The composition master and blackout are live settings.
 
 Import media with **Ctrl+I** (videos and still images: PNG, JPEG, WebP, BMP, TIFF, GIF), then drag
@@ -86,7 +87,7 @@ Each layer has a header with:
 
 | Control | Does |
 | --- | --- |
-| **X** | Stops the layer: its clip is ejected. |
+| **X** | Ejects the layer's active clip. Disabled on empty layers and while their clip fades out. |
 | **B** | **Bypass**: the layer shows and sounds nothing, though its clip keeps playing. |
 | **S** | **Solo**: while any layer is soloed, only the soloed layers show. |
 | Blend menu | The layer's [blend mode](vj-blend-modes.md). |

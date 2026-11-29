@@ -94,9 +94,14 @@
   border-radius: 2px;
 }
 
-.vj-eject:hover,
-.vj-lh.playing .vj-eject { color: var(--ink); background: var(--vj-ctl-hi); }
-.vj-lh .vj-eject.stopping { color: var(--vj-ground); background: var(--signal); }
+.vj-eject:enabled:hover,
+.vj-lh.playing .vj-eject:where(:enabled) { color: var(--ink); background: var(--vj-ctl-hi); }
+.vj-eject.vj-stop:enabled:active,
+.vj-eject.vj-stop.pressed,
+.vj-eject.vj-stop.stopping { color: var(--vj-ground); background: var(--signal); opacity: 1; }
+.vj-eject.vj-stop:enabled:active,
+.vj-eject.vj-stop.pressed { box-shadow: inset 0 2px 3px var(--vj-ground); }
+.vj-stop .icon { pointer-events: none; }
 .vj-eject .icon { width: 14px; height: 14px; }
 
 .vj-bsb,

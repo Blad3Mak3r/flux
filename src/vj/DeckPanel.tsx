@@ -10,7 +10,7 @@ import type { VjBlend, VjGroup, VjDeck, VjGrid, VjSide } from "../project/types"
 import { useDropTarget } from "../state/pointerDrag";
 import { openMenu } from "../state/ui";
 import type { MenuItem } from "../state/ui";
-import { edit, launchGroupColumn, moveCrossfader, resetCrossfader, preview, previewMaster, selectGroup, layoutSetClipSize, setMaster, stopLayer, toggleBlackout, useVj } from "./store";
+import { edit, launchGroupColumn, moveCrossfader, resetCrossfader, preview, previewMaster, selectGroup, layoutSetClipSize, setMaster, toggleBlackout, useVj } from "./store";
 import type { ClipSize } from "./api";
 import { groupName, layerName } from "./names";
 import { MapBar } from "./MapLayer";
@@ -25,6 +25,7 @@ import { DRAG_LAYER } from "./shared";
 import { blendOptions } from "./LayerOptions";
 import { Fader } from "./LayerFader";
 import { LayerHeader } from "./LayerHeader";
+import { EjectButton } from "./EjectButton";
 import { Cell, ColumnHead } from "./Cell";
 
 const CLIP_SIZES: ClipSize[] = ["small", "medium", "large"];
@@ -206,10 +207,11 @@ function MasterBar() {
   const t = useT();
   const master = useVj((vj) => vj.play.master);
   const blackout = useVj((vj) => vj.play.blackout);
+  const canStop = useVj((vj) => vj.play.playing.some((clip) => !clip.stopping));
+  const hasClips = useVj((vj) => vj.play.playing.length > 0);
   return (
     <div className="vj-master-bar">
-      <button type="button" className="vj-eject" {...mappable({ kind: "stopAll" })}
-        title={t("vj.stopAll")} aria-label={t("vj.stopAll")} onClick={() => void stopLayer(null)}><CloseIcon /></button>
+      <EjectButton canStop={canStop} stopping={hasClips && !canStop} />
       <button type="button" className="vj-eject vj-blackout" {...mappable({ kind: "blackout" })}
         title={t("vj.blackout")} aria-label={t("vj.blackout")} aria-pressed={blackout}
         onClick={() => void toggleBlackout()}>{t("vj.blackout.short")}</button>
