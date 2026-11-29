@@ -717,23 +717,34 @@ pub async fn vj_capture_devices() -> Vec<serde_json::Value> {
     .unwrap_or_default()
 }
 
-/// What the open capture of `device` says, as `{ state, refused }`: `state` is `idle` (no clip
-/// shows it now), `notConnected`, `connected` or `busy` (another program holds it); `refused` is
-/// true when it does not offer the format the clip asked and is open as Auto.
+/// Sends the open capture's state whenever it changes, including format fallback.
 #[tauri::command]
-pub fn vj_capture_status(device: String) -> serde_json::Value {
+pub fn vj_capture_watch(
+    device: String,
+    watches: State<'_, crate::watch::Watches>,
+    on_state: tauri::ipc::Channel<serde_json::Value>,
+) {
     use flux_capture::State;
-    match flux_capture::status(&device) {
-        None => serde_json::json!({ "state": "idle", "refused": false }),
-        Some(status) => {
-            let state = match status.state {
-                State::NotConnected => "notConnected",
-                State::Connected => "connected",
-                State::Busy => "busy",
-            };
-            serde_json::json!({ "state": state, "refused": status.refused })
-        }
-    }
+    let mut changes = crate::watch::Changes::default();
+    watches.start(
+        on_state,
+        std::time::Duration::from_millis(1500),
+        move || {
+            changes
+                .next(flux_capture::status(&device))
+                .map(|status| match status {
+                    None => serde_json::json!({ "state": "idle", "refused": false }),
+                    Some(status) => {
+                        let state = match status.state {
+                            State::NotConnected => "notConnected",
+                            State::Connected => "connected",
+                            State::Busy => "busy",
+                        };
+                        serde_json::json!({ "state": state, "refused": status.refused })
+                    }
+                })
+        },
+    );
 }
 
 #[tauri::command]
@@ -745,7 +756,7 @@ pub async fn project_save(
     path: PathBuf,
 ) -> Result<Project> {
     let saved = path.clone();
-    let project = recovery::transition(&session, &store, move |s| s.save(&project, &path)).await?;
+    let project = recovery::save(&session, &store, project, path).await?;
     log::info!("saved {}", saved.display());
     recents::remember(&app, &saved);
     Ok(project)

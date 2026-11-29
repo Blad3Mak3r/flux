@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 use std::fs::{self, File};
 use std::io::{self, BufReader, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use zip::result::ZipError;
 use zip::write::SimpleFileOptions;
@@ -42,25 +42,56 @@ pub fn save_from(
     previews: &HashMap<String, StoredPreview>,
     preview_from: Option<&Path>,
 ) -> Result<()> {
-    project.validate()?;
-
-    let tmp = tmp_path(path);
-    let written = write_archive(&tmp, project, sources, previews, preview_from)
-        .and_then(|()| Ok(fs::rename(&tmp, path)?));
-    if written.is_err() {
-        let _ = fs::remove_file(&tmp);
-    }
-    written
+    prepare_save(path, project, sources, previews, preview_from)?.commit()
 }
 
-fn write_archive(
+pub(crate) struct PreparedSave {
+    target: PathBuf,
+    temp: PathBuf,
+}
+
+impl PreparedSave {
+    pub(crate) fn commit(mut self) -> Result<()> {
+        fs::rename(&self.temp, &self.target)?;
+        self.temp.clear();
+        Ok(())
+    }
+}
+
+impl Drop for PreparedSave {
+    fn drop(&mut self) {
+        if !self.temp.as_os_str().is_empty() {
+            let _ = fs::remove_file(&self.temp);
+        }
+    }
+}
+
+pub(crate) fn prepare_save(
     path: &Path,
     project: &Project,
     sources: &HashMap<String, AssetSource>,
     previews: &HashMap<String, StoredPreview>,
     preview_from: Option<&Path>,
+) -> Result<PreparedSave> {
+    project.validate()?;
+    let temp = path.with_file_name(format!(".flux-{}.tmp", uuid::Uuid::new_v4()));
+    let file = File::create_new(&temp)?;
+    let prepared = PreparedSave {
+        target: path.to_path_buf(),
+        temp,
+    };
+    write_archive(file, project, sources, previews, preview_from)?;
+    Ok(prepared)
+}
+
+fn write_archive(
+    file: File,
+    project: &Project,
+    sources: &HashMap<String, AssetSource>,
+    previews: &HashMap<String, StoredPreview>,
+    preview_from: Option<&Path>,
 ) -> Result<()> {
-    let mut zip = ZipWriter::new(File::create(path)?);
+    let mut zip = ZipWriter::new(file);
 
     zip.start_file(
         PROJECT_JSON,
@@ -273,7 +304,13 @@ mod tests {
 
         assert!(matches!(result, Err(ProjectError::Io(_))));
         assert_eq!(fs::read(&path).unwrap(), before);
-        assert!(!tmp_path(&path).exists());
+        assert!(!dir.path().read_dir().unwrap().any(|entry| {
+            entry
+                .unwrap()
+                .path()
+                .extension()
+                .is_some_and(|ext| ext == "tmp")
+        }));
     }
 
     #[test]

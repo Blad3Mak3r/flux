@@ -288,3 +288,31 @@ fn save_should_drop_a_video_no_clip_shows() {
 
     assert!(saved.videos.is_empty());
 }
+
+#[test]
+fn publishing_a_snapshot_should_preserve_an_embedded_video_restored_by_undo() {
+    let dir = TempDir::new().unwrap();
+    let mp4 = write_file(dir.path(), "intro.mp4", b"h264");
+    let path = dir.path().join("show.flx");
+    let mut session = Session::default();
+    session.new_project("Show", FrameRate::Fps25);
+    let mut project = session.import_video(&mp4, 0).unwrap().project;
+    project.videos[0].link = None;
+    session
+        .sources
+        .insert(project.videos[0].id.clone(), AssetSource::Disk(mp4));
+    session.save(&project, &path).unwrap();
+    let opened = session.open(&path).unwrap();
+    let mut edited = opened.clone();
+    edited.timelines[0].tracks.clear();
+    session.update(edited.clone());
+    let snapshot = session.prepare_save(edited, &path).unwrap();
+    session.update(opened.clone());
+
+    assert!(snapshot.write().unwrap()(&mut session).is_err());
+    let (saved, _) = archive::open(&path).unwrap();
+    assert_eq!(saved, opened);
+    assert_eq!(session.document().unwrap().project, opened);
+    let restored = session.video_path(&opened.videos[0], dir.path()).unwrap();
+    assert_eq!(std::fs::read(restored).unwrap(), b"h264");
+}

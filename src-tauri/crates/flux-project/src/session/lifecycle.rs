@@ -1,16 +1,130 @@
 //! Starting, opening, saving and recovering the document.
 
-use std::collections::HashSet;
-use std::path::Path;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use uuid::Uuid;
 
-use super::{Document, ProjectState, Session, archive_sources};
+use super::{Document, ProjectState, Session, archive_sources, no_project};
 use crate::archive::{self, AssetSource};
 use crate::error::{ProjectError, Result};
 use crate::media;
 use crate::model::{FORMAT_VERSION, Project};
+use crate::preview::StoredPreview;
 use flux_core::FrameRate;
+
+pub struct SaveSnapshot {
+    id: String,
+    path: PathBuf,
+    project: Project,
+    sources: HashMap<String, AssetSource>,
+    previews: Arc<HashMap<String, StoredPreview>>,
+    preview_from: Option<PathBuf>,
+}
+
+impl SaveSnapshot {
+    /// Writes the archive to a temporary file before taking the session lock to publish it.
+    pub fn write(self) -> Result<impl FnOnce(&mut Session) -> Result<Project>> {
+        self.write_with(false)
+    }
+
+    fn write_with(self, replace: bool) -> Result<impl FnOnce(&mut Session) -> Result<Project>> {
+        let mut saved = self.project.clone();
+        saved.format_version = FORMAT_VERSION;
+        saved.meta.stamp();
+        // Removing a video track leaves its file behind; the save drops what no clip shows.
+        let used: HashSet<String> = saved.used_assets().into_iter().map(String::from).collect();
+        saved.videos.retain(|video| used.contains(&video.id));
+        media::relativize(&mut saved, &self.path);
+        let archive = archive::prepare_save(
+            &self.path,
+            &saved,
+            &self.sources,
+            &self.previews,
+            self.preview_from.as_deref(),
+        )?;
+        let saved_sources = archive_sources(&saved, &self.path);
+        let overwritten_archives: HashSet<_> = if replace {
+            HashSet::new()
+        } else {
+            let target = self.path.canonicalize().ok();
+            self.sources
+                .values()
+                .filter_map(|source| match source {
+                    AssetSource::Archive(path) => Some(path),
+                    AssetSource::Disk(_) => None,
+                })
+                .collect::<HashSet<_>>()
+                .into_iter()
+                .filter(|&path| {
+                    path == &self.path
+                        || target.as_ref().is_some_and(|target| {
+                            path.canonicalize().is_ok_and(|path| &path == target)
+                        })
+                })
+                .cloned()
+                .collect()
+        };
+        Ok(move |session: &mut Session| {
+            if session.recovery_id != self.id {
+                return Err(no_project());
+            }
+            let newer = session
+                .document
+                .as_ref()
+                .filter(|doc| !replace && doc.project != self.project);
+            if let Some(doc) = newer {
+                let used = doc.project.used_assets();
+                let audio = doc
+                    .project
+                    .assets
+                    .iter()
+                    .filter(|asset| asset.link.is_none())
+                    .map(|asset| &asset.id);
+                let video = doc
+                    .project
+                    .videos
+                    .iter()
+                    .filter(|asset| asset.link.is_none() && used.contains(asset.id.as_str()))
+                    .map(|asset| &asset.id);
+                if audio.chain(video).any(|id| {
+                    matches!(session.sources.get(id), Some(AssetSource::Archive(path)) if overwritten_archives.contains(path))
+                        && !saved_sources.contains_key(id)
+                }) {
+                    return Err(ProjectError::Invalid("the project changed during the save".into()));
+                }
+            }
+            let has_newer_edits = newer.is_some();
+            archive.commit()?;
+            if let Some(document) = &mut session.document {
+                document.baseline = saved.clone();
+                document.path = Some(self.path);
+                if has_newer_edits {
+                    document.project.meta.clone_from(&saved.meta);
+                } else {
+                    document.project = saved.clone();
+                }
+                document.settle();
+            } else {
+                session.document = Some(Document::new(saved.clone(), Some(self.path)));
+            }
+            for (id, source) in saved_sources {
+                if !session.voice_sources.contains_key(&id)
+                    && session.sources.get(&id) == self.sources.get(&id)
+                {
+                    session.sources.insert(id, source);
+                }
+            }
+            // Previews generated during this save still belong to the next one.
+            if Arc::ptr_eq(&session.previews, &self.previews) {
+                session.previews = Arc::default();
+            }
+            session.recovery_revision += 1;
+            Ok(saved)
+        })
+    }
+}
 
 impl Session {
     /// Lets the worker skip cloning an unchanged document on each timer tick.
@@ -41,7 +155,7 @@ impl Session {
             .filter(|(_, s)| matches!(s, AssetSource::Disk(_)))
             .map(|(id, s)| (id.clone(), s.clone()))
             .collect();
-        self.previews.clear();
+        self.previews = Arc::default();
         self.document = Some(recovery.document.clone());
         Ok(recovery.document)
     }
@@ -95,7 +209,7 @@ impl Session {
         self.recovery_revision += 1;
         self.sources.clear();
         self.voice_sources.clear();
-        self.previews.clear();
+        self.previews = Arc::default();
         self.document = Some(Document::new(project.clone(), None));
         project
     }
@@ -112,7 +226,7 @@ impl Session {
         self.recovery_revision += 1;
         self.sources = archive_sources(&project, &path);
         self.voice_sources.clear();
-        self.previews.clear();
+        self.previews = Arc::default();
         self.document = Some(Document::new(project.clone(), Some(path.to_path_buf())));
         Ok(project)
     }
@@ -171,30 +285,30 @@ impl Session {
     /// Writes `project` to `path` and returns it as written, with the save recorded in its
     /// metadata. Afterwards every asset is read from that file.
     pub fn save(&mut self, project: &Project, path: &Path) -> Result<Project> {
-        let path = std::path::absolute(path)?;
-        let mut saved = project.clone();
-        saved.format_version = FORMAT_VERSION;
-        saved.meta.stamp();
-        // Removing a video track leaves its file behind; the save drops what no clip shows.
-        let used: HashSet<String> = saved.used_assets().into_iter().map(String::from).collect();
-        saved.videos.retain(|video| used.contains(&video.id));
-        media::relativize(&mut saved, &path);
-        archive::save_from(&path, &saved, &self.sources, &self.previews, self.path())?;
-        let before = std::mem::replace(&mut self.sources, archive_sources(&saved, &path));
-        self.sources.extend(self.voice_sources.clone());
-        // What the save left out stays known where it was, so an undo past the save finds it: a
-        // file on disk, or a video read from the archive it replaced, still in the video cache.
-        for (id, source) in before {
-            self.sources.entry(id).or_insert(source);
+        self.save_snapshot(project.clone(), path)?
+            .write_with(true)?(self)
+    }
+
+    /// Takes an owned save request for the open document.
+    pub fn prepare_save(&self, project: Project, path: &Path) -> Result<SaveSnapshot> {
+        if self
+            .document
+            .as_ref()
+            .is_none_or(|doc| doc.project.meta.id != project.meta.id)
+        {
+            return Err(no_project());
         }
-        // They are in the file now, which is where they are read from from here on.
-        self.previews.clear();
-        let mut document = Document::new(saved.clone(), Some(path.to_path_buf()));
-        if let Some(previous) = &self.document {
-            document.select(&previous.active);
-        }
-        self.document = Some(document);
-        self.recovery_revision += 1;
-        Ok(saved)
+        self.save_snapshot(project, path)
+    }
+
+    fn save_snapshot(&self, project: Project, path: &Path) -> Result<SaveSnapshot> {
+        Ok(SaveSnapshot {
+            id: self.recovery_id.clone(),
+            path: std::path::absolute(path)?,
+            project,
+            sources: self.sources.clone(),
+            previews: Arc::clone(&self.previews),
+            preview_from: self.path().map(Path::to_path_buf),
+        })
     }
 }

@@ -175,13 +175,19 @@ pub fn restore(app: &AppHandle) {
     }
 }
 
-/// The displays and, for each screen, the display chosen and whether its window is open there.
+/// Sends the displays and the state of each output screen whenever they change.
 #[tauri::command]
-pub fn video_output_status(
+pub fn video_output_status_watch(
     app: AppHandle,
     output: State<'_, SharedVideoOutput>,
-) -> VideoOutputStatus {
-    output.status(&app)
+    watches: State<'_, crate::watch::Watches>,
+    on_state: tauri::ipc::Channel<VideoOutputStatus>,
+) {
+    let output = Arc::clone(&output);
+    let mut changes = crate::watch::Changes::default();
+    watches.start(on_state, Duration::from_secs(2), move || {
+        changes.next(output.status(&app))
+    });
 }
 
 /// Chooses the display a screen opens on (`None` closes it), keeps the choice in the local
