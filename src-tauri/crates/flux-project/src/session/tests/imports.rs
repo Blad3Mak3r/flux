@@ -118,7 +118,7 @@ fn replace_video_should_move_every_clip_to_the_new_file_and_undo_should_bring_it
 }
 
 #[test]
-fn drop_on_grid_should_fill_the_columns_from_the_target_and_leave_out_the_overflow() {
+fn drop_on_grid_should_make_columns_for_the_files_past_the_last_one_in_one_step() {
     let dir = TempDir::new().unwrap();
     let files: Vec<PathBuf> = (0..3)
         .map(|n| write_file(dir.path(), &format!("{n}.mp4"), b"v"))
@@ -129,26 +129,43 @@ fn drop_on_grid_should_fill_the_columns_from_the_target_and_leave_out_the_overfl
         .vj;
     let columns = &grid.decks[0].columns;
     let last = columns.len() - 2;
+    let at = crate::DropAt::Cell {
+        column: columns[last].id.clone(),
+    };
 
-    let (state, placed) = session
-        .drop_on_grid(&files, &grid.layers[0].id, &columns[last].id)
+    let state = session
+        .drop_on_grid(&files, &grid.layers[0].id, at)
         .unwrap();
 
-    let cells: Vec<_> = state.project.vj.layers[0]
+    let vj = &state.project.vj;
+    let deck = &vj.decks[0].columns;
+    assert_eq!(
+        (deck.len(), state.project.videos.len()),
+        (columns.len() + 1, 3)
+    );
+    let cells: Vec<_> = vj.layers[0]
         .clips
         .iter()
-        .map(|clip| clip.column.clone())
+        .map(|c| c.column.clone())
         .collect();
-    assert_eq!(
-        (placed, cells),
-        (
-            2,
-            vec![
-                Some(columns[last].id.clone()),
-                Some(columns[last + 1].id.clone())
-            ]
-        )
-    );
+    let expected: Vec<_> = deck[last..].iter().map(|c| Some(c.id.clone())).collect();
+    assert_eq!(cells, expected);
+}
+
+#[test]
+fn add_vj_media_should_link_the_files_and_place_them_nowhere() {
+    let dir = TempDir::new().unwrap();
+    let files: Vec<PathBuf> = (0..2)
+        .map(|n| write_file(dir.path(), &format!("{n}.mp4"), b"v"))
+        .collect();
+    let mut session = Session::default();
+    session.new_project_of("Show", FrameRate::Fps25, crate::ProjectMode::Vj);
+
+    let state = session.add_vj_media(&files).unwrap();
+
+    assert_eq!(state.project.videos.len(), 2);
+    assert!(state.project.videos.iter().all(|v| v.link.is_some()));
+    assert!(state.project.vj.layers.iter().all(|l| l.clips.is_empty()));
 }
 
 #[test]

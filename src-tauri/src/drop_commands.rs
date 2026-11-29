@@ -13,7 +13,7 @@ use crate::live_commands::samples_of;
 use flux_audio::{ENGINE_RATE, SharedAudio};
 use flux_core::Clock;
 use flux_project::{
-    Dropped, MediaKind, Project, ProjectError, ProjectState, Result, Staged, media_kind,
+    DropAt, Dropped, MediaKind, Project, ProjectError, ProjectState, Result, Staged, media_kind,
 };
 
 /// What a drop answers: the project with the files placed and how many were left out.
@@ -99,31 +99,57 @@ fn stage(
     Some(Staged { media, frames })
 }
 
-/// Puts video files and images in the cells of the VJ grid layer `layer` from `column` to the
-/// right, each in place of the clip there. What is not media, or does not open, or finds no cell, is
-/// counted as left out.
+/// Puts video files and images on the VJ grid layer `layer` as one drop at `at` (see
+/// [`flux_project::VjOp::DropClips`]), with new columns for the files that find no cell. What is
+/// not media, or does not open, is counted as left out.
 #[tauri::command]
 pub async fn project_drop_vj(
     session: State<'_, SharedSession>,
     project: Project,
     paths: Vec<PathBuf>,
     layer: String,
-    column: String,
+    at: DropAt,
 ) -> Result<DropPlaced> {
     log::info!("{} files dropped on the grid", paths.len());
     run(&session, move |s| {
-        let files: Vec<PathBuf> = paths
-            .iter()
-            .filter(|path| matches!(media_kind(path), Some(MediaKind::Video | MediaKind::Image)))
-            .filter(|path| check_video(path).is_ok())
-            .cloned()
-            .collect();
+        let files = grid_media(&paths);
         s.update(project);
-        let (state, placed) = s.drop_on_grid(&files, &layer, &column)?;
+        let state = s.drop_on_grid(&files, &layer, at)?;
         Ok(DropPlaced {
             state,
-            skipped: paths.len() - placed,
+            skipped: paths.len() - files.len(),
         })
     })
     .await
+}
+
+/// Adds video files and images to the project's media without placing them anywhere, in one undo
+/// step. What is not media, or does not open, is counted as left out.
+#[tauri::command]
+pub async fn project_add_vj_media(
+    session: State<'_, SharedSession>,
+    project: Project,
+    paths: Vec<PathBuf>,
+) -> Result<DropPlaced> {
+    log::info!("{} files added to the media", paths.len());
+    run(&session, move |s| {
+        let files = grid_media(&paths);
+        s.update(project);
+        let state = s.add_vj_media(&files)?;
+        Ok(DropPlaced {
+            state,
+            skipped: paths.len() - files.len(),
+        })
+    })
+    .await
+}
+
+/// The files of `paths` that are a video or an image FFmpeg opens.
+fn grid_media(paths: &[PathBuf]) -> Vec<PathBuf> {
+    paths
+        .iter()
+        .filter(|path| matches!(media_kind(path), Some(MediaKind::Video | MediaKind::Image)))
+        .filter(|path| check_video(path).is_ok())
+        .cloned()
+        .collect()
 }

@@ -165,6 +165,7 @@ pub fn run() {
             commands::project_import_audio,
             commands::project_import_video,
             commands::project_import_vj_video,
+            drop_commands::project_add_vj_media,
             commands::project_import_image,
             drop_commands::project_drop_timeline,
             drop_commands::project_drop_vj,

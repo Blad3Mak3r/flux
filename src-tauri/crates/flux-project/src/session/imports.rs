@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use uuid::Uuid;
 
-use super::{ProjectState, Session, no_project, timeline_mut};
+use super::{ProjectState, Session, timeline_mut};
 use crate::archive::AssetSource;
 use crate::dropped::{self, Dropped, MediaKind, Staged};
 use crate::error::{ProjectError, Result};
@@ -13,6 +13,7 @@ use crate::model::{
     AUDIO_DIR, AudioAsset, MediaLink, Track, TrackKind, VIDEO_DIR, VideoAsset, VideoClip,
     check_asset_path, check_video_path,
 };
+use crate::vj::{DropAt, DropSource};
 
 /// The absolute path of `file`, which must be a file that exists.
 fn existing_file(file: &Path) -> Result<PathBuf> {
@@ -178,41 +179,48 @@ impl Session {
         })
     }
 
-    /// Puts video files in the cells of `layer` from `column` to the right in its deck, each in
-    /// place of the clip there; the files that find no cell are left out. The answer is the project
-    /// and how many were placed. The caller has checked that they are videos.
+    /// Imports video files and puts them on `layer` as one drop at `at` (see
+    /// [`crate::VjOp::DropClips`]): the first where `at` says, the others to its right, with new
+    /// columns for the ones that find no cell. One undo step. The caller has checked that they are
+    /// videos.
     pub fn drop_on_grid(
         &mut self,
         files: &[PathBuf],
         layer: &str,
-        column: &str,
-    ) -> Result<(ProjectState, usize)> {
-        let document = self.document.as_ref().ok_or_else(no_project)?;
-        let columns: Vec<String> = document
-            .project
-            .vj
-            .decks
+        at: DropAt,
+    ) -> Result<ProjectState> {
+        let assets = files
             .iter()
-            .find(|deck| deck.columns.iter().any(|c| c.id == column))
-            .map(|deck| {
-                deck.columns
-                    .iter()
-                    .skip_while(|c| c.id != column)
-                    .map(|c| c.id.clone())
-                    .collect()
-            })
-            .ok_or_else(|| ProjectError::Invalid(format!("unknown column {column}")))?;
-        let mut placed = 0;
-        let mut state = None;
-        for (file, column) in files.iter().zip(&columns) {
-            state = Some(self.import_vj_video(file, layer, Some(column))?);
-            placed += 1;
-        }
-        let state = match state {
-            Some(state) => state,
-            None => self.change(|_, _| Ok(()))?,
-        };
-        Ok((state, placed))
+            .map(|file| video_asset(file))
+            .collect::<Result<Vec<_>>>()?;
+        self.change(|project, _| {
+            let sources = assets
+                .iter()
+                .map(|asset| DropSource::Video {
+                    asset: asset.id.clone(),
+                })
+                .collect();
+            project.videos.extend(assets.iter().cloned());
+            let op = crate::VjOp::DropClips {
+                sources,
+                layer: layer.to_owned(),
+                at,
+            };
+            crate::vj::apply(project, op, || Uuid::new_v4().to_string())
+        })
+    }
+
+    /// Adds video and image files from disk to the project's media, placed nowhere. One undo step.
+    /// The caller has checked that FFmpeg reads them.
+    pub fn add_vj_media(&mut self, files: &[PathBuf]) -> Result<ProjectState> {
+        let assets = files
+            .iter()
+            .map(|file| video_asset(file))
+            .collect::<Result<Vec<_>>>()?;
+        self.change(|project, _| {
+            project.videos.extend(assets);
+            Ok(())
+        })
     }
 
     /// Adds an image file from disk to the project's media, placed nowhere: the test card's logo
