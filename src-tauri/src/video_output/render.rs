@@ -56,6 +56,8 @@ pub(super) struct Render {
     pub(super) drawn: Option<flux_project::vj::Vj>,
     /// When the last frame was drawn, to tell the effects with a history how long it has been.
     pub(super) last_frame: Option<Instant>,
+    /// Successful surface presentations; incrementing it must be the render loop's only stats work.
+    pub(super) frames: Arc<AtomicU64>,
 }
 
 /// The size the test card is made at when the project has no video; the GPU scales it to each
@@ -159,10 +161,14 @@ impl Render {
             post
         };
         // A lost surface draws nothing and is tried again on the next refresh.
-        self.screen
+        let presented = self
+            .screen
             .draw(&pictures, self.card_size, &self.quads, &self.masks, &post)
-            .is_ok()
-            && drawn
+            .unwrap_or(false);
+        if presented {
+            self.frames.fetch_add(1, Ordering::Relaxed);
+        }
+        presented && drawn
     }
 
     /// The layers the timeline shows where the transport is, topmost first.

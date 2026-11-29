@@ -112,6 +112,26 @@ impl VideoOutputs {
         }
     }
 
+    /// Snapshots the counters of open output windows without retaining their locks.
+    pub(crate) fn hardware_outputs(&self) -> Vec<HardwareOutput> {
+        self.outputs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .filter_map(|(screen, output)| {
+                let live = output.live.lock().unwrap_or_else(PoisonError::into_inner);
+                let live = live
+                    .as_ref()
+                    .filter(|live| !live.stop.load(Ordering::Relaxed))?;
+                Some(HardwareOutput {
+                    screen: screen.clone(),
+                    frames: live.frames.load(Ordering::Relaxed),
+                    gpu: live.gpu.clone(),
+                })
+            })
+            .collect()
+    }
+
     /// Closes every window for good: the app is quitting.
     fn close_all(&self) {
         self.closing.store(true, Ordering::Relaxed);

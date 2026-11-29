@@ -1,0 +1,12 @@
+[package]
+name = "flux-hardware"
+version = "0.3.0"
+license = "GPL-3.0-or-later"
+description = "Portable system load sampling for FLUX"
+edition = "2024"
+
+[dependencies]
+sysinfo = "0.37"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_Performance"] }

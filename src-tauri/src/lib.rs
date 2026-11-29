@@ -28,6 +28,7 @@ mod video_output;
 mod vj_audio;
 mod vj_commands;
 mod vj_control;
+mod vj_hardware;
 mod vj_layout_commands;
 mod vj_link;
 mod vj_osc_feedback;
@@ -212,6 +213,7 @@ pub fn run() {
             vj_commands::launch::vj_crossfader,
             vj_commands::launch::vj_crossfader_reset,
             vj_commands::beat::vj_play_watch,
+            vj_hardware::vj_hardware_watch,
             watch::watch_stop,
             vj_record::vj_record_start,
             vj_record::vj_record_stop,
