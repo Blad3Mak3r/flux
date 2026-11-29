@@ -16,17 +16,52 @@ const generator: GraphPatch = {
   output: "color",
 };
 const other: GraphPatch = { ...generator, id: "other", name: "Other graph" };
+const preset: GraphPatch = { ...generator, id: "builtin/line-weave", name: "Line Weave" };
 
 beforeEach(() => {
   usePreferences.setState({ ready: true, saved: { ...usePreferences.getState().saved, locale: "en" } });
   answer("graph_project", "project");
   answer("graph_patches", [generator, other]);
   answer("graph_active", {});
-  answer("graph_catalog", { nodes: [
+  answer("graph_catalog", { presets: [preset], nodes: [
     { kind: "color", output: "image", inputs: [{ name: "red", type: "scalar", default: 0.52 }] },
     { kind: "circle", output: "image", inputs: [{ name: "image", type: "image" }, { name: "radius", type: "scalar", default: 0.25 }] },
   ] });
   answer("graph_save", (args: Record<string, unknown>) => args.patch);
+});
+
+it("opens a built-in preset as a fresh draft and applies it as a separate project graph", async () => {
+  const user = userEvent.setup();
+  answer("graph_copy_preset", { ...preset, id: "preset-copy" });
+  render(<GraphWindow />);
+  const presets = await screen.findByRole("combobox", { name: "Built-in presets" });
+  await user.selectOptions(presets, preset.id);
+  await user.click(screen.getByRole("button", { name: "Edit a copy" }));
+  const name = screen.getByRole("textbox", { name: "Graph name" });
+  expect(name).toHaveProperty("value", "Line Weave (copy)");
+  expect(calls("graph_copy_preset")).toEqual([{ id: preset.id }]);
+  expect(calls("graph_save")).toHaveLength(0);
+  await user.type(name, " with changes");
+  await user.click(screen.getByRole("button", { name: "Apply graph" }));
+  expect(calls("graph_save")).toMatchObject([{
+    expected: null,
+    projectId: "project",
+    patch: { id: "preset-copy", name: "Line Weave (copy) with changes", nodes: preset.nodes },
+  }]);
+  expect(screen.getByRole("option", { name: preset.name })).toHaveProperty("value", preset.id);
+});
+
+it("keeps an unsaved draft when opening a preset copy is canceled", async () => {
+  const user = userEvent.setup();
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const name = screen.getByRole("textbox", { name: "Graph name" });
+  await user.type(name, " draft");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Built-in presets" }), preset.id);
+  await user.click(screen.getByRole("button", { name: "Edit a copy" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+  expect(name).toHaveProperty("value", "Shapes draft");
+  expect(calls("graph_copy_preset")).toHaveLength(0);
 });
 
 it("applies a typed connection only when the draft is explicitly saved", async () => {

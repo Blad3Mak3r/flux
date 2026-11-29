@@ -49,6 +49,7 @@ export interface GraphLibrary {
 export const openGraphWindow = () => invoke<void>("window_open_graph");
 export const closeGraphWindow = () => invoke<void>("window_close_graph");
 export const graphCatalog = () => invoke<{ nodes: GraphNodeType[]; presets: GraphPatch[] }>("graph_catalog");
+export const graphCopyPreset = (id: string) => invoke<GraphPatch>("graph_copy_preset", { id });
 export const graphProject = () => invoke<string | null>("graph_project");
 export const graphPatches = () => invoke<GraphPatch[]>("graph_patches");
 export const graphActive = () => invoke<Partial<Record<GraphKind, string>>>("graph_active");

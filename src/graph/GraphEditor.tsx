@@ -7,10 +7,11 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { UnsavedDialog } from "../components/UnsavedDialog";
 import { WindowControls, hasNativeWindow } from "../components/WindowControls";
 import { I18nProvider, useT } from "../i18n";
+import { graphPresetLabel } from "../vj/generators";
 import { GraphCanvas, nodeLabel } from "./GraphCanvas";
 import { GraphInspector } from "./GraphInspector";
 import {
-  graphActivate, graphActive, graphCatalog, graphDeactivate, graphExport, graphImport, graphKinds,
+  graphActivate, graphActive, graphCatalog, graphCopyPreset, graphDeactivate, graphExport, graphImport, graphKinds,
   graphPatches, graphPreview, graphProject, graphRemove, graphSave, graphTemplate,
 } from "./api";
 import type { GraphKind, GraphNodeType, GraphPatch } from "./api";
@@ -46,6 +47,8 @@ export function GraphEditor() {
   const t = useT();
   const [library, setLibrary] = useState<Library | null>(null);
   const [types, setTypes] = useState<Map<string, GraphNodeType>>(new Map());
+  const [presets, setPresets] = useState<GraphPatch[]>([]);
+  const [presetId, setPresetId] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -95,8 +98,10 @@ export function GraphEditor() {
     };
     window.addEventListener("keydown", onKeyDown);
     void Promise.allSettled(subscriptions).then(refresh);
-    void graphCatalog().then(({ nodes }) => {
-      if (!disposed) setTypes(new Map(nodes.map((node) => [node.kind, node])));
+    void graphCatalog().then(({ nodes, presets }) => {
+      if (disposed) return;
+      setTypes(new Map(nodes.map((node) => [node.kind, node])));
+      setPresets(presets);
     }).catch((err) => { if (!disposed) setError(String(err)); });
     return () => {
       disposed = true;
@@ -281,6 +286,23 @@ export function GraphEditor() {
               })}>{t("graph.import")}</button>
             </div>
           </section>
+          {presets.length > 0 && (
+            <section aria-labelledby="graph-preset-title">
+              <h2 id="graph-preset-title">{t("graph.builtInPresets")}</h2>
+              <div className="graph-library-actions">
+                <select aria-labelledby="graph-preset-title" value={presetId} disabled={busy}
+                  onChange={(event) => setPresetId(event.currentTarget.value)}>
+                  <option value="" disabled>{t("graph.choosePreset")}</option>
+                  {presets.map(({ id, name }) => <option key={id} value={id}>{graphPresetLabel(t, id) ?? name}</option>)}
+                </select>
+                <button className="button" type="button" disabled={busy || !presetId} onClick={() => protect(async () => {
+                  const item = await graphCopyPreset(presetId);
+                  const name = graphPresetLabel(t, presetId) ?? item.name;
+                  openDraft(patchDraft({ ...item, name: t("graph.copyName", { name }) }, null, library?.id ?? null));
+                })}>{t("graph.editCopy")}</button>
+              </div>
+            </section>
+          )}
           {patch && (
             <section aria-labelledby="graph-catalog-title">
               <h2 id="graph-catalog-title">{t("graph.addNode")}</h2>
