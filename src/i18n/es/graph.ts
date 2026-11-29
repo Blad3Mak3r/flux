@@ -9,6 +9,7 @@ export const graph = {
   "graph.effect": "Efecto",
   "graph.mixer": "Mezclador",
   "graph.name": "Nombre del grafo",
+  "graph.duration": "Duración del clip nuevo (s)",
   "graph.save": "Aplicar grafo",
   "graph.saved": "Aplicado al proyecto",
   "graph.unsaved": "Cambios en borrador",

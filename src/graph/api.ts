@@ -35,6 +35,7 @@ export interface GraphPatch {
   id: string;
   name: string;
   kind: GraphKind;
+  duration: number;
   nodes: GraphNode[];
   edges: GraphEdge[];
   output: string;

@@ -491,6 +491,7 @@ mod tests {
             id: format!("{kind:?}"),
             name: format!("{kind:?}"),
             kind,
+            duration: flux_project::vj::DEFAULT_DURATION,
             nodes: nodes
                 .iter()
                 .enumerate()
@@ -638,6 +639,15 @@ mod tests {
             draw(&mut screen, colours, 0.0),
             draw(&mut screen, colours, 2.5)
         );
+        for preset in [lines, colours] {
+            let first = draw(&mut screen, preset, 0.0);
+            let end = draw(&mut screen, preset, f64::from(preset.duration));
+            assert!(
+                first.iter().zip(&end).all(|(a, b)| a.abs_diff(*b) <= 1),
+                "{} should close its loop",
+                preset.name
+            );
+        }
     }
 
     #[test]

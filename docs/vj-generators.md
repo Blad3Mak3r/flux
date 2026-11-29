@@ -28,8 +28,12 @@ The **Graph generators** section of the Generators tab includes bundled presets 
 current project. Drag one into the grid, then launch the clip to run it through the same layer controls, effects and
 blends as other sources.
 
-- **Line Weave** makes fine, rotating cyan and pink lines over a transparent background.
-- **Chromatic Drift** blends two shifting gradients into a slowly changing colour field.
+- **Line Weave** makes fine, rotating cyan and pink lines over a transparent background and loops every 16.5 seconds.
+- **Chromatic Drift** blends two shifting gradients into a colour field that loops every 24 seconds.
+
+In the graph editor, **New clip duration (s)** sets the starting duration of each clip you place from that generator
+graph. New custom graphs and older graphs without a duration use 10 seconds. After placement, edit the clip's own
+duration in the clip inspector. Changing the graph's default affects future placements.
 
 The Time node follows the clip's playback position, so a loop runs the animation from the start. Beat, Tempo and audio
 nodes read the show clock and audio modulation. Graph pictures are rendered on the GPU. A clip whose project graph was

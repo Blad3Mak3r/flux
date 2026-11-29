@@ -41,6 +41,7 @@ pub fn graph_template(kind: PatchKind) -> Patch {
         id: Uuid::new_v4().to_string(),
         name: String::new(),
         kind,
+        duration: flux_project::vj::DEFAULT_DURATION,
         output: node.id.clone(),
         nodes: vec![node],
         edges: Vec::new(),

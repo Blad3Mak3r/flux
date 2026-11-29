@@ -328,6 +328,13 @@ export function GraphEditor() {
         </div>
         {patch && (
           <aside className="graph-inspector">
+            {patch.kind === "generator" && (
+              <label className="graph-field graph-duration">
+                <span>{t("graph.duration")}</span>
+                <input type="number" step="any" value={patch.duration || ""} disabled={busy}
+                  onChange={(event) => update({ duration: event.currentTarget.valueAsNumber || 0 })} />
+              </label>
+            )}
             <GraphInspector patch={patch} node={node} definition={node && types.get(node.kind)}
               setValue={(port, value) => {
                 if (!node || working.current) return;

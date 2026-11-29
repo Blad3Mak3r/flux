@@ -398,6 +398,7 @@ fn graph_effects_should_keep_their_patch_reference_after_serialization_and_remov
         id: "tint-graph".into(),
         name: "Tint graph".into(),
         kind: PatchKind::Effect,
+        duration: DEFAULT_DURATION,
         output: "a".into(),
         nodes: vec![Node {
             id: "a".into(),

@@ -7,7 +7,7 @@ import GraphWindow from "./GraphEditor";
 import type { GraphPatch } from "./api";
 
 const generator: GraphPatch = {
-  id: "generator", name: "Shapes", kind: "generator",
+  id: "generator", name: "Shapes", kind: "generator", duration: 10,
   nodes: [
     { id: "color", kind: "color", values: {}, x: 48, y: 60 },
     { id: "circle", kind: "circle", values: {}, x: 250, y: 100 },
@@ -59,6 +59,19 @@ it("keeps the draft if a graph switch is canceled", async () => {
   await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Don't save" }));
   expect(screen.getByRole("textbox", { name: "Graph name" })).toHaveProperty("value", "Other graph");
   expect(calls("graph_save")).toHaveLength(0);
+});
+
+it("applies the generator's new clip duration with the graph draft", async () => {
+  const user = userEvent.setup();
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const duration = screen.getByRole("spinbutton", { name: "New clip duration (s)" });
+  expect(duration).toHaveProperty("value", "10");
+  await user.clear(duration);
+  await user.type(duration, "24");
+  expect(calls("graph_save")).toHaveLength(0);
+  await user.click(screen.getByRole("button", { name: "Apply graph" }));
+  expect(calls("graph_save")).toMatchObject([{ patch: { duration: 24 } }]);
 });
 
 it("keeps the draft history after applying and never applies undo or redo itself", async () => {

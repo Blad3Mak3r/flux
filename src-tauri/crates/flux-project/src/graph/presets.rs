@@ -1,3 +1,4 @@
+use std::f32::consts::TAU;
 use std::sync::LazyLock;
 
 use super::{Edge, Node, NodeKind, Patch, PatchKind};
@@ -30,14 +31,16 @@ fn edge(from: &str, to: &str, input: &str) -> Edge {
 
 fn line_weave() -> Patch {
     use NodeKind::*;
+    let duration = 16.5;
     Patch {
         id: "builtin/line-weave".into(),
         name: "Line Weave".into(),
         kind: PatchKind::Generator,
+        duration,
         output: "output".into(),
         nodes: vec![
             node("time", Time, 48.0, 48.0, &[]),
-            node("speed", Multiply, 256.0, 48.0, &[("b", 0.38)]),
+            node("speed", Multiply, 256.0, 48.0, &[("b", TAU / duration)]),
             node("wave", Sine, 464.0, 48.0, &[]),
             node("amplitude", Multiply, 672.0, 48.0, &[("b", 32.0)]),
             node(
@@ -87,18 +90,26 @@ fn line_weave() -> Patch {
 
 fn chromatic_drift() -> Patch {
     use NodeKind::*;
+    let duration = 24.0;
     Patch {
         id: "builtin/chromatic-drift".into(),
         name: "Chromatic Drift".into(),
         kind: PatchKind::Generator,
+        duration,
         output: "output".into(),
         nodes: vec![
             node("time", Time, 48.0, 48.0, &[]),
-            node("speed", Multiply, 256.0, 48.0, &[("b", 0.45)]),
+            node(
+                "speed",
+                Multiply,
+                256.0,
+                48.0,
+                &[("b", 2.0 * TAU / duration)],
+            ),
             node("wave", Sine, 464.0, 48.0, &[]),
             node("depth", Multiply, 672.0, 48.0, &[("b", 0.5)]),
             node("phase", Add, 880.0, 48.0, &[("b", 0.5)]),
-            node("angle", Multiply, 464.0, 245.0, &[("b", 15.0)]),
+            node("angle", Multiply, 464.0, 245.0, &[("b", 360.0 / duration)]),
             node(
                 "navy",
                 Color,

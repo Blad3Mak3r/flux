@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::vj::{DEFAULT_DURATION, MAX_DURATION, MIN_DURATION};
 use crate::{ProjectError, Result};
 
 mod presets;
@@ -73,9 +74,16 @@ pub struct Patch {
     pub id: String,
     pub name: String,
     pub kind: PatchKind,
+    /// Initial length in seconds of a new clip made from this generator graph.
+    #[serde(default = "default_duration")]
+    pub duration: f32,
     pub nodes: Vec<Node>,
     pub edges: Vec<Edge>,
     pub output: String,
+}
+
+fn default_duration() -> f32 {
+    DEFAULT_DURATION
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -279,6 +287,13 @@ impl Patch {
             || self.edges.len() > MAX_NODES * 5
         {
             return Err(invalid("invalid graph patch identity or size"));
+        }
+        if self.kind == PatchKind::Generator
+            && !(MIN_DURATION..=MAX_DURATION).contains(&self.duration)
+        {
+            return Err(invalid(format!(
+                "generator duration must be {MIN_DURATION} to {MAX_DURATION} seconds"
+            )));
         }
         let mut nodes = BTreeMap::new();
         for node in &self.nodes {

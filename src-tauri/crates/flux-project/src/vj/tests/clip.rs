@@ -68,6 +68,49 @@ fn clip_generator_should_refuse_a_video_clip() {
 }
 
 #[test]
+fn graph_duration_is_copied_at_placement_and_round_trips_independently() {
+    use crate::graph::{Patch, generator_presets};
+
+    let (mut project, mut new_id) = vj_project();
+    let preset = &generator_presets()[0];
+    let mut legacy_graph = serde_json::to_value(preset).unwrap();
+    legacy_graph.as_object_mut().unwrap().remove("duration");
+    let mut graph: Patch = serde_json::from_value(legacy_graph).unwrap();
+    assert_eq!(graph.duration, DEFAULT_DURATION);
+    graph.id = "custom".into();
+    graph.duration = 12.5;
+    project.vj.graphs.patches.push(graph);
+
+    let place = |patch: &str, column: &str| VjOp::PlaceGenerator {
+        generator: Generator::Graph {
+            patch: patch.into(),
+        },
+        layer: "g1".into(),
+        column: column.into(),
+    };
+    run(&mut project, place("custom", "g5"), &mut new_id);
+    assert_eq!(transport(&project).duration, 12.5);
+    run(
+        &mut project,
+        VjOp::ClipDuration {
+            clip: "g13".into(),
+            value: 8.0,
+        },
+        &mut new_id,
+    );
+    project.vj.graphs.patches[0].duration = 20.0;
+    run(&mut project, place(&preset.id, "g6"), &mut new_id);
+    let loaded: Project = serde_json::from_value(serde_json::to_value(project).unwrap()).unwrap();
+    assert_eq!(transport(&loaded).duration, 8.0);
+    assert_eq!(loaded.vj.layers[0].clips[1].duration, preset.duration);
+    assert_eq!(loaded.vj.graphs.patches[0].duration, 20.0);
+    assert!(loaded.validate().is_ok());
+    let mut invalid = loaded;
+    invalid.vj.graphs.patches[0].duration = 0.0;
+    assert!(invalid.validate().is_err());
+}
+
+#[test]
 fn text_line_should_step_a_text_block_and_refuse_anything_else() {
     let (mut project, mut new_id) = vj_project();
     let text: Generator = serde_json::from_value(

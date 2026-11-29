@@ -202,8 +202,10 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
             layer,
             column,
         } => {
-            check_graph_generator(vj, &generator)?;
-            let clip = new_clip(new_id(), String::new(), Some(generator.tidy()));
+            let duration =
+                graph_generator(vj, &generator)?.map_or(DEFAULT_DURATION, |patch| patch.duration);
+            let mut clip = new_clip(new_id(), String::new(), Some(generator.tidy()));
+            clip.duration = duration;
             place_clip(vj, &layer, &column, clip)?;
         }
         VjOp::MoveClip {
@@ -270,7 +272,7 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
             *slot = position.map(|p| within(p, 0.0, 1.0)).transpose()?;
         }
         VjOp::ClipGenerator { clip, generator } => {
-            check_graph_generator(vj, &generator)?;
+            graph_generator(vj, &generator)?;
             let clip = vj.clip_mut(&clip)?;
             if clip.generator.is_none() {
                 return Err(ProjectError::Invalid(format!(
@@ -506,15 +508,16 @@ fn set_modulation(vj: &mut Vj, target: ModTarget, modulation: Option<Modulation>
     Ok(())
 }
 
-fn check_graph_generator(vj: &Vj, generator: &Generator) -> Result<()> {
-    if let Generator::Graph { patch } = generator
-        && vj.graphs.generator(patch).is_none()
-    {
-        return Err(crate::graph::invalid(
-            "the generator graph is no longer in the project",
-        ));
+fn graph_generator<'a>(
+    vj: &'a Vj,
+    generator: &Generator,
+) -> Result<Option<&'a crate::graph::Patch>> {
+    match generator {
+        Generator::Graph { patch } => vj.graphs.generator(patch).map(Some).ok_or_else(|| {
+            crate::graph::invalid("the generator graph is no longer in the project")
+        }),
+        _ => Ok(None),
     }
-    Ok(())
 }
 
 /// A typed name, or `None` for an empty one (the default name).

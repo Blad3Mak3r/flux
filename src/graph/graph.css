@@ -177,6 +177,7 @@
 
 .graph-field { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 8px; align-items: center; }
 .graph-field input { width: 100%; font-family: var(--font-measure); }
+.graph-duration { margin-bottom: 16px; }
 .graph-inspector-body h3 { font-size: 15px; }
 .graph-inspector-body .graph-output-label { color: var(--phosphor); }
 .graph-connected { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
