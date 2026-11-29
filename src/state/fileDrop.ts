@@ -12,25 +12,25 @@ import { analyse, detectTempos } from "./audio";
 import { snapFrame, snapTargets } from "./snap";
 import { dispatch, useDoc } from "./store";
 import { say, useUi } from "./ui";
+import { NO_DROP, dropAtPoint, useGridDrop } from "../vj/gridDrop";
+import type { DropAt } from "../vj/api";
 import { probeVideos } from "./video";
 
-/** Where a file would land: a cell of the VJ grid, or a time on the timeline and the track it is on, if any. */
+/** Where a file would land: a place of the VJ grid (lit by `useGridDrop`), or a time on the timeline and the track it is on, if any. */
 interface Target {
-  cell: { layer: string; column: string } | null;
+  cell: { layer: string; at: DropAt; zone: boolean } | null;
   timeline: { track: string | null; frame: number } | null;
 }
 
-/** What the page lights while files are dragged over it. */
-export const useFileDrop = create<Target>(() => ({ cell: null, timeline: null }));
+/** What the timeline lights while files are dragged over it. */
+export const useFileDrop = create<Pick<Target, "timeline">>(() => ({ timeline: null }));
 
 const NONE: Target = { cell: null, timeline: null };
 
 function targetAt(x: number, y: number): Target {
   const el = document.elementFromPoint(x, y);
-  const cell = el?.closest<HTMLElement>("[data-drop-column]");
-  if (cell?.dataset.dropLayer && cell.dataset.dropColumn) {
-    return { cell: { layer: cell.dataset.dropLayer, column: cell.dataset.dropColumn }, timeline: null };
-  }
+  const place = dropAtPoint(x, y);
+  if (place?.layer && place.at) return { cell: { layer: place.layer, at: place.at, zone: place.zone }, timeline: null };
   const timeline = el?.closest("[data-drop-timeline]");
   if (!el || !timeline) return NONE;
   const left = timeline.getBoundingClientRect().left;
@@ -39,13 +39,19 @@ function targetAt(x: number, y: number): Target {
   return { cell: null, timeline: { track, frame } };
 }
 
+/** Lights the target: the grid's place, or the timeline's. */
+function show(target: Target): void {
+  useGridDrop.setState(target.cell ?? NO_DROP);
+  useFileDrop.setState({ timeline: target.timeline });
+}
+
 type Placed = ProjectState & { skipped: number };
 
 async function drop(paths: string[], target: Target): Promise<void> {
   const { project } = useDoc.getState();
   try {
     const placed = target.cell
-      ? await invoke<Placed>("project_drop_vj", { project, paths, layer: target.cell.layer, column: target.cell.column })
+      ? await invoke<Placed>("project_drop_vj", { project, paths, layer: target.cell.layer, at: target.cell.at })
       : target.timeline
         ? await invoke<Placed>("project_drop_timeline", { project, paths, track: target.timeline.track, at: target.timeline.frame })
         : null;
@@ -72,14 +78,14 @@ export async function watchFileDrops(): Promise<() => void> {
   const ratio = () => window.devicePixelRatio || 1;
   return getCurrentWebview().onDragDropEvent(({ payload }) => {
     if (payload.type === "leave") {
-      useFileDrop.setState(NONE);
+      show(NONE);
       return;
     }
     const target = targetAt(payload.position.x / ratio(), payload.position.y / ratio());
     if (payload.type === "drop") {
-      useFileDrop.setState(NONE);
+      show(NONE);
       void drop(payload.paths, target);
-    } else useFileDrop.setState(target);
+    } else show(target);
   });
 }
 

@@ -75,7 +75,7 @@ pub use preview::{AudioStamp, Preview};
 pub use session::{Document, ProjectState, SaveSnapshot, Session};
 pub use tempo_map::{BarBeat, BeatSegment, TempoMap};
 pub use video_clips::VideoClipOp;
-pub use vj::{ProjectMode, VjOp};
+pub use vj::{DropAt, DropSource, ProjectMode, VjOp};
 
 /// Whether a path has a supported project extension, including legacy projects.
 pub fn is_project_path(path: &std::path::Path) -> bool {

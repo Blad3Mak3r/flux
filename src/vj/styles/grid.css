@@ -32,8 +32,8 @@
 
 .vj-row {
   display: grid;
-  /* Fixed columns as in Resolume (a 120 px pitch): the ones that do not fit scroll, the room left over stays empty. */
-  grid-template-columns: var(--vj-header) repeat(var(--columns), var(--vj-clip-w));
+  /* Fixed columns as in Resolume (a 120 px pitch): the ones that do not fit scroll, the room left over stays empty. The last one is the end zone of a layer's row, where a drop adds columns. */
+  grid-template-columns: var(--vj-header) repeat(var(--columns), var(--vj-clip-w)) var(--vj-clip-w);
   gap: 4px;
   width: max-content;
   min-width: 100%;

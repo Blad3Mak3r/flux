@@ -12,4 +12,5 @@ export const DRAG = "application/x-flux-vj";
 /** What a layer dragged by its name carries: its id, to drop in or out of a group or at another place. */
 export const DRAG_LAYER = "application/x-flux-vj-layer";
 
-export type Dragged = { clip: string } | { asset: string } | { generator: VjGeneratorKind };
+/** What a drag carries: a clip, the media assets of the panel (in its order), or a generator. */
+export type Dragged = { clip: string } | { assets: string[] } | { generator: VjGeneratorKind };
