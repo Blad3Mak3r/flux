@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use flux_project::{Document, ProjectError, Result, Session, recovery};
+use flux_project::{Document, Project, ProjectError, Result, Session, recovery};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::commands::SharedSession;
@@ -161,19 +161,57 @@ where
     let store = Arc::clone(store);
     tauri::async_runtime::spawn_blocking(move || {
         let mut lease = store.gate.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut session = session.lock().unwrap_or_else(PoisonError::into_inner);
-        let previous = session.recovery().map(|r| r.id);
-        let result = op(&mut session)?;
-        if let Some(id) = previous
-            && let Err(err) = recovery::remove(&store.dir, &id)
-        {
-            log::warn!("recovery cleanup failed: {err}");
-        }
+        let (previous, result) = {
+            let mut session = session.lock().unwrap_or_else(PoisonError::into_inner);
+            let previous = session.recovery_revision().0.to_owned();
+            (previous, op(&mut session)?)
+        };
+        remove_previous(&store, &previous);
         *lease = None;
         Ok(result)
     })
     .await
     .map_err(|err| ProjectError::Io(io::Error::other(err)))?
+}
+
+pub async fn save(
+    session: &SharedSession,
+    store: &SharedRecoveries,
+    project: Project,
+    path: PathBuf,
+) -> Result<Project> {
+    let session = Arc::clone(session);
+    let store = Arc::clone(store);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut lease = store.gate.lock().unwrap_or_else(PoisonError::into_inner);
+        let (id, snapshot) = {
+            let session = session.lock().unwrap_or_else(PoisonError::into_inner);
+            (
+                session.recovery_revision().0.to_owned(),
+                session.prepare_save(project, &path)?,
+            )
+        };
+        let publish = snapshot.write()?;
+        let (saved, dirty) = {
+            let mut session = session.lock().unwrap_or_else(PoisonError::into_inner);
+            (publish(&mut session)?, session.is_dirty())
+        };
+        if !dirty {
+            remove_previous(&store, &id);
+            *lease = None;
+        }
+        Ok(saved)
+    })
+    .await
+    .map_err(|err| ProjectError::Io(io::Error::other(err)))?
+}
+
+fn remove_previous(store: &Recoveries, id: &str) {
+    if !id.is_empty()
+        && let Err(err) = recovery::remove(&store.dir, id)
+    {
+        log::warn!("recovery cleanup failed: {err}");
+    }
 }
 
 #[tauri::command]
@@ -505,12 +543,8 @@ mod tests {
                 .unwrap();
             let id = session.lock().unwrap().recovery().unwrap().id;
             let path = dir.path().join("show.fxtc");
-            transition(&session, &store, move |s| {
-                let project = s.document().unwrap().project;
-                s.save(&project, &path)
-            })
-            .await
-            .unwrap();
+            let project = session.lock().unwrap().document().unwrap().project;
+            save(&session, &store, project, path).await.unwrap();
             worker
                 .poll(&store, &session, start + Duration::from_secs(3))
                 .unwrap();

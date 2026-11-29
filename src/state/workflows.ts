@@ -11,6 +11,7 @@ import {
   newProject,
   openProjectAt,
   pickProjectPath,
+  pickSavePath,
   projectDocument,
   saveProject,
 } from "../project/api";
@@ -29,6 +30,7 @@ import { dispatch, useDoc } from "./store";
 import { ask, resetView, say, select } from "./ui";
 
 const basename = (path: string) => path.split(/[\\/]/).pop() ?? path;
+let documentEpoch = 0;
 
 /** Replace the document, asking first when there is work to lose. */
 const replaceDoc = async (action: () => Promise<void> | void) => {
@@ -37,6 +39,7 @@ const replaceDoc = async (action: () => Promise<void> | void) => {
 };
 
 function load({ project, active }: ProjectState, path: string | null): void {
+  documentEpoch++;
   forgetAnalyses();
   dispatch({ type: "load", project, path, active });
   resetView();
@@ -47,6 +50,7 @@ function load({ project, active }: ProjectState, path: string | null): void {
 const sameProject = (a: Project, b: Project) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 function restore({ project, path, baseline, active }: BackendDocument): Project {
+  documentEpoch++;
   forgetAnalyses();
   dispatch({ type: "restore", project, path, active, saved: sameProject(project, baseline) ? project : baseline });
   resetView();
@@ -161,14 +165,27 @@ export const closeDocument = () => replaceDoc(async () => {
   await closeEditor();
 });
 
-export async function saveDocument(asNew: boolean): Promise<boolean> {
+let saveQueue: Promise<boolean> = Promise.resolve(true);
+
+export function saveDocument(asNew: boolean): Promise<boolean> {
+  const epoch = documentEpoch;
+  saveQueue = saveQueue.then(() => saveCurrentDocument(asNew, epoch));
+  return saveQueue;
+}
+
+async function saveCurrentDocument(asNew: boolean, epoch: number): Promise<boolean> {
   try {
+    if (epoch !== documentEpoch) return false;
+    const { project: initial, path: current } = useDoc.getState();
+    const path = (!asNew && current) || await pickSavePath(initial.name);
+    if (path === null) return false;
     await flushDocumentSync();
-    const { project, path: current } = useDoc.getState();
-    const saved = await saveProject(project, asNew ? null : current);
-    if (saved === null) return false;
-    dispatch({ type: "saved", path: saved.path, meta: saved.meta, links: saved.links, snapshot: project });
-    say("status.saved", { name: basename(saved.path) });
+    if (epoch !== documentEpoch) return false;
+    const { project } = useDoc.getState();
+    const saved = await saveProject(project, path);
+    if (epoch !== documentEpoch) return false;
+    dispatch({ type: "saved", path, meta: saved.meta, links: saved.links, snapshot: project });
+    say("status.saved", { name: basename(path) });
     return !isDirty(useDoc.getState());
   } catch (err) {
     fail(err);

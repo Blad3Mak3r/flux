@@ -269,6 +269,57 @@ fn save_should_make_the_saved_project_the_baseline_and_remember_the_path() {
 }
 
 #[test]
+fn publishing_a_snapshot_should_keep_project_edits_made_while_writing() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, project) = imported_project(&dir);
+    session.update(project.clone());
+    let path = dir.path().join("show.flx");
+    let snapshot = session.prepare_save(project.clone(), &path).unwrap();
+
+    let mut edited = project.clone();
+    edited.name = "Edited while saving".into();
+    session.update(edited.clone());
+    let publish = snapshot.write().unwrap();
+    assert!(!path.exists());
+
+    let saved = publish(&mut session).unwrap();
+    let document = session.document().unwrap();
+    assert_eq!(archive::open(&path).unwrap().0, saved);
+    assert_eq!(document.baseline, saved);
+    assert_eq!(document.project.name, edited.name);
+    assert_eq!(document.path, Some(path));
+    assert!(session.is_dirty());
+}
+
+#[test]
+fn publishing_a_snapshot_should_leave_a_reopened_project_and_target_untouched() {
+    let dir = TempDir::new().unwrap();
+    let (mut session, project) = imported_project(&dir);
+    let path = dir.path().join("show.flx");
+    let saved = session.save(&project, &path).unwrap();
+    let mut edited = saved.clone();
+    edited.name = "Stale save".into();
+    let publish = session
+        .prepare_save(edited, &path)
+        .unwrap()
+        .write()
+        .unwrap();
+    assert_eq!(session.open(&path).unwrap(), saved);
+    let document = session.document().unwrap();
+
+    assert!(publish(&mut session).is_err());
+    assert_eq!(session.document().unwrap(), document);
+    assert_eq!(archive::open(&path).unwrap().0, saved);
+    assert!(!dir.path().read_dir().unwrap().any(|entry| {
+        entry
+            .unwrap()
+            .path()
+            .extension()
+            .is_some_and(|ext| ext == "tmp")
+    }));
+}
+
+#[test]
 fn save_should_record_the_version_and_date_in_the_project_it_returns_and_writes() {
     let dir = TempDir::new().unwrap();
     let (mut session, mut project) = imported_project(&dir);

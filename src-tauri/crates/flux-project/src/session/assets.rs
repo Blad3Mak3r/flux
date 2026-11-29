@@ -199,7 +199,7 @@ impl Session {
 
     /// Keeps the waveform of the audio with this `stamp` for the next save.
     pub fn remember_preview(&mut self, asset: &AudioAsset, stamp: AudioStamp, preview: Preview) {
-        self.previews
+        std::sync::Arc::make_mut(&mut self.previews)
             .insert(asset.id.clone(), StoredPreview { stamp, preview });
     }
 }
