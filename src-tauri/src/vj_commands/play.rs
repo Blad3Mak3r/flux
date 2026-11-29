@@ -123,9 +123,20 @@ pub(super) fn state(
                     })
             };
             let report = Report::of(head, tick, bpm, length);
-            let transition = launched.fading(now).map(|fade| fade.progress(now));
+            let fading = launched.fading(now);
+            let transition = fading.map(|fade| fade.progress(now));
             let stopping = launched.clip.is_none();
-            let fade = transition.map_or(1.0, |t| if stopping { 1.0 - t } else { t });
+            let fade = if stopping {
+                fading
+                    .and_then(|fade| {
+                        fade.from
+                            .as_ref()
+                            .map(|left| left.level * (1.0 - fade.progress(now)))
+                    })
+                    .unwrap_or(0.0)
+            } else {
+                transition.unwrap_or(1.0)
+            };
             let level = vj
                 .layers
                 .iter()
@@ -158,6 +169,8 @@ pub(super) fn state(
         playing,
         column: grid.play.column().map(str::to_owned),
         crossfader: grid.play.crossfader(),
+        master: grid.play.master(),
+        blackout: grid.play.blackout(),
         beats: tick.beats,
         beats_paused: grid.paused(),
         link_peers: grid.link.as_ref().map(|link| link.peers()),

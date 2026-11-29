@@ -89,12 +89,13 @@ fn build(
         };
         let gain = grid.play.sound_level(&vj, layer);
         let fade = launched.fading(now);
-        let ramp = |rising| {
+        let ramp = |rising, level| {
             fade.map(|fade| Ramp {
                 since: fade.since,
                 done: fade.done,
                 over: fade.over,
                 rising,
+                level,
             })
         };
         let leaving = fade.and_then(|fade| fade.from.as_ref());
@@ -102,14 +103,15 @@ fn build(
             .clip
             .as_deref()
             .zip(launched.head.as_ref())
-            .map(|(clip, head)| (clip, launched.at, head, true));
-        let leaving = leaving.map(|left| (left.clip.as_str(), left.at, &left.head, false));
-        for (clip, at, head, rising) in entering.into_iter().chain(leaving) {
+            .map(|(clip, head)| (clip, launched.at, head, true, 1.0));
+        let leaving =
+            leaving.map(|left| (left.clip.as_str(), left.at, &left.head, false, left.level));
+        for (clip, at, head, rising, level) in entering.into_iter().chain(leaving) {
             let moving = Moving { head, tick, bpm };
             if let Some(voice) =
                 voice(app, session, cache, &vj, clip, moving, gain).map(|voice| GridVoice {
                     key: key(layer_id, clip, at),
-                    ramp: ramp(rising),
+                    ramp: ramp(rising, level),
                     ..voice
                 })
             {

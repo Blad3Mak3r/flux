@@ -492,6 +492,14 @@ impl VjRunner {
                 play.set_crossfader(position);
                 Ok(())
             }),
+            PlayAction::CompositionMaster(value) => play(app, &session, &grid, |play, _, _| {
+                play.set_master(value);
+                Ok(())
+            }),
+            PlayAction::Blackout(on) => play(app, &session, &grid, |play, _, _| {
+                play.set_blackout(on);
+                Ok(())
+            }),
             PlayAction::BeatPause(on) => {
                 let on = on.unwrap_or_else(|| {
                     !grid.lock().unwrap_or_else(PoisonError::into_inner).paused()

@@ -267,6 +267,7 @@ pub enum Target {
     BpmNudgeUp,
     BpmNudgeDown,
     // Switches.
+    Blackout,
     LayerBypass {
         layer: String,
     },
@@ -305,6 +306,7 @@ pub enum Target {
         layer: String,
     },
     Crossfader,
+    CompositionMaster,
     Bpm,
     ClipSpeed {
         clip: String,
@@ -351,7 +353,8 @@ impl Target {
             | Self::GroupBypass { .. }
             | Self::GroupSolo { .. }
             | Self::EffectBypass { .. }
-            | Self::BpmPause => Class::Switch,
+            | Self::BpmPause
+            | Self::Blackout => Class::Switch,
             Self::LayerMaster { .. }
             | Self::LayerVolume { .. }
             | Self::LayerOpacity { .. }
@@ -359,6 +362,7 @@ impl Target {
             | Self::GroupOpacity { .. }
             | Self::LayerTransition { .. }
             | Self::Crossfader
+            | Self::CompositionMaster
             | Self::Bpm
             | Self::ClipSpeed { .. }
             | Self::EffectParam { .. }
@@ -417,6 +421,7 @@ impl Target {
             | Self::GroupMaster { .. }
             | Self::GroupOpacity { .. }
             | Self::Crossfader
+            | Self::CompositionMaster
             | Self::Dashboard { .. }
             | Self::LayerDashboard { .. }
             | Self::ClipDashboard { .. } => Some((0.0, 1.0)),

@@ -61,7 +61,7 @@ struct PadPort {
 /// VJ project open, which puts every pad out. The playing clips are read first and the session
 /// is only tried, so the window never waits for the lights.
 fn vj_pads(app: &AppHandle) -> (Vec<Pad>, Option<PadLights>) {
-    let (playing, paused) = {
+    let (playing, paused, blackout) = {
         let grid = app.state::<SharedGrid>();
         let grid = grid.lock().unwrap_or_else(PoisonError::into_inner);
         let clips: HashSet<String> = grid
@@ -70,7 +70,7 @@ fn vj_pads(app: &AppHandle) -> (Vec<Pad>, Option<PadLights>) {
             .values()
             .filter_map(|launched| launched.clip.clone())
             .collect();
-        (clips, grid.paused())
+        (clips, grid.paused(), grid.play.blackout())
     };
     let session = app.state::<SharedSession>();
     let Ok(session) = session.try_lock() else {
@@ -78,7 +78,7 @@ fn vj_pads(app: &AppHandle) -> (Vec<Pad>, Option<PadLights>) {
     };
     session.vj_project().map_or((Vec::new(), None), |project| {
         (
-            vj_feedback::pads(&project.vj, &|id| playing.contains(id), paused),
+            vj_feedback::pads(&project.vj, &|id| playing.contains(id), paused, blackout),
             project.vj.lights,
         )
     })

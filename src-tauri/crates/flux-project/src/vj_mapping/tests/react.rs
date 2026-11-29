@@ -319,6 +319,55 @@ fn a_plan_should_flip_a_switch_from_its_state_and_step_decks_round() {
 }
 
 #[test]
+fn live_composition_controls_should_accept_midi_keys_and_artnet() {
+    let dmx = Source::Artnet {
+        universe: 0,
+        channel: 1,
+        fine: None,
+    };
+    let key = Source::Key {
+        code: "KeyQ".into(),
+        ctrl: false,
+        alt: false,
+        shift: false,
+        meta: false,
+    };
+    for (source, level) in [(cc(7), 0.25), (key, 1.0), (dmx, 0.25)] {
+        for (target, action) in [
+            (
+                Target::CompositionMaster,
+                PlayAction::CompositionMaster(level),
+            ),
+            (Target::Blackout, PlayAction::Blackout(None)),
+        ] {
+            let mut project = show();
+            apply(
+                &mut project,
+                VjOp::AddMapping {
+                    source: source.clone(),
+                    target,
+                },
+            )
+            .unwrap();
+
+            let actions: Vec<_> = react(
+                &project.vj,
+                &heard(source.clone(), level, true),
+                &mut HashSet::new(),
+            )
+            .into_iter()
+            .filter_map(|(target, command)| plan(&project.vj, &target, command))
+            .collect();
+            assert_eq!(actions, [Plan::Play(action)]);
+        }
+    }
+    assert_eq!(
+        plan(&show().vj, &Target::Blackout, Command::Switch(false)),
+        Some(Plan::Play(PlayAction::Blackout(Some(false))))
+    );
+}
+
+#[test]
 fn the_autopilot_button_should_cycle_through_every_mode() {
     let mut mode = Autopilot::Off;
     let seen: Vec<Autopilot> = (0..4)

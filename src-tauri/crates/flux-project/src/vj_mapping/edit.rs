@@ -1,12 +1,13 @@
 use super::*;
 
-/// Whether a knob can drive `target`: a number stored with the grid (not the runtime crossfader,
+/// Whether a knob can drive `target`: a number stored with the grid (not a runtime fader,
 /// and not another knob).
 pub(crate) fn linkable(target: &Target) -> bool {
     target.class() == Class::Continuous
         && !matches!(
             target,
             Target::Crossfader
+                | Target::CompositionMaster
                 | Target::Dashboard { .. }
                 | Target::LayerDashboard { .. }
                 | Target::ClipDashboard { .. }

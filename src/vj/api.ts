@@ -181,6 +181,8 @@ export interface GridState {
   column: string | null;
   /** 0 is all side A, 1 all side B. */
   crossfader: number;
+  master: number;
+  blackout: boolean;
   /** The beats the grid's clock has counted, and whether they are held. */
   beats: number;
   beatsPaused: boolean;
@@ -206,6 +208,8 @@ export const vjStop = (layer: string | null) => invoke<GridState>("vj_stop", { l
 /** Puts the crossfader back where the backend starts it. */
 export const vjCrossfaderReset = () => invoke<GridState>("vj_crossfader_reset");
 export const vjCrossfader = (position: number) => invoke<GridState>("vj_crossfader", { position });
+export const vjMaster = (value: number) => invoke<GridState>("vj_master", { value });
+export const vjToggleBlackout = () => invoke<GridState>("vj_toggle_blackout");
 /** What the grid sends to the screens now, as a small picture (see `bindOutput`); empty outside a VJ project. */
 export const vjOutputFrame = () => invoke<ArrayBuffer>("vj_output_frame");
 export const vjScreenFrame = (screen: string) => invoke<ArrayBuffer>("vj_screen_frame", { screen });

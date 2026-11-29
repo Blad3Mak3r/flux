@@ -95,6 +95,8 @@ export const vjMapping = {
   "vj.map.target.deckNext": "Next deck",
   "vj.map.target.deckPrev": "Previous deck",
   "vj.map.target.stopAll": "Stop all",
+  "vj.map.target.blackout": "Blackout",
+  "vj.map.target.compositionMaster": "Composition master",
   "vj.map.target.bpmTap": "Tap tempo",
   "vj.map.target.bpmResync": "Resync the beats",
   "vj.map.target.bpmPlus": "Tempo +1",

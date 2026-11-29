@@ -4,13 +4,13 @@ import { useState } from "react";
 import type { CSSProperties, MouseEvent, PointerEvent, ReactNode } from "react";
 import { InlineName } from "../components/InlineName";
 import { Marquee } from "../components/Marquee";
-import { ChevronDownIcon, ChevronRightIcon, CloseIcon, GlobeIcon, PlayIcon, PlusIcon, StopIcon } from "../components/icons";
+import { ChevronDownIcon, ChevronRightIcon, CloseIcon, GlobeIcon, PlayIcon, PlusIcon } from "../components/icons";
 import { useT } from "../i18n";
 import type { VjBlend, VjGroup, VjDeck, VjGrid, VjSide } from "../project/types";
 import { useDropTarget } from "../state/pointerDrag";
 import { openMenu } from "../state/ui";
 import type { MenuItem } from "../state/ui";
-import { edit, launchGroupColumn, moveCrossfader, resetCrossfader, preview, selectGroup, layoutSetClipSize, stopLayer, useVj } from "./store";
+import { edit, launchGroupColumn, moveCrossfader, resetCrossfader, preview, previewMaster, selectGroup, layoutSetClipSize, setMaster, stopLayer, toggleBlackout, useVj } from "./store";
 import type { ClipSize } from "./api";
 import { groupName, layerName } from "./names";
 import { MapBar } from "./MapLayer";
@@ -113,7 +113,7 @@ function GroupRow({ grid, group, deck }: { grid: VjGrid; group: VjGroup; deck: V
   const at = (grid.groups ?? []).indexOf(group);
   const level = (op: "groupMaster" | "groupOpacity") => ({
     onMove: (value: number) => preview({ op, group: group.id, value }),
-    onSet: (value: number) => void edit({ op, group: group.id, value }),
+    onSet: (value: number) => edit({ op, group: group.id, value }),
     onReset: () => void edit({ op: "groupLevelReset", group: group.id, level: op === "groupMaster" ? "master" : "opacity" }),
   });
   const fold = () => void edit({ op: "groupCollapse", group: group.id, on: !group.collapsed });
@@ -202,6 +202,23 @@ function GroupRow({ grid, group, deck }: { grid: VjGrid; group: VjGroup; deck: V
   );
 }
 
+function MasterBar() {
+  const t = useT();
+  const master = useVj((vj) => vj.play.master);
+  const blackout = useVj((vj) => vj.play.blackout);
+  return (
+    <div className="vj-master-bar">
+      <button type="button" className="vj-eject" {...mappable({ kind: "stopAll" })}
+        title={t("vj.stopAll")} aria-label={t("vj.stopAll")} onClick={() => void stopLayer(null)}><CloseIcon /></button>
+      <button type="button" className="vj-eject vj-blackout" {...mappable({ kind: "blackout" })}
+        title={t("vj.blackout")} aria-label={t("vj.blackout")} aria-pressed={blackout}
+        onClick={() => void toggleBlackout()}>{t("vj.blackout.short")}</button>
+      <Fader horizontal letter="M" label={t("vj.fader.compositionMaster")} value={master} map={{ kind: "compositionMaster" }}
+        onMove={previewMaster} onSet={setMaster} onReset={() => void setMaster(1)} />
+    </div>
+  );
+}
+
 export function DeckPanel({ grid }: { grid: VjGrid }) {
   const t = useT();
   const deck = grid.decks.find((d) => d.id === grid.deck) ?? grid.decks[0];
@@ -230,7 +247,7 @@ export function DeckPanel({ grid }: { grid: VjGrid }) {
       <div className="vj-pb">
         <div className="vj-grid" style={columns} data-size={clipSize}>
           <div className="vj-row head">
-            <div className="vj-corner">{t("vj.summary", { layers: grid.layers.length, columns: deck.columns.length })}</div>
+            <MasterBar />
             {deck.columns.map((column, at) => <ColumnHead key={column.id} column={column} at={at} live={at === liveColumn} />)}
           </div>
           {layers.flatMap((layer, i) => {
@@ -269,7 +286,6 @@ export function DeckPanel({ grid }: { grid: VjGrid }) {
         <div className="vj-cl"><strong>{t("vj.composition")}</strong><AnalysisMeter /><CompositionFx grid={grid} /></div>
         <Tempo />
         <TimecodeClock grid={grid} />
-        <button type="button" className="button" {...mappable({ kind: "stopAll" })} onClick={() => void stopLayer(null)}><StopIcon />{t("vj.stopAll")}</button>
       </div>
     </section>
   );

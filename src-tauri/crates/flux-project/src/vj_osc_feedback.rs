@@ -53,6 +53,8 @@ pub struct Live<'a> {
     pub column: Option<&'a str>,
     /// 0 to 1.
     pub crossfader: f32,
+    pub master: f32,
+    pub blackout: bool,
     pub bpm: f64,
     /// Whether the beats are held.
     pub paused: bool,
@@ -113,6 +115,7 @@ fn current(vj: &Vj, live: &Live, target: &Target) -> Option<f32> {
         Target::GroupMaster { group } => vj.group(group).map(|g| g.master),
         Target::GroupOpacity { group } => vj.group(group).map(|g| g.opacity),
         Target::Crossfader => Some(live.crossfader),
+        Target::CompositionMaster => Some(live.master),
         Target::Bpm => Some(live.bpm as f32),
         Target::Dashboard { knob } => Some(vj.dashboard.get(*knob).map_or(0.0, |k| k.value)),
         _ => None,
@@ -135,7 +138,13 @@ fn learned(vj: &Vj, live: &Live, mapping: &crate::vj_mapping::Mapping) -> Option
             let s = ((value - mapping.min) / span).clamp(0.0, 1.0);
             Some(level(if mapping.invert { 1.0 - s } else { s }))
         }
-        _ => match crate::vj_feedback::state(vj, &mapping.target, live.playing, live.paused)? {
+        _ => match crate::vj_feedback::state(
+            vj,
+            &mapping.target,
+            live.playing,
+            live.paused,
+            live.blackout,
+        )? {
             PadState::Playing | PadState::On => Some(connected(true)),
             _ => Some(connected(false)),
         },
@@ -301,6 +310,8 @@ mod tests {
             playing,
             column: None,
             crossfader: 0.5,
+            master: 1.0,
+            blackout: false,
             bpm: 120.0,
             paused: false,
         }

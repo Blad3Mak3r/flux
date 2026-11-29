@@ -40,6 +40,8 @@
 
 /* Keyboard focus on a small VJ control: a phosphor line just outside it. */
 .vj-fader:focus-visible,
+.vj-eject:focus-visible,
+.vj-blackout:focus-visible,
 .vj-meter:focus-visible,
 .vj-mod-b:focus-visible,
 .vj-rec button:focus-visible {

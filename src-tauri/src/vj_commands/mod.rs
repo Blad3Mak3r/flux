@@ -169,6 +169,8 @@ pub struct GridState {
     /// The column launched last, while nothing was launched or stopped by hand since.
     pub column: Option<String>,
     pub crossfader: f32,
+    pub master: f32,
+    pub blackout: bool,
     /// The beats the grid's clock has counted, and whether they are held.
     pub beats: f64,
     pub beats_paused: bool,

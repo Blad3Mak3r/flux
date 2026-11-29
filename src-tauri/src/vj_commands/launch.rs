@@ -149,3 +149,30 @@ pub fn vj_crossfader_reset(
         Ok(())
     })
 }
+
+/// Moves the composition master, leaving individual layer levels untouched.
+#[tauri::command]
+pub fn vj_master(
+    app: AppHandle,
+    session: State<'_, SharedSession>,
+    grid: State<'_, SharedGrid>,
+    value: f32,
+) -> Result<GridState> {
+    play(&app, &session, &grid, |play, _, _| {
+        play.set_master(value);
+        Ok(())
+    })
+}
+
+/// Blacks out the composition's picture or restores it, without stopping its playback.
+#[tauri::command]
+pub fn vj_toggle_blackout(
+    app: AppHandle,
+    session: State<'_, SharedSession>,
+    grid: State<'_, SharedGrid>,
+) -> Result<GridState> {
+    play(&app, &session, &grid, |play, _, _| {
+        play.set_blackout(None);
+        Ok(())
+    })
+}

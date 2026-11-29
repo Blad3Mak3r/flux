@@ -236,7 +236,7 @@ impl VideoOutputs {
             clock,
             last,
             history,
-            scope.is_none(),
+            scope.is_none() && !play.blackout(),
         );
         if width == Some(MONITOR_WIDTH) {
             frames

@@ -377,7 +377,7 @@ fn group_targets_should_edit_the_group_and_light_the_pad() {
         }))
     );
     assert_eq!(master.range(vj), Some((0.0, 1.0)));
-    let lit = |vj: &Vj| crate::vj_feedback::pads(vj, &|_| false, false);
+    let lit = |vj: &Vj| crate::vj_feedback::pads(vj, &|_| false, false, false);
     assert_eq!(lit(vj)[0].state, PadState::Off);
     let on = VjOp::GroupBypass {
         group: id,

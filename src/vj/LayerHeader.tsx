@@ -31,6 +31,7 @@ export function LayerHeader({ grid, layer }: { grid: VjGrid; layer: VjLayer }) {
   const t = useT();
   const playingClip = useVj((vj) => vj.play.playing.find((p) => p.layer === layer.id)?.clip);
   const transition = useVj((vj) => vj.play.playing.find((p) => p.layer === layer.id)?.transition);
+  const stopping = useVj((vj) => vj.play.playing.find((p) => p.layer === layer.id)?.stopping ?? false);
   const videos = useDoc((doc) => doc.project.videos ?? NO_VIDEOS);
   const thumbs = useDoc((doc) => doc.thumbs);
   const [renaming, setRenaming] = useState(false);
@@ -40,7 +41,7 @@ export function LayerHeader({ grid, layer }: { grid: VjGrid; layer: VjLayer }) {
   const clip = playingClip === undefined ? undefined : layer.clips?.find((c) => c.id === playingClip);
   const level = (op: "layerMaster" | "layerOpacity" | "layerVolume" | "layerTransition", scale = 1) => ({
     onMove: (value: number) => preview({ op, layer: layer.id, value: value * scale }),
-    onSet: (value: number) => void edit({ op, layer: layer.id, value: value * scale }),
+    onSet: (value: number) => edit({ op, layer: layer.id, value: value * scale }),
     onReset: () => void edit({ op: "layerLevelReset", layer: layer.id, level: RESET_LEVEL[op] }),
   });
   const side = (s: VjSide) => void edit({ op: "layerCrossfade", layer: layer.id, side: layer.crossfade === s ? null : s });
@@ -116,14 +117,18 @@ export function LayerHeader({ grid, layer }: { grid: VjGrid; layer: VjLayer }) {
     openMenu({ x: event.clientX, y: event.clientY, items });
   };
   const select = (event: MouseEvent) => selectLayer(layer.id, event.ctrlKey || event.metaKey);
+  const eject = (
+    <button type="button" className={`vj-eject${stopping ? " stopping" : ""}`} {...mappable({ kind: "layerStop", layer: layer.id })}
+      title={t(stopping ? "vj.layer.ejecting" : "vj.layer.eject")} aria-label={t(stopping ? "vj.layer.ejecting" : "vj.layer.eject")}
+      onClick={(event) => { event.stopPropagation(); void stopLayer(layer.id); }}>
+      <CloseIcon />
+    </button>
+  );
   if (layer.collapsed) {
     // Folded as in Resolume: one thin row with the name, the clip on air, bypass, solo and the side.
     return (
       <div className={`${className} folded`} onClick={select} onContextMenu={onContextMenu} ref={dropping}>
-        <button type="button" className="vj-eject" {...mappable({ kind: "layerStop", layer: layer.id })} title={t("vj.layer.eject")} aria-label={t("vj.layer.eject")}
-          onClick={(event) => { event.stopPropagation(); void stopLayer(layer.id); }}>
-          <CloseIcon />
-        </button>
+        {eject}
         {bs}
         {nameRow}
       </div>
@@ -136,10 +141,7 @@ export function LayerHeader({ grid, layer }: { grid: VjGrid; layer: VjLayer }) {
       onContextMenu={onContextMenu}
       ref={dropping}
     >
-      <button type="button" className="vj-eject" {...mappable({ kind: "layerStop", layer: layer.id })} title={t("vj.layer.eject")} aria-label={t("vj.layer.eject")}
-        onClick={(event) => { event.stopPropagation(); void stopLayer(layer.id); }}>
-        <CloseIcon />
-      </button>
+      {eject}
       <div className="vj-bsb">
         {bs}
         <Select className="vj-select" value={layer.blend ?? "alpha"} title={t("vj.layer.blend")} aria-label={t("vj.layer.blend")}
