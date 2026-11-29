@@ -573,6 +573,19 @@ The switch in front of each screen turns the output to it on or off, as in Resol
 open (it does not jump around) but shows black, and its row is dimmed. The main screen can be turned off too. It is also in
 the screen's properties, and it is part of the show, so it is undone like any other edit.
 
+### Grid, snapping and selection
+
+**Grid** shows a pixel grid on the stage. Set its cell width (**X**) and height (**Y**) in composition pixels in
+**Input selection** or screen pixels in **Output transformation**. **Snap** aligns to the grid and to visible shapes.
+It works even when the grid and guides are hidden. **Snap distance** controls how close you must drag in interface
+pixels. **Guides** shows the active alignment lines. Hold **Alt** while dragging to toggle snapping for that drag.
+These settings are saved on this computer.
+
+Click a shape or point to select it. **Shift-click** adds or removes shapes from the selection, or points within one
+shape. Drag a corner of the selection box to scale the selection, or its top handle to rotate it in **Output
+transformation**. You can also use the **Move**, **Scale** and **Rotate** tools to drag a selected shape or point.
+Press **Esc** on the stage to cancel the active drag or clear the selection.
+
 ## Clip size
 
 The **S / M / L** control in the Grid panel's header sets how big the clips of the grid are drawn, as Resolume's clip

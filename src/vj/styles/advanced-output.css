@@ -96,7 +96,7 @@
 }
 
 .vj-ao-row:hover { color: var(--ink); background: var(--vj-ctl); }
-.vj-ao-row[aria-current="true"] { color: var(--ink); background: oklch(from var(--phosphor) l c h / 0.16); box-shadow: inset 2px 0 0 var(--phosphor); }
+.vj-ao-row:is([aria-current="true"], [aria-pressed="true"]) { color: var(--ink); background: oklch(from var(--phosphor) l c h / 0.16); box-shadow: inset 2px 0 0 var(--phosphor); }
 .vj-ao-row .icon { flex: none; width: 14px; height: 14px; }
 .vj-ao-row.vj-ao-screen { color: var(--ink); font-weight: 600; }
 .vj-ao-row.vj-ao-screen .screen-dot { flex: none; margin-left: auto; }
@@ -127,6 +127,27 @@
 
 .vj-ao-stage { display: flex; flex-direction: column; overflow: hidden; background: var(--vj-well); }
 
+.vj-ao-tools, .vj-ao-grid-tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.vj-ao-tools {
+  gap: 6px 12px;
+  padding: 6px 8px;
+  background: var(--vj-head);
+  border-bottom: 1px solid var(--vj-line);
+}
+
+.vj-ao-tools .vj-segs { flex: none; }
+.vj-ao-tools .vj-segs button { padding-inline: 7px; }
+.vj-ao-tools .vj-segs button:disabled { opacity: 0.45; cursor: not-allowed; }
+.vj-ao-grid-tools label { display: flex; align-items: center; gap: 4px; color: var(--ink-dim); font-size: 11px; }
+.vj-ao-grid-tools input { width: 58px; height: 25px; }
+
 .vj-ao-fit {
   display: grid;
   flex: 1;
@@ -147,8 +168,52 @@
 
 .vj-ao-picture { position: absolute; inset: 0; width: 100%; height: 100%; }
 .vj-ao-canvas .mapping-rect { background: oklch(from var(--phosphor) l c h / 0.12); }
+.vj-ao-canvas:focus-visible { outline: 2px solid var(--ink); }
+.vj-ao-canvas .mapping-quads { pointer-events: none; }
+.vj-ao-canvas .mapping-quads polygon { pointer-events: auto; }
+.vj-ao-canvas .mapping-quads polygon[data-selected="true"] { stroke-width: 2px; }
+.vj-ao-canvas .mapping-handle { padding: 0; }
+.vj-ao-canvas .mapping-handle[data-selected="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.vj-ao-canvas[data-tool="scale"] :is(.mapping-rect, .mapping-quads polygon, .mapping-handle) { cursor: nwse-resize; }
+.vj-ao-canvas[data-tool="rotate"] :is(.mapping-quads polygon, .mapping-handle) { cursor: grab; }
+
+.vj-ao-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(to right, var(--vj-grid-ink) 1px, transparent 1px), linear-gradient(to bottom, var(--vj-grid-ink) 1px, transparent 1px);
+  background-size: var(--step-x) 100%, 100% var(--step-y);
+  --vj-grid-ink: color-mix(in oklch, var(--ink) 36%, transparent);
+}
+
+.vj-ao-guide { position: absolute; z-index: 2; pointer-events: none; }
+.vj-ao-guide-x { inset-block: 0; border-left: 1px dashed var(--ink); }
+.vj-ao-guide-y { inset-inline: 0; border-top: 1px dashed var(--ink); }
+
+.vj-ao-segment-guides { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+.vj-ao-segment-guides line { stroke: var(--ink); stroke-dasharray: 4 2; }
+
+.vj-ao-bounds { position: absolute; z-index: 3; outline: 1px dashed var(--ink); pointer-events: none; }
+.vj-ao-scale-handle, .vj-ao-rotate-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  background: var(--vj-ground);
+  border: 1px solid var(--ink);
+  pointer-events: auto;
+}
+
+.vj-ao-scale-handle:hover, .vj-ao-rotate-handle:hover { background: var(--ink); }
+.vj-ao-scale-handle[data-corner="0"] { transform: translate(-100%, -100%); cursor: nwse-resize; }
+.vj-ao-scale-handle[data-corner="1"] { transform: translate(0, -100%); cursor: nesw-resize; }
+.vj-ao-scale-handle[data-corner="2"] { cursor: nwse-resize; }
+.vj-ao-scale-handle[data-corner="3"] { transform: translateX(-100%); cursor: nesw-resize; }
+.vj-ao-rotate-handle { left: 50%; top: -20px; transform: translateX(-50%); border-radius: 50%; cursor: grab; }
+.vj-ao-rotate-handle::after { position: absolute; top: 9px; left: 4px; height: 10px; border-left: 1px solid var(--ink); content: ""; }
 
 .vj-ao-hint { flex: none; margin: 0; padding: 8px 14px 12px; color: var(--ink-faint); font-size: 12px; }
+.vj-ao-hint span { display: block; margin-top: 2px; }
 
 .vj-ao-props { padding: 14px; }
 .vj-ao-props .mapping-slice { max-width: none; }

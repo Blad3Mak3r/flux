@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { useT } from "../i18n";
 import { SelectField, TextField } from "../components/fields";
 import { CloseIcon, EyeIcon, EyeOffIcon, MaskIcon, PlusIcon, ScreenIcon, SliceIcon } from "../components/icons";
-import { useDoc } from "../state/store";
+import { dispatch, useDoc } from "../state/store";
 import { DEFAULT_SIZE } from "../setup/MappingEditor";
 import { MaskFields, SliceFields } from "../setup/SliceFields";
 import { OFF, displayLabel, screenNote, useOutputStatus } from "../setup/VideoPage";
@@ -17,10 +17,14 @@ import { ScreenSwitch } from "../video/ScreenSwitch";
 import type { Mask, Size, Slice, VideoScreen } from "../video/mapping";
 import { TestCardFields } from "./TestCardFields";
 import { closeOutput } from "./menus";
+import { shortcutOf } from "./shortcuts";
 import { useVj } from "./store";
 import { useLivePicture } from "./OutputPreview";
 import { Stages } from "./OutputStages";
-import type { Item, Stage } from "./OutputStages";
+import { OutputTools, readOutputTools, saveOutputTools } from "./OutputTools";
+import type { OutputToolsSettings, TransformMode } from "./OutputTools";
+import { NO_SELECTION, pickSurface, sameSurface } from "./outputSelection";
+import type { OutputSelection, Stage, Surface } from "./outputSelection";
 
 const NO_SCREENS: VideoScreen[] = [];
 
@@ -43,8 +47,9 @@ function OutputDialog() {
   const [stage, setStage] = useState<Stage>("input");
   const [screenId, setScreenId] = useState(MAIN_SCREEN);
   const live = useLivePicture(screenId);
-  const [item, setItem] = useState<Item>({ kind: "screen" });
-  const [point, setPoint] = useState(0);
+  const [picked, setSelection] = useState<OutputSelection>(NO_SELECTION);
+  const [settings, setSettings] = useState(readOutputTools);
+  const [mode, setMode] = useState<TransformMode>("move");
   const [pattern, setPattern] = useState(false);
 
   useEffect(() => {
@@ -57,16 +62,31 @@ function OutputDialog() {
   const screen = screens.find((s) => s.id === current?.id);
   const slices = screen?.slices ?? NO_SLICES;
   const masks = screen?.masks ?? NO_MASKS;
-  const slice = item.kind === "slice" ? slices.find((s) => s.id === item.id) : undefined;
-  const mask = item.kind === "mask" ? masks.find((m) => m.id === item.id) : undefined;
+  const surfaces = picked.surfaces.filter(({ kind, id }) =>
+    kind === "slice" ? slices.some((slice) => slice.id === id) : stage === "output" && masks.some((mask) => mask.id === id));
+  const item = surfaces.length === 1 ? surfaces[0] : undefined;
+  const slice = item?.kind === "slice" ? slices.find((s) => s.id === item.id) : undefined;
+  const mask = item?.kind === "mask" ? masks.find((m) => m.id === item.id) : undefined;
+  const points = picked.points.filter((index) => index < (mask?.points.length ?? slice?.corners.length ?? 0));
+  const selection = { surfaces, points };
+  const point = selection.points[selection.points.length - 1] ?? 0;
   const chosen = current?.chosen ?? OFF;
   const display: Size = status?.displays.find((d) => d.id === chosen) ?? DEFAULT_SIZE;
   const picture: Size = { width: composition.width, height: composition.height };
 
-  const select = (screen: string, next: Item) => {
+  const select = (screen: string, surface?: Surface, extend = false) => {
     setScreenId(screen);
-    setItem(next);
-    if (next.kind === "mask") setStage("output");
+    setSelection(surface ? pickSurface(current?.id === screen ? selection : NO_SELECTION, surface, extend) : NO_SELECTION);
+    if (surface?.kind === "mask") setStage("output");
+  };
+  const selectStage = (next: Stage) => {
+    setStage(next);
+    if (next === "input" && mode === "rotate") setMode("move");
+    setSelection({ surfaces: next === "input" ? surfaces.filter(({ kind }) => kind === "slice") : surfaces, points: [] });
+  };
+  const changeSettings = (next: OutputToolsSettings) => {
+    setSettings(next);
+    saveOutputTools(next);
   };
   /** The last slice or mask of `screen` once an add has landed, selected. */
   const selectAdded = (screen: string, kind: "slice" | "mask") => {
@@ -77,12 +97,21 @@ function OutputDialog() {
   };
 
   return (
-    <dialog ref={ref} className="vj-ao" aria-labelledby="vj-ao-title" onCancel={closeOutput}>
+    <dialog ref={ref} className="vj-ao" aria-labelledby="vj-ao-title" onCancel={closeOutput}
+      onKeyDown={(event) => {
+        const target = event.target;
+        if (target instanceof HTMLElement && (target.isContentEditable || target.matches("input, select, textarea"))) return;
+        const action = shortcutOf(event.nativeEvent);
+        if (action !== "undo" && action !== "redo") return;
+        event.preventDefault();
+        setSelection({ surfaces, points: [] });
+        dispatch({ type: action });
+      }}>
       <header className="vj-ao-head">
         <h2 id="vj-ao-title">{t("vj.ao.title")}</h2>
         <div className="vj-segs" role="tablist" aria-label={t("vj.ao.stage")}>
           {(["input", "output"] as const).map((id) => (
-            <button key={id} type="button" role="tab" aria-selected={stage === id} className={stage === id ? "on" : undefined} onClick={() => setStage(id)}>
+            <button key={id} type="button" role="tab" aria-selected={stage === id} className={stage === id ? "on" : undefined} onClick={() => selectStage(id)}>
               {t(id === "input" ? "vj.ao.input" : "vj.ao.output")}
             </button>
           ))}
@@ -132,7 +161,7 @@ function OutputDialog() {
                 void screenEdit({ op: "add" }).then(() => {
                   const list = useDoc.getState().project.output.screens ?? [];
                   const added = list[list.length - 1];
-                  if (added) select(added.id, { kind: "screen" });
+                  if (added) select(added.id);
                 })
               }
             >
@@ -152,9 +181,9 @@ function OutputDialog() {
                     <button
                       type="button"
                       className="vj-ao-row vj-ao-screen"
-                      aria-current={on && item.kind === "screen" ? "true" : undefined}
+                      aria-current={on && surfaces.length === 0 ? "true" : undefined}
                       data-open={s.open}
-                      onClick={() => select(s.id, { kind: "screen" })}
+                      onClick={() => select(s.id)}
                     >
                       <ScreenIcon />
                       <span className="vj-ao-name">{s.name}</span>
@@ -168,8 +197,8 @@ function OutputDialog() {
                         icon={<SliceIcon />}
                         name={x.name}
                         hidden={x.hidden ?? false}
-                        selected={on && slice?.id === x.id}
-                        onSelect={() => select(s.id, { kind: "slice", id: x.id })}
+                        selected={on && surfaces.some((surface) => sameSurface(surface, { kind: "slice", id: x.id }))}
+                        onSelect={(extend) => select(s.id, { kind: "slice", id: x.id }, extend)}
                         onHide={() => void mappingEdit(s.id, { op: "setHidden", id: x.id, hidden: !x.hidden })}
                       />
                     ))}
@@ -179,8 +208,8 @@ function OutputDialog() {
                         icon={<MaskIcon />}
                         name={x.name}
                         hidden={x.hidden ?? false}
-                        selected={on && mask?.id === x.id}
-                        onSelect={() => select(s.id, { kind: "mask", id: x.id })}
+                        selected={on && surfaces.some((surface) => sameSurface(surface, { kind: "mask", id: x.id }))}
+                        onSelect={(extend) => select(s.id, { kind: "mask", id: x.id }, extend)}
                         onHide={() => void maskEdit(s.id, { op: "setHidden", id: x.id, hidden: !x.hidden })}
                       />
                     ))}
@@ -203,27 +232,25 @@ function OutputDialog() {
           </ul>
         </nav>
         <section className="vj-ao-stage" aria-label={t(stage === "input" ? "vj.ao.input" : "vj.ao.output")}>
+          <OutputTools stage={stage} settings={settings} mode={mode} onSettings={changeSettings} onMode={setMode} />
           {current && (
             <Stages
               key={`${current.id}-${stage}`}
               stage={stage}
-              screenId={current.id}
-              slices={slices}
-              masks={masks}
-              picture={picture}
-              display={display}
+              screen={screen ?? { id: current.id, name: current.name }}
+              size={stage === "input" ? picture : display}
               live={live}
-              slice={slice}
-              mask={mask}
-              point={point}
-              onSelect={(next) => select(current.id, next)}
-              onPoint={setPoint}
+              selection={selection}
+              settings={settings}
+              mode={mode}
+              onSelection={setSelection}
             />
           )}
           <p className="vj-ao-hint">
             {stage === "input"
               ? t(slices.length ? "vj.ao.inputHint" : "vj.ao.noSlices")
               : t("vj.ao.outputHint", { width: display.width, height: display.height })}
+            {(stage === "output" || slices.length > 0) && <span>{t("vj.ao.selectHint")}</span>}
           </p>
         </section>
         <aside className="vj-ao-props" aria-label={t("vj.ao.properties")}>
@@ -234,9 +261,11 @@ function OutputDialog() {
             </>
           )}
           {current && mask && (
-            <MaskFields screenId={current.id} mask={mask} point={point} setPoint={setPoint} onRemoved={() => setItem({ kind: "screen" })} />
+            <MaskFields screenId={current.id} mask={mask} point={point}
+              setPoint={(index) => setSelection({ surfaces, points: [index] })} onRemoved={() => setSelection(NO_SELECTION)} />
           )}
-          {current && !slice && !mask && (
+          {surfaces.length > 1 && <p role="status" className="field-note">{t("vj.ao.selectionCount", { count: surfaces.length })}</p>}
+          {current && surfaces.length === 0 && (
             <div className="mapping-slice">
               <TextField label={t("setup.video.screenName")} value={current.name} onCommit={(name) => void screenEdit({ op: "rename", id: current.id, name })} />
               <div className="field">
@@ -276,7 +305,7 @@ function OutputDialog() {
                     type="button"
                     className="button danger"
                     onClick={() => {
-                      select(MAIN_SCREEN, { kind: "screen" });
+                      select(MAIN_SCREEN);
                       void screenEdit({ op: "remove", id: current.id });
                     }}
                   >
@@ -304,13 +333,13 @@ function TreeRow({
   name: string;
   hidden: boolean;
   selected: boolean;
-  onSelect: () => void;
+  onSelect: (extend: boolean) => void;
   onHide: () => void;
 }) {
   const t = useT();
   return (
     <li className="vj-ao-item" data-hidden={hidden}>
-      <button type="button" className="vj-ao-row" aria-current={selected ? "true" : undefined} onClick={onSelect}>
+      <button type="button" className="vj-ao-row" aria-pressed={selected} onClick={(event) => onSelect(event.shiftKey)}>
         {icon}
         <span className="vj-ao-name">{name}</span>
       </button>

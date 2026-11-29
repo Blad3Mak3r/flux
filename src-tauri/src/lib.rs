@@ -232,6 +232,8 @@ pub fn run() {
             video_commands::video_thumbnails,
             video_commands::video_sound,
             video_commands::video_mapping_edit,
+            video_commands::video_mapping_preview,
+            video_commands::video_mapping_transform,
             video_commands::video_screen_edit,
             video_commands::video_composition_set,
             video_commands::video_hap_available,
