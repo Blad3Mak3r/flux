@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
-import type { PointerEvent } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { FocusEvent, KeyboardEvent, PointerEvent, Ref } from "react";
+import { ZoomFitIcon, ZoomInIcon, ZoomOutIcon } from "../components/icons";
 import { useT } from "../i18n";
 import type { MessageKey, Translate } from "../i18n";
 import type { GraphEdge, GraphNode, GraphNodeType, GraphPatch, PortType } from "./api";
@@ -8,6 +9,15 @@ const WIDTH = 176;
 const HEAD = 38;
 const ROW = 30;
 const PAD = 12;
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 3;
+const ZOOM_STEP = 1.25;
+const FIT_MARGIN = 32;
+const HOME_VIEW = { x: 0, y: 0, zoom: 1 };
+
+export interface GraphCanvasHandle {
+  insertionPoint: () => { x: number; y: number };
+}
 
 export const nodeLabel = (t: Translate, kind: string) => t(`graph.node.${kind}` as MessageKey);
 export const inputLabel = (t: Translate, name: string) => t(`graph.input.${name}` as MessageKey);
@@ -37,7 +47,8 @@ const wirePath = (x1: number, y1: number, x2: number, y2: number) => {
   return `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
 };
 
-export function GraphCanvas({ patch, types, selected, select, move, connect }: {
+export function GraphCanvas({ ref, patch, types, selected, select, move, connect }: {
+  ref?: Ref<GraphCanvasHandle>;
   patch: GraphPatch;
   types: Map<string, GraphNodeType>;
   selected: string | null;
@@ -49,7 +60,11 @@ export function GraphCanvas({ patch, types, selected, select, move, connect }: {
   const [source, setSource] = useState<string | null>(null);
   const drag = useRef<Drag | null>(null);
   const [position, setPosition] = useState<Drag | null>(null);
+  const board = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState(HOME_VIEW);
+  const [panning, setPanning] = useState(false);
+  const pan = useRef<{ pointerId: number; x: number; y: number; moved: boolean; clear: boolean } | null>(null);
   const wire = useRef<WireGesture | null>(null);
   const suppressPortClick = useRef(false);
   const [preview, setPreview] = useState<{ id: string; x: number; y: number; edge: GraphEdge | null } | null>(null);
@@ -58,11 +73,138 @@ export function GraphCanvas({ patch, types, selected, select, move, connect }: {
   const sourceNode = sourceId ? nodes.get(sourceId) : undefined;
   const sourceType = sourceNode ? types.get(sourceNode.kind)?.output : undefined;
   const place = (node: GraphNode) => position?.id === node.id ? position : node;
-  const canvasWidth = Math.max(400, ...patch.nodes.map((node) => place(node).x + WIDTH + 60));
-  const canvasHeight = Math.max(350, ...patch.nodes.map((node) => place(node).y + HEAD + ((types.get(node.kind)?.inputs.length ?? 0) + 1) * ROW + 60));
+  const height = (node: GraphNode) => HEAD + ((types.get(node.kind)?.inputs.length ?? 0) + 1) * ROW;
+
+  useImperativeHandle(ref, () => ({
+    insertionPoint: () => ({ x: (42 - view.x) / view.zoom, y: (42 - view.y) / view.zoom }),
+  }), [view]);
+
+  function zoomAt(factor: number, x: number, y: number) {
+    setView((current) => {
+      const zoom = Math.max(Math.min(MIN_ZOOM, current.zoom), Math.min(MAX_ZOOM, current.zoom * factor));
+      if (zoom === current.zoom) return current;
+      const ratio = zoom / current.zoom;
+      return { zoom, x: x - (x - current.x) * ratio, y: y - (y - current.y) * ratio };
+    });
+  }
+
+  function panBy(x: number, y: number) {
+    setView((current) => ({ ...current, x: current.x + x, y: current.y + y }));
+  }
+
+  useEffect(() => {
+    const viewport = board.current;
+    if (!viewport) return;
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      if (pan.current || drag.current || wire.current) return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1;
+      if (event.ctrlKey || event.metaKey) {
+        const rect = viewport.getBoundingClientRect();
+        zoomAt(Math.exp(-event.deltaY * unit * 0.002), event.clientX - rect.left, event.clientY - rect.top);
+      } else {
+        const horizontal = event.shiftKey && event.deltaX === 0;
+        panBy(-(horizontal ? event.deltaY : event.deltaX) * unit, horizontal ? 0 : -event.deltaY * unit);
+      }
+    };
+    viewport.addEventListener("wheel", wheel, { passive: false });
+    return () => viewport.removeEventListener("wheel", wheel);
+  }, []);
+
+  function zoomFromCenter(factor: number) {
+    if (!board.current || pan.current || drag.current || wire.current) return;
+    zoomAt(factor, board.current.clientWidth / 2, board.current.clientHeight / 2);
+  }
+
+  function fit() {
+    const viewport = board.current;
+    if (!viewport || pan.current || drag.current || wire.current) return;
+    if (patch.nodes.length === 0) {
+      setView(HOME_VIEW);
+      return;
+    }
+    const left = Math.min(...patch.nodes.map((node) => node.x)) - PAD;
+    const right = Math.max(...patch.nodes.map((node) => node.x + WIDTH)) + PAD;
+    const top = Math.min(...patch.nodes.map((node) => node.y));
+    const bottom = Math.max(...patch.nodes.map((node) => node.y + height(node)));
+    const { clientWidth: width, clientHeight: heightPx } = viewport;
+    if (!width || !heightPx) return;
+    const zoom = Math.min(1, Math.max(1, width - FIT_MARGIN * 2) / (right - left),
+      Math.max(1, heightPx - FIT_MARGIN * 2) / (bottom - top));
+    setView({ zoom, x: (width - (left + right) * zoom) / 2, y: (heightPx - (top + bottom) * zoom) / 2 });
+  }
+
+  function reset() {
+    if (!pan.current && !drag.current && !wire.current) setView(HOME_VIEW);
+  }
+
+  function navigate(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (pan.current || drag.current || wire.current) return;
+    const step = event.shiftKey ? 120 : 40;
+    switch (event.key) {
+      case "+": case "=": zoomFromCenter(ZOOM_STEP); break;
+      case "-": zoomFromCenter(1 / ZOOM_STEP); break;
+      case "0": reset(); break;
+      case "f": case "F": fit(); break;
+      case "ArrowLeft": panBy(step, 0); break;
+      case "ArrowRight": panBy(-step, 0); break;
+      case "ArrowUp": panBy(0, step); break;
+      case "ArrowDown": panBy(0, -step); break;
+      default: return;
+    }
+    event.preventDefault();
+  }
+
+  function revealFocused(event: FocusEvent<HTMLDivElement>) {
+    const viewport = event.currentTarget;
+    const target = event.target.closest(".graph-node");
+    if (!target || !event.target.matches(":focus-visible")) return;
+    const bounds = viewport.getBoundingClientRect();
+    const node = target.getBoundingClientRect();
+    const control = event.target.getBoundingClientRect();
+    const reveal = (start: number, end: number, controlStart: number, controlEnd: number, min: number, max: number) => {
+      if (end - start > max - min - 16) { start = controlStart; end = controlEnd; }
+      return start < min + 8 ? min + 8 - start : end > max - 8 ? max - 8 - end : 0;
+    };
+    const x = reveal(node.left, node.right, control.left, control.right, bounds.left, bounds.right);
+    const y = reveal(node.top, node.bottom, control.top, control.bottom, bounds.top, bounds.bottom);
+    if (x || y) panBy(x, y);
+  }
+
+  function startPan(event: PointerEvent<HTMLDivElement>) {
+    const middle = event.button === 1;
+    if (!event.isPrimary || pan.current || drag.current || wire.current) return;
+    if (!middle && (event.button !== 0 || (event.target as HTMLElement).closest(".graph-node"))) return;
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pan.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false, clear: !middle };
+  }
+
+  function trackPan(event: PointerEvent<HTMLDivElement>) {
+    const current = pan.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    const x = event.clientX - current.x;
+    const y = event.clientY - current.y;
+    if (!current.moved && Math.hypot(x, y) < 4) return;
+    current.moved = true;
+    current.x = event.clientX;
+    current.y = event.clientY;
+    setPanning(true);
+    panBy(x, y);
+  }
+
+  function finishPan(event: PointerEvent<HTMLDivElement>) {
+    const current = pan.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    pan.current = null;
+    setPanning(false);
+    if (event.type === "pointerup" && current.clear && !current.moved) { select(null); setSource(null); }
+  }
 
   function start(event: PointerEvent<HTMLButtonElement>, node: GraphNode) {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || !event.isPrimary || pan.current || wire.current) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
       id: node.id, originX: node.x, originY: node.y, x: node.x, y: node.y,
@@ -74,8 +216,8 @@ export function GraphCanvas({ patch, types, selected, select, move, connect }: {
   function track(event: PointerEvent<HTMLButtonElement>) {
     const current = drag.current;
     if (!current) return;
-    current.x = Math.max(0, current.originX + event.clientX - current.startX);
-    current.y = Math.max(0, current.originY + event.clientY - current.startY);
+    current.x = current.originX + (event.clientX - current.startX) / view.zoom;
+    current.y = current.originY + (event.clientY - current.startY) / view.zoom;
     setPosition({ ...current });
   }
 
@@ -111,14 +253,14 @@ export function GraphCanvas({ patch, types, selected, select, move, connect }: {
     const rect = canvas.getBoundingClientRect();
     setPreview({
       id: current.id,
-      x: (x - rect.left) * (canvas.offsetWidth / rect.width || 1),
-      y: (y - rect.top) * (canvas.offsetHeight / rect.height || 1),
+      x: (x - rect.left) / view.zoom,
+      y: (y - rect.top) / view.zoom,
       edge: targetAt(current.id, x, y),
     });
   }
 
   function startWire(event: PointerEvent<HTMLButtonElement>, node: GraphNode) {
-    if (event.button !== 0 || !event.isPrimary || wire.current) return;
+    if (event.button !== 0 || !event.isPrimary || wire.current || pan.current || drag.current) return;
     const button = event.currentTarget;
     button.setPointerCapture?.(event.pointerId);
     suppressPortClick.current = false;
@@ -156,14 +298,34 @@ export function GraphCanvas({ patch, types, selected, select, move, connect }: {
     }
   }
 
+  const zoomPercent = Math.round(view.zoom * 1000) / 10;
+
   return (
-    <section className="graph-board" aria-label={t("graph.canvas")} onScroll={updateWire} onKeyDown={(event) => {
+    <section className="graph-canvas" aria-label={t("graph.canvas")} onKeyDown={(event) => {
       if (event.key === "Escape") { finishWire(); setSource(null); }
     }}>
-      <div className="graph-plane" ref={plane} style={{ width: canvasWidth, height: canvasHeight }} onClick={(event) => {
-        if (event.target === event.currentTarget) { select(null); setSource(null); }
+      <div className="graph-navigation">
+        <div className="graph-zoom" role="group" aria-label={t("status.zoom")}>
+          <button type="button" className="icon-button" aria-label={t("timeline.zoomOut")} title={t("timeline.zoomOut")}
+            aria-keyshortcuts="-" disabled={view.zoom <= MIN_ZOOM} onClick={() => zoomFromCenter(1 / ZOOM_STEP)}><ZoomOutIcon /></button>
+          <button type="button" className="button graph-zoom-value" aria-label={t("graph.resetZoom", { percent: zoomPercent })}
+            title={t("graph.resetZoomTitle")} aria-keyshortcuts="0" onClick={reset}>{zoomPercent}%</button>
+          <button type="button" className="icon-button" aria-label={t("timeline.zoomIn")} title={t("timeline.zoomIn")}
+            aria-keyshortcuts="+" disabled={view.zoom >= MAX_ZOOM} onClick={() => zoomFromCenter(ZOOM_STEP)}><ZoomInIcon /></button>
+          <button type="button" className="icon-button" aria-label={t("graph.fit")} title={t("graph.fit")}
+            aria-keyshortcuts="F" onClick={fit}><ZoomFitIcon /></button>
+        </div>
+        <span id="graph-navigation-hint">{t("graph.navigationHint")}</span>
+      </div>
+      <div className="graph-board" ref={board} tabIndex={0} role="group" aria-label={t("graph.canvas")}
+        aria-describedby="graph-navigation-hint" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+        data-panning={panning} style={{ backgroundPosition: `${view.x}px ${view.y}px` }} onKeyDown={navigate} onFocusCapture={revealFocused}
+        onPointerDown={startPan} onPointerMove={trackPan} onPointerUp={finishPan}
+        onPointerCancel={finishPan} onLostPointerCapture={finishPan}>
+      <div className="graph-plane" ref={plane} style={{
+        transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
       }}>
-        <svg className="graph-wires" width={canvasWidth} height={canvasHeight} aria-hidden="true">
+        <svg className="graph-wires" aria-hidden="true">
           {patch.edges.map(({ from, to, input }) => {
             const origin = nodes.get(from);
             const target = nodes.get(to);
@@ -199,7 +361,7 @@ export function GraphCanvas({ patch, types, selected, select, move, connect }: {
                   const y = event.key === "ArrowUp" ? -delta : event.key === "ArrowDown" ? delta : 0;
                   if (x || y) {
                     event.preventDefault();
-                    move(node.id, Math.max(0, node.x + x), Math.max(0, node.y + y));
+                    move(node.id, node.x + x, node.y + y);
                   }
                 }}>{title}</button>
               <button type="button" className="graph-port graph-port-out" data-type={definition.output}
@@ -235,6 +397,7 @@ export function GraphCanvas({ patch, types, selected, select, move, connect }: {
             </article>
           );
         })}
+      </div>
       </div>
       <div className="graph-connect-status">
         <span role="status">{sourceNode

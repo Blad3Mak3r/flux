@@ -91,6 +91,9 @@ it("drags a wire to a compatible input and cancels incompatible drops or Escape"
   const image = circle.getByRole("button", { name: "Image · Image" });
   const radius = circle.getByRole("button", { name: "Radius · Number" });
   const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Apply graph" });
+  const canvas = screen.getByRole("group", { name: "Graph canvas" });
+  fireEvent.keyDown(canvas, { key: "+" });
+  fireEvent.keyDown(canvas, { key: "ArrowRight" });
   const hit = vi.fn();
   Object.defineProperty(document, "elementFromPoint", { configurable: true, value: hit });
   const start = { pointerId: 1, isPrimary: true, clientX: 10, clientY: 15 };
@@ -126,6 +129,26 @@ it("drags a wire to a compatible input and cancels incompatible drops or Escape"
   } finally {
     Reflect.deleteProperty(document, "elementFromPoint");
   }
+});
+
+it("anchors wheel zoom to the pointer and navigates without editing the draft", async () => {
+  render(<GraphWindow />);
+  await userEvent.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const canvas = screen.getByRole("group", { name: "Graph canvas" });
+  const plane = canvas.querySelector<HTMLElement>(".graph-plane");
+  Object.defineProperties(canvas, { clientWidth: { value: 400 }, clientHeight: { value: 300 } });
+
+  fireEvent.wheel(canvas, { ctrlKey: true, deltaY: -Math.log(2) / 0.002, clientX: 100, clientY: 50 });
+  expect(plane?.style.transform).toBe("translate(-100px, -50px) scale(2)");
+  fireEvent.wheel(canvas, { deltaX: 20, deltaY: 30 });
+  expect(plane?.style.transform).toBe("translate(-120px, -80px) scale(2)");
+  fireEvent.keyDown(canvas, { key: "ArrowUp" });
+  expect(plane?.style.transform).toBe("translate(-120px, -40px) scale(2)");
+  await userEvent.click(screen.getByRole("button", { name: "Fit graph to view" }));
+  expect(screen.getByRole("button", { name: "Reset view (current zoom 83.6%)" })).toBeDefined();
+  fireEvent.keyDown(canvas, { key: "0" });
+  expect(plane?.style.transform).toMatch(/^translate\(0px(?:, 0px)?\) scale\(1\)$/);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Apply graph" }).disabled).toBe(true);
 });
 
 it("keeps the draft if a graph switch is canceled", async () => {

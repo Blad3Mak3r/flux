@@ -9,6 +9,7 @@ import { WindowControls, hasNativeWindow } from "../components/WindowControls";
 import { I18nProvider, useT } from "../i18n";
 import { graphPresetLabel } from "../vj/generators";
 import { GraphCanvas, nodeLabel } from "./GraphCanvas";
+import type { GraphCanvasHandle } from "./GraphCanvas";
 import { GraphInspector } from "./GraphInspector";
 import {
   graphActivate, graphActive, graphCatalog, graphCopyPreset, graphDeactivate, graphExport, graphImport, graphKinds,
@@ -62,7 +63,7 @@ export function GraphEditor() {
   const closeRequest = useRef<(id: string) => void>(() => undefined);
   const history = useRef<(direction: HistoryDirection) => void>(() => undefined);
   const working = useRef(false);
-  const canvas = useRef<HTMLDivElement>(null);
+  const canvas = useRef<GraphCanvasHandle>(null);
   const monitor = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -216,9 +217,7 @@ export function GraphEditor() {
 
   function addNode(kind: string) {
     if (!patch) return;
-    const viewport = canvas.current?.querySelector(".graph-board");
-    const x = (viewport?.scrollLeft ?? 0) + 42;
-    const y = (viewport?.scrollTop ?? 0) + 42;
+    const { x, y } = canvas.current?.insertionPoint() ?? { x: 42, y: 42 };
     const offset = patch.nodes.filter((item) => Math.abs(item.x - x) < 85 && Math.abs(item.y - y) < 100).length * 36;
     const id = crypto.randomUUID();
     update({ nodes: [...patch.nodes, { id, kind, x: x + offset, y: y + offset, values: {} }] });
@@ -318,10 +317,10 @@ export function GraphEditor() {
             </section>
           )}
         </aside>
-        <div className="graph-workspace" ref={canvas}>
+        <div className="graph-workspace">
           {patch && current ? (
             <>
-              <GraphCanvas key={patch.id} patch={patch} types={types} selected={selected} select={setSelected}
+              <GraphCanvas key={patch.id} ref={canvas} patch={patch} types={types} selected={selected} select={setSelected}
                 move={(id, x, y) => { if (!working.current) update({ nodes: patch.nodes.map((item) => item.id === id ? { ...item, x, y } : item) }); }}
                 connect={(edge) => { if (!working.current) update({ edges: [...patch.edges.filter((item) => item.to !== edge.to || item.input !== edge.input), edge] }); }} />
               <footer className="graph-patch-bar">
