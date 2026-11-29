@@ -96,6 +96,7 @@
 
 .vj-eject:enabled:hover,
 .vj-lh.playing .vj-eject:where(:enabled) { color: var(--ink); background: var(--vj-ctl-hi); }
+.vj-eject.vj-stop:disabled { cursor: default; }
 .vj-eject.vj-stop:enabled:active,
 .vj-eject.vj-stop.pressed,
 .vj-eject.vj-stop.stopping { color: var(--vj-ground); background: var(--signal); opacity: 1; }
