@@ -19,21 +19,29 @@ export function voiceError(error: unknown): string {
   return translator(usePreferences.getState().saved.locale ?? initialLocale())(`voice.error.${code ?? "provider"}` as MessageKey);
 }
 
+/** Voice commands take a real project, which arrives after the editor starts. */
+function voiceProject() {
+  if (!isTauri()) return;
+  const { project } = useDoc.getState();
+  if (project.meta.id !== useDoc.getInitialState().project.meta.id) return project;
+}
+
 let revision = 0;
 export async function refreshVoiceViews(): Promise<void> {
-  if (!isTauri()) return;
+  const project = voiceProject();
+  if (!project) return;
   const current = ++revision;
   try {
-    const views = await invoke<VoiceView[]>("operator_views", { project: useDoc.getState().project });
+    const views = await invoke<VoiceView[]>("operator_views", { project });
     if (current === revision) useVoice.setState({ views: Object.fromEntries(views.map((v) => [v.id, v])) });
   } catch (error) { if (current === revision) sayError(voiceError(error)); }
 }
 
 let jobsRevision = 0;
 export async function refreshJobs(): Promise<void> {
-  if (!isTauri()) return;
+  const project = voiceProject();
+  if (!project) return;
   const request = ++jobsRevision;
-  const project = useDoc.getState().project;
   try {
     const [jobs, unsaved] = await Promise.all([
       invoke<RecoverableJob[]>("voice_jobs", { project }),
