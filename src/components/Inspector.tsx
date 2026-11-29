@@ -148,7 +148,7 @@ function SelectionPanel({
               </option>
             ))}
           </SelectField>
-          {video && codec && codec !== "hap" ? <HapConvert asset={video} /> : null}
+          {video && codec && codec !== "hap" && codec !== "svg" ? <HapConvert asset={video} /> : null}
           <button className="button danger" type="button" onClick={onDelete}>{t("inspector.delete")}</button>
         </div>
       );

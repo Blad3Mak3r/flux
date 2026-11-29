@@ -43,7 +43,7 @@ const VIDEO_FILTER = {
 
 const IMAGE_FILTER = {
   name: "Image",
-  extensions: ["png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff"],
+  extensions: ["png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff", "svg"],
 };
 
 /** Backend errors arrive as plain message strings. */

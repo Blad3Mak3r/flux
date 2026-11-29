@@ -11,7 +11,9 @@ use crate::model::{MediaLink, Project, TrackKind};
 
 pub const AUDIO_EXTENSIONS: &[&str] = &["wav", "aif", "aiff", "flac", "mp3", "ogg"];
 pub const VIDEO_EXTENSIONS: &[&str] = &["mp4", "m4v", "mov", "webm"];
-pub const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff"];
+pub const IMAGE_EXTENSIONS: &[&str] = &[
+    "png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff", "svg",
+];
 
 /// How deep and how wide a folder search goes: a drive root must not hang the app.
 const SEARCH_DEPTH: usize = 8;
