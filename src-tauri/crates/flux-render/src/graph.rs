@@ -631,8 +631,9 @@ mod tests {
         };
         let woven = draw(&mut screen, lines, 0.0);
         let background = [0, 28, 45, 255];
-        assert!(woven.chunks_exact(4).any(|pixel| pixel == background));
-        assert!(woven.chunks_exact(4).any(|pixel| pixel != background));
+        let (pixels, _) = woven.as_chunks::<4>();
+        assert!(pixels.contains(&background));
+        assert!(pixels.iter().any(|pixel| *pixel != background));
         assert_ne!(
             draw(&mut screen, colours, 0.0),
             draw(&mut screen, colours, 2.5)
