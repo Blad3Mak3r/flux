@@ -104,6 +104,42 @@ export interface Size {
   height: number;
 }
 
+export type MappingTarget =
+  | { kind: "sliceInput"; id: string }
+  | { kind: "sliceOutput" | "mask"; id: string; points?: number[] };
+
+export type MappingGeometryEdit =
+  | { kind: "sliceInput"; id: string; input: Rect }
+  | { kind: "sliceOutput"; id: string; corners: Slice["corners"] }
+  | { kind: "mask"; id: string; points: Point[] };
+
+export interface MappingTransform {
+  targets: MappingTarget[];
+  gesture: { kind: "move" | "scale" | "rotate"; from: Point; to: Point; anchor?: Point };
+  viewport: Size;
+  snap?: { grid?: Point; geometry?: boolean; tolerance: number };
+}
+
+export interface MappingPreview {
+  edits: MappingGeometryEdit[];
+  guides: { axis: "x" | "y"; value: number }[];
+  segments: { from: Point; to: Point }[];
+}
+
+export const mappingPreview = (screen: VideoScreen, transform: MappingTransform) =>
+  invoke<MappingPreview>("video_mapping_preview", { screen, transform });
+
+/** A completed gesture applies all its geometry in one undo step. */
+export async function mappingTransform(screen: string, transform: MappingTransform, project: ProjectState["project"]): Promise<void> {
+  if (project !== useDoc.getState().project) return;
+  try {
+    const state = await invoke<ProjectState>("video_mapping_transform", { project, screen, transform });
+    if (project === useDoc.getState().project) dispatch({ type: "apply", ...state });
+  } catch (error) {
+    sayError(errorMessage(error));
+  }
+}
+
 /** A window of the output on a display of its own, with its slices. The main one always exists. */
 export interface VideoScreen {
   id: string;

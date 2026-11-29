@@ -457,6 +457,33 @@ pub async fn video_mask_edit(
     .map_err(|err| ProjectError::Io(io::Error::other(err)))?
 }
 
+/// Previews a mapping gesture without changing the project.
+#[tauri::command]
+pub fn video_mapping_preview(
+    screen: flux_project::mapping::VideoScreen,
+    transform: flux_project::mapping::MappingTransform,
+) -> Result<flux_project::mapping::MappingPreview> {
+    flux_project::mapping::preview_mapping_transform(&screen, &transform)
+}
+
+/// Commits the mapping gesture as one project edit.
+#[tauri::command]
+pub async fn video_mapping_transform(
+    session: State<'_, SharedSession>,
+    project: Project,
+    screen: String,
+    transform: flux_project::mapping::MappingTransform,
+) -> Result<ProjectState> {
+    let session = Arc::clone(&session);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut s = session.lock().unwrap_or_else(PoisonError::into_inner);
+        s.update(project);
+        s.transform_mapping(&screen, &transform)
+    })
+    .await
+    .map_err(|err| ProjectError::Io(io::Error::other(err)))?
+}
+
 /// Sets the size of the composition the clips are sized into; both sides empty go back to the
 /// first video's size.
 #[tauri::command]

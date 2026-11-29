@@ -20,6 +20,7 @@ mod screen;
 mod slice;
 #[cfg(test)]
 mod support;
+mod transform;
 
 pub use apply::*;
 pub use card::*;
@@ -28,6 +29,7 @@ pub use screen::*;
 pub use slice::*;
 #[cfg(test)]
 use support::added;
+pub use transform::*;
 
 /// Most slices a screen has.
 pub const MAX_SLICES: usize = 64;

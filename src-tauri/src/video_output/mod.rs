@@ -145,6 +145,7 @@ pub struct VideoOutputs {
     monitor: Mutex<MonitorFrames>,
     /// The editor's preview of the selected clip: its own clock, playhead and decoders.
     preview: Arc<Mutex<Preview>>,
+    card_preview: Mutex<CardPreview>,
 }
 
 /// The editor's monitor keeps its own GPU resources and CPU fallback history.
