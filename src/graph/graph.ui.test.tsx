@@ -1,5 +1,5 @@
-import { beforeEach, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { usePreferences } from "../preferences/store";
 import { answer, calls } from "../test/tauri";
@@ -80,6 +80,52 @@ it("applies a typed connection only when the draft is explicitly saved", async (
     expected: generator,
     patch: { edges: [{ from: "color", to: "circle", input: "image" }] },
   }]);
+});
+
+it("drags a wire to a compatible input and cancels incompatible drops or Escape", async () => {
+  render(<GraphWindow />);
+  await userEvent.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const color = within(screen.getByRole("article", { name: "Solid color" }));
+  const circle = within(screen.getByRole("article", { name: "Circle" }));
+  const output = color.getByRole("button", { name: "Graph output · Image" });
+  const image = circle.getByRole("button", { name: "Image · Image" });
+  const radius = circle.getByRole("button", { name: "Radius · Number" });
+  const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Apply graph" });
+  const hit = vi.fn();
+  Object.defineProperty(document, "elementFromPoint", { configurable: true, value: hit });
+  const start = { pointerId: 1, isPrimary: true, clientX: 10, clientY: 15 };
+  const end = { ...start, clientX: 200, clientY: 90 };
+  const dragTo = (input: HTMLElement) => {
+    hit.mockReturnValue(input);
+    fireEvent.pointerDown(output, start);
+    fireEvent.pointerMove(output, end);
+  };
+  try {
+    dragTo(radius);
+    expect(radius.dataset.dropTarget).toBe("false");
+    fireEvent.pointerUp(output, end);
+    fireEvent.click(output, { detail: 1 });
+    expect(output.getAttribute("aria-pressed")).toBe("false");
+    expect(apply.disabled).toBe(true);
+
+    dragTo(image);
+    expect(image.dataset.dropTarget).toBe("true");
+    fireEvent.keyDown(output, { key: "Escape" });
+    fireEvent.pointerUp(output, end);
+    expect(image.dataset.dropTarget).toBe("false");
+    expect(apply.disabled).toBe(true);
+
+    dragTo(image);
+    fireEvent.pointerUp(output, end);
+    fireEvent.click(output, { detail: 1 });
+    expect(output.getAttribute("aria-pressed")).toBe("false");
+    expect(image.dataset.linked).toBe("true");
+    expect(calls("graph_save")).toHaveLength(0);
+    await userEvent.click(apply);
+    expect(calls("graph_save")).toMatchObject([{ patch: { edges: [{ from: "color", to: "circle", input: "image" }] } }]);
+  } finally {
+    Reflect.deleteProperty(document, "elementFromPoint");
+  }
 });
 
 it("keeps the draft if a graph switch is canceled", async () => {

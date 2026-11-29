@@ -113,8 +113,9 @@
 }
 
 .graph-plane { position: relative; min-width: 100%; min-height: calc(100% - 40px); }
-.graph-wires { position: absolute; inset: 0; pointer-events: none; fill: none; }
+.graph-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; }
 .graph-wires path { stroke: var(--port-color); stroke-width: 2px; }
+.graph-wire-preview { opacity: 0.75; }
 .graph-wires [data-type="scalar"] { stroke-dasharray: 4 3; }
 .graph-board [data-type="image"] { --port-color: var(--phosphor); }
 .graph-board [data-type="scalar"] { --port-color: var(--amber); }
@@ -141,7 +142,8 @@
   font-size: 11px;
 }
 
-.graph-port-out { text-align: end; }
+.graph-port-out { text-align: end; cursor: grab; touch-action: none; user-select: none; }
+.graph-port-out:active { cursor: grabbing; }
 .graph-port::before {
   content: "";
   position: absolute;
@@ -158,6 +160,8 @@
 .graph-port-out::before { right: -6px; left: auto; }
 .graph-port:is([data-linked="true"], [aria-pressed="true"])::before { background: var(--port-color); }
 .graph-port:is(:hover, [data-ready="true"], [aria-pressed="true"]) { background: var(--panel-hi); }
+.graph-port[data-drop-target="true"] { outline: 1px solid var(--port-color); outline-offset: -1px; }
+.graph-port[data-drop-target="true"]::before { background: var(--port-color); }
 .graph-port[aria-disabled="true"] { color: var(--ink-dim); }
 
 .graph-connect-status {

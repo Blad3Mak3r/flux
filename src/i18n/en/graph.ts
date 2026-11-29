@@ -30,7 +30,7 @@ export const graph = {
   "graph.previewError": "The renderer did not return a picture.",
   "graph.removeNode": "Remove node",
   "graph.removeEdge": "Disconnect",
-  "graph.connectHint": "Select an output, then an input to connect them.",
+  "graph.connectHint": "Drag an output to an input, or select both in order.",
   "graph.connecting": "Choose an input for {port}.",
   "graph.import": "Import graph…",
   "graph.export": "Export graph…",
