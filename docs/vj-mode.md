@@ -42,7 +42,7 @@ Each reading updates once a second. An unavailable reading does not stop the oth
 | **Columns** | The columns of a deck, up to 64. A new show starts with 8. Launching a column starts every clip in it at once. |
 | **Decks** | Sets of columns, up to 32, switched by tabs under the grid while the layers stay. The **‹** and **›** buttons or the Deck menu change deck. |
 | **Global layers** | A layer added as global keeps its clips in slots that are the same in every deck, so they stay when the deck changes. |
-| **Clips** | A video, a still image or a [generator](vj-generators.md), at most one per cell. |
+| **Clips** | A video, a still image (an SVG is drawn as vectors, see [SVG](video.md#svg)) or a [generator](vj-generators.md), at most one per cell. |
 
 The strip above the layers has three live controls. **X** ejects all active clips over their respective layer
 transitions and is disabled when no active clip can be ejected. **B** (Blackout) turns the composition picture black
@@ -51,7 +51,7 @@ layer's picture and sound by the same factor, keeping
 the individual layer settings. Right-click it to return it to full. The composition master and blackout are live settings.
 
 Import media with **Ctrl+I** or the **Import** button of the **Media** panel (videos and still images: PNG, JPEG, WebP,
-BMP, TIFF, GIF). The **Media** panel's button only adds the files to the project's media (linked by path, with their
+BMP, TIFF, GIF, SVG). The **Media** panel's button only adds the files to the project's media (linked by path, with their
 thumbnails and loading bar in the panel) and places them on no clip; **Ctrl+I** and the layer menu's import also put
 each file in the layer's first empty cell. Then drag media from the browser onto the grid:
 
