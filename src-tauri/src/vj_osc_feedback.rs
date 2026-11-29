@@ -34,7 +34,7 @@ struct Target {
 /// What the grid shows now, read in one go: the messages of every address, or `None` while the
 /// session is busy or has no VJ show.
 fn look(app: &AppHandle) -> Option<(Vec<String>, Vec<Message>)> {
-    let (playing, column, crossfader, paused) = {
+    let (playing, column, crossfader, master, blackout, paused) = {
         let grid = app.state::<SharedGrid>();
         let grid = grid.lock().unwrap_or_else(PoisonError::into_inner);
         let playing: HashSet<String> = grid
@@ -47,6 +47,8 @@ fn look(app: &AppHandle) -> Option<(Vec<String>, Vec<Message>)> {
             playing,
             grid.play.column().map(str::to_owned),
             grid.play.crossfader(),
+            grid.play.master(),
+            grid.play.blackout(),
             grid.paused(),
         )
     };
@@ -60,6 +62,8 @@ fn look(app: &AppHandle) -> Option<(Vec<String>, Vec<Message>)> {
         playing: &|id| playing.contains(id),
         column: column.as_deref(),
         crossfader,
+        master,
+        blackout,
         bpm: session.tempo_bpm(),
         paused,
     };

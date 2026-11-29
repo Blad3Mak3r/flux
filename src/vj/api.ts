@@ -177,6 +177,8 @@ export interface GridState {
   column: string | null;
   /** 0 is all side A, 1 all side B. */
   crossfader: number;
+  master: number;
+  blackout: boolean;
   /** The beats the grid's clock has counted, and whether they are held. */
   beats: number;
   beatsPaused: boolean;
@@ -202,6 +204,8 @@ export const vjStop = (layer: string | null) => invoke<GridState>("vj_stop", { l
 /** Puts the crossfader back where the backend starts it. */
 export const vjCrossfaderReset = () => invoke<GridState>("vj_crossfader_reset");
 export const vjCrossfader = (position: number) => invoke<GridState>("vj_crossfader", { position });
+export const vjMaster = (value: number) => invoke<GridState>("vj_master", { value });
+export const vjToggleBlackout = () => invoke<GridState>("vj_toggle_blackout");
 export type FrameSource = { type: "composition" } | { type: "layer" | "group" | "preview" | "screen"; id: string };
 export const vjWatchFrames = (source: FrameSource, onFrame: Channel<ArrayBuffer>) =>
   invoke<void>("vj_frames_watch", { source, onFrame });

@@ -144,6 +144,7 @@ export function targetUnits(target: VjTarget, grid: VjGrid, catalog: VjEffectCat
     case "groupMaster":
     case "groupOpacity":
     case "crossfader":
+    case "compositionMaster":
     case "dashboard":
     case "layerDashboard":
     case "clipDashboard":

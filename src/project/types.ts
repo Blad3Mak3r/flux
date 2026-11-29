@@ -89,7 +89,7 @@ export type VjTarget =
   | { kind: "dashboard"; knob: number }
   | { kind: "layerDashboard"; layer: string; knob: number }
   | { kind: "clipDashboard"; clip: string; knob: number }
-  | { kind: "deckNext" | "deckPrev" | "stopAll" | "bpmTap" | "bpmResync" | "bpmPlus" | "bpmMinus" | "bpmDouble" | "bpmHalf" | "bpmNudgeUp" | "bpmNudgeDown" | "bpmPause" | "crossfader" | "bpm" };
+  | { kind: "deckNext" | "deckPrev" | "stopAll" | "blackout" | "compositionMaster" | "bpmTap" | "bpmResync" | "bpmPlus" | "bpmMinus" | "bpmDouble" | "bpmHalf" | "bpmNudgeUp" | "bpmNudgeDown" | "bpmPause" | "crossfader" | "bpm" };
 
 /** What a mapped button does: a press runs or turns on, flips a switch, or holds while down. */
 export type VjButtonMode = "trigger" | "toggle" | "hold";

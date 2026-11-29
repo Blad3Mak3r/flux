@@ -32,6 +32,8 @@ pub struct Launched {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Leaving {
     pub clip: String,
+    /// The outgoing clip's level when this transition began.
+    pub level: f32,
     /// When it was launched.
     pub at: Duration,
     pub head: Playhead,
@@ -90,6 +92,8 @@ pub struct GridPlay {
     playing: HashMap<String, Launched>,
     /// 0 is all side A, 1 all side B; in the middle both show fully.
     crossfader: f32,
+    master: f32,
+    blackout: bool,
     /// The column launched last, until a clip is launched or a layer stopped by hand.
     column: Option<String>,
     /// Where the layers' random autopilot draws from (xorshift); it moves only when one draws.
@@ -101,6 +105,8 @@ impl Default for GridPlay {
         Self {
             playing: HashMap::new(),
             crossfader: Self::CROSSFADER_DEFAULT,
+            master: 1.0,
+            blackout: false,
             column: None,
             rng: 0x9E37_79B9_7F4A_7C15,
         }
@@ -188,13 +194,25 @@ impl GridPlay {
             );
             return;
         }
-        let from = before
-            .and_then(|before| before.shown(now))
-            .map(|(clip, at, head)| Leaving {
+        let from = before.and_then(|before| {
+            let (clip, at, head) = before.shown(now)?;
+            let level = before.fading(now).map_or(1.0, |fade| {
+                let t = fade.progress(now);
+                if before.clip.is_some() {
+                    t
+                } else {
+                    fade.from
+                        .as_ref()
+                        .map_or(0.0, |left| left.level * (1.0 - t))
+                }
+            });
+            Some(Leaving {
                 clip: clip.to_owned(),
+                level,
                 at,
                 head: *head,
-            });
+            })
+        });
         if clip.is_none() && (from.is_none() || over.is_zero()) {
             self.playing.remove(layer);
             return;
@@ -433,6 +451,24 @@ impl GridPlay {
         self.crossfader
     }
 
+    pub fn set_master(&mut self, value: f32) {
+        if value.is_finite() {
+            self.master = value.clamp(0.0, 1.0);
+        }
+    }
+
+    pub fn master(&self) -> f32 {
+        self.master
+    }
+
+    pub fn set_blackout(&mut self, on: Option<bool>) {
+        self.blackout = on.unwrap_or(!self.blackout);
+    }
+
+    pub fn blackout(&self) -> bool {
+        self.blackout
+    }
+
     /// The column launched last, while nothing was launched or stopped by hand since.
     pub fn column(&self) -> Option<&str> {
         self.column.as_deref()
@@ -579,7 +615,7 @@ impl GridPlay {
                     &left.clip,
                     left.at,
                     &left.head,
-                    old,
+                    old * left.level,
                     blend,
                     group(),
                 ));
@@ -627,10 +663,10 @@ impl GridPlay {
     /// own master and opacity are applied to the mix of its layers, not to each (see
     /// [`Self::group_looks`]).
     pub fn level(&self, vj: &Vj, layer: &flux_project::vj::Layer) -> f32 {
-        if Self::muted(vj, layer) {
+        if self.blackout || Self::muted(vj, layer) {
             return 0.0;
         }
-        layer.master * layer.opacity * self.side_level(layer.crossfade)
+        self.master * layer.master * layer.opacity * self.side_level(layer.crossfade)
     }
 
     /// How loud the sound of `layer` is, 0 to 1: its volume, master and crossfader side times its
@@ -641,7 +677,7 @@ impl GridPlay {
             return 0.0;
         }
         let group = vj.group_of(layer).map_or(1.0, |group| group.master);
-        layer.volume * layer.master * group * self.side_level(layer.crossfade)
+        self.master * layer.volume * layer.master * group * self.side_level(layer.crossfade)
     }
 
     /// How each group that shows is drawn: its mix of the layers is drawn with its master times its
@@ -1172,6 +1208,66 @@ mod tests {
         assert_eq!((shown.0, shown.1), ("a", secs(0.0)));
         play.retime(&vj, secs(12.0));
         assert!(play.playing().is_empty());
+    }
+
+    #[test]
+    fn launching_during_eject_all_should_crossfade_from_the_remaining_level() {
+        let mut vj = grid();
+        vj.layers[0].transition = 2.0;
+        vj.layers[1].transition = 3.0;
+        let mut play = GridPlay::default();
+        play.launch_column(&vj, "c1", secs(0.0));
+        play.stop(&vj, None, secs(4.0));
+        let now = secs(5.0);
+        assert!(play.playing().values().all(|launch| launch.clip.is_none()));
+        assert_eq!(play.playing()["l1"].shown(now).unwrap().0, "a");
+
+        play.launch(&vj, "b", now);
+        let launch = &play.playing()["l1"];
+        assert_eq!(launch.shown(now).unwrap().0, "b");
+        let outgoing = launch.fading(now).unwrap().from.as_ref().unwrap();
+        assert_eq!(
+            (outgoing.clip.as_str(), outgoing.at, outgoing.level),
+            ("a", secs(0.0), 0.5)
+        );
+        let picture = |at| {
+            play.layers(&vj, secs(at), &probe)
+                .into_iter()
+                .filter(|layer| layer.track == "l1")
+                .map(|layer| (layer.clip, layer.opacity))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(picture(5.0), [("a".to_owned(), 0.5)]);
+        assert_eq!(picture(6.0), [("b".to_owned(), 0.5), ("a".to_owned(), 0.5)]);
+        assert_eq!(picture(7.0), [("b".to_owned(), 1.0)]);
+        assert!(play.playing()["l2"].shown(secs(7.0)).is_none());
+    }
+
+    #[test]
+    fn composition_master_and_blackout_should_preserve_layer_levels_and_playback() {
+        let mut vj = grid();
+        vj.layers[0].master = 0.5;
+        vj.layers[1].master = 0.75;
+        let mut play = GridPlay::default();
+        play.launch_column(&vj, "c1", secs(0.0));
+        play.set_master(0.5);
+        for (layer, level) in vj.layers.iter().zip([0.25, 0.375]) {
+            assert_eq!(play.level(&vj, layer), level);
+            assert_eq!(play.sound_level(&vj, layer), level);
+        }
+
+        play.set_blackout(None);
+        assert!(play.layers(&vj, secs(1.0), &probe).is_empty());
+        assert_eq!(play.sound_level(&vj, &vj.layers[0]), 0.25);
+        play.set_blackout(None);
+        assert_eq!(play.master(), 0.5);
+        assert_eq!(play.layers(&vj, secs(2.0), &probe)[0].frame, 50);
+
+        play.set_master(1.0);
+        for layer in &vj.layers {
+            assert_eq!(play.level(&vj, layer), layer.master);
+            assert_eq!(play.sound_level(&vj, layer), layer.master);
+        }
     }
 
     #[test]

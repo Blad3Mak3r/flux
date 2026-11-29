@@ -128,6 +128,7 @@ pub(crate) fn state(
     target: &Target,
     playing: &dyn Fn(&str) -> bool,
     paused: bool,
+    blackout: bool,
 ) -> Option<PadState> {
     let on = |on: bool| Some(if on { PadState::On } else { PadState::Off });
     let layer_plays = |layer: &Layer| layer.clips.iter().any(|c| playing(&c.id));
@@ -160,13 +161,14 @@ pub(crate) fn state(
         Target::GroupSolo { group } => on(vj.group(group).is_some_and(|g| g.solo)),
         Target::EffectBypass { effect } => on(vj.find_effect(effect).is_some_and(|e| e.bypass)),
         Target::BpmPause => on(paused),
+        Target::Blackout => on(blackout),
         _ => None,
     }
 }
 
 /// Every mapped MIDI pad of `vj` with what it should look like now. A pad is a note or a control
 /// change; a pitch bend has no light.
-pub fn pads(vj: &Vj, playing: &dyn Fn(&str) -> bool, paused: bool) -> Vec<Pad> {
+pub fn pads(vj: &Vj, playing: &dyn Fn(&str) -> bool, paused: bool, blackout: bool) -> Vec<Pad> {
     vj.mappings
         .iter()
         .filter_map(|m| {
@@ -184,9 +186,9 @@ pub fn pads(vj: &Vj, playing: &dyn Fn(&str) -> bool, paused: bool) -> Vec<Pad> {
             }
             // A parked mapping keeps its pad, dark: its slot is empty and its target is stale.
             let state = if m.parked {
-                state(vj, &m.target, &|_| false, false).map(|_| PadState::Empty)?
+                state(vj, &m.target, &|_| false, false, false).map(|_| PadState::Empty)?
             } else {
-                state(vj, &m.target, playing, paused)?
+                state(vj, &m.target, playing, paused, blackout)?
             };
             Some(Pad {
                 port: port.clone(),
@@ -244,7 +246,7 @@ mod tests {
     }
 
     fn states(vj: &Vj, playing: &[&str], paused: bool) -> Vec<(u8, PadState)> {
-        pads(vj, &|id| playing.contains(&id), paused)
+        pads(vj, &|id| playing.contains(&id), paused, false)
             .iter()
             .map(|p| (p.number, p.state))
             .collect()

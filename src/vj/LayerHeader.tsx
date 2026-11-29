@@ -4,14 +4,14 @@ import { useState } from "react";
 import type { MouseEvent } from "react";
 import { InlineName } from "../components/InlineName";
 import { Marquee } from "../components/Marquee";
-import { ChevronDownIcon, ChevronRightIcon, CloseIcon, GlobeIcon, VideoIcon } from "../components/icons";
+import { ChevronDownIcon, ChevronRightIcon, GlobeIcon, VideoIcon } from "../components/icons";
 import { useT } from "../i18n";
 import type { VjBlend, VjGrid, VjLayer, VjSide } from "../project/types";
 import { useDoc } from "../state/store";
 import { startDrag, useDropTarget } from "../state/pointerDrag";
 import { openMenu } from "../state/ui";
 import type { MenuItem } from "../state/ui";
-import { edit, preview, selectLayer, stopLayer, useVj } from "./store";
+import { edit, preview, selectLayer, useVj } from "./store";
 import { clipName, layerName } from "./names";
 import { groupItems } from "./menus";
 import { mappable } from "./mapModel";
@@ -21,6 +21,7 @@ import { stripOf, Thumb } from "./VideoThumb";
 import { NO_VIDEOS, AUTOPILOTS, DRAG_LAYER } from "./shared";
 import { blendOptions, transitionOptions, transitionValue, transitionEdit } from "./LayerOptions";
 import { Fader, PlayTime } from "./LayerFader";
+import { EjectButton } from "./EjectButton";
 
 /** The longest transition, in seconds, as the backend keeps it. */
 const MAX_TRANSITION = 10;
@@ -31,6 +32,7 @@ export function LayerHeader({ grid, layer }: { grid: VjGrid; layer: VjLayer }) {
   const t = useT();
   const playingClip = useVj((vj) => vj.play.playing.find((p) => p.layer === layer.id)?.clip);
   const transition = useVj((vj) => vj.play.playing.find((p) => p.layer === layer.id)?.transition);
+  const stopping = useVj((vj) => vj.play.playing.find((p) => p.layer === layer.id)?.stopping ?? false);
   const videos = useDoc((doc) => doc.project.videos ?? NO_VIDEOS);
   const thumbs = useDoc((doc) => doc.thumbs);
   const [renaming, setRenaming] = useState(false);
@@ -40,7 +42,7 @@ export function LayerHeader({ grid, layer }: { grid: VjGrid; layer: VjLayer }) {
   const clip = playingClip === undefined ? undefined : layer.clips?.find((c) => c.id === playingClip);
   const level = (op: "layerMaster" | "layerOpacity" | "layerVolume" | "layerTransition", scale = 1) => ({
     onMove: (value: number) => preview({ op, layer: layer.id, value: value * scale }),
-    onSet: (value: number) => void edit({ op, layer: layer.id, value: value * scale }),
+    onSet: (value: number) => edit({ op, layer: layer.id, value: value * scale }),
     onReset: () => void edit({ op: "layerLevelReset", layer: layer.id, level: RESET_LEVEL[op] }),
   });
   const side = (s: VjSide) => void edit({ op: "layerCrossfade", layer: layer.id, side: layer.crossfade === s ? null : s });
@@ -116,14 +118,12 @@ export function LayerHeader({ grid, layer }: { grid: VjGrid; layer: VjLayer }) {
     openMenu({ x: event.clientX, y: event.clientY, items });
   };
   const select = (event: MouseEvent) => selectLayer(layer.id, event.ctrlKey || event.metaKey);
+  const eject = <EjectButton layer={layer.id} canStop={playingClip !== undefined && !stopping} stopping={stopping} />;
   if (layer.collapsed) {
     // Folded as in Resolume: one thin row with the name, the clip on air, bypass, solo and the side.
     return (
       <div className={`${className} folded`} onClick={select} onContextMenu={onContextMenu} ref={dropping}>
-        <button type="button" className="vj-eject" {...mappable({ kind: "layerStop", layer: layer.id })} title={t("vj.layer.eject")} aria-label={t("vj.layer.eject")}
-          onClick={(event) => { event.stopPropagation(); void stopLayer(layer.id); }}>
-          <CloseIcon />
-        </button>
+        {eject}
         {bs}
         {nameRow}
       </div>
@@ -136,10 +136,7 @@ export function LayerHeader({ grid, layer }: { grid: VjGrid; layer: VjLayer }) {
       onContextMenu={onContextMenu}
       ref={dropping}
     >
-      <button type="button" className="vj-eject" {...mappable({ kind: "layerStop", layer: layer.id })} title={t("vj.layer.eject")} aria-label={t("vj.layer.eject")}
-        onClick={(event) => { event.stopPropagation(); void stopLayer(layer.id); }}>
-        <CloseIcon />
-      </button>
+      {eject}
       <div className="vj-bsb">
         {bs}
         <Select className="vj-select" value={layer.blend ?? "alpha"} title={t("vj.layer.blend")} aria-label={t("vj.layer.blend")}

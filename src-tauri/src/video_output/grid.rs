@@ -61,7 +61,11 @@ pub(crate) fn grid_frame(
         .as_mut()
         .map(|deck| deck.show_grid(drawn, &play, now, size))
         .unwrap_or_default();
-    let post = composition_post(drawn, clock, dt);
+    let post = if play.blackout() {
+        flux_render::Post::default()
+    } else {
+        composition_post(drawn, clock, dt)
+    };
     let mut looks = play.group_looks(drawn);
     looks.extend(play.transition_looks(drawn, now));
     GridFrame {

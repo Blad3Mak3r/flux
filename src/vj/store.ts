@@ -19,6 +19,7 @@ import {
   vjLaunchColumn,
   vjLaunchGroupColumn,
   vjLayout,
+  vjMaster,
   vjFrameReady,
   vjStopFrames,
   vjWatchFrames,
@@ -28,6 +29,7 @@ import {
   vjImport,
   vjModulationValues,
   vjStop,
+  vjToggleBlackout,
 } from "./api";
 import type { DockNode, ClipSize, DockTarget, FrameSource, GridState, LayoutState, ModValues, MonitorKind, VjBeatOp, VjOp } from "./api";
 
@@ -75,7 +77,7 @@ const NO_MOD: ModValues = { effects: {}, layers: {}, clips: {}, knobs: {}, layer
 export type MediaKind = "all" | "video" | "image";
 
 export const useVj = create<VjState>()(() => ({
-  play: { playing: [], column: null, crossfader: 0.5, beats: 0, beatsPaused: false, linkPeers: null },
+  play: { playing: [], column: null, crossfader: 0.5, master: 1, blackout: false, beats: 0, beatsPaused: false, linkPeers: null },
   importing: [],
   clip: null,
   slot: null,
@@ -91,18 +93,23 @@ export const useVj = create<VjState>()(() => ({
   output: false,
 }));
 
+let editing = Promise.resolve(true);
 /** Applies an edit of the grid in the backend; the answer enters the undo history. `false` when the backend refused it. */
-export async function edit(op: VjOp): Promise<boolean> {
-  // A move still on its way must not land after the value kept.
-  await moving;
-  try {
-    const { project, active } = await vjEdit(useDoc.getState().project, op);
-    dispatch({ type: "apply", project, active });
-    return true;
-  } catch (err) {
-    fail(err);
-    return false;
-  }
+export function edit(op: VjOp): Promise<boolean> {
+  const previewed = moving;
+  editing = editing.then(async () => {
+    // A move still on its way must not land after the value kept.
+    await previewed;
+    try {
+      const { project, active } = await vjEdit(useDoc.getState().project, op);
+      dispatch({ type: "apply", project, active });
+      return true;
+    } catch (err) {
+      fail(err);
+      return false;
+    }
+  });
+  return editing;
 }
 
 let imports = 0;
@@ -138,23 +145,29 @@ export async function importVideos(paths: string[], layer: string, column: strin
  * once, and only the last one, sent with {@link edit} when the fader is let go, enters the history.
  * One goes at a time; moves made meanwhile are folded into the newest.
  */
-let next: VjOp | null = null;
+let next: (() => Promise<unknown>) | null = null;
 let moving: Promise<void> = Promise.resolve();
-export function preview(op: VjOp): void {
+function previewMove(run: () => Promise<unknown>): void {
   const idle = next === null;
-  next = op;
+  next = run;
   if (!idle) return;
   moving = moving.then(async () => {
-    const op = next;
+    const move = next;
     next = null;
-    if (op) await vjPreview(op).catch(() => undefined);
+    if (move) await move().catch(() => undefined);
   });
 }
+export const preview = (op: VjOp) => previewMove(() => vjPreview(op));
+export const previewMaster = (value: number) => previewMove(() => vjMaster(value));
 
-const played = (run: () => Promise<GridState>) =>
-  run()
+// An eject followed by a launch must reach the grid in that order.
+let playing: Promise<void> = Promise.resolve();
+const played = (run: () => Promise<GridState>) => {
+  playing = playing.then(run)
     .then((play) => useVj.setState({ play }))
     .catch(fail);
+  return playing;
+};
 
 export const launch = (clip: string, layer: string) => {
   useVj.setState({ clip, slot: null, layer, tab: "clip" });
@@ -165,6 +178,14 @@ export const release = (clip: string) => played(() => vjRelease(clip));
 export const launchColumn = (column: string) => played(() => vjLaunchColumn(column));
 export const launchGroupColumn = (group: string, column: string) => played(() => vjLaunchGroupColumn(group, column));
 export const stopLayer = (layer: string | null) => played(() => vjStop(layer));
+export const toggleBlackout = () => played(vjToggleBlackout);
+export const setMaster = (value: number) => {
+  const previewed = moving;
+  return played(async () => {
+    await previewed;
+    return vjMaster(value);
+  });
+};
 export const beatClock = (op: VjBeatOp) => played(() => vjBeat(op));
 export const cue = (clip: string, index: number) => played(() => vjCue(clip, index));
 

@@ -262,7 +262,7 @@ impl VideoOutputs {
             clock,
             last,
             history,
-            scope.is_none(),
+            scope.is_none() && !play.blackout(),
             width.map(|_| {
                 let gpu = if scope.is_none() {
                     &mut frames.gpu

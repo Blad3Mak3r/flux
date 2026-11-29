@@ -7,6 +7,8 @@ fn idle(beats: f64) -> GridState {
         playing: Vec::new(),
         column: None,
         crossfader: 0.5,
+        master: 1.0,
+        blackout: false,
         beats,
         beats_paused: false,
         link_peers: None,

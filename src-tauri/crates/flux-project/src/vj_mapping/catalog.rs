@@ -29,6 +29,7 @@ pub fn target_kinds() -> Vec<TargetKind> {
         (Target::GroupSolo { group: s() }, None),
         (Target::EffectBypass { effect: s() }, None),
         (Target::BpmPause, None),
+        (Target::Blackout, None),
         (Target::LayerMaster { layer: s() }, unit),
         (Target::LayerVolume { layer: s() }, unit),
         (Target::LayerOpacity { layer: s() }, unit),
@@ -39,6 +40,7 @@ pub fn target_kinds() -> Vec<TargetKind> {
             Some((0.0, f64::from(MAX_TRANSITION))),
         ),
         (Target::Crossfader, unit),
+        (Target::CompositionMaster, unit),
         (Target::Bpm, Some((MIN_BPM, MAX_BPM))),
         (
             Target::ClipSpeed { clip: s() },
@@ -106,6 +108,9 @@ mod tests {
     #[test]
     fn classes_and_links_should_match_the_targets() {
         assert_eq!(kind("layerBypass").class, Class::Switch);
+        assert_eq!(kind("blackout").class, Class::Switch);
+        assert_eq!(kind("compositionMaster").range, Some((0.0, 1.0)));
+        assert!(!kind("compositionMaster").linkable);
         assert_eq!(kind("layerOpacity").class, Class::Continuous);
         assert!(kind("layerMaster").linkable);
         assert!(!kind("dashboard").linkable);

@@ -38,6 +38,8 @@ pub struct Ramp {
     pub over: Duration,
     /// Fading in (0 to 1) or out (1 to 0).
     pub rising: bool,
+    /// The peak gain of this ramp, which may start partway down an interrupted fade.
+    pub level: f32,
 }
 
 impl Ramp {
@@ -49,11 +51,12 @@ impl Ramp {
             let moved = now.saturating_sub(self.since).as_secs_f32() / self.over.as_secs_f32();
             (self.done + moved).min(1.0)
         };
-        if self.rising {
-            progress
-        } else {
-            1.0 - progress
-        }
+        self.level
+            * if self.rising {
+                progress
+            } else {
+                1.0 - progress
+            }
     }
 }
 
@@ -545,15 +548,18 @@ mod tests {
             done: 0.0,
             over: Duration::from_secs(2),
             rising: true,
+            level: 1.0,
         };
         assert_eq!(up.at(Duration::ZERO), 0.0);
         assert_eq!(up.at(Duration::from_secs(2)), 0.5);
         assert_eq!(up.at(Duration::from_secs(9)), 1.0);
         let down = Ramp {
             rising: false,
+            level: 0.5,
             ..up
         };
-        assert_eq!(down.at(Duration::from_secs(2)), 0.5);
+        assert_eq!(down.at(Duration::from_secs(1)), 0.5);
+        assert_eq!(down.at(Duration::from_secs(2)), 0.25);
         assert_eq!(down.at(Duration::from_secs(9)), 0.0);
     }
 
@@ -580,6 +586,7 @@ mod tests {
             done: 0.0,
             over: Duration::from_secs(1),
             rising: false,
+            level: 1.0,
         });
         let (mut l, mut r) = ([0.0f32; 4], [0.0f32; 4]);
         v.add(Duration::from_secs(2), (v.gain, v.gain), &mut l, &mut r);

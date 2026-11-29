@@ -44,6 +44,12 @@ Each reading updates once a second. An unavailable reading does not stop the oth
 | **Global layers** | A layer added as global keeps its clips in slots that are the same in every deck, so they stay when the deck changes. |
 | **Clips** | A video, a still image or a [generator](vj-generators.md), at most one per cell. |
 
+The strip above the layers has three live controls. **X** ejects all active clips over their respective layer
+transitions and is disabled when no active clip can be ejected. **B** (Blackout) turns the composition picture black
+while the clips and their audio continue. Press it again to restore the picture. The horizontal **M** fader scales every
+layer's picture and sound by the same factor, keeping
+the individual layer settings. Right-click it to return it to full. The composition master and blackout are live settings.
+
 Import media with **Ctrl+I** (videos and still images: PNG, JPEG, WebP, BMP, TIFF, GIF), then drag
 them from the browser onto cells. You can also drag files from the file explorer straight onto a cell: the first goes
 in that cell, in place of its clip, and each next one in the next cell to the right on the same layer. The cell under the
@@ -81,7 +87,7 @@ Each layer has a header with:
 
 | Control | Does |
 | --- | --- |
-| **X** | Stops the layer: its clip is ejected. |
+| **X** | Ejects the layer's active clip. Disabled on empty layers and while their clip fades out. |
 | **B** | **Bypass**: the layer shows and sounds nothing, though its clip keeps playing. |
 | **S** | **Solo**: while any layer is soloed, only the soloed layers show. |
 | Blend menu | The layer's [blend mode](vj-blend-modes.md). |
@@ -95,7 +101,8 @@ Each layer has a header with:
 | Fold arrow | Folds the layer to a thin row. It keeps playing; the fold is saved with the show. |
 
 With a transition time above 0, a clip launched on an empty layer fades in, and a stopped layer fades out over the same
-time. A layer's effects apply to both clips while a transition runs. A transition with a blend mode mixes the two clips
+time. The layer's **X** stays lit during the fade-out. Launching another clip during the fade-out immediately starts a
+crossfade from the outgoing clip's current level. A layer's effects apply to both clips while a transition runs. A transition with a blend mode mixes the two clips
 as the T fader moves, as Resolume's transition modes do; see [Transitions with a blend mode](vj-blend-modes.md#transitions-with-a-blend-mode). Bypass, solo and eject are in the **Layer** menu and on the layer's buttons, with no key by default.
 Right-click a layer for the rest (move up and down, rename, Autopilot, remove).
 
@@ -350,7 +357,7 @@ What can be mapped:
 | --- | --- |
 | Launch | A clip, a column. |
 | Layer | Master, Audio, Video (opacity) and Transition faders; bypass, solo, stop; the autopilot (each press steps off, next, previous, random). |
-| Composition | The crossfader, a deck's tab, next and previous deck (the arrows beside the tabs), stop all. |
+| Composition | The crossfader, a deck's tab, next and previous deck (the arrows beside the tabs), stop all, blackout and the master fader. |
 | Tempo | The BPM, tap, resync, pause, +1, -1, ×2, ÷2 and the two nudge keys. |
 | Numbers | Every number of an effect (clip, layer or composition), a clip's speed, every number of a generator. |
 | Switches | An effect's bypass. |

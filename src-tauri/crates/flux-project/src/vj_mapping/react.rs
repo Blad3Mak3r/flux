@@ -118,6 +118,9 @@ pub enum PlayAction {
     Stop(Option<String>),
     /// 0 is all side A, 1 all side B.
     Crossfader(f32),
+    CompositionMaster(f32),
+    /// Sets blackout, or flips it when no state is given.
+    Blackout(Option<bool>),
     /// Holds the beats, or lets them go on; `None` flips.
     BeatPause(Option<bool>),
     Resync,
@@ -229,6 +232,11 @@ pub fn plan(vj: &Vj, target: &Target, command: Command) -> Option<Plan> {
     let play = |action| Some(Plan::Play(action));
     match (target, command) {
         (Target::Crossfader, Value(v)) => play(PlayAction::Crossfader(v.clamp(0.0, 1.0))),
+        (Target::CompositionMaster, Value(v)) => {
+            play(PlayAction::CompositionMaster(v.clamp(0.0, 1.0)))
+        }
+        (Target::Blackout, Switch(on)) => play(PlayAction::Blackout(Some(on))),
+        (Target::Blackout, Toggle) => play(PlayAction::Blackout(None)),
         (t, Value(v)) if t.class() == Class::Continuous => value_op(vj, t, v).map(Plan::Edit),
         (Target::ClipLaunch { clip }, Press) => play(PlayAction::Launch(clip.clone())),
         (Target::ClipLaunch { clip }, Release) => play(PlayAction::Release(clip.clone())),

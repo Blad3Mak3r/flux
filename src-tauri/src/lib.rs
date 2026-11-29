@@ -212,6 +212,8 @@ pub fn run() {
             vj_commands::launch::vj_stop,
             vj_commands::launch::vj_crossfader,
             vj_commands::launch::vj_crossfader_reset,
+            vj_commands::launch::vj_master,
+            vj_commands::launch::vj_toggle_blackout,
             vj_commands::beat::vj_play_watch,
             vj_hardware::vj_hardware_watch,
             watch::watch_stop,
