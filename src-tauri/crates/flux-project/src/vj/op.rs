@@ -10,6 +10,40 @@ pub enum Level {
     Transition,
 }
 
+/// What a drop puts in a cell.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum DropSource {
+    /// A new clip of a video of the project.
+    Video { asset: String },
+    /// A new generator clip.
+    Generator { generator: Generator },
+    /// An existing clip, moved as by [`VjOp::MoveClip`]: a clip already in the cell takes the place
+    /// the moved one left, and a cell made by the drop leaves the old one empty.
+    Clip { clip: String },
+}
+
+/// Where a drop lands, in the deck the grid shows.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum DropAt {
+    /// On the cell of `column`, and the next sources on the cells to its right, replacing what is there.
+    Cell { column: String },
+    /// In new columns inserted right before `column`; the clips of the global layers stay under
+    /// the column they were under.
+    Before { column: String },
+    /// In new columns after the last one.
+    End,
+}
+
 /// What the user can do to the grid. Every id names something of the grid; a name that is empty
 /// after trimming goes back to the default one. A level out of its range is brought into it.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -215,6 +249,16 @@ pub enum VjOp {
         clip: String,
         layer: String,
         column: String,
+    },
+    /// Drops `sources` on `layer` of the deck the grid shows, in one step (see [`DropAt`]): the
+    /// first in the place `at` names, the next ones to the right of it, in the same layer. The
+    /// columns it needs that the deck lacks are added, and the op is refused, changing nothing,
+    /// when the deck would pass [`MAX_COLUMNS`]. Global layers are named by the column of the deck
+    /// shown, as for [`VjOp::PlaceVideo`].
+    DropClips {
+        sources: Vec<DropSource>,
+        layer: String,
+        at: DropAt,
     },
     RemoveClip {
         clip: String,
@@ -468,6 +512,7 @@ impl VjOp {
                 | Self::PlaceVideo { .. }
                 | Self::PlaceGenerator { .. }
                 | Self::MoveClip { .. }
+                | Self::DropClips { .. }
                 | Self::ClipGenerator { .. }
         )
     }
