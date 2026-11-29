@@ -204,25 +204,9 @@ pub async fn video_output_snapshot(
     .map_err(|err| err.to_string())?
 }
 
-/// What screen `screen` outputs, small, as the picture of [`vj_output_frame`]: the composition cut
-/// by its visible slices and masks at the shape of its display (the composition's when it has
-/// none), black while the screen or the whole output is off. Empty for an unknown screen or a
-/// project that is not VJ.
-#[tauri::command]
-pub async fn vj_screen_frame(
-    app: AppHandle,
-    output: State<'_, SharedVideoOutput>,
-    screen: String,
-) -> Result<tauri::ipc::Response, String> {
-    let output = Arc::clone(&output);
-    let bytes = tauri::async_runtime::spawn_blocking(move || output.screen_frame(&app, &screen))
-        .await
-        .map_err(|err| err.to_string())??;
-    Ok(tauri::ipc::Response::new(bytes))
-}
-
 impl VideoOutputs {
-    fn screen_frame(&self, app: &AppHandle, id: &str) -> Result<Vec<u8>, String> {
+    /// The composition through the screen's slices and masks, black while the screen is off.
+    pub(crate) fn screen_frame(&self, app: &AppHandle, id: &str) -> Result<Vec<u8>, String> {
         let session = Arc::clone(&app.state::<SharedSession>());
         let Some(found) = session
             .lock()

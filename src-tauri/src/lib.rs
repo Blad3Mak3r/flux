@@ -66,6 +66,7 @@ pub fn run() {
         .manage(update_commands::PendingUpdate::default())
         .manage(commands::SharedSession::default())
         .manage(watch::Watches::default())
+        .manage(vj_commands::frames::FrameStreams::default())
         .manage(preferences::Store::default())
         .manage(std::sync::Arc::new(voice_commands::VoiceState::default()))
         .manage(flux_audio::SharedAudio::default())
@@ -175,7 +176,7 @@ pub fn run() {
             commands::vj_effect_catalog,
             commands::vj_fonts,
             commands::vj_capture_devices,
-            commands::vj_capture_status,
+            commands::vj_capture_watch,
             vj_layout_commands::vj_layout_get,
             vj_layout_commands::vj_layout_move,
             vj_layout_commands::vj_layout_reorder,
@@ -191,7 +192,6 @@ pub fn run() {
             vj_layout_commands::vj_layout_rename,
             vj_layout_commands::vj_layout_delete,
             vj_layout_commands::vj_layout_reset,
-            vj_commands::frames::vj_monitor_frame,
             vj_presets_commands::vj_presets_list,
             vj_presets_commands::vj_preset_save,
             vj_presets_commands::vj_preset_rename,
@@ -220,9 +220,9 @@ pub fn run() {
             vj_record::vj_record_watch,
             vj_commands::beat::vj_beat,
             vj_control::vj_learn,
-            vj_commands::frames::vj_output_frame,
-            video_output::menu::vj_screen_frame,
-            vj_commands::frames::vj_preview_frame,
+            vj_commands::frames::vj_frames_watch,
+            vj_commands::frames::vj_frames_ready,
+            vj_commands::frames::vj_frames_stop,
             modulation::vj_modulation_values,
             analysis::vj_analysis_levels,
             video_commands::video_probe,
@@ -248,7 +248,7 @@ pub fn run() {
             video_output::menu::video_output_toggle,
             video_output::menu::video_output_fullscreen,
             video_output::menu::video_output_snapshot,
-            video_output::outputs::video_output_status,
+            video_output::outputs::video_output_status_watch,
             video_output::outputs::video_output_choose,
             commands::project_save,
             commands::project_set_autosave,

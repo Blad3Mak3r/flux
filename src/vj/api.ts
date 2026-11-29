@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
   Project,
   VjClockSource,
@@ -13,7 +13,6 @@ import type {
   VjFont,
   VjGenerator,
   VjCaptureDevice,
-  VjCaptureStatus,
   VjModulation,
   VjDirection,
   VjPlayback,
@@ -135,9 +134,6 @@ export const vjFonts = () => invoke<VjFont[]>("vj_fonts");
 /** The cameras and capture cards a Live input can show; empty when there are none. */
 export const vjCaptureDevices = () => invoke<VjCaptureDevice[]>("vj_capture_devices");
 
-/** What the open capture of a device says: connected, busy (held by another program), and whether it refused the format asked. */
-export const vjCaptureStatus = (device: string) => invoke<VjCaptureStatus>("vj_capture_status", { device });
-
 export const vjEdit = (project: Project, op: VjOp) => invoke<ProjectState>("vj_edit", { project, op });
 /** Moves a level or a clip's transform in the backend while the hand moves it, without the project going back and forth. */
 export const vjPreview = (op: VjOp) => invoke<void>("vj_preview", { op });
@@ -206,13 +202,11 @@ export const vjStop = (layer: string | null) => invoke<GridState>("vj_stop", { l
 /** Puts the crossfader back where the backend starts it. */
 export const vjCrossfaderReset = () => invoke<GridState>("vj_crossfader_reset");
 export const vjCrossfader = (position: number) => invoke<GridState>("vj_crossfader", { position });
-/** What the grid sends to the screens now, as a small picture (see `bindOutput`); empty outside a VJ project. */
-export const vjOutputFrame = () => invoke<ArrayBuffer>("vj_output_frame");
-export const vjScreenFrame = (screen: string) => invoke<ArrayBuffer>("vj_screen_frame", { screen });
-/** What `clip` alone looks like in the composition, as a small picture (see `bindPreview`); it plays on its own, whatever is on air. */
-export const vjPreviewFrame = (clip: string) => invoke<ArrayBuffer>("vj_preview_frame", { clip });
-/** What one layer or group contributes to the composition, as a small picture (see `bindMonitor`). */
-export const vjMonitorFrame = (kind: "layer" | "group", id: string) => invoke<ArrayBuffer>("vj_monitor_frame", { kind, id });
+export type FrameSource = { type: "composition" } | { type: "layer" | "group" | "preview" | "screen"; id: string };
+export const vjWatchFrames = (source: FrameSource, onFrame: Channel<ArrayBuffer>) =>
+  invoke<void>("vj_frames_watch", { source, onFrame });
+export const vjFrameReady = (id: number) => invoke<void>("vj_frames_ready", { id });
+export const vjStopFrames = (id: number) => invoke<void>("vj_frames_stop", { id });
 
 // ---- The dock layout ----
 // Mirrors `vj_layout` in src-tauri/crates/flux-project/src/vj_layout.rs. The backend owns every rule of it.

@@ -31,6 +31,7 @@ use tauri::{AppHandle, Manager, Monitor, State, Window, WindowEvent};
 pub(crate) mod card;
 mod grid;
 pub(crate) mod menu;
+mod monitor_gpu;
 pub(crate) mod outputs;
 mod preview;
 mod render;
@@ -48,7 +49,7 @@ use self::render::*;
 const LABEL_PREFIX: &str = "video-output-";
 
 /// A display the output can open on.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Display {
     /// How the preference names it.
@@ -60,7 +61,7 @@ pub struct Display {
 }
 
 /// What the setup page shows about the output.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VideoOutputStatus {
     pub displays: Vec<Display>,
@@ -72,7 +73,7 @@ pub struct VideoOutputStatus {
 }
 
 /// What the setup page shows about one screen.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScreenStatus {
     pub id: String,
@@ -146,9 +147,11 @@ pub struct VideoOutputs {
     preview: Arc<Mutex<Preview>>,
 }
 
-/// The editor's monitor draws on the CPU, and keeps its own history of the frames before.
+/// The editor's monitor keeps its own GPU resources and CPU fallback history.
 #[derive(Default)]
 struct MonitorFrames {
+    gpu: monitor_gpu::MonitorGpu,
+    scoped_gpu: monitor_gpu::MonitorGpu,
     history: flux_render::History,
     last: Option<Instant>,
     /// The grid copied from the session, the revision it was copied at, and its modulated copy.
@@ -163,9 +166,7 @@ struct MonitorFrames {
 /// How long a screen's chosen display size is kept before it is looked up again.
 const DISPLAY_SIZE_KEPT: Duration = Duration::from_secs(1);
 
-/// How long a drawn monitor picture is shared by the monitors asking for it. It is just under the
-/// monitors' ~33 ms poll (`OUTPUT_EVERY` in `src/vj/store.ts`): each monitor's timer has its own
-/// phase, so a shorter window would let two monitors both draw in one period.
+/// How long a drawn picture is shared by monitor streams, just under their 33 ms frame interval.
 const FRESH: Duration = Duration::from_millis(30);
 
 /// Whether a picture drawn `age` ago at `drawn_at` is still the one to show at `revision`.
