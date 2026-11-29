@@ -51,13 +51,25 @@ export function Thumb({ strip, generator, position = 0.3, children, className }:
   className?: string;
 }) {
   const style: CSSProperties = generator ? swatch(generator) : {};
-  if (strip && !generator) {
-    const index = Math.min(strip.count - 1, Math.max(0, Math.floor(position * strip.count)));
-    style.backgroundImage = `url(${strip.url})`;
-    style.backgroundSize = `${strip.count * 100}% 100%`;
-    style.backgroundPosition = strip.count > 1 ? `${(index / (strip.count - 1)) * 100}% 0` : "0 0";
-  }
-  return <div className={`vj-thumb ${className ?? ""}`} style={style}>{children}</div>;
+  const index = strip ? Math.min(strip.count - 1, Math.max(0, Math.floor(position * strip.count))) : 0;
+  const shown = strip && !generator;
+  return (
+    <div className={`vj-thumb${shown ? " fit" : ""} ${className ?? ""}`} style={style}>
+      {shown && <Frame strip={strip} index={index} />}
+      {children}
+    </div>
+  );
+}
+
+/** Frame `index` of a thumbnail strip at its own aspect: the box that holds it fits it (`.fit`) or covers with it (`.cover`) without stretching it. */
+export function Frame({ strip, index }: { strip: VideoStrip; index: number }) {
+  const style = {
+    "--a": strip.width / strip.height,
+    backgroundImage: `url(${strip.url})`,
+    backgroundSize: `${strip.count * 100}% 100%`,
+    backgroundPosition: strip.count > 1 ? `${(index / (strip.count - 1)) * 100}% 0` : "0 0",
+  } as CSSProperties;
+  return <i className="vj-frame" style={style} />;
 }
 
 export function MediaState({ asset }: { asset: string }) {

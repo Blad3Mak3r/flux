@@ -20,7 +20,8 @@
   --vj-header: 276px;
   /* The clip size: the width of a column and the height of a row (a picture over a 24 px name bar). */
   --vj-clip-w: 116px;
-  --vj-row-h: 104px;
+  /* A cell is 16:9 (its width) over the 24px name bar; the layer header takes the row's height. */
+  --vj-row-h: calc(var(--vj-clip-w) * 9 / 16 + 24px);
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -28,7 +29,7 @@
 }
 
 .vj-grid[data-size="small"] { --vj-clip-w: 88px; }
-.vj-grid[data-size="large"] { --vj-clip-w: 160px; --vj-row-h: 128px; }
+.vj-grid[data-size="large"] { --vj-clip-w: 160px; }
 
 .vj-row {
   display: grid;
@@ -213,6 +214,13 @@
   background-color: var(--vj-black);
   background-repeat: no-repeat;
 }
+
+/* A picture keeps its aspect: `.fit` shows all of it (letterboxed on the thumb's black), `.cover` fills the box and crops the overflow. */
+.vj-thumb.fit { container-type: size; }
+.vj-tile { position: relative; overflow: hidden; container-type: size; }
+.vj-frame { position: absolute; left: 50%; top: 50%; aspect-ratio: var(--a); background-repeat: no-repeat; transform: translate(-50%, -50%); }
+.fit > .vj-frame { width: min(100cqw, 100cqh * var(--a)); }
+.cover > .vj-frame { width: max(100cqw, 100cqh * var(--a)); }
 
 .vj-now { border-radius: 1px; box-shadow: 0 0 0 1px var(--signal); }
 /* Nothing playing is an etched, dashed outline with a dim camera mark and no fill, so it is not the black of an empty slot. */
