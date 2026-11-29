@@ -2,6 +2,15 @@ import type { MessageKey } from "../en.ts";
 
 export const vjOutput = {
   "vj.output": "Salida",
+  "vj.stats.show": "Mostrar FPS y estadísticas del hardware",
+  "vj.stats.fps": "FPS",
+  "vj.stats.gpu": "GPU",
+  "vj.stats.cpu": "CPU",
+  "vj.stats.ram": "RAM",
+  "vj.stats.unavailable": "No disponible en este sistema",
+  "vj.stats.gpuDetail": "Renderizador: {names}",
+  "vj.stats.ramDetail": "{used} GiB usados de {total} GiB",
+  "vj.stats.summary": "FPS {fps}, GPU {gpu}, CPU {cpu}, RAM {ram}",
   "vj.output.disabled": "Salida desactivada",
   "vj.output.disabledNote": "Salida desactivada: todas las pantallas en negro",
   "vj.output.reenable": "Volver a encender las pantallas",

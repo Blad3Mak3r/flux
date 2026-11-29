@@ -16,6 +16,7 @@ import { bindOutputState } from "./output";
 import { bindRecordState } from "./record";
 import { AdvancedOutput } from "./AdvancedOutput";
 import { loadEffectCatalog } from "./effects";
+import { bindHardwareStats, useHardwareStats } from "./hardware";
 import "./vj.css";
 import { DeckPanel } from "./DeckPanel";
 import { Inspector, ModulationBinding } from "./VjInspector";
@@ -40,10 +41,12 @@ function panelOf(grid: VjGrid, id: string, monitors: { id: string; kind: Monitor
 export function VjScreen() {
   const grid = useDoc((doc) => doc.project.vj);
   const monitors = useVj((vj) => vj.layout?.current.monitors);
+  const hardwareShown = useHardwareStats((hardware) => hardware.shown);
   useEffect(bindPlayState, []);
   useEffect(bindVjControl, []);
   useEffect(bindOutputState, []);
   useEffect(bindRecordState, []);
+  useEffect(() => hardwareShown ? bindHardwareStats() : undefined, [hardwareShown]);
   useEffect(() => { void loadEffectCatalog(); void loadPresets(); void loadLayout(); }, []);
   if (!grid) return null;
   return (

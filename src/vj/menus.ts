@@ -30,6 +30,7 @@ import { FIXED_PANELS, kindTitle, panelTitle } from "./Dock";
 import { MAX_MONITORS } from "./api";
 import type { MonitorKind } from "./api";
 import { groupName } from "./names";
+import { toggleHardwareStats, useHardwareStats } from "./hardware";
 
 const grid = (): VjGrid | undefined => useDoc.getState().project.vj;
 
@@ -366,6 +367,8 @@ function dockItems(t: Translate): MenuItem[] {
 function viewMenu(t: Translate): MenuItem[] {
   return [
     ...dockItems(t),
+    "-",
+    { label: t("vj.stats.show"), checked: useHardwareStats.getState().shown, run: toggleHardwareStats },
     "-",
     { heading: t("vj.menu.control") },
     { label: t("vj.map.mode"), shortcut: acceleratorOf("mapMidi"), checked: useMap.getState().on, run: toggleMapMode },

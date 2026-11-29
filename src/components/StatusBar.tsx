@@ -7,6 +7,7 @@ import { useUi } from "../state/ui";
 import { formatFrames } from "../timecode";
 import { selectSpan, useReadout } from "../timeline/layout";
 import { VjTip } from "../vj/VjScreen";
+import { VjHardwareReadout, useHardwareStats } from "../vj/hardware";
 
 export function StatusBar() {
   const t = useT();
@@ -15,6 +16,7 @@ export function StatusBar() {
   const hover = useReadout((readout) => readout.hover);
   const span = useReadout(selectSpan);
   const vj = useDoc((doc) => doc.project.mode === "vj");
+  const hardwareShown = useHardwareStats((hardware) => hardware.shown);
   const offline = useMedia((media) => media.missing);
   return (
     <footer className="statusbar">
@@ -28,7 +30,9 @@ export function StatusBar() {
             {t("media.offlineCount", { count: offline })}
           </button>
         )}
-        {vj && "key" in message && message.key === "status.ready" && <VjTip />}
+        {vj && (hardwareShown
+          ? <VjHardwareReadout />
+          : "key" in message && message.key === "status.ready" && <VjTip />)}
         {span !== null && span > 0 && (
           <span>
             {t("status.span")} <b>{formatFrames(span, rate)}</b> ({t("status.frames", { count: span })})
