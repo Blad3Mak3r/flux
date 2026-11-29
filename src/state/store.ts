@@ -15,7 +15,16 @@ export const useDoc = create<Doc>()(() =>
  * answers a whole document, so it replaces the state: merged, a field it drops (the open `gesture`) would stay.
  */
 export function dispatch(action: DocAction): void {
-  useDoc.setState((doc) => docReducer(doc, action), true);
+  useDoc.setState((doc) => {
+    if ((action.type === "apply" || action.type === "controlled")
+      && action.project.vj && doc.project.vj && action.project.meta.id === doc.project.meta.id
+      && action.project.vj.graphs !== doc.project.vj.graphs) {
+      // An edit response can predate a patch edit in the independent window.
+      const project = { ...action.project, vj: { ...action.project.vj, graphs: doc.project.vj.graphs } };
+      return docReducer(doc, { ...action, project });
+    }
+    return docReducer(doc, action);
+  }, true);
 }
 
 /** The active timeline, for a component to draw. It only re-renders when that timeline changes. */

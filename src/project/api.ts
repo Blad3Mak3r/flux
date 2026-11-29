@@ -253,13 +253,8 @@ export async function pickSavePath(name: string): Promise<string | null> {
   return save({ filters: [SAVE_FILTER], defaultPath: `${name}.flx` });
 }
 
-export async function saveProject(
-  project: Project,
-  path: string,
-): Promise<{ meta: Project["meta"]; links: Pick<Project, "assets" | "videos"> }> {
-  const saved = await invoke<Project>("project_save", { project, path });
-  // The save worked out the relative path of each linked file, and left out the videos nothing shows.
-  return { meta: saved.meta, links: { assets: saved.assets, videos: saved.videos } };
+export function saveProject(project: Project, path: string): Promise<Project> {
+  return invoke<Project>("project_save", { project, path });
 }
 
 /** Asks for video files to import. Resolves to none when the dialog is cancelled. */

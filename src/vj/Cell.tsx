@@ -6,7 +6,7 @@ import { Marquee } from "../components/Marquee";
 import { useT } from "../i18n";
 import { MediaProgressBar } from "../media/progress";
 import { focusMedia } from "../media/store";
-import type { VjClip, VjColumn, VjLayer } from "../project/types";
+import type { VjClip, VjColumn, VjGrid, VjLayer } from "../project/types";
 import { useDoc } from "../state/store";
 import { startDrag, useDropTarget } from "../state/pointerDrag";
 import { useFileDrop } from "../state/fileDrop";
@@ -14,6 +14,7 @@ import { openMenu } from "../state/ui";
 import { edit, launch, launchColumn, release, selectClip, selectSlot, stopLayer, useVj } from "./store";
 import { round2 } from "../format";
 import { clipName } from "./names";
+import { graphName } from "./generators";
 import { mappable } from "./mapModel";
 import { EffectBadge, carriesEffect, dropEffect } from "./EffectStack";
 import { useVideoState, VideoState, stripOf, Thumb } from "./VideoThumb";
@@ -26,7 +27,7 @@ function clipAt(layer: VjLayer, column: VjColumn, at: number): VjClip | undefine
   return layer.clips?.find((clip) => (layer.global ? clip.slot === at : clip.column === column.id));
 }
 
-export function Cell({ layer, column, at }: { layer: VjLayer; column: VjColumn; at: number }) {
+export function Cell({ layer, column, at, graphs }: { layer: VjLayer; column: VjColumn; at: number; graphs: VjGrid["graphs"] }) {
   const t = useT();
   const videos = useDoc((doc) => doc.project.videos ?? NO_VIDEOS);
   const thumbs = useDoc((doc) => doc.thumbs);
@@ -35,7 +36,9 @@ export function Cell({ layer, column, at }: { layer: VjLayer; column: VjColumn; 
   // Only the cell whose clip plays, or is selected, draws again when that changes.
   const selected = useVj((vj) => clip !== undefined && vj.clip === clip.id);
   const live = useVj((vj) => clip !== undefined && vj.play.playing.some((p) => p.layer === layer.id && p.clip === clip.id));
-  const state = useVideoState(clip?.asset);
+  const videoState = useVideoState(clip?.asset);
+  const graph = clip?.generator?.kind === "graph" ? clip.generator.patch : null;
+  const state = graph && !graphName(t, graph, graphs) ? "offline" : videoState;
   const slotSelected = useVj((vj) => vj.slot === `${layer.id}/${column.id}`);
 
   const dropping = useDropTarget({
@@ -49,7 +52,7 @@ export function Cell({ layer, column, at }: { layer: VjLayer; column: VjColumn; 
       if ("clip" in dragged) {
         if (dragged.clip !== clip?.id) void edit({ op: "moveClip", clip: dragged.clip, layer: layer.id, column: column.id });
       } else if ("generator" in dragged) {
-        void edit({ op: "placeGenerator", generator: { kind: dragged.generator }, layer: layer.id, column: column.id });
+        void edit({ op: "placeGenerator", generator: dragged.generator, layer: layer.id, column: column.id });
       } else void edit({ op: "placeVideo", asset: dragged.asset, layer: layer.id, column: column.id });
     },
   });
@@ -66,7 +69,7 @@ export function Cell({ layer, column, at }: { layer: VjLayer; column: VjColumn; 
       </div>
     );
   }
-  const name = clipName(t, clip, videos);
+  const name = clipName(t, clip, videos, graphs);
   const piano = clip.trigger === "piano";
   const motion = transportBadge(clip);
   return (
@@ -103,6 +106,7 @@ export function Cell({ layer, column, at }: { layer: VjLayer; column: VjColumn; 
         {layer.collapsed && (
           <button type="button" className={`vj-go${live ? " on" : ""}`} aria-pressed={live}
             title={t("vj.clip.launchNamed", { clip: name })} aria-label={t("vj.clip.launchNamed", { clip: name })}
+            disabled={state === "offline"}
             onKeyDown={(event) => { if ((event.key === "Enter" || event.key === " ") && !event.repeat) { event.preventDefault(); void launch(clip.id, layer.id); } }}
             onKeyUp={(event) => { if (piano && (event.key === "Enter" || event.key === " ")) void release(clip.id); }} />
         )}

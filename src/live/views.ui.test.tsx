@@ -39,12 +39,12 @@ describe("Edit and Live views", () => {
   it("Ctrl+2 goes to Live and Ctrl+1 back to Edit", async () => {
     await renderApp();
     expect(view("Edit").getAttribute("aria-pressed")).toBe("true");
-    expect(screen.queryByRole("complementary", { name: "Inspector" })).not.toBeNull();
+    expect(await screen.findByRole("complementary", { name: "Inspector" })).toBeTruthy();
 
     await userEvent.keyboard("{Control>}2{/Control}");
     await settle();
     expect(view("Live").getAttribute("aria-pressed")).toBe("true");
-    expect(screen.queryByRole("region", { name: "Live" })).not.toBeNull();
+    expect(await screen.findByRole("region", { name: "Live" })).toBeTruthy();
     expect(screen.queryByRole("complementary", { name: "Inspector" })).toBeNull();
 
     await userEvent.keyboard("{Control>}1{/Control}");

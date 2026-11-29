@@ -5,6 +5,7 @@ import { live } from "./es/live.ts";
 import { timeline } from "./es/timeline.ts";
 import { setup } from "./es/setup.ts";
 import { chrome } from "./es/chrome.ts";
+import { graph } from "./es/graph.ts";
 import { outputs } from "./es/outputs.ts";
 import { show } from "./es/show.ts";
 import { media } from "./es/media.ts";
@@ -22,6 +23,7 @@ export const es: Record<MessageKey, string> = {
   ...timeline,
   ...setup,
   ...chrome,
+  ...graph,
   ...outputs,
   ...show,
   ...media,

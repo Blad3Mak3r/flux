@@ -91,7 +91,7 @@ export function LayerHeader({ grid, layer }: { grid: VjGrid; layer: VjLayer }) {
             AP {t(`vj.autopilot.short.${layer.autopilot}`)}
           </span>
         )}
-        <Marquee className={`vj-clipname${clip ? "" : " idle"}`}>{clip ? clipName(t, clip, videos) : t("vj.layer.noClip")}</Marquee>
+        <Marquee className={`vj-clipname${clip ? "" : " idle"}`}>{clip ? clipName(t, clip, videos, grid.graphs) : t("vj.layer.noClip")}</Marquee>
         <span className="vj-ab" role="group" aria-label={t("vj.layer.side")}>
           {(["a", "b"] as VjSide[]).map((s) => (
             <button key={s} type="button" className={layer.crossfade === s ? "on" : ""} aria-pressed={layer.crossfade === s}

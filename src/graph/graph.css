@@ -1,0 +1,193 @@
+.graph-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--panel);
+}
+
+.graph-titlebar {
+  grid-template-columns: minmax(0, 1fr) auto;
+  flex: none;
+}
+
+.graph-titlebar .menubar-start { gap: 8px; }
+.graph-titlebar img { height: 18px; width: auto; }
+.graph-titlebar h1 { font-size: 13px; font-weight: 700; }
+
+.graph-editor-bar,
+.graph-patch-bar,
+.graph-connect-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--panel-lo);
+}
+
+.graph-editor-bar {
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--rule);
+}
+
+.graph-editor :is(input, select) {
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 8px;
+  background: var(--screen);
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+}
+
+.graph-editor input::placeholder { color: var(--ink-dim); }
+.graph-name { width: clamp(120px, 24vw, 320px); }
+.graph-save-state { margin-inline-start: auto; }
+.graph-kind, .graph-save-state { color: var(--ink-dim); }
+
+.graph-layout {
+  display: grid;
+  grid-template-columns: clamp(152px, 20vw, 220px) minmax(0, 1fr) auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.graph-library,
+.graph-inspector {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 12px;
+}
+
+.graph-library { border-right: 1px solid var(--rule); }
+.graph-inspector { width: clamp(160px, 25vw, 280px); border-left: 1px solid var(--rule); }
+.graph-library section + section { margin-top: 22px; }
+.graph-library h2, .graph-inspector h2 { margin-bottom: 8px; font-size: 12px; }
+.graph-library p, .graph-inspector p { color: var(--ink-dim); }
+
+.graph-library-actions,
+.graph-inspector-body,
+.graph-inspector-actions,
+.graph-catalog,
+.graph-patches {
+  display: grid;
+  gap: 6px;
+}
+
+.graph-library-actions, .graph-catalog { margin-top: 8px; }
+.graph-library [type="search"], .graph-catalog button { width: 100%; }
+.graph-catalog button { justify-content: start; text-align: left; }
+.graph-library .button, .graph-inspector .button { white-space: normal; }
+
+.graph-patches button {
+  display: grid;
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--panel-hi);
+  border: 1px solid var(--rule);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.graph-patches button[aria-pressed="true"] { border-color: var(--phosphor); }
+.graph-patches button:hover { background: var(--panel-lo); }
+.graph-patches small { color: var(--ink-dim); }
+
+.graph-workspace {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--screen);
+}
+
+.graph-board {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  background-color: var(--screen);
+  background-image:
+    linear-gradient(to right, var(--grat-minor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grat-minor) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-attachment: local;
+}
+
+.graph-plane { position: relative; min-width: 100%; min-height: calc(100% - 40px); }
+.graph-wires { position: absolute; inset: 0; pointer-events: none; fill: none; }
+.graph-wires path { stroke: var(--port-color); stroke-width: 2px; }
+.graph-wires [data-type="scalar"] { stroke-dasharray: 4 3; }
+.graph-board [data-type="image"] { --port-color: var(--phosphor); }
+.graph-board [data-type="scalar"] { --port-color: var(--amber); }
+
+.graph-node {
+  position: absolute;
+  background: var(--panel-lo);
+  outline: 1px solid var(--rule-strong);
+}
+
+.graph-node[data-selected="true"] { outline: 2px solid var(--phosphor); z-index: 1; }
+.graph-node-handle, .graph-port { display: block; width: 100%; border: 0; text-align: start; }
+.graph-node-handle { height: 38px; padding: 0 10px; font-weight: 700; background: var(--panel-hi); cursor: grab; touch-action: none; }
+.graph-node-handle:active { cursor: grabbing; }
+
+.graph-port {
+  position: relative;
+  height: 30px;
+  padding: 0 10px;
+  background: var(--panel-lo);
+  border-top: 1px solid var(--rule);
+  white-space: nowrap;
+  overflow: visible;
+  font-size: 11px;
+}
+
+.graph-port-out { text-align: end; }
+.graph-port::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -6px;
+  width: 12px;
+  height: 10px;
+  transform: translateY(-50%);
+  border: 1px solid var(--port-color);
+  background: var(--screen);
+}
+
+.graph-port[data-type="scalar"]::before { width: 10px; }
+.graph-port-out::before { right: -6px; left: auto; }
+.graph-port:is([data-linked="true"], [aria-pressed="true"])::before { background: var(--port-color); }
+.graph-port:is(:hover, [data-ready="true"], [aria-pressed="true"]) { background: var(--panel-hi); }
+.graph-port[aria-disabled="true"] { color: var(--ink-dim); }
+
+.graph-connect-status {
+  position: sticky;
+  bottom: 0;
+  left: 0;
+  width: max-content;
+  min-height: 40px;
+  border: 1px solid var(--rule);
+  color: var(--ink-dim);
+  z-index: 2;
+}
+
+.graph-patch-bar { flex-wrap: wrap; border-top: 1px solid var(--rule); }
+.graph-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.graph-empty { align-self: center; margin: auto 14px; color: var(--ink-dim); text-align: center; }
+
+.graph-field { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 8px; align-items: center; }
+.graph-field input { width: 100%; font-family: var(--font-measure); }
+.graph-inspector-body h3 { font-size: 15px; }
+.graph-inspector-body .graph-output-label { color: var(--phosphor); }
+.graph-connected { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.graph-connected span + span { color: var(--ink-dim); }
+.graph-connected button { justify-self: start; }
+.graph-inspector-actions { margin-top: 10px; }
+.graph-preview { display: grid; gap: 8px; margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.graph-preview h2 { margin: 0; }
+.graph-preview .button { justify-self: start; }
+.graph-monitor { display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--screen); border: 1px solid var(--rule); }
+.graph-monitor p { padding: 8px; text-align: center; }
+.graph-monitor canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+.graph-error { padding: 8px 12px; border-top: 1px solid var(--signal); color: var(--ink); max-height: 20vh; overflow: auto; overflow-wrap: anywhere; user-select: text; }
+.graph-error strong { color: var(--signal); }

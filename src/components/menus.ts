@@ -17,7 +17,8 @@ import { zoomToFit } from "../state/items";
 import { addMarkerAtPlayhead, addRegionFromSelection, stepMarker } from "../state/marks";
 import { selectAll } from "../state/selection";
 import { findItem } from "../state/selection";
-import { dispatch, useDoc } from "../state/store";
+import { useDoc } from "../state/store";
+import { changeHistory } from "../state/persist";
 import { isPlaying } from "../transport/store";
 import {
   addTimeline,
@@ -138,8 +139,8 @@ export const saveItems = (t: Translate, shortcut: ShortcutOf): MenuItem[] => [
 export const undoRedoItems = (t: Translate, shortcut: ShortcutOf, locked = false): MenuItem[] => {
   const { past, future } = useDoc.getState();
   return [
-    { label: t("menu.undo"), shortcut: shortcut("undo"), disabled: locked || past.length === 0, run: () => dispatch({ type: "undo" }) },
-    { label: t("menu.redo"), shortcut: shortcut("redo"), disabled: locked || future.length === 0, run: () => dispatch({ type: "redo" }) },
+    { label: t("menu.undo"), shortcut: shortcut("undo"), disabled: locked || past.length === 0, run: () => changeHistory("undo") },
+    { label: t("menu.redo"), shortcut: shortcut("redo"), disabled: locked || future.length === 0, run: () => changeHistory("redo") },
   ];
 };
 

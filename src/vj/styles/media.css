@@ -1,5 +1,6 @@
 /* Media */
 .vj-mg { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-content: start; gap: 14px 10px; height: 100%; padding: 12px; overflow: auto; }
+.vj-generator-heading { grid-column: 1 / -1; margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--rule); color: var(--ink); font-size: 12px; font-weight: 600; }
 .vj-m { display: flex; flex-direction: column; gap: 6px; margin: 0; cursor: grab; }
 .vj-m.busy { cursor: default; }
 .vj-m .vj-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 1px; }

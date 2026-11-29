@@ -11,7 +11,7 @@ import type { TargetClass } from "./mapTarget";
 export { hasSlot, keyName, mappable, sourceKind, sourceLabel, targetKey } from "./mapTarget";
 export type { SourceKind } from "./mapTarget";
 export type { TargetClass } from "./mapTarget";
-import { effectKey, genericParamKey, paramKey, specOf } from "./effects";
+import { effectName, genericParamKey, paramKey, specOf } from "./effects";
 import { clipName, groupName, layerName } from "./names";
 
 /** The mappings of a grid by the key of their target. */
@@ -53,7 +53,7 @@ export function targetLabel(t: Translate, target: VjTarget, grid: VjGrid, videos
     case "generatorNumber": {
       const clip = clipOf(grid, target.clip);
       const layer = grid.layers.find((l) => l.clips?.some((c) => c.id === target.clip));
-      const name = clip ? clipName(t, clip, videos) : "?";
+      const name = clip ? clipName(t, clip, videos, grid.graphs) : "?";
       const where = layer ? `${layerName(t, grid, layer)} · ${name}` : name;
       if (target.kind === "generatorNumber") return `${where} · ${t(`vj.gen.${target.name}` as MessageKey)}`;
       return target.kind === "clipSpeed" ? `${where} · ${what}` : where;
@@ -70,7 +70,7 @@ export function targetLabel(t: Translate, target: VjTarget, grid: VjGrid, videos
     case "effectBypass":
     case "effectParam": {
       const effect = effectOf(grid, target.effect);
-      const name = effect ? t(effectKey(effect.effect)) : "?";
+      const name = effect ? effectName(t, effect, grid.graphs) : "?";
       if (target.kind === "effectBypass") return `${name} · ${what}`;
       return `${name} · ${t(paramKey(effect?.effect ?? "", target.param)) ?? t(genericParamKey(target.param))}`;
     }
@@ -83,7 +83,7 @@ export function targetLabel(t: Translate, target: VjTarget, grid: VjGrid, videos
     case "clipDashboard": {
       const clip = clipOf(grid, target.clip);
       const layer = grid.layers.find((l) => l.clips?.some((c) => c.id === target.clip));
-      const name = clip ? clipName(t, clip, videos) : "?";
+      const name = clip ? clipName(t, clip, videos, grid.graphs) : "?";
       return `${layer ? `${layerName(t, grid, layer)} · ` : ""}${name} · ${knobName(t, clip?.dashboard, target.knob)}`;
     }
     case "layerStop":

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Marquee } from "../components/Marquee";
 import { useT } from "../i18n";
 import { MediaFile } from "../media/MediaFile";
+import { generatorName } from "./generators";
 import type { VideoFit, VjBlend, VjClip, VjGenerator, VjEffect, VjGrid, VjPlayback, VjTrigger } from "../project/types";
 import { useDoc } from "../state/store";
 import { edit, bindModulation, preview, useVj } from "./store";
@@ -104,6 +105,7 @@ function GeneratorFields({ clip, generator, modulation }: { clip: string; genera
     case "liveInput":
       return <LiveInputFields clip={clip} generator={generator} />;
     case "bars":
+    case "graph":
       return null;
   }
 }
@@ -163,7 +165,7 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
         <Thumb className="vj-ithumb" strip={stripOf(thumbs, clip)} generator={generator} />
         <div className="vj-fields">
           <label className="vj-f"><span>{t("vj.clip.name")}</span>
-            <NameField value={clip.name ?? ""} placeholder={generator ? t(`vj.generator.${generator.kind}`) : video?.name ?? ""} label={t("vj.clip.name")}
+            <NameField value={clip.name ?? ""} placeholder={generator ? generatorName(t, generator, grid.graphs) : video?.name ?? ""} label={t("vj.clip.name")}
               onCommit={(name) => edit({ op: "renameClip", clip: clip.id, name })} />
           </label>
           <div className="vj-f"><span>{t("vj.clip.trigger")}</span>
@@ -200,7 +202,7 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
         <Dashboard key={clip.id} grid={grid} scope={{ kind: "clip", clip: clip.id }} />
         <dl className="vj-meta">
           {generator ? (
-            <div><dt>{t("vj.gen.kind")}</dt><dd>{t(`vj.generator.${generator.kind}`)}</dd></div>
+            <div><dt>{t(generator.kind === "graph" ? "vj.generator.graph" : "vj.gen.kind")}</dt><dd>{generatorName(t, generator, grid.graphs)}</dd></div>
           ) : (
             <>
               <div><dt>{t("vj.clip.file")}</dt><dd><Marquee>{video?.name ?? ""}</Marquee></dd></div>

@@ -20,21 +20,23 @@ import {
 import { useT } from "../i18n";
 import { startDrag, useDropTarget } from "../state/pointerDrag";
 import type { DragData } from "../state/pointerDrag";
+import { useDoc } from "../state/store";
 import { effectModulation } from "../project/types";
 import type { MessageKey } from "../i18n";
 import type { VjEffect, VjEffectKind, VjGrid, VjModulations, VjParamValue } from "../project/types";
 import type { VjEffectSpec, VjParamSpec, VjPreset } from "./api";
 import { ColourField, Scrub, Segments } from "./controls";
 import { mappable } from "./mapModel";
-import { categoryKey, choiceKey, effectKey, genericParamKey, paramKey, specOf, useEffectCatalog } from "./effects";
+import { categoryKey, choiceKey, effectKey, effectName, genericParamKey, paramKey, specOf, useEffectCatalog } from "./effects";
 import { ModPanel, ModScrub, beatLabel } from "./Modulation";
 import type { ModRange } from "./Modulation";
 import { edit, foldEffect, preview, showTab, useVj } from "./store";
-import { applyPreset, managePresets, presetKind, presetMenu, suggestionFor, usePresets } from "./presets";
+import { applyPreset, managePresets, presetKind, presetMenu, usePresets } from "./presets";
 import { Select } from "../components/Select";
 
 /** What an effect dragged from the browser carries: the name of its kind. */
 export const DRAG_EFFECT = "application/x-flux-vj-effect";
+const DRAG_GRAPH_EFFECT = "application/x-flux-vj-graph-effect";
 /** Carried too by an effect that only works on the composition, so a drag over a clip can tell. */
 const DRAG_COMPOSITION = "application/x-flux-vj-effect-composition";
 /** What an effect row dragged within a stack carries: its id. */
@@ -45,13 +47,16 @@ export type EffectTarget = { clip: string } | { layer: string } | { group: strin
 
 /** Whether a drag carries an effect from the browser that `target` takes: one for the composition only is not for a clip or a layer. */
 export const carriesEffect = (data: DragData, target: EffectTarget) =>
-  DRAG_EFFECT in data && (target === "composition" || !(DRAG_COMPOSITION in data));
+  DRAG_GRAPH_EFFECT in data || (DRAG_EFFECT in data && (target === "composition" || !(DRAG_COMPOSITION in data)));
 
 /** Adds the effect a drop carries to `target`; whether it carried one that `target` takes. */
 export function dropEffect(data: DragData, target: EffectTarget): boolean {
   const kind = data[DRAG_EFFECT];
-  if (!kind || !carriesEffect(data, target)) return false;
-  void edit({ op: "addEffect", target, kind });
+  const patch = data[DRAG_GRAPH_EFFECT];
+  if (!carriesEffect(data, target)) return false;
+  if (patch) void edit({ op: "addGraphEffect", target, patch });
+  else if (kind) void edit({ op: "addEffect", target, kind });
+  else return false;
   if (target === "composition") showTab("composition");
   return true;
 }
@@ -188,7 +193,9 @@ function Settings({ id, spec, kind, modulation }: { id: string; spec: VjEffectSp
 }
 
 /** One effect of a stack: its name, fold, bypass, copy, reset, order and removal, and its settings. */
-function EffectRow({ effect, index, stack, full }: { effect: VjEffect; index: number; stack: VjEffect[]; full: boolean }) {
+function EffectRow({ effect, index, stack, full, graphs }: {
+  effect: VjEffect; index: number; stack: VjEffect[]; full: boolean; graphs: VjGrid["graphs"];
+}) {
   const t = useT();
   const catalog = useEffectCatalog((state) => state.catalog);
   const folded = useVj((vj) => vj.folded[effect.id] === true);
@@ -198,7 +205,8 @@ function EffectRow({ effect, index, stack, full }: { effect: VjEffect; index: nu
   const kind = rest as VjEffectKind;
   const spec = specOf(catalog, kind.effect);
   const count = stack.length;
-  const name = t(effectKey(kind.effect));
+  const graph = kind.effect === "graph";
+  const name = effectName(t, effect, graphs);
   const button = (action: MessageKey, run: () => void, icon: ReactNode, disabled = false, pressed?: boolean) => {
     const label = `${t(action)}: ${name}`;
     return <button type="button" className="vj-fx-b" disabled={disabled} aria-pressed={pressed} title={label} aria-label={label} onClick={run}>{icon}</button>;
@@ -226,18 +234,20 @@ function EffectRow({ effect, index, stack, full }: { effect: VjEffect; index: nu
       <div className="vj-fx-h">
         <span className="vj-fx-g" title={t("vj.effect.drag")} aria-label={t("vj.effect.drag")}
           onPointerDown={(event) => startDrag(event, { [DRAG_ROW]: id }, name)}><GripIcon /></span>
-        <button type="button" className="vj-fx-n" aria-expanded={!folded} title={t(folded ? "vj.effect.open" : "vj.effect.fold")}
-          onClick={() => foldEffect(id)}>
-          {folded ? <ChevronRightIcon /> : <ChevronDownIcon />}
-          <span>{name}</span>
-        </button>
+        {graph ? <span className="vj-fx-n" title={name}><span>{name}</span></span> : (
+          <button type="button" className="vj-fx-n" aria-expanded={!folded} title={t(folded ? "vj.effect.open" : "vj.effect.fold")}
+            onClick={() => foldEffect(id)}>
+            {folded ? <ChevronRightIcon /> : <ChevronDownIcon />}
+            <span>{name}</span>
+          </button>
+        )}
         <span className="vj-map-w" {...mappable({ kind: "effectBypass", effect: id })}>
           {button("vj.effect.bypass", () => void edit({ op: "effectBypass", effect: id, bypass: !bypass }), bypass ? <EyeOffIcon /> : <EyeIcon />, false, !!bypass)}
         </span>
         <button type="button" className="vj-fx-b" title={`${t("vj.preset.button")}: ${name}`} aria-label={`${t("vj.preset.button")}: ${name}`} aria-haspopup="menu"
-          onClick={(event) => presetMenu(t, event.currentTarget, { effect: id }, { effect: id }, suggestionFor(t, kind.effect), kind.effect)}><PresetIcon /></button>
+          onClick={(event) => presetMenu(t, event.currentTarget, { effect: id }, { effect: id }, name, kind.effect)}><PresetIcon /></button>
         {button("vj.effect.duplicate", () => void edit({ op: "duplicateEffect", effect: id }), <DuplicateIcon />, full)}
-        {button("vj.effect.reset", () => void edit({ op: "resetEffect", effect: id }), <RefreshIcon />)}
+        {!graph && button("vj.effect.reset", () => void edit({ op: "resetEffect", effect: id }), <RefreshIcon />)}
         {button("vj.effect.up", () => void edit({ op: "moveEffect", effect: id, index: index - 1 }), <ArrowUpIcon />, index === 0)}
         {button("vj.effect.down", () => void edit({ op: "moveEffect", effect: id, index: index + 1 }), <ArrowDownIcon />, index === count - 1)}
         {button("vj.effect.remove", () => void edit({ op: "removeEffect", effect: id }), <CloseIcon />)}
@@ -251,6 +261,8 @@ function EffectRow({ effect, index, stack, full }: { effect: VjEffect; index: nu
 export function EffectStack({ target, effects }: { target: EffectTarget; effects: VjEffect[] }) {
   const t = useT();
   const catalog = useEffectCatalog((state) => state.catalog);
+  const graphs = useDoc((doc) => doc.project.vj?.graphs);
+  const patches = graphs?.patches.filter((patch) => patch.kind === "effect") ?? [];
   const [over, setOver] = useState(false);
   const max = catalog?.max ?? effects.length;
   const full = effects.length >= max;
@@ -269,7 +281,11 @@ export function EffectStack({ target, effects }: { target: EffectTarget; effects
           onClick={(event) => presetMenu(t, event.currentTarget, { stack: target }, { stack: target }, title, undefined, effects.length > 0)}><PresetIcon /></button>
         <Select className="vj-select wide vj-fx-add" value="" disabled={full || !catalog} aria-label={t("vj.effect.add")}
           title={full ? t("vj.effect.full", { n: max }) : undefined}
-          onChange={(value) => { if (value) void edit({ op: "addEffect", target, kind: value }); }}>
+          onChange={(value) => {
+            const graph = patches.find((patch) => value === `graph:${patch.id}`);
+            if (graph) void edit({ op: "addGraphEffect", target, patch: graph.id });
+            else if (value) void edit({ op: "addEffect", target, kind: value });
+          }}>
           <option value="">{t("vj.effect.add")}</option>
           {catalog?.categories.filter((category) => composition || catalog.effects.some((spec) => spec.category === category && !spec.compositionOnly)).map((category) => (
             <optgroup key={category} label={t(categoryKey(category))}>
@@ -278,11 +294,16 @@ export function EffectStack({ target, effects }: { target: EffectTarget; effects
               ))}
             </optgroup>
           ))}
+          {patches.length > 0 && (
+            <optgroup label={t("vj.effect.graphs")}>
+              {patches.map((patch) => <option key={patch.id} value={`graph:${patch.id}`}>{patch.name}</option>)}
+            </optgroup>
+          )}
         </Select>
       </header>
       {effects.length === 0 ? <p className="vj-dim vj-fx-empty">{t(composition ? "vj.composition.empty" : "vj.effect.empty")}</p> : (
         <ol className="vj-fx-list">
-          {effects.map((effect, index) => <EffectRow key={effect.id} effect={effect} index={index} stack={effects} full={full} />)}
+          {effects.map((effect, index) => <EffectRow key={effect.id} effect={effect} index={index} stack={effects} full={full} graphs={graphs} />)}
         </ol>
       )}
       {full && <p className="vj-dim vj-fx-empty">{t("vj.effect.full", { n: max })}</p>}
@@ -291,7 +312,7 @@ export function EffectStack({ target, effects }: { target: EffectTarget; effects
 }
 
 /** Every effect by category: drag one onto a clip, a layer, the output or an inspector stack, or double click it to add it to `target`. */
-export function EffectBrowser({ target }: { target: EffectTarget | null }) {
+export function EffectBrowser({ target, graphs }: { target: EffectTarget; graphs: VjGrid["graphs"] }) {
   const t = useT();
   const catalog = useEffectCatalog((state) => state.catalog);
   const presets = usePresets((state) => state.presets);
@@ -307,6 +328,7 @@ export function EffectBrowser({ target }: { target: EffectTarget | null }) {
     return { byKind, stacks };
   }, [presets]);
   if (!catalog) return <p className="vj-empty">{t("vj.effect.loading")}</p>;
+  const patches = graphs?.patches.filter((patch) => patch.kind === "effect") ?? [];
   // An effect for the composition only goes there, whatever is selected, and its tab opens.
   const add = (spec: VjEffectSpec) => {
     const to = spec.compositionOnly ? "composition" : target;
@@ -355,6 +377,34 @@ export function EffectBrowser({ target }: { target: EffectTarget | null }) {
           </div>
         </section>
       ))}
+      {(patches.length > 0 || byKind.has("graph")) && (
+        <section className="vj-fxs">
+          <h3>{t("vj.effect.graphs")}</h3>
+          <div className="vj-fxg">
+            {patches.map(({ id, name }) => {
+              const data = { [DRAG_GRAPH_EFFECT]: id };
+              return (
+                <div key={id} className="vj-fxc" role="button" tabIndex={0} title={t("vj.effects.note")}
+                  onPointerDown={(event) => startDrag(event, data, name)}
+                  onDoubleClick={() => { if (target) dropEffect(data, target); }}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    if (target && !event.repeat) dropEffect(data, target);
+                  }}>
+                  <b>{name}</b>
+                </div>
+              );
+            })}
+            {byKind.get("graph")?.map((preset) => (
+              <button key={preset.id} type="button" className="vj-fxc" title={t("vj.preset.use", { name: preset.name })}
+                onClick={() => addWith(preset.id, false)}>
+                <b>{preset.name}</b>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {stacks.length > 0 && (
         <section className="vj-fxs">
           <h3>{t("vj.preset.stacks")}</h3>

@@ -30,6 +30,7 @@ export type ProjectMode = "timeline" | "vj";
  * every deck.
  */
 export interface VjGrid {
+  graphs?: import("../graph/api").GraphLibrary;
   layers: VjLayer[];
   /** The groups of consecutive layers, bottom first; absent is none. */
   groups?: VjGroup[];
@@ -269,6 +270,7 @@ export type VjGenerator =
   /** `angle` in degrees: 0 is left to right, 90 top to bottom. */
   | { kind: "gradient"; from?: string; to?: string; angle?: number }
   | { kind: "bars" }
+  | { kind: "graph"; patch: string }
   /** A camera or capture card, by the name the system gives it; black while there is none or it is not connected. */
   | { kind: "liveInput"; device?: string; size?: LiveSize; rate?: LiveRate }
   /** New snow `rate` times a second. */

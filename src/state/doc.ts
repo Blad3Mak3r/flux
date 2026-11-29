@@ -3,6 +3,7 @@
 import type { Project, Timeline } from "../project/types";
 import { DEFAULT_TEMPO } from "../project/types.ts";
 import type { VideoProbe, VideoStrip } from "../video/api";
+import type { GraphLibrary } from "../graph/api";
 
 /** The waveform the backend decoded: `[min, max]` byte pairs, `perSecond` of them per second. */
 export interface Peaks {
@@ -29,6 +30,8 @@ export interface Doc {
   future: Project[];
   /** The project as last saved or opened; `null` for a new one. Dirty means "differs from this". */
   saved: Project | null;
+  /** Graph library as the new document started, before it has a saved copy. */
+  initialGraphs?: GraphLibrary;
   /** Real length and waveform of the assets the backend has decoded, by asset id. */
   audio: Record<string, AssetAudio>;
   /** What FFmpeg read from the videos, by asset id. */
@@ -48,6 +51,7 @@ export type DocAction =
   | { type: "restore"; project: Project; path: string | null; saved: Project; active: string }
   /** The backend changed the project (a timeline was added, removed, retimed): it goes in the undo history. */
   | { type: "apply"; project: Project; active: string }
+  | { type: "graphs"; projectId: string; graphs?: GraphLibrary }
   /**
    * A MIDI controller or an OSC message changed the project in the backend. Until `commit` the moves
    * replace the project without a history entry; the one that commits closes the gesture as a single step.
@@ -63,7 +67,7 @@ export type DocAction =
   | { type: "undo" }
   | { type: "redo" }
   /** `meta` is the one the backend wrote with the save. */
-  | { type: "saved"; path: string; meta: Project["meta"]; links?: Pick<Project, "assets" | "videos">; snapshot?: Project };
+  | { type: "saved"; path: string; meta: Project["meta"]; links?: Pick<Project, "assets" | "videos">; graphs?: GraphLibrary | null; snapshot?: Project };
 
 const HISTORY_LIMIT = 200;
 
@@ -84,7 +88,7 @@ export function placeholderProject(name: string): Project {
 }
 
 export function initialDoc(project: Project): Doc {
-  return { project, active: project.timelines[0]?.id ?? "", path: null, past: [], future: [], saved: null, audio: {}, video: {}, thumbs: {} };
+  return { project, active: project.timelines[0]?.id ?? "", path: null, past: [], future: [], saved: null, initialGraphs: project.vj?.graphs, audio: {}, video: {}, thumbs: {} };
 }
 
 /** The active timeline. A project always has one; the first stands in while the backend catches up. */
@@ -93,11 +97,27 @@ export function activeTimeline(doc: Pick<Doc, "project" | "active">): Timeline {
 }
 
 export function isDirty(doc: Doc): boolean {
-  return doc.saved === null ? doc.past.length > 0 : doc.project !== doc.saved;
+  return doc.saved === null
+    ? doc.past.length > 0 || !sameGraphs(doc.project.vj?.graphs, doc.initialGraphs)
+    : doc.project !== doc.saved;
+}
+
+function sameGraphs(a?: GraphLibrary, b?: GraphLibrary): boolean {
+  return a === b || JSON.stringify(nonemptyGraphs(a)) === JSON.stringify(nonemptyGraphs(b));
+}
+
+function nonemptyGraphs(graphs?: GraphLibrary): GraphLibrary | undefined {
+  return graphs && (graphs.patches.length || Object.keys(graphs.active).length) ? graphs : undefined;
+}
+
+function withGraphs(project: Project, graphs?: GraphLibrary): Project {
+  return !project.vj || sameGraphs(project.vj.graphs, graphs)
+    ? project
+    : { ...project, vj: { ...project.vj, graphs } };
 }
 
 /** The kinds of action that can arrive while a controller is moving a value without closing the gesture. */
-const KEEPS_GESTURE = new Set<DocAction["type"]>(["controlled", "audio", "video", "thumbs", "derivedBpm", "active"]);
+const KEEPS_GESTURE = new Set<DocAction["type"]>(["controlled", "audio", "video", "thumbs", "derivedBpm", "active", "graphs"]);
 
 export function docReducer(doc: Doc, action: DocAction): Doc {
   // Anything else done meanwhile (an edit, an undo) is a step after the gesture, which is closed first.
@@ -117,6 +137,7 @@ function reduce(doc: Doc, action: DocAction): Doc {
         past: [],
         future: [],
         saved: action.path === null ? null : action.project,
+        initialGraphs: action.project.vj?.graphs,
         audio: {},
         video: {},
         thumbs: {},
@@ -159,6 +180,16 @@ function reduce(doc: Doc, action: DocAction): Doc {
         past: [...doc.past, doc.project].slice(-HISTORY_LIMIT),
         future: [],
       };
+    case "graphs": {
+      if (action.projectId !== doc.project.meta.id) return doc;
+      const project = withGraphs(doc.project, action.graphs);
+      if (project === doc.project) return doc;
+      if (doc.saved && sameGraphs(project.vj?.graphs, doc.saved.vj?.graphs)
+        && JSON.stringify(project) === JSON.stringify(doc.saved)) {
+        return { ...doc, project: doc.saved };
+      }
+      return { ...doc, project };
+    }
     case "controlled": {
       const before = doc.gesture ?? doc.project;
       if (!action.commit) return { ...doc, project: action.project, active: action.active, gesture: before };
@@ -171,7 +202,7 @@ function reduce(doc: Doc, action: DocAction): Doc {
       if (!previous) return doc;
       return {
         ...doc,
-        project: previous,
+        project: withGraphs(previous, doc.project.vj?.graphs),
         past: doc.past.slice(0, -1),
         future: [doc.project, ...doc.future],
       };
@@ -179,12 +210,13 @@ function reduce(doc: Doc, action: DocAction): Doc {
     case "redo": {
       const [next, ...rest] = doc.future;
       if (!next) return doc;
-      return { ...doc, project: next, past: [...doc.past, doc.project], future: rest };
+      return { ...doc, project: withGraphs(next, doc.project.vj?.graphs), past: [...doc.past, doc.project], future: rest };
     }
     case "saved": {
       const snapshot = action.snapshot ?? doc.project;
       // The links as the save wrote them, so the window and the backend hold the same project.
-      const saved = { ...snapshot, ...action.links, meta: action.meta };
+      const baseline = action.graphs === undefined ? snapshot : withGraphs(snapshot, action.graphs ?? undefined);
+      const saved = { ...baseline, ...action.links, meta: action.meta };
       const project = doc.project === snapshot ? saved : { ...doc.project, meta: action.meta };
       return { ...doc, path: action.path, project, saved };
     }

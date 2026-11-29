@@ -2,10 +2,12 @@
 // the grid (composition, decks, layers, clips) and its output, and its keys launch and stop clips.
 
 import { fail } from "../state/fail";
+import { openGraphWindow } from "../graph/api";
 import type { MessageKey, Translate } from "../i18n/messages";
 import { pickMediaPaths } from "../project/api";
 import type { VjClip, VjGrid, VjGroup, VjLayer, VjSide } from "../project/types";
-import { dispatch, useDoc } from "../state/store";
+import { useDoc } from "../state/store";
+import { changeHistory } from "../state/persist";
 import { openSetup } from "../state/ui";
 import type { MenuItem } from "../state/ui";
 import { closeDocument, newDocument, openDocument, saveDocument } from "../state/workflows";
@@ -368,6 +370,7 @@ function viewMenu(t: Translate): MenuItem[] {
   return [
     ...dockItems(t),
     "-",
+    { label: t("graph.title"), run: () => void openGraphWindow().catch(fail) },
     { label: t("vj.stats.show"), checked: useHardwareStats.getState().shown, run: toggleHardwareStats },
     "-",
     { heading: t("vj.menu.control") },
@@ -397,8 +400,8 @@ const KEYS: Record<ShortcutAction, (t: Translate) => void> = {
   open: () => openDocument(),
   save: () => void saveDocument(false),
   saveAs: () => void saveDocument(true),
-  undo: () => dispatch({ type: "undo" }),
-  redo: () => dispatch({ type: "redo" }),
+  undo: () => changeHistory("undo"),
+  redo: () => changeHistory("redo"),
   newDeck: () => void edit({ op: "addDeck" }),
   newLayer: () => void edit({ op: "addLayer", global: false }),
   newGroup: groupSelected,

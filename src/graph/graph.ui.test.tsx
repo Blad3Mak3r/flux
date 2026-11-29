@@ -1,0 +1,80 @@
+import { beforeEach, expect, it } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { usePreferences } from "../preferences/store";
+import { answer, calls } from "../test/tauri";
+import GraphWindow from "./GraphEditor";
+import type { GraphPatch } from "./api";
+
+const generator: GraphPatch = {
+  id: "generator", name: "Shapes", kind: "generator",
+  nodes: [
+    { id: "color", kind: "color", values: {}, x: 48, y: 60 },
+    { id: "circle", kind: "circle", values: {}, x: 250, y: 100 },
+  ],
+  edges: [],
+  output: "color",
+};
+const other: GraphPatch = { ...generator, id: "other", name: "Other graph" };
+
+beforeEach(() => {
+  usePreferences.setState({ ready: true, saved: { ...usePreferences.getState().saved, locale: "en" } });
+  answer("graph_project", "project");
+  answer("graph_patches", [generator, other]);
+  answer("graph_active", {});
+  answer("graph_catalog", { nodes: [
+    { kind: "color", output: "image", inputs: [{ name: "red", type: "scalar", default: 0.52 }] },
+    { kind: "circle", output: "image", inputs: [{ name: "image", type: "image" }, { name: "radius", type: "scalar", default: 0.25 }] },
+  ] });
+  answer("graph_save", (args: Record<string, unknown>) => args.patch);
+});
+
+it("applies a typed connection only when the draft is explicitly saved", async () => {
+  render(<GraphWindow />);
+  await userEvent.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const color = within(screen.getByRole("article", { name: "Solid color" }));
+  const circle = within(screen.getByRole("article", { name: "Circle" }));
+  await userEvent.click(color.getByRole("button", { name: "Graph output · Image" }));
+  const number = circle.getByRole("button", { name: "Radius · Number" });
+  expect(number.getAttribute("aria-disabled")).toBe("true");
+  await userEvent.click(circle.getByRole("button", { name: "Image · Image" }));
+  expect(calls("graph_save")).toHaveLength(0);
+  await userEvent.click(screen.getByRole("button", { name: "Apply graph" }));
+  expect(calls("graph_save")).toMatchObject([{
+    projectId: "project",
+    expected: generator,
+    patch: { edges: [{ from: "color", to: "circle", input: "image" }] },
+  }]);
+});
+
+it("keeps the draft if a graph switch is canceled", async () => {
+  render(<GraphWindow />);
+  await userEvent.click(await screen.findByRole("button", { name: /Shapes/ }));
+  await userEvent.type(screen.getByRole("textbox", { name: "Graph name" }), " draft");
+  await userEvent.click(screen.getByRole("button", { name: /Other graph/ }));
+  const dialog = within(screen.getByRole("dialog"));
+  await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("textbox", { name: "Graph name" })).toHaveProperty("value", "Shapes draft");
+  await userEvent.click(screen.getByRole("button", { name: /Other graph/ }));
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Don't save" }));
+  expect(screen.getByRole("textbox", { name: "Graph name" })).toHaveProperty("value", "Other graph");
+  expect(calls("graph_save")).toHaveLength(0);
+});
+
+it("keeps the draft history after applying and never applies undo or redo itself", async () => {
+  const user = userEvent.setup();
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const name = screen.getByRole("textbox", { name: "Graph name" });
+  await user.type(name, "!");
+  const apply = screen.getByRole("button", { name: "Apply graph" }) as HTMLButtonElement;
+  await user.click(apply);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(name).toHaveProperty("value", "Shapes");
+  expect(apply.disabled).toBe(false);
+  await user.click(name);
+  await user.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+  expect(name).toHaveProperty("value", "Shapes!");
+  expect(apply.disabled).toBe(true);
+  expect(calls("graph_save")).toHaveLength(1);
+});

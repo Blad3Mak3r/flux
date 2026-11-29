@@ -93,6 +93,7 @@ export type VjOp =
   | { op: "clipScale"; clip: string; value: number }
   | { op: "clipPosition"; clip: string; x: number; y: number }
   | { op: "addEffect"; target: { clip: string } | { layer: string } | { group: string } | "composition"; kind: VjEffectName }
+  | { op: "addGraphEffect"; target: { clip: string } | { layer: string } | { group: string } | "composition"; patch: string }
   | { op: "compositionBypass"; bypass: boolean }
   | { op: "removeEffect"; effect: string }
   | { op: "moveEffect"; effect: string; index: number }

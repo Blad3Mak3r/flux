@@ -4,6 +4,7 @@ import { live } from "./en/live.ts";
 import { timeline } from "./en/timeline.ts";
 import { setup } from "./en/setup.ts";
 import { chrome } from "./en/chrome.ts";
+import { graph } from "./en/graph.ts";
 import { outputs } from "./en/outputs.ts";
 import { show } from "./en/show.ts";
 import { media } from "./en/media.ts";
@@ -21,6 +22,7 @@ export const en = {
   ...timeline,
   ...setup,
   ...chrome,
+  ...graph,
   ...outputs,
   ...show,
   ...media,
