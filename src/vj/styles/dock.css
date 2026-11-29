@@ -83,6 +83,7 @@
 /* A monitor's footer: what it shows, then its gear. */
 .vj-mfoot { display: flex; flex: none; align-items: center; gap: 8px; height: 28px; padding: 0 4px 0 12px; color: var(--ink-dim); font-size: 12px; background: var(--vj-head); border-top: 1px solid var(--vj-ground); }
 .vj-mlabel { flex: 1; min-width: 0; }
+.vj-mfps { flex: none; min-width: 6ch; text-align: end; white-space: nowrap; }
 .vj-gear { padding: 0 4px; }
 
 .vj-ph {

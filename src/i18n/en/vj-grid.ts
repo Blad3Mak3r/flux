@@ -191,6 +191,7 @@ export const vjGrid = {
   "vj.monitor.show": "Show",
   "vj.monitor.follow": "Follow selection",
   "vj.monitor.settings": "Monitor settings",
+  "vj.monitor.fps": "{fps} FPS",
   "vj.monitor.screen": "Screen",
   "vj.monitor.screens": "Screens",
   "vj.monitor.screenMissing": "This screen is not in this project.",

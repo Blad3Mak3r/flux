@@ -9,6 +9,7 @@ mod timelines;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -16,6 +17,7 @@ use crate::archive::AssetSource;
 use crate::error::{ProjectError, Result};
 use crate::model::{AudioClip, Project, Timeline, TrackKind};
 use crate::preview::StoredPreview;
+pub use lifecycle::SaveSnapshot;
 
 /// The document being edited, as the backend last heard of it. The window that edits it can be
 /// reloaded, and picks it up from here again.
@@ -39,13 +41,6 @@ impl Document {
             baseline: project.clone(),
             project,
             path,
-        }
-    }
-
-    /// Makes `id` the active timeline when the project has it.
-    fn select(&mut self, id: &str) {
-        if self.project.timeline(id).is_some() {
-            id.clone_into(&mut self.active);
         }
     }
 
@@ -91,7 +86,7 @@ pub struct Session {
     document: Option<Document>,
     sources: HashMap<String, AssetSource>,
     voice_sources: HashMap<String, AssetSource>,
-    previews: HashMap<String, StoredPreview>,
+    previews: Arc<HashMap<String, StoredPreview>>,
 }
 
 impl Session {
@@ -138,6 +133,12 @@ impl Session {
     /// The document being edited, if one was started.
     pub fn document(&self) -> Option<Document> {
         self.document.clone()
+    }
+
+    pub fn is_dirty(&self) -> bool {
+        self.document
+            .as_ref()
+            .is_some_and(|doc| doc.project != doc.baseline)
     }
 }
 

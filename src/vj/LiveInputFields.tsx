@@ -5,16 +5,14 @@ import { useCallback, useEffect, useState } from "react";
 import { Select } from "../components/Select";
 import { useT } from "../i18n";
 import type { LiveRate, LiveSize, VjCaptureDevice, VjCaptureStatus, VjGenerator } from "../project/types";
-import { vjCaptureDevices, vjCaptureStatus } from "./api";
+import { vjCaptureDevices } from "./api";
 import { edit } from "./store";
+import { watch } from "../watch";
 
 type Live = Extract<VjGenerator, { kind: "liveInput" }>;
 
 const SIZES: LiveSize[] = ["auto", "1280x720", "1920x1080", "3840x2160"];
 const RATES: LiveRate[] = ["auto", "25", "30", "50", "59.94", "60"];
-// How often the backend is asked whether the device is open, busy, or refused the format.
-const STATUS_MS = 1500;
-
 export function LiveInputFields({ clip, generator }: { clip: string; generator: Live }) {
   const t = useT();
   const device = generator.device ?? "";
@@ -36,14 +34,7 @@ export function LiveInputFields({ clip, generator }: { clip: string; generator: 
   useEffect(() => {
     setStatus(null);
     if (device === "") return;
-    let live = true;
-    const ask = () => void vjCaptureStatus(device).then((next) => live && setStatus(next)).catch(() => undefined);
-    ask();
-    const timer = window.setInterval(ask, STATUS_MS);
-    return () => {
-      live = false;
-      window.clearInterval(timer);
-    };
+    return watch<VjCaptureStatus>("vj_capture_watch", setStatus, "onState", { args: { device } });
   }, [device]);
 
   const known = devices?.some((d) => d.name === device) ?? true;

@@ -8,6 +8,7 @@ import { useDoc } from "../state/store";
 import { ScreenSwitch } from "../video/ScreenSwitch";
 import { MAIN_SCREEN, compositionSet, screenEdit, useComposition } from "../video/mapping";
 import { MappingEditor } from "./MappingEditor";
+import { watch } from "../watch";
 
 // Mirrors src-tauri/src/video_output.rs.
 export interface Display {
@@ -33,28 +34,15 @@ export interface VideoOutputStatus {
 }
 
 export const OFF = "";
-/** Displays come and go while the page is open: their list is asked for again this often. */
-const REFRESH_MS = 2000;
-
-/** The displays and the screens on them, asked for again while shown and whenever the screens change. */
+/** The displays and the screens on them, followed while shown. */
 export function useOutputStatus() {
   const [status, setStatus] = useState<VideoOutputStatus | null>(null);
-  // A screen added, renamed or removed is asked for again at once rather than at the next refresh.
+  // Subscribe again for an immediate snapshot when a screen is added, renamed or removed.
   const screens = useDoc((doc) => doc.project.output.screens);
-  useEffect(() => {
-    let alive = true;
-    const read = () =>
-      invoke<VideoOutputStatus>("video_output_status").then(
-        (next) => alive && setStatus(next),
-        (err) => fail(err),
-      );
-    void read();
-    const timer = window.setInterval(() => void read(), REFRESH_MS);
-    return () => {
-      alive = false;
-      window.clearInterval(timer);
-    };
-  }, [screens]);
+  useEffect(
+    () => watch<VideoOutputStatus>("video_output_status_watch", setStatus, "onState", { onError: fail }),
+    [screens],
+  );
   /** Puts `screen` on `display` ({@link OFF} for none). */
   const choose = (screen: string, display: string) =>
     invoke<VideoOutputStatus>("video_output_choose", {

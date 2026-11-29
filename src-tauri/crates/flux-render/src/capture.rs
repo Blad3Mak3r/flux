@@ -223,6 +223,20 @@ impl Screen {
             None => Vec::new(),
         }
     }
+
+    /// Whether this tag is still in a readback slot.
+    pub fn capture_pending(&self, tag: u64) -> bool {
+        self.capture
+            .as_ref()
+            .is_some_and(|capture| capture.slots.iter().any(|slot| slot.tag == Some(tag)))
+    }
+
+    /// Starts a new sequence without carrying feedback from the previous composition.
+    pub fn forget_capture_history(&mut self) {
+        if let Some(compose) = &mut self.compose {
+            compose.forget();
+        }
+    }
 }
 
 fn finish(device: &wgpu::Device, capture: &mut Capture) -> Vec<Captured> {
@@ -279,11 +293,44 @@ mod tests {
         frames.extend(screen.capture_finish());
         let frame = frames.first().expect("the frame arrives");
         assert_eq!((frame.tag, frame.width, frame.height), (7, 60, 34));
+        assert!(!screen.capture_pending(7));
         assert_eq!(frame.rgba.len(), 60 * 34 * 4);
         let middle = &frame.rgba[(17 * 60 + 30) * 4..][..4];
         assert!(
             middle[0] > 250 && middle[1] < 5 && middle[2] < 5,
             "{middle:?}"
         );
+
+        let picture = crate::Picture {
+            place: [0.5, 0.0, 0.5, 1.0],
+            ..picture
+        };
+        let items = [Item::Group(crate::Group {
+            pictures: vec![picture],
+            opacity: 1.0,
+            blend: crate::Blend::Alpha,
+            effects: Default::default(),
+        })];
+        let mut frames = screen.capture(&items, (60, 34), &Post::default(), 8);
+        frames.extend(screen.capture_finish());
+        let frame = frames.first().expect("the group frame arrives");
+        assert_eq!(frame.tag, 8);
+        let cpu = crate::composite_items(
+            &items,
+            60,
+            34,
+            &Post::default(),
+            &mut crate::History::default(),
+        );
+        for x in [15, 45] {
+            let at = (17 * 60 + x) * 4;
+            assert!(
+                cpu[at..at + 4]
+                    .iter()
+                    .zip(&frame.rgba[at..at + 4])
+                    .all(|(cpu, gpu)| cpu.abs_diff(*gpu) <= 2),
+                "GPU and CPU disagree inside a group at x={x}"
+            );
+        }
     }
 }

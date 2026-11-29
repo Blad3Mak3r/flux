@@ -2,6 +2,7 @@
 // fader being moved. The backend owns the grid and what plays; this only keeps its last answer.
 
 import { fail } from "../state/fail";
+import { Channel } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { dispatch, useDoc } from "../state/store";
 import { say } from "../state/ui";
@@ -19,10 +20,9 @@ import {
   vjLaunchGroupColumn,
   vjLayout,
   vjMaster,
-  vjMonitorFrame,
-  vjOutputFrame,
-  vjScreenFrame,
-  vjPreviewFrame,
+  vjFrameReady,
+  vjStopFrames,
+  vjWatchFrames,
   vjPreview,
   vjRelease,
   vjScrub,
@@ -31,7 +31,7 @@ import {
   vjStop,
   vjToggleBlackout,
 } from "./api";
-import type { DockNode, ClipSize, DockTarget, GridState, LayoutState, ModValues, MonitorKind, VjBeatOp, VjOp } from "./api";
+import type { DockNode, ClipSize, DockTarget, FrameSource, GridState, LayoutState, ModValues, MonitorKind, VjBeatOp, VjOp } from "./api";
 
 /** A video file being copied into the project, shown where it will land until it is there. */
 export interface Importing {
@@ -333,56 +333,55 @@ export function bindModulation(): () => void {
   };
 }
 
-/** How often the output monitor asks for a picture: thirty times a second. */
-const OUTPUT_EVERY = 1000 / 30;
-
-/**
- * Asks the backend for the picture the screens show {@link OUTPUT_EVERY}, with up to two asks on the
- * way so one's trip does not hold the next, and hands the newest to `draw` (`null` when there is
- * none), while the VJ screen is open and in sight.
- */
+/** Draws the composition the backend sends while this window is visible. */
 export function bindOutput(draw: (picture: ImageData | null) => void): () => void {
-  return bindFrames(vjOutputFrame, draw);
+  return bindFrames({ type: "composition" }, draw);
 }
 
 /** Like {@link bindOutput}, for what one screen outputs: the composition through its slices and masks. */
 export function bindScreen(screen: string, draw: (picture: ImageData | null) => void): () => void {
-  return bindFrames(() => vjScreenFrame(screen), draw);
+  return bindFrames({ type: "screen", id: screen }, draw);
 }
 
 /** Like {@link bindOutput}, for what one layer or group alone contributes to the composition. */
 export function bindMonitor(kind: "layer" | "group", id: string, draw: (picture: ImageData | null) => void): () => void {
-  return bindFrames(() => vjMonitorFrame(kind, id), draw);
+  return bindFrames({ type: kind, id }, draw);
 }
 
 /** Like {@link bindOutput}, for the picture of one clip alone as the composition would show it. */
 export function bindPreview(clip: string, draw: (picture: ImageData | null) => void): () => void {
-  return bindFrames(() => vjPreviewFrame(clip), draw);
+  return bindFrames({ type: "preview", id: clip }, draw);
 }
 
-function bindFrames(frame: () => Promise<ArrayBuffer>, draw: (picture: ImageData | null) => void): () => void {
-  let stopped = false;
-  let pending = 0;
-  let asked = 0;
-  let drawn = 0;
-  const ask = () => {
-    if (stopped || pending >= 2 || document.hidden) return;
-    pending += 1;
-    const number = ++asked;
-    frame()
-      .then((bytes) => {
-        if (stopped || number < drawn) return;
-        drawn = number;
-        draw(picture(bytes));
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        pending -= 1;
-      });
+function bindFrames(source: FrameSource, draw: (picture: ImageData | null) => void): () => void {
+  let current: Channel<ArrayBuffer> | undefined;
+  const stop = () => {
+    const lane = current;
+    current = undefined;
+    if (lane) void vjStopFrames(lane.id).catch(() => undefined);
   };
-  const timer = window.setInterval(ask, OUTPUT_EVERY);
+  const visibility = () => {
+    if (document.hidden) {
+      stop();
+      return;
+    }
+    if (current) return;
+    const lane = new Channel<ArrayBuffer>((bytes) => {
+      if (current !== lane || document.hidden) return;
+      draw(picture(bytes));
+      void vjFrameReady(lane.id).catch(() => undefined);
+    });
+    current = lane;
+    void vjWatchFrames(source, lane).then(() => {
+      if (current !== lane) return vjStopFrames(lane.id);
+    }).catch(() => {
+      if (current === lane) current = undefined;
+    });
+  };
+  document.addEventListener("visibilitychange", visibility);
+  visibility();
   return () => {
-    stopped = true;
-    window.clearInterval(timer);
+    document.removeEventListener("visibilitychange", visibility);
+    stop();
   };
 }

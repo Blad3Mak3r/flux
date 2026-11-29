@@ -56,12 +56,6 @@ fn by_name<'a>(
     })
 }
 
-fn tmp_path(path: &Path) -> PathBuf {
-    let mut name = path.as_os_str().to_owned();
-    name.push(".tmp");
-    PathBuf::from(name)
-}
-
 mod copy;
 mod read;
 #[cfg(test)]

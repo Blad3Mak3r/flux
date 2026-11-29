@@ -39,11 +39,9 @@ fn monitor_picture(
     last: &mut Option<Instant>,
     history: &mut flux_render::History,
     with_post: bool,
+    gpu: Option<(&mut monitor_gpu::MonitorGpu, &str)>,
 ) -> Vec<u8> {
     let height = (u64::from(width) * u64::from(size.1) / u64::from(size.0.max(1))).max(1) as u32;
-    let mut picture = Vec::with_capacity(4 + (width * height * 4) as usize);
-    picture.extend_from_slice(&(width as u16).to_le_bytes());
-    picture.extend_from_slice(&(height as u16).to_le_bytes());
     let at = Instant::now();
     let dt = last
         .replace(at)
@@ -57,14 +55,14 @@ fn monitor_picture(
         seconds: clock.seconds,
         beats: clock.beats,
     };
-    picture.extend(flux_render::composite_items(
-        &items(shown, looks, size, time),
-        width,
-        height,
-        &post,
-        history,
-    ));
-    picture
+    let items = items(shown, looks, size, time);
+    if let Some((gpu, key)) = gpu
+        && let Some(picture) = gpu.draw(key, &items, (width, height), &post)
+    {
+        return picture;
+    }
+    let rgba = flux_render::composite_items(&items, width, height, &post, history);
+    monitor_gpu::pack_picture((width, height), &rgba)
 }
 
 /// The grid cut down to `clip`'s layer, with that layer at full strength and its clip alone: what
@@ -101,6 +99,7 @@ pub(super) struct Preview {
     /// The session's revision and the clip the cut-down grid was made for, and the grid.
     cut: Option<(u64, String, String, flux_project::vj::Vj)>,
     drawn: Option<flux_project::vj::Vj>,
+    gpu: monitor_gpu::MonitorGpu,
     history: flux_render::History,
     last: Option<Instant>,
     polled: Option<Instant>,
@@ -136,8 +135,17 @@ pub(super) fn watch(preview: Arc<Mutex<Preview>>) {
 }
 
 impl VideoOutputs {
-    /// What a VJ project's grid sends to the screens now, before their mapping, drawn small on
-    /// the CPU: its width and height as two little-endian u16, then its RGBA pixels. `None` for a
+    pub(crate) fn release_monitor_gpu(&self) {
+        let mut monitor = self.monitor.lock().unwrap_or_else(PoisonError::into_inner);
+        monitor.gpu = monitor_gpu::MonitorGpu::default();
+        monitor.scoped_gpu = monitor_gpu::MonitorGpu::default();
+        monitor.history = flux_render::History::default();
+        monitor.last = None;
+        monitor.pictures.clear();
+    }
+
+    /// What a VJ project's grid sends to the screens now, before their mapping, drawn small:
+    /// its width and height as two little-endian u16, then its RGBA pixels. `None` for a
     /// project that is not VJ. It decodes the playing clips itself,
     /// so it shows them with no screen open too.
     pub fn composition(&self, app: &AppHandle) -> Result<Option<Vec<u8>>, String> {
@@ -174,9 +182,20 @@ impl VideoOutputs {
                 .as_ref()
                 .is_none_or(|(r, a, _)| (*r, a.as_str()) != (revision, active))
             {
+                if frames
+                    .grid
+                    .as_ref()
+                    .is_none_or(|(_, timeline, _)| timeline != active)
+                {
+                    frames.gpu.forget_history();
+                    frames.history = flux_render::History::default();
+                    frames.last = None;
+                }
                 frames.grid = Some((revision, active.to_owned(), session.grid_copy()));
                 frames.drawn = None;
                 frames.pictures.clear();
+                frames.gpu.invalidate();
+                frames.scoped_gpu.invalidate();
             }
         }
         let revision = frames.grid.as_ref().map_or(0, |(r, _, _)| *r);
@@ -190,12 +209,19 @@ impl VideoOutputs {
         let Some(vj) = frames.grid.as_ref().and_then(|(_, _, vj)| vj.as_ref()) else {
             return Ok(None);
         };
+        let known = match scope {
+            Some(Scope::Layer(id)) => vj.layers.iter().any(|layer| &layer.id == id),
+            Some(Scope::Group(id)) => vj.groups.iter().any(|group| &group.id == id),
+            None => true,
+        };
+        if !known {
+            return Ok(None);
+        }
         ensure_deck(&self.deck, app)?;
         let bpm = session
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .active_timeline_copy()
-            .map_or(120.0, |timeline| timeline.tempo.bpm);
+            .tempo_bpm();
         let (play, now, clock) = tick_grid(&app.state::<crate::vj_commands::SharedGrid>(), vj, bpm);
         let modulation = Arc::clone(&app.state::<crate::modulation::SharedModulation>());
         let drawn = modulation.draw(vj, &mut frames.drawn, clock);
@@ -237,6 +263,14 @@ impl VideoOutputs {
             last,
             history,
             scope.is_none() && !play.blackout(),
+            width.map(|_| {
+                let gpu = if scope.is_none() {
+                    &mut frames.gpu
+                } else {
+                    &mut frames.scoped_gpu
+                };
+                (gpu, key.as_str())
+            }),
         );
         if width == Some(MONITOR_WIDTH) {
             frames
@@ -265,11 +299,19 @@ impl VideoOutputs {
                 (*r, a.as_str(), c.as_str()) == (revision, active, clip)
             });
             if !current {
+                if preview
+                    .cut
+                    .as_ref()
+                    .is_none_or(|(_, timeline, id, _)| timeline != active || id != clip)
+                {
+                    preview.clip = None;
+                }
                 preview.cut = session
                     .grid_ref()
                     .and_then(|vj| preview_grid(vj, clip))
                     .map(|vj| (revision, active.to_owned(), clip.to_owned(), vj));
                 preview.drawn = None;
+                preview.gpu.invalidate();
             }
             session.tempo_bpm()
         };
@@ -288,6 +330,8 @@ impl VideoOutputs {
             // A new deck, so the last clip's decoders close and a file that failed to open is tried again.
             preview.deck = None;
             preview.history = flux_render::History::default();
+            preview.gpu.forget_history();
+            preview.last = None;
             preview.grid.play = flux_video::GridPlay::default();
             preview.grid.play.launch(vj, clip, tick);
         }
@@ -316,6 +360,7 @@ impl VideoOutputs {
             &mut preview.last,
             &mut preview.history,
             true,
+            Some((&mut preview.gpu, "")),
         ))
     }
 }
