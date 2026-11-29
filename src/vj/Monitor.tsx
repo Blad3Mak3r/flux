@@ -2,7 +2,7 @@
 // with a footer that names it and a gear that changes what it shows. Only the monitor in sight asks for pictures
 // (a monitor in a hidden tab is not drawn), so the open ones cost what they show.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { Marquee } from "../components/Marquee";
 import { GearIcon, PlayIcon } from "../components/icons";
@@ -26,7 +26,7 @@ const NO_VIDEOS: VideoAsset[] = [];
 type Draw = (picture: ImageData | null) => void;
 
 /** A function that paints the backend's pictures in `canvas`, growing it to their size. */
-function painter(canvas: RefObject<HTMLCanvasElement | null>): Draw {
+function painter(canvas: RefObject<HTMLCanvasElement | null>, onFrame: () => void): Draw {
   return (picture) => {
     const target = canvas.current;
     const context = target?.getContext("2d");
@@ -35,8 +35,12 @@ function painter(canvas: RefObject<HTMLCanvasElement | null>): Draw {
       target.width = picture.width;
       target.height = picture.height;
     }
-    if (picture) context.putImageData(picture, 0, 0);
-    else context.clearRect(0, 0, target.width, target.height);
+    if (picture) {
+      context.putImageData(picture, 0, 0);
+      onFrame();
+    } else {
+      context.clearRect(0, 0, target.width, target.height);
+    }
   };
 }
 
@@ -99,6 +103,7 @@ export function Monitor({ grid, id, kind }: { grid: VjGrid; id: string; kind: Mo
   const listed = useDoc((doc) => doc.project.output.screens);
   const row = useVj((vj) => vj.layout?.rowOf[id]);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const [fps, setFps] = useState(0);
   const screen = kind.type === "screen" ? listedScreens(listed).find((s) => s.id === kind.screen) : undefined;
   const screenOff = screen?.enabled === false;
 
@@ -113,7 +118,35 @@ export function Monitor({ grid, id, kind }: { grid: VjGrid; id: string; kind: Mo
     : kind.type === "layer" ? { key: `layer ${layer?.id}`, start: layer ? (draw) => bindMonitor("layer", layer.id, draw) : null }
     : kind.type === "screen" ? { key: `screen ${screen?.id}`, start: screen ? (draw) => bindScreen(screen.id, draw) : null }
     : { key: `group ${group?.id}`, start: group ? (draw) => bindMonitor("group", group.id, draw) : null };
-  useEffect(() => source.start?.(painter(canvas)), [source.key]);
+  useEffect(() => {
+    setFps(0);
+    if (!source.start) return;
+    let frames = 0;
+    let timer: number | undefined;
+    const visibility = () => {
+      window.clearInterval(timer);
+      frames = 0;
+      if (document.hidden) {
+        setFps(0);
+        return;
+      }
+      let sampledAt = performance.now();
+      timer = window.setInterval(() => {
+        const now = performance.now();
+        setFps(Math.round(frames * 1000 / (now - sampledAt)));
+        sampledAt = now;
+        frames = 0;
+      }, 1000);
+    };
+    document.addEventListener("visibilitychange", visibility);
+    visibility();
+    const stop = source.start(painter(canvas, () => { frames += 1; }));
+    return () => {
+      stop();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [source.key]);
 
   const px = `${size.width}×${size.height}`;
   const label =
@@ -157,6 +190,7 @@ export function Monitor({ grid, id, kind }: { grid: VjGrid; id: string; kind: Mo
             {live && <span className="vj-pill"><i />{t("vj.onAir")}</span>}
           </>
         )}
+        <span className="vj-mono vj-mfps">{t("vj.monitor.fps", { fps })}</span>
         <button type="button" className="vj-tb vj-gear" title={t("vj.monitor.settings")} aria-label={t("vj.monitor.settings")} aria-haspopup="menu"
           onClick={(event) => gear(event.currentTarget.getBoundingClientRect())}>
           <GearIcon />
