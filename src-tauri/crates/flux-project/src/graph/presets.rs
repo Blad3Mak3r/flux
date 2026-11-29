@@ -4,7 +4,19 @@ use std::sync::LazyLock;
 use super::{Edge, Node, NodeKind, Patch, PatchKind};
 
 pub fn generator_presets() -> &'static [Patch] {
-    static PRESETS: LazyLock<[Patch; 2]> = LazyLock::new(|| [line_weave(), chromatic_drift()]);
+    static PRESETS: LazyLock<[Patch; 9]> = LazyLock::new(|| {
+        [
+            line_weave(),
+            chromatic_drift(),
+            radial_rings(),
+            tilted_checkerboard(),
+            line_landscape(),
+            crossing_waves(),
+            spiral_bloom(),
+            pulse_tunnel(),
+            geometric_tiles(),
+        ]
+    });
     &*PRESETS
 }
 
@@ -27,6 +39,274 @@ fn edge(from: &str, to: &str, input: &str) -> Edge {
         to: to.into(),
         input: input.into(),
     }
+}
+
+fn color(id: &str, y: f32, [red, green, blue]: [f32; 3]) -> Node {
+    node(
+        id,
+        NodeKind::Color,
+        48.0,
+        y,
+        &[("red", red), ("green", green), ("blue", blue)],
+    )
+}
+
+fn cycling(
+    id: &str,
+    name: &str,
+    duration: f32,
+    mut nodes: Vec<Node>,
+    mut edges: Vec<Edge>,
+) -> Patch {
+    nodes.extend([
+        node("time", NodeKind::Time, 48.0, 48.0, &[]),
+        node(
+            "cycle",
+            NodeKind::Multiply,
+            256.0,
+            48.0,
+            &[("b", 1.0 / duration)],
+        ),
+    ]);
+    edges.push(edge("time", "cycle", "a"));
+    Patch {
+        id: id.into(),
+        name: name.into(),
+        kind: PatchKind::Generator,
+        duration,
+        nodes,
+        edges,
+        output: "output".into(),
+    }
+}
+
+fn radial_rings() -> Patch {
+    use NodeKind::*;
+    cycling(
+        "builtin/radial-rings",
+        "Radial Rings",
+        8.0,
+        vec![
+            color("ink", 250.0, [0.024, 0.009, 0.065]),
+            color("gold", 445.0, [1.0, 0.49, 0.094]),
+            color("rose", 640.0, [0.94, 0.13, 0.54]),
+            node("light", Gradient, 256.0, 440.0, &[("angle", 35.0)]),
+            node("output", Rings, 464.0, 250.0, &[("density", 11.0)]),
+        ],
+        vec![
+            edge("gold", "light", "a"),
+            edge("rose", "light", "b"),
+            edge("ink", "output", "a"),
+            edge("light", "output", "b"),
+            edge("cycle", "output", "phase"),
+        ],
+    )
+}
+
+fn tilted_checkerboard() -> Patch {
+    use NodeKind::*;
+    cycling(
+        "builtin/tilted-checkerboard",
+        "Tilted Checkerboard",
+        12.0,
+        vec![
+            color("claret", 250.0, [0.28, 0.04, 0.13]),
+            color("peach", 445.0, [1.0, 0.68, 0.40]),
+            node("checks", Checkerboard, 464.0, 250.0, &[("density", 5.0)]),
+            node(
+                "output",
+                Transform,
+                672.0,
+                250.0,
+                &[("rotation", -19.0), ("scale", 1.65)],
+            ),
+        ],
+        vec![
+            edge("claret", "checks", "a"),
+            edge("peach", "checks", "b"),
+            edge("cycle", "checks", "phase"),
+            edge("checks", "output", "image"),
+        ],
+    )
+}
+
+fn line_landscape() -> Patch {
+    use NodeKind::*;
+    cycling(
+        "builtin/line-landscape",
+        "Line Landscape",
+        20.0,
+        vec![
+            color("sky", 250.0, [0.014, 0.044, 0.12]),
+            color("horizon", 445.0, [0.22, 0.079, 0.28]),
+            color("ridge", 640.0, [0.23, 0.81, 0.76]),
+            node("clear", Color, 48.0, 835.0, &[("alpha", 0.0)]),
+            node("dusk", Gradient, 256.0, 250.0, &[("angle", 90.0)]),
+            node("mist", Gradient, 256.0, 570.0, &[("angle", 90.0)]),
+            node(
+                "waves",
+                Waves,
+                464.0,
+                250.0,
+                &[("density", 8.0), ("amplitude", 0.105)],
+            ),
+            node("lines", Transform, 672.0, 250.0, &[("y", 0.48)]),
+            node("output", Over, 880.0, 250.0, &[]),
+        ],
+        vec![
+            edge("sky", "dusk", "a"),
+            edge("horizon", "dusk", "b"),
+            edge("clear", "mist", "a"),
+            edge("ridge", "mist", "b"),
+            edge("clear", "waves", "a"),
+            edge("mist", "waves", "b"),
+            edge("cycle", "waves", "phase"),
+            edge("waves", "lines", "image"),
+            edge("lines", "output", "a"),
+            edge("dusk", "output", "b"),
+        ],
+    )
+}
+
+fn crossing_waves() -> Patch {
+    use NodeKind::*;
+    cycling(
+        "builtin/crossing-waves",
+        "Crossing Waves",
+        10.0,
+        vec![
+            color("indigo", 250.0, [0.06, 0.034, 0.26]),
+            color("ice", 445.0, [0.42, 0.91, 1.0]),
+            color("violet", 640.0, [0.76, 0.53, 0.99]),
+            node("clear", Color, 48.0, 835.0, &[("alpha", 0.0)]),
+            node("reverse", Multiply, 464.0, 48.0, &[("b", -1.0)]),
+            node(
+                "blue",
+                Waves,
+                464.0,
+                250.0,
+                &[("density", 10.0), ("amplitude", 0.17)],
+            ),
+            node(
+                "purple",
+                Waves,
+                672.0,
+                490.0,
+                &[("density", 12.0), ("amplitude", 0.11)],
+            ),
+            node(
+                "diagonal",
+                Transform,
+                880.0,
+                490.0,
+                &[("rotation", 32.0), ("scale", 2.0)],
+            ),
+            node("output", Over, 1088.0, 250.0, &[]),
+        ],
+        vec![
+            edge("indigo", "blue", "a"),
+            edge("ice", "blue", "b"),
+            edge("cycle", "blue", "phase"),
+            edge("cycle", "reverse", "a"),
+            edge("reverse", "purple", "phase"),
+            edge("clear", "purple", "a"),
+            edge("violet", "purple", "b"),
+            edge("purple", "diagonal", "image"),
+            edge("diagonal", "output", "a"),
+            edge("blue", "output", "b"),
+        ],
+    )
+}
+
+fn spiral_bloom() -> Patch {
+    use NodeKind::*;
+    cycling(
+        "builtin/spiral-bloom",
+        "Spiral Bloom",
+        14.0,
+        vec![
+            color("shadow", 250.0, [0.105, 0.015, 0.15]),
+            color("pink", 445.0, [0.95, 0.14, 0.48]),
+            color("lavender", 640.0, [0.66, 0.55, 1.0]),
+            node("petals", Gradient, 256.0, 440.0, &[("angle", 70.0)]),
+            node("output", Spiral, 464.0, 250.0, &[("density", 2.4)]),
+        ],
+        vec![
+            edge("pink", "petals", "a"),
+            edge("lavender", "petals", "b"),
+            edge("petals", "output", "b"),
+            edge("shadow", "output", "a"),
+            edge("cycle", "output", "phase"),
+        ],
+    )
+}
+
+fn pulse_tunnel() -> Patch {
+    use NodeKind::*;
+    cycling(
+        "builtin/pulse-tunnel",
+        "Pulse Tunnel",
+        9.0,
+        vec![
+            color("deep", 250.0, [0.008, 0.038, 0.032]),
+            color("jade", 445.0, [0.015, 0.54, 0.40]),
+            color("acid", 640.0, [0.62, 0.94, 0.22]),
+            node("light", Gradient, 256.0, 440.0, &[("angle", -52.0)]),
+            node("output", Tunnel, 464.0, 250.0, &[("density", 3.25)]),
+        ],
+        vec![
+            edge("jade", "light", "a"),
+            edge("acid", "light", "b"),
+            edge("light", "output", "b"),
+            edge("deep", "output", "a"),
+            edge("cycle", "output", "phase"),
+        ],
+    )
+}
+
+fn geometric_tiles() -> Patch {
+    use NodeKind::*;
+    cycling(
+        "builtin/geometric-tiles",
+        "Geometric Tiles",
+        16.0,
+        vec![
+            color("charcoal", 250.0, [0.034, 0.041, 0.054]),
+            color("amber", 445.0, [0.94, 0.46, 0.17]),
+            color("mint", 640.0, [0.44, 0.92, 0.68]),
+            node("turn", Multiply, 464.0, 48.0, &[("b", 360.0)]),
+            node(
+                "square",
+                Rectangle,
+                256.0,
+                430.0,
+                &[("width", 0.31), ("height", 0.54)],
+            ),
+            node("spin", Transform, 672.0, 350.0, &[]),
+            node("dot", Circle, 256.0, 650.0, &[("radius", 0.13)]),
+            node("stamp", Over, 880.0, 350.0, &[]),
+            node(
+                "tiles",
+                Instances,
+                1088.0,
+                350.0,
+                &[("columns", 7.0), ("rows", 5.0)],
+            ),
+            node("output", Over, 1296.0, 350.0, &[]),
+        ],
+        vec![
+            edge("cycle", "turn", "a"),
+            edge("turn", "spin", "rotation"),
+            edge("amber", "square", "image"),
+            edge("square", "spin", "image"),
+            edge("mint", "dot", "image"),
+            edge("dot", "stamp", "a"),
+            edge("spin", "stamp", "b"),
+            edge("stamp", "tiles", "image"),
+            edge("tiles", "output", "a"),
+            edge("charcoal", "output", "b"),
+        ],
+    )
 }
 
 fn line_weave() -> Patch {

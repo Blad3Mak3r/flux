@@ -111,6 +111,59 @@ fn graph_duration_is_copied_at_placement_and_round_trips_independently() {
 }
 
 #[test]
+fn bundled_graph_clips_and_a_custom_copy_survive_reopening_the_show() {
+    use crate::graph::generator_presets;
+
+    let (mut project, mut new_id) = vj_project();
+    project.videos.clear();
+    let presets = generator_presets();
+    assert_eq!(presets.len(), 9);
+    for (index, preset) in presets.iter().enumerate() {
+        run(
+            &mut project,
+            VjOp::PlaceGenerator {
+                generator: Generator::Graph {
+                    patch: preset.id.clone(),
+                },
+                layer: format!("g{}", index / 3 + 1),
+                column: format!("g{}", index % 3 + 5),
+            },
+            &mut new_id,
+        );
+    }
+    let mut custom = presets[2].clone();
+    custom.id = "custom-rings".into();
+    project.vj.graphs.patches.push(custom.clone());
+    run(
+        &mut project,
+        VjOp::PlaceGenerator {
+            generator: Generator::Graph {
+                patch: custom.id.clone(),
+            },
+            layer: "g3".into(),
+            column: "g8".into(),
+        },
+        &mut new_id,
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("presets.flx");
+    crate::save(&path, &project, &Default::default(), &Default::default()).unwrap();
+    let (reopened, _) = crate::open(&path).unwrap();
+    assert_eq!(reopened.vj.graphs.patches, std::slice::from_ref(&custom));
+    let mut clips = reopened.vj.layers.iter().flat_map(|layer| &layer.clips);
+    for preset in presets.iter().chain([&custom]) {
+        let clip = clips.next().unwrap();
+        assert_eq!(clip.duration, preset.duration);
+        let Some(Generator::Graph { patch }) = &clip.generator else {
+            panic!("expected a graph clip");
+        };
+        assert_eq!(reopened.vj.graphs.generator(patch), Some(preset));
+    }
+    assert!(clips.next().is_none());
+}
+
+#[test]
 fn text_line_should_step_a_text_block_and_refuse_anything_else() {
     let (mut project, mut new_id) = vj_project();
     let text: Generator = serde_json::from_value(

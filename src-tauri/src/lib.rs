@@ -107,6 +107,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             graph_commands::graph_catalog,
+            graph_commands::graph_copy_preset,
             graph_commands::graph_template,
             graph_commands::graph_project,
             graph_commands::graph_patches,

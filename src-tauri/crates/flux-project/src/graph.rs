@@ -126,6 +126,11 @@ pub enum NodeKind {
     Over,
     Mix,
     Instances,
+    Rings,
+    Checkerboard,
+    Waves,
+    Spiral,
+    Tunnel,
     InputA,
     InputB,
 }
@@ -247,6 +252,29 @@ impl NodeKind {
                 Image,
                 const { &[image("image"), scalar("columns", 3.0), scalar("rows", 3.0)] },
             ),
+            Rings | Checkerboard | Spiral | Tunnel => (
+                Image,
+                const {
+                    &[
+                        image("a"),
+                        image("b"),
+                        scalar("density", 6.0),
+                        scalar("phase", 0.0),
+                    ]
+                },
+            ),
+            Waves => (
+                Image,
+                const {
+                    &[
+                        image("a"),
+                        image("b"),
+                        scalar("density", 6.0),
+                        scalar("phase", 0.0),
+                        scalar("amplitude", 0.12),
+                    ]
+                },
+            ),
             InputA | InputB => (Image, const { &[] }),
         };
         let patch_kinds: &'static [PatchKind] = match self {
@@ -265,8 +293,33 @@ impl NodeKind {
     pub fn catalog() -> impl Iterator<Item = Spec> {
         use NodeKind::*;
         [
-            Scalar, Time, Tempo, Beat, Bass, Mid, Treble, Level, Add, Multiply, Sine, Color,
-            Gradient, Circle, Rectangle, Transform, Tint, Over, Mix, Instances, InputA, InputB,
+            Scalar,
+            Time,
+            Tempo,
+            Beat,
+            Bass,
+            Mid,
+            Treble,
+            Level,
+            Add,
+            Multiply,
+            Sine,
+            Color,
+            Gradient,
+            Circle,
+            Rectangle,
+            Transform,
+            Tint,
+            Over,
+            Mix,
+            Instances,
+            Rings,
+            Checkerboard,
+            Waves,
+            Spiral,
+            Tunnel,
+            InputA,
+            InputB,
         ]
         .into_iter()
         .map(Self::spec)

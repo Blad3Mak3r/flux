@@ -420,6 +420,27 @@ fn stage(
                 scalar("rows"),
                 image("image", "fract(uv * count)"),
             ),
+            Rings | Checkerboard | Waves | Spiral | Tunnel => {
+                let pattern = match node.kind {
+                    Rings => "rings",
+                    Checkerboard => "checkerboard",
+                    Waves => "waves",
+                    Spiral => "spiral",
+                    _ => "tunnel",
+                };
+                let amplitude = if node.kind == Waves {
+                    format!(", {}", scalar("amplitude"))
+                } else {
+                    String::new()
+                };
+                format!(
+                    "let mask = {pattern}(uv, {}, {}{amplitude}); return mix({}, {}, mask);",
+                    scalar("density"),
+                    scalar("phase"),
+                    image("a", "uv"),
+                    image("b", "uv"),
+                )
+            }
             Over => format!(
                 "return over_image({}, {});",
                 image("a", "uv"),
@@ -627,26 +648,38 @@ mod tests {
             );
             screen.capture_finish().pop().unwrap().rgba
         };
-        let [lines, colours] = flux_project::graph::generator_presets() else {
-            panic!("expected the two bundled generator graphs");
+        let presets = flux_project::graph::generator_presets();
+        let [lines, ..] = presets else {
+            panic!("expected the bundled Line Weave graph");
         };
         let woven = draw(&mut screen, lines, 0.0);
         let background = [0, 28, 45, 255];
         let (pixels, _) = woven.as_chunks::<4>();
         assert!(pixels.contains(&background));
         assert!(pixels.iter().any(|pixel| *pixel != background));
-        assert_ne!(
-            draw(&mut screen, colours, 0.0),
-            draw(&mut screen, colours, 2.5)
-        );
-        for preset in [lines, colours] {
+        let mut starting_frames = Vec::new();
+        for preset in presets {
             let first = draw(&mut screen, preset, 0.0);
+            let (pixels, _) = first.as_chunks::<4>();
+            assert!(
+                pixels.iter().any(|pixel| *pixel != pixels[0]),
+                "{} should draw a pattern",
+                preset.name
+            );
+            assert!(
+                !starting_frames.contains(&first),
+                "{} should draw a distinct frame",
+                preset.name
+            );
+            let during = draw(&mut screen, preset, f64::from(preset.duration) * 0.23);
+            assert_ne!(first, during, "{} should animate", preset.name);
             let end = draw(&mut screen, preset, f64::from(preset.duration));
             assert!(
                 first.iter().zip(&end).all(|(a, b)| a.abs_diff(*b) <= 1),
                 "{} should close its loop",
                 preset.name
             );
+            starting_frames.push(first);
         }
     }
 

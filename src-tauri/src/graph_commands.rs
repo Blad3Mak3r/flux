@@ -26,6 +26,17 @@ pub fn graph_catalog() -> Catalog {
 }
 
 #[tauri::command]
+pub fn graph_copy_preset(id: String) -> Result<Patch> {
+    let mut patch = generator_presets()
+        .iter()
+        .find(|patch| patch.id == id)
+        .cloned()
+        .ok_or_else(|| invalid("the built-in graph preset is missing"))?;
+    patch.id = Uuid::new_v4().to_string();
+    Ok(patch)
+}
+
+#[tauri::command]
 pub fn graph_template(kind: PatchKind) -> Patch {
     let node = Node {
         id: Uuid::new_v4().to_string(),
