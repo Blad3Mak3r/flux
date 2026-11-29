@@ -383,3 +383,40 @@ fn an_effect_should_be_duplicated_after_itself_and_reset_to_its_defaults() {
     };
     assert!(apply(&mut project, missing, &mut new_id).is_err());
 }
+
+#[test]
+fn graph_effects_should_keep_their_patch_reference_after_serialization_and_removal() {
+    use crate::graph::{Node, NodeKind, Patch, PatchKind};
+
+    let (mut project, mut new_id) = vj_project();
+    let op = VjOp::AddGraphEffect {
+        target: EffectTarget::Layer("g1".into()),
+        patch: "tint-graph".into(),
+    };
+    assert!(apply(&mut project, op.clone(), &mut new_id).is_err());
+    project.vj.graphs.patches.push(Patch {
+        id: "tint-graph".into(),
+        name: "Tint graph".into(),
+        kind: PatchKind::Effect,
+        output: "a".into(),
+        nodes: vec![Node {
+            id: "a".into(),
+            kind: NodeKind::InputA,
+            x: 0.0,
+            y: 0.0,
+            values: Default::default(),
+        }],
+        edges: Vec::new(),
+    });
+    run(&mut project, op, &mut new_id);
+    project.vj.graphs.patches.clear();
+    let round_trip: Project =
+        serde_json::from_value(serde_json::to_value(project).unwrap()).unwrap();
+    round_trip.validate().unwrap();
+    assert_eq!(
+        round_trip.vj.layers[0].effects[0].kind,
+        EffectKind::Graph {
+            patch: "tint-graph".into()
+        }
+    );
+}

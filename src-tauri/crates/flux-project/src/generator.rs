@@ -162,6 +162,8 @@ pub enum Generator {
     },
     /// The colour bars of a video test card.
     Bars,
+    /// A generator patch from this show's graph library or the bundled presets.
+    Graph { patch: String },
     /// Random snow of `colour`, new `rate` times a second.
     Noise {
         #[serde(default = "white")]
@@ -280,7 +282,7 @@ impl Generator {
                 "tracking",
                 "leading",
             ],
-            Self::Solid { .. } | Self::Bars | Self::LiveInput { .. } => &[],
+            Self::Solid { .. } | Self::Bars | Self::LiveInput { .. } | Self::Graph { .. } => &[],
         }
     }
 
@@ -319,7 +321,7 @@ impl Generator {
             | Self::Noise { colour, .. }
             | Self::Text { colour, .. } => vec![colour],
             Self::Gradient { from, to, .. } => vec![from, to],
-            Self::Bars | Self::LiveInput { .. } => Vec::new(),
+            Self::Bars | Self::LiveInput { .. } | Self::Graph { .. } => Vec::new(),
         }
     }
 
@@ -371,7 +373,7 @@ impl Generator {
                     *advance = nearest;
                 }
             }
-            Self::Solid { .. } | Self::Bars | Self::LiveInput { .. } => {}
+            Self::Solid { .. } | Self::Bars | Self::LiveInput { .. } | Self::Graph { .. } => {}
         }
         self
     }
@@ -379,6 +381,11 @@ impl Generator {
     /// Checks its parameters: known colours, a rate above 0 up to [`MAX_RATE`], a flash width
     /// above 0 up to 1, an angle of -360 to 360 and a text block's text and numbers.
     pub(crate) fn validate(&self) -> Result<()> {
+        if let Self::Graph { patch } = self
+            && !crate::graph::valid_text(patch)
+        {
+            return Err(crate::graph::invalid("invalid generator graph ID"));
+        }
         if let Some(bad) = self.colours().into_iter().find(|c| rgb(c).is_none()) {
             return Err(ProjectError::Invalid(format!(
                 "a generator colour must look like #rrggbb: {bad}"
@@ -437,7 +444,7 @@ impl Generator {
                         .all(|s| (TEXT_SPACE.0..=TEXT_SPACE.1).contains(s))
                     && ADVANCES.contains(&advance)
             }
-            Self::Solid { .. } | Self::Bars | Self::LiveInput { .. } => true,
+            Self::Solid { .. } | Self::Bars | Self::LiveInput { .. } | Self::Graph { .. } => true,
         };
         if fine {
             Ok(())

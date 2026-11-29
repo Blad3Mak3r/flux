@@ -232,7 +232,8 @@ impl Session {
     }
 
     /// Remembers the latest state of the project being edited.
-    pub fn update(&mut self, project: Project) {
+    pub fn update(&mut self, mut project: Project) {
+        self.keep_graphs(&mut project);
         if self.ensure_editable().is_err() {
             return;
         }
@@ -301,7 +302,18 @@ impl Session {
         self.save_snapshot(project, path)
     }
 
-    fn save_snapshot(&self, project: Project, path: &Path) -> Result<SaveSnapshot> {
+    // The graph window commits directly to the session while the VJ window may still be sending
+    // older copies of the rest of the project.
+    fn keep_graphs(&self, project: &mut Project) {
+        if let Some(document) = &self.document
+            && document.project.meta.id == project.meta.id
+        {
+            project.vj.graphs.clone_from(&document.project.vj.graphs);
+        }
+    }
+
+    fn save_snapshot(&self, mut project: Project, path: &Path) -> Result<SaveSnapshot> {
+        self.keep_graphs(&mut project);
         Ok(SaveSnapshot {
             id: self.recovery_id.clone(),
             path: std::path::absolute(path)?,

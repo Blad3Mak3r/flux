@@ -3,6 +3,8 @@ use super::*;
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Vj {
+    #[serde(default, skip_serializing_if = "crate::graph::Library::is_empty")]
+    pub graphs: crate::graph::Library,
     /// Bottom first.
     pub layers: Vec<Layer>,
     /// The groups of consecutive layers, bottom first (see [`crate::vj_groups`]); absent is none.
@@ -123,7 +125,8 @@ pub struct Column {
 
 impl Vj {
     pub(crate) fn is_empty(&self) -> bool {
-        self.layers.is_empty()
+        self.graphs.is_empty()
+            && self.layers.is_empty()
             && self.decks.is_empty()
             && self.composition_effects.is_empty()
             && self.mappings.is_empty()
@@ -140,6 +143,7 @@ impl Vj {
             .collect();
         let deck = new_deck(&mut new_id);
         Self {
+            graphs: crate::graph::Library::default(),
             layers,
             groups: Vec::new(),
             deck: deck.id.clone(),

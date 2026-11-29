@@ -10,6 +10,7 @@ pub(crate) fn validate<'a>(
     item_ids: &mut HashSet<&'a str>,
 ) -> Result<()> {
     let vj = &project.vj;
+    vj.graphs.validate()?;
     match project.mode {
         ProjectMode::Vj
             if vj.layers.is_empty()

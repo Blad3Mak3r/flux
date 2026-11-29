@@ -299,6 +299,11 @@ pub enum VjOp {
         target: EffectTarget,
         kind: String,
     },
+    /// Appends an existing Graph effect patch to the target stack.
+    AddGraphEffect {
+        target: EffectTarget,
+        patch: String,
+    },
     /// Skips (or brings back) the whole composition stack, whatever each effect's own bypass says.
     CompositionBypass {
         bypass: bool,

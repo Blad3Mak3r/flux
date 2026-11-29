@@ -202,6 +202,7 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
             layer,
             column,
         } => {
+            check_graph_generator(vj, &generator)?;
             let clip = new_clip(new_id(), String::new(), Some(generator.tidy()));
             place_clip(vj, &layer, &column, clip)?;
         }
@@ -269,6 +270,7 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
             *slot = position.map(|p| within(p, 0.0, 1.0)).transpose()?;
         }
         VjOp::ClipGenerator { clip, generator } => {
+            check_graph_generator(vj, &generator)?;
             let clip = vj.clip_mut(&clip)?;
             if clip.generator.is_none() {
                 return Err(ProjectError::Invalid(format!(
@@ -312,23 +314,15 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
                     kind.name()
                 )));
             }
-            let stack = match target {
-                EffectTarget::Clip(clip) => &mut vj.clip_mut(&clip)?.effects,
-                EffectTarget::Layer(layer) => &mut vj.layer_mut(&layer)?.effects,
-                EffectTarget::Group(group) => &mut vj.group_mut(&group)?.effects,
-                EffectTarget::Composition => &mut vj.composition_effects,
-            };
-            if stack.len() >= MAX_EFFECTS {
-                return Err(ProjectError::Invalid(format!(
-                    "a stack has at most {MAX_EFFECTS} effects"
-                )));
+            add_effect(vj, target, kind, new_id)?;
+        }
+        VjOp::AddGraphEffect { target, patch } => {
+            if vj.graphs.effect(&patch).is_none() {
+                return Err(crate::graph::invalid(
+                    "the effect graph is missing or has changed type",
+                ));
             }
-            stack.push(Effect {
-                id: new_id(),
-                bypass: false,
-                modulation: BTreeMap::new(),
-                kind,
-            });
+            add_effect(vj, target, EffectKind::Graph { patch }, new_id)?;
         }
         VjOp::ApplyEffectPreset { effect, preset } => {
             crate::vj_presets::apply_to_effect(vj, &effect, &preset)?;
@@ -348,7 +342,7 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
         }
         VjOp::EffectParams { effect, kind } => {
             let (stack, at) = vj.effect_mut(&effect)?;
-            if !stack[at].kind.same_kind(&kind) {
+            if matches!(kind, EffectKind::Graph { .. }) || !stack[at].kind.same_kind(&kind) {
                 return Err(ProjectError::Invalid(format!(
                     "effect {effect} is a {}, not a {}",
                     stack[at].kind.name(),
@@ -376,7 +370,9 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
         }
         VjOp::ResetEffect { effect } => {
             let (stack, at) = vj.effect_mut(&effect)?;
-            stack[at].kind = EffectKind::default_of(&stack[at].kind.name())?;
+            if !matches!(stack[at].kind, EffectKind::Graph { .. }) {
+                stack[at].kind = EffectKind::default_of(&stack[at].kind.name())?;
+            }
             stack[at].modulation.clear();
         }
         VjOp::SetModulation { target, modulation } => set_modulation(vj, target, modulation)?,
@@ -510,6 +506,17 @@ fn set_modulation(vj: &mut Vj, target: ModTarget, modulation: Option<Modulation>
     Ok(())
 }
 
+fn check_graph_generator(vj: &Vj, generator: &Generator) -> Result<()> {
+    if let Generator::Graph { patch } = generator
+        && vj.graphs.generator(patch).is_none()
+    {
+        return Err(crate::graph::invalid(
+            "the generator graph is no longer in the project",
+        ));
+    }
+    Ok(())
+}
+
 /// A typed name, or `None` for an empty one (the default name).
 fn typed_name(name: &str) -> Result<Option<String>> {
     let name = name.trim();
@@ -519,4 +526,30 @@ fn typed_name(name: &str) -> Result<Option<String>> {
         )));
     }
     Ok((!name.is_empty()).then(|| name.to_owned()))
+}
+
+fn add_effect(
+    vj: &mut Vj,
+    target: EffectTarget,
+    kind: EffectKind,
+    new_id: impl FnOnce() -> String,
+) -> Result<()> {
+    let stack = match target {
+        EffectTarget::Clip(clip) => &mut vj.clip_mut(&clip)?.effects,
+        EffectTarget::Layer(layer) => &mut vj.layer_mut(&layer)?.effects,
+        EffectTarget::Group(group) => &mut vj.group_mut(&group)?.effects,
+        EffectTarget::Composition => &mut vj.composition_effects,
+    };
+    if stack.len() >= MAX_EFFECTS {
+        return Err(ProjectError::Invalid(format!(
+            "a stack has at most {MAX_EFFECTS} effects"
+        )));
+    }
+    stack.push(Effect {
+        id: new_id(),
+        bypass: false,
+        modulation: BTreeMap::new(),
+        kind,
+    });
+    Ok(())
 }
