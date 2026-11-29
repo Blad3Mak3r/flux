@@ -9,7 +9,6 @@ import { focusMedia } from "../media/store";
 import type { VjClip, VjColumn, VjLayer } from "../project/types";
 import { useDoc } from "../state/store";
 import { startDrag, useDropTarget } from "../state/pointerDrag";
-import { useFileDrop } from "../state/fileDrop";
 import { openMenu } from "../state/ui";
 import { edit, launch, launchColumn, release, selectClip, selectSlot, stopLayer, useVj } from "./store";
 import { round2 } from "../format";
@@ -18,6 +17,7 @@ import { mappable } from "./mapModel";
 import { EffectBadge, carriesEffect, dropEffect } from "./EffectStack";
 import { useVideoState, VideoState, stripOf, Thumb } from "./VideoThumb";
 import { NO_VIDEOS, DRAG } from "./shared";
+import { NO_DROP, dropAtPoint, dropDragged, useGridDrop } from "./gridDrop";
 import type { Dragged } from "./shared";
 import { PlayTime } from "./LayerFader";
 
@@ -26,7 +26,8 @@ function clipAt(layer: VjLayer, column: VjColumn, at: number): VjClip | undefine
   return layer.clips?.find((clip) => (layer.global ? clip.slot === at : clip.column === column.id));
 }
 
-export function Cell({ layer, column, at }: { layer: VjLayer; column: VjColumn; at: number }) {
+/** `next` is the column after this one in the deck, if any. */
+export function Cell({ layer, column, at, next }: { layer: VjLayer; column: VjColumn; at: number; next?: VjColumn }) {
   const t = useT();
   const videos = useDoc((doc) => doc.project.videos ?? NO_VIDEOS);
   const thumbs = useDoc((doc) => doc.thumbs);
@@ -40,27 +41,32 @@ export function Cell({ layer, column, at }: { layer: VjLayer; column: VjColumn; 
 
   const dropping = useDropTarget({
     accepts: (data) => DRAG in data || (clip !== undefined && carriesEffect(data, { clip: clip.id })),
-    over: setOver,
-    drop: (data) => {
+    over: (on, point, data) => {
+      // A grid drag lights the cell or the gap by where the pointer is on it; an effect lights the cell.
+      if (DRAG in data) useGridDrop.setState(on ? (dropAtPoint(point.x, point.y) ?? NO_DROP) : NO_DROP);
+      else setOver(on);
+    },
+    drop: (data, point) => {
       // An effect lands on the clip of the cell, and on nothing in an empty one.
       if (clip && dropEffect(data, { clip: clip.id })) return;
       if (!(DRAG in data)) return;
       const dragged = JSON.parse(data[DRAG]) as Dragged;
-      if ("clip" in dragged) {
-        if (dragged.clip !== clip?.id) void edit({ op: "moveClip", clip: dragged.clip, layer: layer.id, column: column.id });
-      } else if ("generator" in dragged) {
-        void edit({ op: "placeGenerator", generator: { kind: dragged.generator }, layer: layer.id, column: column.id });
-      } else void edit({ op: "placeVideo", asset: dragged.asset, layer: layer.id, column: column.id });
+      const where = dropAtPoint(point.x, point.y);
+      const to = where?.at ?? { kind: "cell" as const, column: column.id };
+      if ("clip" in dragged && dragged.clip === clip?.id && to.kind === "cell") return;
+      void dropDragged(dragged, layer.id, to);
     },
   });
-  // A file from the file explorer is over this cell.
-  const filed = useFileDrop((drop) => drop.cell?.layer === layer.id && drop.cell.column === column.id);
-  const lit = over || filed;
+  const hover = useGridDrop((drop) => drop.layer === layer.id && drop.at?.kind === "cell" && drop.at.column === column.id);
+  const before = useGridDrop((drop) => drop.layer === layer.id && drop.at?.kind === "before" && drop.at.column === column.id);
+  const after = useGridDrop((drop) => drop.layer === layer.id && !next && !drop.zone && drop.at?.kind === "end");
+  const lit = over || hover;
+  const gap = `${before ? " ins-before" : ""}${after ? " ins-after" : ""}`;
 
   if (!clip) {
     // As on a media server, an empty cell stops its layer, over the layer's transition.
     return (
-      <div className={`vj-slot${lit ? " over" : ""}${slotSelected ? " sel" : ""}`} data-drop-layer={layer.id} data-drop-column={column.id} ref={dropping}>
+      <div className={`vj-slot${lit ? " over" : ""}${slotSelected ? " sel" : ""}${gap}`} data-drop-layer={layer.id} data-drop-column={column.id} data-drop-next={next?.id} ref={dropping}>
         <div className="vj-slot-pic" title={t("vj.cell.empty")} onPointerDown={(event) => { if (event.button === 0) void stopLayer(layer.id); }} />
         <div className="vj-pick" title={t("vj.cell.select")} onPointerDown={(event) => { if (event.button === 0) selectSlot(layer.id, column.id); }} />
       </div>
@@ -71,9 +77,9 @@ export function Cell({ layer, column, at }: { layer: VjLayer; column: VjColumn; 
   const motion = transportBadge(clip);
   return (
     <div
-      className={`vj-clip${live ? " on-air" : ""}${selected ? " sel" : ""}${lit ? " over" : ""}${state === "offline" ? " offline" : ""}`}
+      className={`vj-clip${live ? " on-air" : ""}${selected ? " sel" : ""}${lit ? " over" : ""}${state === "offline" ? " offline" : ""}${gap}`}
       {...mappable({ kind: "clipLaunch", clip: clip.id })}
-      data-drop-layer={layer.id} data-drop-column={column.id}
+      data-drop-layer={layer.id} data-drop-column={column.id} data-drop-next={next?.id}
       ref={dropping}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
@@ -116,6 +122,17 @@ export function Cell({ layer, column, at }: { layer: VjLayer; column: VjColumn; 
       </div>
     </div>
   );
+}
+
+/** The zone after the last column of a layer's row: a drop on it adds columns at the end of the deck. */
+export function EndZone({ layer }: { layer: VjLayer }) {
+  const lit = useGridDrop((drop) => drop.layer === layer.id && drop.zone);
+  const dropping = useDropTarget({
+    accepts: (data) => DRAG in data,
+    over: (on) => useGridDrop.setState(on ? { layer: layer.id, at: { kind: "end" }, zone: true } : NO_DROP),
+    drop: (data) => void dropDragged(JSON.parse(data[DRAG]) as Dragged, layer.id, { kind: "end" }),
+  });
+  return <div className={`vj-end${lit ? " over" : ""}`} data-drop-layer={layer.id} data-drop-end ref={dropping} />;
 }
 
 /** What shows on a cell of a clip that does not play forwards at its own speed: ◀ or ❚❚, then × the speed or the beats of a pass. */
