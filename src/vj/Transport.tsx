@@ -3,7 +3,8 @@
 // what the play state says and forwards what the hand does.
 
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, PointerEvent, ReactElement, RefObject } from "react";
+import { Frame } from "./VideoThumb";
+import type { PointerEvent, ReactElement, RefObject } from "react";
 import { ClipWave } from "../components/ClipWave";
 import { PauseIcon, PlayIcon } from "../components/icons";
 import { useT } from "../i18n";
@@ -65,6 +66,19 @@ function Strip({ clip, layer, strip }: { clip: VjClip; layer: string; strip: Vid
   const [held, setHeld] = useState<{ which: "start" | "end"; start: number; end: number } | null>(null);
   const [scrubbing, setScrubbing] = useState(false);
   const wave = useClipWave(clip, bar);
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const node = bar.current;
+    if (!node) return;
+    const measure = () => setBox({ width: node.clientWidth, height: node.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  // Tiles at the frame's own aspect, as high as the strip, repeated across its width (the last one clipped); each shows the frame nearest its time.
+  const tileWidth = strip && strip.height > 0 ? (box.height * strip.width) / strip.height : 0;
+  const tiles = tileWidth > 0 && box.width > 0 ? Math.ceil(box.width / tileWidth) : 0;
   const region = held ?? clip.region ?? { start: 0, end: 1 };
   const cues = clip.cues ?? [];
   const at = (event: { clientX: number }) => {
@@ -98,12 +112,10 @@ function Strip({ clip, layer, strip }: { clip: VjClip; layer: string; strip: Vid
     },
     onPointerCancel: () => setHeld(null),
   });
-  const background: CSSProperties = strip ? { backgroundImage: `url(${strip.url})` } : {};
   return (
     <div
       ref={bar}
       className={`vj-strip${scrubbing ? " scrubbing" : ""}`}
-      style={background}
       role="slider"
       aria-label={t("vj.transport.bar")}
       aria-valuemin={0}
@@ -120,6 +132,15 @@ function Strip({ clip, layer, strip }: { clip: VjClip; layer: string; strip: Vid
       onPointerUp={() => setScrubbing(false)}
       onPointerCancel={() => setScrubbing(false)}
     >
+      {strip && (
+        <span className="vj-tiles" aria-hidden="true">
+          {Array.from({ length: tiles }, (_, index) => (
+            <span key={index} className="vj-tile cover" style={{ width: tileWidth }}>
+              <Frame strip={strip} index={Math.min(strip.count - 1, Math.floor(((index + 0.5) * tileWidth) / box.width * strip.count))} />
+            </span>
+          ))}
+        </span>
+      )}
       {wave && (
         <span className="vj-wave" aria-hidden="true">
           <ClipWave seed={clip.asset ?? ""} width={wave.width} height={wave.height} origin={0} whole color="currentColor"
