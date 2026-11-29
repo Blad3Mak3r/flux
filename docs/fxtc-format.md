@@ -600,6 +600,17 @@ A VJ show and a cue show are two apps in one, and their `project.json` files hav
 | `timecode` | `{ frameRate, start }` | The timecode of the show's internal clock. |
 | `screens`, `composition` | as `output.screens` / `output.composition` | Where the picture goes (Advanced Output). |
 | `layers`, `decks`, `deck`, `clock` | as `vj.*` below | The grid. |
+| `graphs` | `{ patches, active }` | The project's graph library, absent when empty. A patch has `{ id, name, kind, nodes, edges, output }`; `kind` is `generator`, `effect` or `mixer`. Nodes have `{ id, kind, x, y, values }`, edges have `{ from, to, input }` and `output` is the id of the image node drawn. `active.mixer`, when present, is the mixer patch the composition uses to blend layers. |
+
+A graph generator clip stores `{ "kind": "graph", "patch": "…" }` as its generator. The patch ID names either a
+generator in `graphs.patches` or a bundled preset with an ID under `builtin/`. A missing patch leaves the clip offline
+and the reference intact. Graphs are an optional addition without a format bump. An older build may drop the graph
+library on save and rejects clips with the `graph` generator kind.
+
+An effect row with `{ "id": "…", "effect": "graph", "patch": "…" }` references an Effect patch in
+`graphs.patches`. The `addGraphEffect` edit takes `target` (clip, layer, group or composition) and `patch`,
+and appends a row to that target's stack. A missing Effect patch leaves the row in place and skips it while drawing.
+Older builds that do not recognize the effect kind refuse projects containing these rows.
 
 It has no `timelines`, `tracks`, `assets`, `setlists`, `voice` or LTC/MTC/OSC/audio/metronome outputs, and the app
 refuses a VJ show that would hold any. In memory the app still keeps the clock's tempo and timecode as one empty

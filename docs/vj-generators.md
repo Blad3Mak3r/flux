@@ -1,7 +1,7 @@
 # VJ generators
 
 A generator is a clip whose picture FLUX makes itself, with no video file: a solid colour, a strobe, a gradient, colour
-bars, noise, a block of text or a live camera. Generators fill the composition, take part in the grid like any clip (launch, layer
+bars, noise, a block of text, a live camera or a graph. Generators fill the composition, take part in the grid like any clip (launch, layer
 blend, [effects](vj-effects.md), transport) and are stored with the project. See the [VJ mode guide](vj-mode.md) for the
 grid and [VJ blend modes](vj-blend-modes.md) for how layers mix.
 
@@ -18,8 +18,22 @@ backticks, `like this`.
 | [Noise](#noise-noise) | Random snow. |
 | [Text Block](#text-block-text) | Lines of text over a clear background. |
 | [Live input](#live-input-liveinput) | A camera or capture card. |
+| [Graph](#graph-graph) | The picture made by a generator graph. |
 
 All colours are `#rrggbb`.
+
+## Graph · `graph`
+
+The **Graph generators** section of the Generators tab includes bundled presets and generator graphs saved in the
+current project. Drag one into the grid, then launch the clip to run it through the same layer controls, effects and
+blends as other sources.
+
+- **Line Weave** makes fine, rotating cyan and pink lines over a transparent background.
+- **Chromatic Drift** blends two shifting gradients into a slowly changing colour field.
+
+The Time node follows the clip's playback position, so a loop runs the animation from the start. Beat, Tempo and audio
+nodes read the show clock and audio modulation. Graph pictures are rendered on the GPU. A clip whose project graph was
+removed stays in its cell and is marked offline. Its picture returns when that graph is restored.
 
 ## Solid Color · `solid`
 
