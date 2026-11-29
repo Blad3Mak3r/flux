@@ -3,6 +3,8 @@
 .vj-generator-heading { grid-column: 1 / -1; margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--rule); color: var(--ink); font-size: 12px; font-weight: 600; }
 .vj-m { display: flex; flex-direction: column; gap: 6px; margin: 0; cursor: grab; }
 .vj-m.busy { cursor: default; }
+/* A selected media file: a phosphor outline on its picture, so the drag of several is visible. */
+.vj-m.sel .vj-thumb { outline: 2px solid var(--phosphor); outline-offset: -2px; }
 .vj-m .vj-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 1px; }
 .vj-d { position: absolute; right: 4px; bottom: 4px; padding: 0 4px; color: var(--ink-dim); font-size: 10.5px; background: oklch(0 0 0 / 0.6); border-radius: 2px; }
 .vj-m figcaption { display: flex; justify-content: space-between; gap: 6px; min-width: 0; color: var(--ink-dim); font-size: 12px; }

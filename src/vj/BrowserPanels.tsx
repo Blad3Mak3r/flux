@@ -1,6 +1,7 @@
 // The media, generators and effects browsers.
 
 import { useEffect, useState } from "react";
+import type { MouseEvent } from "react";
 import { fail } from "../state/fail";
 import { Marquee } from "../components/Marquee";
 import { ImportIcon } from "../components/icons";
@@ -11,10 +12,9 @@ import { graphCatalog } from "../graph/api";
 import type { GraphPatch } from "../graph/api";
 import { useDoc } from "../state/store";
 import { startDrag } from "../state/pointerDrag";
-import { importVideos, showMedia, useVj } from "./store";
+import { addMedia, showMedia, useVj } from "./store";
 import type { MediaKind } from "./store";
 import { GENERATORS, graphPresetLabel } from "./generators";
-import { layerName } from "./names";
 import { Segments } from "./controls";
 import { EffectBrowser } from "./EffectStack";
 import type { EffectTarget } from "./EffectStack";
@@ -24,7 +24,7 @@ import type { Dragged } from "./shared";
 
 const MEDIA_KINDS: MediaKind[] = ["all", "video", "image"];
 
-/** The layer a double click or an import goes to: the selected one, else the first of the deck. */
+/** The fallback effect target: the selected layer, else the first of the deck. */
 function useBrowserLayer(grid: VjGrid): VjLayer {
   const layerId = useVj((vj) => vj.layer);
   return grid.layers.find((l) => l.id === layerId) ?? grid.layers.find((l) => !l.global) ?? grid.layers[0];
@@ -35,7 +35,6 @@ export function FilesPanel({ grid }: { grid: VjGrid }) {
   const videos = useDoc((doc) => doc.project.videos ?? NO_VIDEOS);
   const probes = useDoc((doc) => doc.video);
   const thumbs = useDoc((doc) => doc.thumbs);
-  const target = useBrowserLayer(grid);
   // The clips playing as one string, so the panel draws again only when they change, not on every poll.
   const playingClips = useVj((vj) => vj.play.playing.map((p) => p.clip).join(" "));
   const onAir = new Set(grid.layers.flatMap((l) =>
@@ -47,9 +46,30 @@ export function FilesPanel({ grid }: { grid: VjGrid }) {
     const still = probes[video.id]?.still;
     return still !== undefined && still === (kind === "image");
   });
+  // The files picked in the panel, to be dragged together; `anchor` is where a Shift click starts its range.
+  const [picked, setPicked] = useState<string[]>([]);
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const pick = (event: MouseEvent, id: string) => {
+    if (event.ctrlKey || event.metaKey) {
+      setPicked((now) => (now.includes(id) ? now.filter((p) => p !== id) : [...now, id]));
+      setAnchor(id);
+    } else if (event.shiftKey && anchor) {
+      const ids = shown.map((video) => video.id);
+      const [from, to] = [ids.indexOf(anchor), ids.indexOf(id)].sort((a, b) => a - b);
+      setPicked(from < 0 ? [id] : ids.slice(from, to + 1));
+    } else {
+      setPicked([id]);
+      setAnchor(id);
+    }
+  };
+  // What a press on a file drags: all the picked files in the panel's order when it is one of them, else only it.
+  const dragFrom = (event: MouseEvent, id: string, name: string) => {
+    const ids = picked.includes(id) ? shown.filter((video) => picked.includes(video.id)).map((video) => video.id) : [id];
+    startDrag(event, { [DRAG]: JSON.stringify({ assets: ids } satisfies Dragged) }, ids.length > 1 ? t("vj.media.dragCount", { count: ids.length }) : name);
+  };
   const importFiles = async () => {
     try {
-      await importVideos(await pickMediaPaths(), target.id, null);
+      await addMedia(await pickMediaPaths());
     } catch (err) {
       fail(err);
     }
@@ -59,7 +79,7 @@ export function FilesPanel({ grid }: { grid: VjGrid }) {
       <header className="vj-ph">
         <div className="vj-tools">
           <Segments options={MEDIA_KINDS} value={kind} label={(o) => t(`vj.media.kind.${o}`)} onPick={showMedia} />
-          <button type="button" className="vj-tb" title={t("vj.media.importNote", { layer: layerName(t, grid, target) })}
+          <button type="button" className="vj-tb" title={t("vj.media.importNote")}
             onClick={() => void importFiles()}><ImportIcon />{t("vj.media.import")}</button>
         </div>
       </header>
@@ -72,8 +92,10 @@ export function FilesPanel({ grid }: { grid: VjGrid }) {
             {shown.map((video) => {
               const probe = probes[video.id];
               return (
-                <figure key={video.id} className={`vj-m${onAir.has(video.id) ? " using" : ""}`}
-                  onPointerDown={(event) => startDrag(event, { [DRAG]: JSON.stringify({ asset: video.id } satisfies Dragged) }, video.name)}>
+                <figure key={video.id} className={`vj-m${onAir.has(video.id) ? " using" : ""}${picked.includes(video.id) ? " sel" : ""}`}
+                  aria-selected={picked.includes(video.id)}
+                  onClick={(event) => pick(event, video.id)}
+                  onPointerDown={(event) => dragFrom(event, video.id, video.name)}>
                   <Thumb strip={thumbs[video.id]}>
                     {probe && <span className="vj-d">{probe.still ? t("vj.media.still") : clock(probe.frames * probe.rateDen / probe.rateNum)}</span>}
                     <MediaState asset={video.id} />

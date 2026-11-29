@@ -108,3 +108,10 @@
   .app[data-vj] .statusbar { gap: 10px; padding-inline: 10px; }
   .vj-stats { gap: 4px; }
 }
+
+/* The gap between two clips a drop would open a column in: a flat phosphor bar drawn outside the cell's own box. */
+.vj-clip.ins-before, .vj-slot.ins-before { box-shadow: -3px 0 0 var(--phosphor); }
+.vj-clip.ins-after, .vj-slot.ins-after { box-shadow: 3px 0 0 var(--phosphor); }
+/* After the last column of a layer: it shows only while a drag is over it. */
+.vj-end { border-radius: 2px; }
+.vj-end.over { box-shadow: inset 0 0 0 2px var(--phosphor); background: oklch(0.87 0.17 128 / 0.08); }

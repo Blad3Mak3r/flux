@@ -202,10 +202,7 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
             layer,
             column,
         } => {
-            let duration =
-                graph_generator(vj, &generator)?.map_or(DEFAULT_DURATION, |patch| patch.duration);
-            let mut clip = new_clip(new_id(), String::new(), Some(generator.tidy()));
-            clip.duration = duration;
+            let clip = new_generator_clip(vj, generator, new_id)?;
             place_clip(vj, &layer, &column, clip)?;
         }
         VjOp::MoveClip {
@@ -214,24 +211,10 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
             column,
         } => {
             let to = vj.cell_of(&layer, &column)?;
-            let (from_layer, from) = vj
-                .layers
-                .iter()
-                .find_map(|l| {
-                    let c = l.clips.iter().find(|c| c.id == clip)?;
-                    Some((l.id.clone(), c.cell()?))
-                })
-                .ok_or_else(|| ProjectError::Invalid(format!("no clip {clip}")))?;
-            let moved = take_clip(vj, &from_layer, |c| c.id == clip);
-            let occupant = take_clip(vj, &layer, |c| c.cell().as_ref() == Some(&to));
-            if let Some(mut occupant) = occupant {
-                occupant.put(from);
-                vj.layer_mut(&from_layer)?.clips.push(occupant);
-            }
-            if let Some(mut moved) = moved {
-                moved.put(to);
-                vj.layer_mut(&layer)?.clips.push(moved);
-            }
+            move_clip(vj, &clip, &layer, to)?;
+        }
+        VjOp::DropClips { sources, layer, at } => {
+            drop_clips(project, &sources, &layer, &at, &mut new_id)?;
         }
         VjOp::RemoveClip { clip } => {
             vj.clip_mut(&clip)?;
@@ -437,6 +420,124 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
     Ok(())
 }
 
+/// Moves the clip `clip` to `to` on `layer`; a clip already there takes the place the moved one left.
+fn move_clip(vj: &mut Vj, clip: &str, layer: &str, to: Cell) -> Result<()> {
+    let (from_layer, from) = vj
+        .layers
+        .iter()
+        .find_map(|l| {
+            let c = l.clips.iter().find(|c| c.id == clip)?;
+            Some((l.id.clone(), c.cell()?))
+        })
+        .ok_or_else(|| ProjectError::Invalid(format!("no clip {clip}")))?;
+    let moved = take_clip(vj, &from_layer, |c| c.id == clip);
+    let occupant = take_clip(vj, layer, |c| c.cell().as_ref() == Some(&to));
+    if let Some(mut occupant) = occupant {
+        occupant.put(from);
+        vj.layer_mut(&from_layer)?.clips.push(occupant);
+    }
+    if let Some(mut moved) = moved {
+        moved.put(to);
+        vj.layer_mut(layer)?.clips.push(moved);
+    }
+    Ok(())
+}
+
+/// Drops `sources` on `layer` as [`VjOp::DropClips`] says. Nothing changes when it fails.
+fn drop_clips(
+    project: &mut Project,
+    sources: &[DropSource],
+    layer: &str,
+    at: &DropAt,
+    new_id: &mut impl FnMut() -> String,
+) -> Result<()> {
+    let mut vj = project.vj.clone();
+    vj.layer_mut(layer)?;
+    let shown = vj.deck_index(&vj.deck.clone())?;
+    let in_shown = |vj: &Vj, column: &str| {
+        vj.decks[shown]
+            .columns
+            .iter()
+            .position(|c| c.id == column)
+            .ok_or_else(|| {
+                ProjectError::Invalid(format!("column {column} is not in the deck shown"))
+            })
+    };
+    let count = sources.len();
+    let len = vj.decks[shown].columns.len();
+    // The first column the sources go to, and where new columns are made.
+    let (first, insert) = match at {
+        DropAt::Cell { column } => (in_shown(&vj, column)?, len),
+        DropAt::Before { column } => {
+            let place = in_shown(&vj, column)?;
+            (place, place)
+        }
+        DropAt::End => (len, len),
+    };
+    let added = match at {
+        DropAt::Cell { .. } => (first + count).saturating_sub(len),
+        _ => count,
+    };
+    if count == 0 {
+        return Ok(());
+    }
+    if len + added > MAX_COLUMNS {
+        return Err(ProjectError::Invalid(format!(
+            "a deck has at most {MAX_COLUMNS} columns"
+        )));
+    }
+    for source in sources {
+        match source {
+            DropSource::Video { asset } if !project.videos.iter().any(|v| v.id == *asset) => {
+                return Err(ProjectError::MissingAsset(asset.clone()));
+            }
+            DropSource::Clip { clip } => {
+                vj.clip_mut(clip)?;
+            }
+            _ => {}
+        }
+    }
+    if added > 0 {
+        let columns = (0..added).map(|_| Column {
+            id: new_id(),
+            name: None,
+        });
+        vj.decks[shown].columns.splice(insert..insert, columns);
+        // Global clips keep their column: the slots from the insertion on move along with it.
+        for global in vj.layers.iter_mut().filter(|l| l.global) {
+            for slot in global.clips.iter_mut().filter_map(|c| c.slot.as_mut()) {
+                if *slot >= insert && insert < len {
+                    *slot += added;
+                    if *slot >= MAX_COLUMNS {
+                        return Err(ProjectError::Invalid(
+                            "a global layer would have a clip past the last column".into(),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    for (offset, source) in sources.iter().enumerate() {
+        let column = vj.decks[shown].columns[first + offset].id.clone();
+        match source {
+            DropSource::Video { asset } => {
+                let clip = new_clip(new_id(), asset.clone(), None);
+                place_clip(&mut vj, layer, &column, clip)?;
+            }
+            DropSource::Generator { generator } => {
+                let clip = new_generator_clip(&vj, generator.clone(), &mut *new_id)?;
+                place_clip(&mut vj, layer, &column, clip)?;
+            }
+            DropSource::Clip { clip } => {
+                let to = vj.cell_of(layer, &column)?;
+                move_clip(&mut vj, clip, layer, to)?;
+            }
+        }
+    }
+    project.vj = vj;
+    Ok(())
+}
+
 /// Puts `clip` in the cell of `layer` that `column` names, in place of the clip that was there.
 fn place_clip(vj: &mut Vj, layer: &str, column: &str, mut clip: Clip) -> Result<()> {
     let cell = vj.cell_of(layer, column)?;
@@ -506,6 +607,18 @@ fn set_modulation(vj: &mut Vj, target: ModTarget, modulation: Option<Modulation>
         }
     }
     Ok(())
+}
+
+fn new_generator_clip(
+    vj: &Vj,
+    generator: Generator,
+    new_id: impl FnOnce() -> String,
+) -> Result<Clip> {
+    let duration =
+        graph_generator(vj, &generator)?.map_or(DEFAULT_DURATION, |patch| patch.duration);
+    let mut clip = new_clip(new_id(), String::new(), Some(generator.tidy()));
+    clip.duration = duration;
+    Ok(clip)
 }
 
 fn graph_generator<'a>(

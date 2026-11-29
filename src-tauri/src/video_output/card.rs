@@ -69,24 +69,75 @@ pub(super) fn title(name: &str) -> String {
     format!("FLUX video · {name}")
 }
 
-/// The test cards of a screen's slices laid out on the composition, small, as the Advanced Output
-/// shows them over the picture: the width and height as two little-endian u16, then RGBA, clear
-/// where no card is shown. Empty while no card is.
+/// The test cards laid out on the composition for Advanced Output. Empty clears the overlay.
+/// A little-endian u32 revision alone keeps the current overlay. When it changes, the revision
+/// is followed by two little-endian u16 dimensions and RGBA, clear where no card is shown.
 #[tauri::command]
 pub async fn video_card_preview(
     app: AppHandle,
     output: State<'_, SharedVideoOutput>,
     screen: String,
+    revision: u32,
 ) -> Result<tauri::ipc::Response, String> {
     let output = Arc::clone(&output);
-    let bytes = tauri::async_runtime::spawn_blocking(move || output.card_preview(&app, &screen))
-        .await
-        .map_err(|err| err.to_string())?;
+    let bytes =
+        tauri::async_runtime::spawn_blocking(move || output.card_preview(&app, &screen, revision))
+            .await
+            .map_err(|err| err.to_string())?;
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+#[derive(PartialEq)]
+struct CardPreviewInput {
+    size: (u32, u32),
+    caption: String,
+    everywhere: bool,
+    slices: Vec<CardSlice>,
+}
+
+/// Keep one raster so unchanged cards cost neither a fresh render nor a full IPC response.
+#[derive(Default)]
+pub(super) struct CardPreview {
+    input: Option<CardPreviewInput>,
+    revision: u32,
+    bytes: Vec<u8>,
+}
+
+impl CardPreview {
+    fn response(&mut self, input: CardPreviewInput, revision: u32) -> Vec<u8> {
+        if self.input.as_ref() != Some(&input) {
+            let CardPreviewInput {
+                size,
+                caption,
+                everywhere,
+                slices,
+            } = &input;
+            let shown: Vec<_> = flux_render::pattern::layout(slices, *size, caption)
+                .into_iter()
+                .zip(slices)
+                .filter_map(|(card, slice)| (*everywhere || slice.card.show).then_some(card))
+                .collect();
+            // Match the output stage's detail while bounding portrait and landscape allocations.
+            let width = 1280 * size.0 / size.0.max(size.1);
+            let (width, height, rgba) = flux_render::pattern::preview(&shown, *size, width);
+            self.revision = self.revision.wrapping_add(1).max(1);
+            self.bytes = Vec::with_capacity(rgba.len() + 8);
+            self.bytes.extend_from_slice(&self.revision.to_le_bytes());
+            self.bytes.extend_from_slice(&(width as u16).to_le_bytes());
+            self.bytes.extend_from_slice(&(height as u16).to_le_bytes());
+            self.bytes.extend_from_slice(&rgba);
+            self.input = Some(input);
+        }
+        if revision == self.revision {
+            self.revision.to_le_bytes().to_vec()
+        } else {
+            self.bytes.clone()
+        }
+    }
+}
+
 impl VideoOutputs {
-    fn card_preview(&self, app: &AppHandle, screen: &str) -> Vec<u8> {
+    fn card_preview(&self, app: &AppHandle, screen: &str, revision: u32) -> Vec<u8> {
         let session = Arc::clone(&app.state::<SharedSession>());
         let size = composition_size(&session);
         let screens = session
@@ -112,25 +163,24 @@ impl VideoOutputs {
                 logo: None,
             });
         }
+        if !everywhere && !slices.iter().any(|slice| slice.card.show) {
+            return Vec::new();
+        }
         if let Ok(cache) = crate::video_commands::video_cache(app) {
             with_logos(&mut slices, &session, &cache);
         }
-        let cards = flux_render::pattern::layout(&slices, size, &found.name);
-        let shown: Vec<_> = cards
-            .into_iter()
-            .zip(&slices)
-            .filter(|(_, slice)| everywhere || slice.card.show)
-            .map(|(card, _)| card)
-            .collect();
-        if shown.is_empty() {
-            return Vec::new();
-        }
-        let (width, height, rgba) = flux_render::pattern::preview(&shown, size, 640);
-        let mut out = Vec::with_capacity(rgba.len() + 4);
-        out.extend_from_slice(&(width as u16).to_le_bytes());
-        out.extend_from_slice(&(height as u16).to_le_bytes());
-        out.extend_from_slice(&rgba);
-        out
+        self.card_preview
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .response(
+                CardPreviewInput {
+                    size,
+                    caption: found.name.clone(),
+                    everywhere,
+                    slices,
+                },
+                revision,
+            )
     }
 }
 
@@ -145,4 +195,45 @@ pub fn video_card_base(index: usize) -> String {
 #[tauri::command]
 pub fn video_output_pattern(output: State<'_, SharedVideoOutput>, on: bool) {
     output.pattern.store(on, Ordering::Relaxed);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn input() -> CardPreviewInput {
+        CardPreviewInput {
+            size: (32, 2048),
+            caption: "Screen".into(),
+            everywhere: true,
+            slices: vec![CardSlice {
+                name: "Slice".into(),
+                input: [0.0, 0.0, 1.0, 1.0],
+                card: Default::default(),
+                logo: None,
+            }],
+        }
+    }
+
+    #[test]
+    fn portrait_preview_bounds_the_longer_side() {
+        let bytes = CardPreview::default().response(input(), 0);
+        assert_eq!(bytes.len(), 8 + 20 * 1280 * 4);
+        assert_eq!(&bytes[4..8], &[20, 0, 0, 5]);
+    }
+
+    #[test]
+    fn unchanged_preview_only_sends_the_revision() {
+        let mut preview = CardPreview::default();
+        let first = preview.response(input(), 0);
+        assert_eq!(preview.response(input(), 1), first[..4]);
+
+        let changed = CardPreviewInput {
+            caption: "Renamed".into(),
+            ..input()
+        };
+        let second = preview.response(changed, 1);
+        assert_eq!(&second[..4], &2u32.to_le_bytes());
+        assert_eq!(second.len(), first.len());
+    }
 }

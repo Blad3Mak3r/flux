@@ -71,6 +71,8 @@ export type VjOp =
   /** Moves the line a text block shows by `step` lines, skipping the empty ones and wrapping round. */
   | { op: "textLine"; clip: string; step: number }
   | { op: "moveClip"; clip: string; layer: string; column: string }
+  /** One drop: the sources go on `layer` from where `at` says, to the right, in new columns where the deck has none. */
+  | { op: "dropClips"; sources: DropSource[]; layer: string; at: DropAt }
   | { op: "removeClip"; clip: string }
   | { op: "setBpm"; bpm: number }
   | { op: "nudgeBpm"; by: number }
@@ -123,6 +125,12 @@ export type VjOp =
   | { op: "dashboardUnlink"; scope?: DashScope; knob: number; target: VjTarget }
   | { op: "renameKnob"; scope?: DashScope; knob: number; name: string };
 
+/** What a drop puts in a cell: a new clip of a video or a generator, or a clip of the grid moved. */
+export type DropSource = { kind: "video"; asset: string } | { kind: "generator"; generator: VjGenerator } | { kind: "clip"; clip: string };
+
+/** Where a drop lands in the deck shown: on a cell (the rest to its right), in new columns before a column, or after the last one. */
+export type DropAt = { kind: "cell"; column: string } | { kind: "before"; column: string } | { kind: "end" };
+
 /** Whose dashboard an op is on; absent is the composition's. */
 export type DashScope = { kind: "layer"; layer: string } | { kind: "clip"; clip: string };
 
@@ -142,6 +150,10 @@ export const vjPreview = (op: VjOp) => invoke<void>("vj_preview", { op });
 /** Adds the video at `path` to the cell of `layer` in `column`, or to its first empty cell in the deck shown. */
 export const vjImport = (project: Project, path: string, layer: string, column: string | null) =>
   invoke<ProjectState>("project_import_vj_video", { project, path, layer, column });
+
+/** Adds the files to the project's media without placing them; `skipped` counts the ones Flux cannot read. */
+export const vjAddMedia = (project: Project, paths: string[]) =>
+  invoke<ProjectState & { skipped: number }>("project_add_vj_media", { project, paths });
 
 /** A clip playing on a layer, as the backend answers. */
 export interface PlayingClip {

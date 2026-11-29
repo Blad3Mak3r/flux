@@ -16,7 +16,7 @@ export interface DragAt {
 /** What takes a drag dropped on it. `over` hears the pointer enter, move over and leave it. */
 export interface DropTarget {
   accepts: (data: DragData) => boolean;
-  over?: (on: boolean, at: DragAt) => void;
+  over?: (on: boolean, at: DragAt, data: DragData) => void;
   drop: (data: DragData, at: DragAt) => void;
 }
 
@@ -35,7 +35,7 @@ export function useDropTarget(target: DropTarget) {
   const element = useRef<Element | null>(null);
   const proxy = useRef<DropTarget>({
     accepts: (data) => latest.current.accepts(data),
-    over: (on, at) => latest.current.over?.(on, at),
+    over: (on, at, data) => latest.current.over?.(on, at, data),
     drop: (data, at) => latest.current.drop(data, at),
   });
   return useCallback((el: Element | null) => {
@@ -78,9 +78,9 @@ export function startDrag(event: { button: number; clientX: number; clientY: num
     ghost.style.transform = `translate(${at.x + 12}px, ${at.y + 12}px)`;
     window.getSelection()?.removeAllRanges();
     const next = targetAt(at, data);
-    if (next !== over) over?.over?.(false, at);
+    if (next !== over) over?.over?.(false, at, data);
     over = next;
-    over?.over?.(true, at);
+    over?.over?.(true, at, data);
   };
   const end = (drop: boolean, e?: PointerEvent) => {
     window.removeEventListener("pointermove", move);
@@ -91,7 +91,7 @@ export function startDrag(event: { button: number; clientX: number; clientY: num
     ghost.remove();
     document.body.classList.remove("dragging");
     const at = e ? { x: e.clientX, y: e.clientY } : from;
-    over?.over?.(false, at);
+    over?.over?.(false, at, data);
     if (drop) over?.drop(data, at);
     // The click that follows the release belongs to the drag, not to what is under the pointer.
     const swallow = (click: Event) => {

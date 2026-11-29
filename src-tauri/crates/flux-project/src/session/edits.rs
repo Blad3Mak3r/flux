@@ -251,6 +251,18 @@ impl Session {
         })
     }
 
+    /// Commits one mapping gesture across all selected shapes of a screen.
+    pub fn transform_mapping(
+        &mut self,
+        screen: &str,
+        transform: &crate::mapping::MappingTransform,
+    ) -> Result<ProjectState> {
+        self.change(|project, _| {
+            let screen = crate::mapping::screen_mut(&mut project.output.screens, screen)?;
+            crate::mapping::apply_mapping_transform(screen, transform)
+        })
+    }
+
     /// Adds, removes or renames a screen of the video output.
     pub fn edit_screens(&mut self, op: crate::mapping::ScreenOp) -> Result<ProjectState> {
         self.change(|project, _| {

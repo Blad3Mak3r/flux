@@ -50,12 +50,30 @@ while the clips and their audio continue. Press it again to restore the picture.
 layer's picture and sound by the same factor, keeping
 the individual layer settings. Right-click it to return it to full. The composition master and blackout are live settings.
 
-Import media with **Ctrl+I** (videos and still images: PNG, JPEG, WebP, BMP, TIFF, GIF), then drag
-them from the browser onto cells. You can also drag files from the file explorer straight onto a cell: the first goes
-in that cell, in place of its clip, and each next one in the next cell to the right on the same layer. The cell under the
-pointer lights up. Files that are not videos or images, that FFmpeg cannot read, or that find no cell are left out, and
-the status bar says how many (`project_drop_vj`). Generators are in the **Generators** tab of the browser, and effects in the
-**Effects** tab.
+Import media with **Ctrl+I** or the **Import** button of the **Media** panel (videos and still images: PNG, JPEG, WebP,
+BMP, TIFF, GIF). The **Media** panel's button only adds the files to the project's media (linked by path, with their
+thumbnails and loading bar in the panel) and places them on no clip; **Ctrl+I** and the layer menu's import also put
+each file in the layer's first empty cell. Then drag media from the browser onto the grid:
+
+- **On a cell** (the middle of it) the clip goes in that cell, in place of the one there.
+- **Between two clips**: near the left or right edge of a cell a phosphor-green line shows in the gap, and the drop
+  inserts a new empty column there and puts the clip in it. The columns on its right (and the clips of the global layers,
+  which stay under the same column) move one place along.
+- **After the last column**: each layer's row ends with a zone one cell wide, lit while a drag is over it; a drop there,
+  or on the right edge of the last cell, adds a column at the end of the deck.
+- **Several at once**: in the **Media** panel click a file to select it, **Ctrl/Cmd+click** to add or take one off and
+  **Shift+click** to select a range. Dragging a selected file drags all of them, in the panel's order (dragging an
+  unselected file drags just that one). The first goes where you drop and the others to its right on the same layer,
+  replacing what is there; the columns the deck lacks are added. Inserting between clips makes one new column per file.
+  A deck has at most 64 columns: a drop that would pass it is refused and nothing changes.
+- Dragging a clip of the grid works the same way: onto a cell it swaps with the clip there, and into a gap or the end zone
+  it moves to a new column, leaving its old cell empty.
+
+Each drop is one step of the undo history (`dropClips` in the backend). You can also drag files from the file explorer
+straight onto the grid with the same targets: the first goes where you drop and each next one to its right, with new
+columns for the ones past the last column, and the gap line or the cell under the pointer lights up. Files that are not
+videos or images, or that FFmpeg cannot read, are left out, and the status bar says how many (`project_drop_vj`).
+Generators are in the **Generators** tab of the browser, and effects in the **Effects** tab.
 
 ### Live input
 
@@ -572,6 +590,19 @@ properties of the selected item on the right. It is the same mapping described i
 The switch in front of each screen turns the output to it on or off, as in Resolume: a screen that is off keeps its window
 open (it does not jump around) but shows black, and its row is dimmed. The main screen can be turned off too. It is also in
 the screen's properties, and it is part of the show, so it is undone like any other edit.
+
+### Grid, snapping and selection
+
+**Grid** shows a pixel grid on the stage. Set its cell width (**X**) and height (**Y**) in composition pixels in
+**Input selection** or screen pixels in **Output transformation**. **Snap** aligns to the grid and to visible shapes.
+It works even when the grid and guides are hidden. **Snap distance** controls how close you must drag in interface
+pixels. **Guides** shows the active alignment lines. Hold **Alt** while dragging to toggle snapping for that drag.
+These settings are saved on this computer.
+
+Click a shape or point to select it. **Shift-click** adds or removes shapes from the selection, or points within one
+shape. Drag a corner of the selection box to scale the selection, or its top handle to rotate it in **Output
+transformation**. You can also use the **Move**, **Scale** and **Rotate** tools to drag a selected shape or point.
+Press **Esc** on the stage to cancel the active drag or clear the selection.
 
 ## Clip size
 

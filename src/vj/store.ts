@@ -26,6 +26,7 @@ import {
   vjPreview,
   vjRelease,
   vjScrub,
+  vjAddMedia,
   vjImport,
   vjModulationValues,
   vjStop,
@@ -137,6 +138,25 @@ export async function importVideos(paths: string[], layer: string, column: strin
     } finally {
       useVj.setState((vj) => ({ importing: vj.importing.filter((item) => item.key !== key) }));
     }
+  }
+}
+
+/** Adds video and image files to the project's media, placed on no clip, in one undo step; the panel shows them meanwhile. */
+export async function addMedia(paths: string[]): Promise<void> {
+  const keys = paths.map((path) => ({ key: ++imports, name: fileName(path), layer: "", column: null }));
+  useVj.setState((vj) => ({ importing: [...vj.importing, ...keys] }));
+  try {
+    const before = useDoc.getState().project.videos ?? [];
+    const { project, active, skipped } = await vjAddMedia(useDoc.getState().project, paths);
+    dispatch({ type: "apply", project, active });
+    const added = (project.videos ?? []).filter((video) => !before.some((old) => old.id === video.id));
+    if (skipped > 0) say("status.dropSkipped", { count: skipped });
+    else say("status.importedMany", { count: added.length });
+    void probeVideos(added);
+  } catch (err) {
+    fail(err);
+  } finally {
+    useVj.setState((vj) => ({ importing: vj.importing.filter((item) => !keys.some((k) => k.key === item.key)) }));
   }
 }
 

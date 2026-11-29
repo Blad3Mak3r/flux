@@ -228,3 +228,228 @@ fn used_assets_should_count_the_clips_of_the_grid() {
     place(&mut project, "g1", "g5", &mut new_id);
     assert!(project.used_assets().contains("v1"));
 }
+
+fn video(asset: &str) -> DropSource {
+    DropSource::Video {
+        asset: asset.into(),
+    }
+}
+
+fn drop_op(sources: Vec<DropSource>, layer: &str, at: DropAt) -> VjOp {
+    VjOp::DropClips {
+        sources,
+        layer: layer.into(),
+        at,
+    }
+}
+
+fn column_ids(project: &Project) -> Vec<String> {
+    let deck = project.vj.shown_deck().unwrap();
+    deck.columns.iter().map(|c| c.id.clone()).collect()
+}
+
+/// The column (or slot) of each clip of layer `at`, in the order of the deck.
+fn filled(project: &Project, at: usize) -> Vec<usize> {
+    let columns = column_ids(project);
+    let mut places: Vec<usize> = project.vj.layers[at]
+        .clips
+        .iter()
+        .filter_map(|clip| match clip.cell()? {
+            Cell::Column(c) => columns.iter().position(|id| *id == c),
+            Cell::Slot(slot) => Some(slot),
+        })
+        .collect();
+    places.sort_unstable();
+    places
+}
+
+#[test]
+fn dropping_on_a_cell_should_fill_rightward_replacing_what_is_there() {
+    let (mut project, mut new_id) = vj_project();
+    place(&mut project, "g1", "g7", &mut new_id); // column 2
+    let at = DropAt::Cell {
+        column: "g6".into(),
+    }; // column 1
+    run(
+        &mut project,
+        drop_op(vec![video("v1"), video("v1"), video("v1")], "g1", at),
+        &mut new_id,
+    );
+    assert_eq!(filled(&project, 0), [1, 2, 3]);
+    assert_eq!(column_ids(&project).len(), DEFAULT_COLUMNS);
+}
+
+#[test]
+fn dropping_past_the_last_column_should_append_columns() {
+    let (mut project, mut new_id) = vj_project();
+    let at = DropAt::Cell {
+        column: "g11".into(),
+    }; // column 6 of 8
+    run(
+        &mut project,
+        drop_op(vec![video("v1"); 4].into_iter().collect(), "g1", at),
+        &mut new_id,
+    );
+    assert_eq!(column_ids(&project).len(), DEFAULT_COLUMNS + 2);
+    assert_eq!(filled(&project, 0), [6, 7, 8, 9]);
+    assert!(
+        project.vj.shown_deck().unwrap().columns[8].name.is_none(),
+        "new columns have the default name"
+    );
+}
+
+#[test]
+fn dropping_at_the_end_should_append_one_column_per_source() {
+    let (mut project, mut new_id) = vj_project();
+    run(
+        &mut project,
+        drop_op(vec![video("v1"), video("v1")], "g2", DropAt::End),
+        &mut new_id,
+    );
+    assert_eq!(column_ids(&project).len(), DEFAULT_COLUMNS + 2);
+    assert_eq!(filled(&project, 1), [8, 9]);
+}
+
+#[test]
+fn dropping_before_a_column_should_insert_columns_and_shift_global_slots() {
+    let (mut project, mut new_id) = vj_project();
+    run(&mut project, VjOp::AddLayer { global: true }, &mut new_id); // g13
+    place(&mut project, "g13", "g6", &mut new_id); // slot 1
+    place(&mut project, "g13", "g9", &mut new_id); // slot 4
+    place(&mut project, "g1", "g7", &mut new_id); // column 2 of g1
+    let before = column_ids(&project);
+
+    let at = DropAt::Before {
+        column: "g8".into(),
+    }; // column 3
+    run(
+        &mut project,
+        drop_op(vec![video("v1"), video("v1")], "g1", at),
+        &mut new_id,
+    );
+
+    let after = column_ids(&project);
+    assert_eq!(after.len(), before.len() + 2);
+    // The old columns keep their order around the two new ones.
+    assert_eq!(after[..3], before[..3]);
+    assert_eq!(after[5..], before[3..]);
+    assert_eq!(filled(&project, 0), [2, 3, 4]);
+    // The global clips stay under the same columns: slot 1 stays, slot 4 moves to 6.
+    assert_eq!(filled(&project, 3), [1, 6]);
+}
+
+#[test]
+fn dropping_more_columns_than_a_deck_holds_should_change_nothing() {
+    let (mut project, mut new_id) = vj_project();
+    let sources = vec![video("v1"); MAX_COLUMNS - DEFAULT_COLUMNS + 1];
+    let before = project.clone();
+    let op = drop_op(sources, "g1", DropAt::End);
+    assert!(apply(&mut project, op, &mut new_id).is_err());
+    assert_eq!(project, before);
+
+    let fits = vec![video("v1"); MAX_COLUMNS - DEFAULT_COLUMNS];
+    run(&mut project, drop_op(fits, "g1", DropAt::End), &mut new_id);
+    assert_eq!(column_ids(&project).len(), MAX_COLUMNS);
+}
+
+#[test]
+fn dropping_an_unknown_asset_or_layer_should_be_refused() {
+    let (mut project, mut new_id) = vj_project();
+    let before = project.clone();
+    for op in [
+        drop_op(vec![video("nope")], "g1", DropAt::End),
+        drop_op(vec![video("v1")], "nope", DropAt::End),
+        drop_op(
+            vec![video("v1")],
+            "g1",
+            DropAt::Before {
+                column: "nope".into(),
+            },
+        ),
+    ] {
+        assert!(apply(&mut project, op, &mut new_id).is_err());
+    }
+    assert_eq!(project, before);
+}
+
+#[test]
+fn moving_a_clip_into_an_inserted_column_should_leave_its_old_cell_empty() {
+    let (mut project, mut new_id) = vj_project();
+    place(&mut project, "g1", "g5", &mut new_id); // g13 in column 0
+    let at = DropAt::Before {
+        column: "g7".into(),
+    };
+    let op = drop_op(vec![DropSource::Clip { clip: "g13".into() }], "g1", at);
+    run(&mut project, op, &mut new_id);
+    assert_eq!(project.vj.layers[0].clips.len(), 1);
+    assert_eq!(filled(&project, 0), [2]);
+    assert_eq!(column_ids(&project).len(), DEFAULT_COLUMNS + 1);
+}
+
+#[test]
+fn dropping_a_generator_should_place_a_new_generator_clip() {
+    let (mut project, mut new_id) = vj_project();
+    let generator = Generator::Solid {
+        colour: "#ff0000".into(),
+    };
+    let source = DropSource::Generator { generator };
+    let at = DropAt::Cell {
+        column: "g5".into(),
+    };
+    run(&mut project, drop_op(vec![source], "g1", at), &mut new_id);
+    assert!(project.vj.layers[0].clips[0].generator.is_some());
+}
+
+#[test]
+fn dropping_a_graph_in_a_gap_copies_its_duration() {
+    let (mut project, mut new_id) = vj_project();
+    let mut patch = crate::graph::generator_presets()[0].clone();
+    patch.id = "custom-generator".into();
+    patch.duration = 12.5;
+    let generator = Generator::Graph {
+        patch: patch.id.clone(),
+    };
+    project.vj.graphs.patches.push(patch);
+    let source = DropSource::Generator {
+        generator: generator.clone(),
+    };
+    let at = DropAt::Before {
+        column: "g5".into(),
+    };
+    run(&mut project, drop_op(vec![source], "g1", at), &mut new_id);
+    let clip = &project.vj.layers[0].clips[0];
+    assert_eq!(clip.generator.as_ref(), Some(&generator));
+    assert_eq!(clip.duration, 12.5);
+    assert_eq!(column_ids(&project).len(), DEFAULT_COLUMNS + 1);
+}
+
+#[test]
+fn dropping_a_missing_graph_does_not_insert_a_column() {
+    let (mut project, mut new_id) = vj_project();
+    let source = DropSource::Generator {
+        generator: Generator::Graph {
+            patch: "missing".into(),
+        },
+    };
+    let op = drop_op(vec![source], "g1", DropAt::End);
+    assert!(apply(&mut project, op, &mut new_id).is_err());
+    assert_eq!(column_ids(&project).len(), DEFAULT_COLUMNS);
+    assert!(project.vj.layers[0].clips.is_empty());
+}
+
+#[test]
+fn a_drop_should_read_from_json() {
+    let op: VjOp = serde_json::from_str(
+        r#"{"op":"dropClips","layer":"l","at":{"kind":"before","column":"c"},
+            "sources":[{"kind":"video","asset":"a"},{"kind":"clip","clip":"k"}]}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        op,
+        drop_op(
+            vec![video("a"), DropSource::Clip { clip: "k".into() }],
+            "l",
+            DropAt::Before { column: "c".into() }
+        )
+    );
+}
