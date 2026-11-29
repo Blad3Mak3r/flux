@@ -286,7 +286,14 @@ fn record(
             }
             None => Default::default(),
         };
-        let items = video_output::items(&shown, &looks, size, time);
+        let items = video_output::items(
+            &shown,
+            &looks,
+            vj.as_ref().map(|vj| &vj.graphs),
+            size,
+            time,
+            post.has_graph_mixer(),
+        );
         for frame in screen.capture(&items, size, &post, tick) {
             recorder.push_frame(frame.tag, frame.rgba);
         }

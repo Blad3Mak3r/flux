@@ -110,6 +110,7 @@ fn shown(vj: &Vj, play: &GridPlay, tick: Tick) -> Vec<Shown> {
     play.layers(vj, tick, &probe)
         .into_iter()
         .map(|layer| Shown {
+            graph: None,
             frame: Some(Arc::new(flux_video::Frame {
                 index: layer.frame,
                 width: 1920,

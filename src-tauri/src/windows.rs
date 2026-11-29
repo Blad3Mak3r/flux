@@ -1,4 +1,4 @@
-//! The windows Flux goes through: the launcher, the welcome window and the editor.
+//! Flux's startup windows and the graph editor owned by an open VJ window.
 //!
 //! Only the launcher is created from `tauri.conf.json`; the others are declared there with
 //! `create: false` and built here, one after the other. The next window is always created before
@@ -8,7 +8,8 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use flux_project::ProjectMode;
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::commands::SharedSession;
 use crate::recovery::{self, SharedRecoveries};
@@ -17,6 +18,10 @@ use crate::transport_commands::{SharedOutput, release};
 const LAUNCHER: &str = "launcher";
 const WELCOME: &str = "welcome";
 const EDITOR: &str = "main";
+const GRAPH: &str = "graph";
+
+#[derive(Default)]
+pub struct GraphWindow(tauri::async_runtime::Mutex<()>);
 
 fn build(app: &AppHandle, label: &str, url: &str) -> Result<WebviewWindow, String> {
     let mut config = app
@@ -37,6 +42,57 @@ fn close(app: &AppHandle, label: &str) {
     if let Some(window) = app.get_webview_window(label) {
         let _ = window.destroy();
     }
+}
+
+pub fn window_gone(app: &AppHandle, label: &str) {
+    if label == EDITOR {
+        close(app, GRAPH);
+    } else if label == GRAPH {
+        let _ = app.emit_to(EDITOR, "graph-window-closed", ());
+    }
+}
+
+#[tauri::command]
+pub async fn window_open_graph(
+    app: AppHandle,
+    session: State<'_, SharedSession>,
+    graph: State<'_, GraphWindow>,
+) -> Result<(), String> {
+    let _opening = graph.0.lock().await;
+    if !session
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .is_vj()
+        || app.get_webview_window(EDITOR).is_none()
+    {
+        return Err("the graph editor requires an open VJ project".into());
+    }
+    let window = match app.get_webview_window(GRAPH) {
+        Some(window) => window,
+        None => build(&app, GRAPH, "/graph")?,
+    };
+    (|| {
+        window.show()?;
+        window.unminimize()?;
+        window.set_focus()
+    })()
+    .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+pub async fn window_close_graph(
+    app: AppHandle,
+    caller: WebviewWindow,
+    graph: State<'_, GraphWindow>,
+) -> Result<(), String> {
+    if caller.label() != EDITOR {
+        return Err("only the main editor can close its graph window".into());
+    }
+    let _closing = graph.0.lock().await;
+    if let Some(window) = app.get_webview_window(GRAPH) {
+        window.destroy().map_err(|err| err.to_string())?;
+    }
+    Ok(())
 }
 
 /// Percent-encodes everything but unreserved characters, for a path in a query string.
@@ -100,21 +156,39 @@ fn is_template_id(id: &str) -> bool {
     !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-fn editor_url(
-    path: Option<&Path>,
-    mode: flux_project::ProjectMode,
-    template: Option<&str>,
-) -> String {
-    match (path, mode) {
-        (Some(path), _) => format!("index.html?open={}", encode_component(path)),
-        (None, flux_project::ProjectMode::Vj) if template.is_some_and(is_template_id) => {
-            format!(
-                "index.html?new=vj&template={}",
-                template.unwrap_or_default()
-            )
-        }
-        (None, flux_project::ProjectMode::Vj) => "index.html?new=vj".to_owned(),
-        (None, flux_project::ProjectMode::Timeline) => "index.html".to_owned(),
+fn editor_url(path: Option<&Path>, mode: ProjectMode, template: Option<&str>) -> String {
+    let route = match mode {
+        ProjectMode::Timeline => "/cue",
+        ProjectMode::Vj => "/vj",
+    };
+    if let Some(path) = path {
+        return format!("{route}?open={}", encode_component(path));
+    }
+    match template.filter(|id| mode == ProjectMode::Vj && is_template_id(id)) {
+        Some(id) => format!("{route}?template={id}"),
+        None => route.to_owned(),
+    }
+}
+
+async fn opening_mode(path: &Path) -> ProjectMode {
+    let path = path.to_path_buf();
+    // The normal project open still reports an unreadable or malformed file to the editor.
+    tauri::async_runtime::spawn_blocking(move || {
+        flux_project::read_meta(&path).map_or(ProjectMode::default(), |meta| meta.mode)
+    })
+    .await
+    .unwrap_or_default()
+}
+
+fn current_mode(session: &SharedSession) -> ProjectMode {
+    if session
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .is_vj()
+    {
+        ProjectMode::Vj
+    } else {
+        ProjectMode::Timeline
     }
 }
 
@@ -133,7 +207,7 @@ pub async fn window_show_welcome(
             .map_err(|err| err.to_string())?;
     // Even an unreadable record is offered for discard. Failure to read the directory is nonfatal.
     if recoveries.is_ok_and(|entries| !entries.is_empty()) {
-        build(&app, WELCOME, "index.html?view=welcome")?;
+        build(&app, WELCOME, "/")?;
         close(&app, LAUNCHER);
         return Ok(());
     }
@@ -141,9 +215,9 @@ pub async fn window_show_welcome(
         Some(path) => build(
             &app,
             EDITOR,
-            &editor_url(Some(&path), Default::default(), None),
+            &editor_url(Some(&path), opening_mode(&path).await, None),
         )?,
-        None => build(&app, WELCOME, "index.html?view=welcome")?,
+        None => build(&app, WELCOME, "/")?,
     };
     pending.take();
     close(&app, LAUNCHER);
@@ -165,7 +239,7 @@ pub async fn window_open_editor(
     store: State<'_, SharedRecoveries>,
     path: Option<PathBuf>,
     use_pending: Option<bool>,
-    mode: Option<flux_project::ProjectMode>,
+    mode: Option<ProjectMode>,
     template: Option<String>,
 ) -> Result<(), String> {
     if app.get_webview_window(EDITOR).is_some() {
@@ -185,14 +259,14 @@ pub async fn window_open_editor(
     } else {
         path
     };
+    let mode = match &path {
+        Some(path) => opening_mode(path).await,
+        None => mode.unwrap_or_default(),
+    };
     build(
         &app,
         EDITOR,
-        &editor_url(
-            path.as_deref(),
-            mode.unwrap_or_default(),
-            template.as_deref(),
-        ),
+        &editor_url(path.as_deref(), mode, template.as_deref()),
     )?;
     pending.take();
     close(&app, WELCOME);
@@ -218,7 +292,7 @@ pub async fn window_close_editor(
             other => other.to_string(),
         })?;
     let _voice_transition = voice.begin_transition().map_err(|e| e.to_string())?;
-    build(&app, WELCOME, "index.html?view=welcome")?;
+    build(&app, WELCOME, "/")?;
     recovery::transition(&session, &store, |s| {
         s.clear();
         Ok(())
@@ -243,7 +317,11 @@ pub async fn window_restore_recovery(
     recovery::restore(&session, &store, id)
         .await
         .map_err(|err| err.to_string())?;
-    if let Err(err) = build(&app, EDITOR, &editor_url(None, Default::default(), None)) {
+    if let Err(err) = build(
+        &app,
+        EDITOR,
+        &editor_url(None, current_mode(&session), None),
+    ) {
         recovery::abandon(&session, &store)
             .await
             .map_err(|error| error.to_string())?;
@@ -284,7 +362,11 @@ pub async fn window_open_original(
     recovery::transition(&session, &store, move |s| s.open(&original))
         .await
         .map_err(|err| err.to_string())?;
-    build(&app, EDITOR, &editor_url(None, Default::default(), None))?;
+    build(
+        &app,
+        EDITOR,
+        &editor_url(None, current_mode(&session), None),
+    )?;
     crate::recents::remember(&app, &recent);
     let dir = store.dir.clone();
     tauri::async_runtime::spawn_blocking(move || flux_project::recovery::remove(&dir, &id))
@@ -329,6 +411,19 @@ mod tests {
         assert_eq!(
             encode_component(path),
             "%2Fhome%2Fana%2FMy%20Show%20%26%20Co%2Fd%C3%ADa%20%231.fxtc"
+        );
+    }
+
+    #[test]
+    fn editor_url_carries_project_intent_through_the_mode_route() {
+        assert_eq!(editor_url(None, ProjectMode::Timeline, None), "/cue");
+        assert_eq!(
+            editor_url(None, ProjectMode::Vj, Some("vj-template")),
+            "/vj?template=vj-template"
+        );
+        assert_eq!(
+            editor_url(Some(Path::new("my & show.flx")), ProjectMode::Vj, None),
+            "/vj?open=my%20%26%20show.flx"
         );
     }
 }

@@ -8,6 +8,7 @@ mod device_commands;
 mod diagnostics;
 mod drop_commands;
 mod export_commands;
+mod graph_commands;
 mod graphics;
 mod live_commands;
 mod media_commands;
@@ -64,6 +65,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update_commands::PendingUpdate::default())
+        .manage(graph_commands::Preview::default())
         .manage(commands::SharedSession::default())
         .manage(watch::Watches::default())
         .manage(vj_commands::frames::FrameStreams::default())
@@ -80,6 +82,7 @@ pub fn run() {
         .manage(control::SharedControl::default())
         .manage(timecode_in::SharedTimecodeIn::default())
         .manage(windows::PendingOpen::from_args(std::env::args_os().skip(1)))
+        .manage(windows::GraphWindow::default())
         .setup(|app| {
             recovery::start(app.handle())?;
             diagnostics::start(app.handle());
@@ -103,6 +106,19 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            graph_commands::graph_catalog,
+            graph_commands::graph_template,
+            graph_commands::graph_project,
+            graph_commands::graph_patches,
+            graph_commands::graph_active,
+            graph_commands::graph_validate,
+            graph_commands::graph_preview,
+            graph_commands::graph_import,
+            graph_commands::graph_export,
+            graph_commands::graph_save,
+            graph_commands::graph_remove,
+            graph_commands::graph_activate,
+            graph_commands::graph_deactivate,
             update_commands::update_check,
             update_commands::update_install,
             voice_commands::provider::voice_key_status,
@@ -267,6 +283,8 @@ pub fn run() {
             windows::window_pending_path,
             windows::window_open_editor,
             windows::window_close_editor,
+            windows::window_open_graph,
+            windows::window_close_graph,
             audio_commands::audio_analyze,
             audio_commands::audio_detect_bpm,
             device_commands::devices_list_hosts,
@@ -325,6 +343,7 @@ pub fn run() {
             } = &event
             {
                 video_output::window_gone(app, label);
+                windows::window_gone(app, label);
             }
             // macOS passes the opened file in an event, not on the command line. Once the launcher
             // is past, the editor is already up and replacing it could lose unsaved work.

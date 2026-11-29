@@ -39,14 +39,16 @@ fn monitor_picture(
     last: &mut Option<Instant>,
     history: &mut flux_render::History,
     with_post: bool,
-    gpu: Option<(&mut monitor_gpu::MonitorGpu, &str)>,
+    graph_clock: (f64, flux_project::vj_modulation::Bands),
+    with_mixer: bool,
+    gpu: Option<(&mut monitor_gpu::MonitorGpu, &str, bool)>,
 ) -> Vec<u8> {
     let height = (u64::from(width) * u64::from(size.1) / u64::from(size.0.max(1))).max(1) as u32;
     let at = Instant::now();
     let dt = last
         .replace(at)
         .map_or(1.0 / 60.0, |last| at.duration_since(last).as_secs_f32());
-    let post = if with_post {
+    let mut post = if with_post {
         composition_post(vj, clock, dt)
     } else {
         flux_render::Post::default()
@@ -55,9 +57,22 @@ fn monitor_picture(
         seconds: clock.seconds,
         beats: clock.beats,
     };
-    let items = items(shown, looks, size, time);
-    if let Some((gpu, key)) = gpu
-        && let Some(picture) = gpu.draw(key, &items, (width, height), &post)
+    let (bpm, bands) = graph_clock;
+    if with_mixer {
+        post = post.with_graph_mixer(&vj.graphs, time, bpm, bands);
+    } else {
+        post = post.with_graph_signals(bpm, bands);
+    }
+    let items = items(
+        shown,
+        looks,
+        Some(&vj.graphs),
+        size,
+        time,
+        post.has_graph_mixer(),
+    );
+    if let Some((gpu, key, wait)) = gpu
+        && let Some(picture) = gpu.draw(key, &items, (width, height), &post, wait)
     {
         return picture;
     }
@@ -263,13 +278,18 @@ impl VideoOutputs {
             last,
             history,
             scope.is_none() && !play.blackout(),
-            width.map(|_| {
+            (bpm, modulation.bands()),
+            scope.is_none() && !play.blackout(),
+            (width.is_some()
+                || !drawn.graphs.is_empty()
+                || shown.iter().any(|layer| layer.graph.is_some()))
+            .then(|| {
                 let gpu = if scope.is_none() {
                     &mut frames.gpu
                 } else {
                     &mut frames.scoped_gpu
                 };
-                (gpu, key.as_str())
+                (gpu, key.as_str(), width.is_none())
             }),
         );
         if width == Some(MONITOR_WIDTH) {
@@ -360,7 +380,9 @@ impl VideoOutputs {
             &mut preview.last,
             &mut preview.history,
             true,
-            Some((&mut preview.gpu, "")),
+            (bpm, modulation.bands()),
+            false,
+            Some((&mut preview.gpu, "", false)),
         ))
     }
 }

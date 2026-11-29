@@ -72,6 +72,10 @@ impl Modulation {
         copy
     }
 
+    pub(crate) fn bands(&self) -> Bands {
+        self.analysis.bands.load()
+    }
+
     /// The modulated values of `vj` at `clock`.
     pub fn values(&self, vj: &Vj, clock: Clock) -> Values {
         let bands: Bands = self.analysis.bands.load();

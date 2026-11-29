@@ -14,7 +14,7 @@
       {
         "label": "launcher",
         "title": "FLUX",
-        "url": "index.html?view=launcher",
+        "url": "/launcher",
         "width": 440,
         "height": 260,
         "center": true,
@@ -46,6 +46,18 @@
         "maximized": true,
         "decorations": false,
         "dragDropEnabled": true,
+        "create": false
+      },
+      {
+        "label": "graph",
+          "title": "FLUX Graphs Editor",
+        "url": "/graph",
+        "width": 1100,
+        "height": 720,
+        "minWidth": 640,
+        "minHeight": 420,
+        "center": true,
+          "decorations": false,
         "create": false
       }
     ],
