@@ -34,6 +34,8 @@ function update({ asset, stage, fraction, done }: Payload): void {
   const { [stage]: _gone, ...others } = before?.stages ?? {};
   const stages = done ? others : { ...others, [stage]: fraction };
   if (Object.keys(stages).length === 0) {
+    // Store the emptied stages, so a step that starts within the linger does not find the ended one.
+    if (before) useProgress.setState({ [asset]: { ...before, stages } });
     timers.set(
       asset,
       window.setTimeout(() => useProgress.setState(({ [asset]: _ended, ...rest }) => rest, true), LINGER_MS),
