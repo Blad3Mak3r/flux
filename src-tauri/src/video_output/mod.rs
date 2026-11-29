@@ -97,6 +97,9 @@ struct Live {
     gpu_errors: flux_render::Errors,
     /// The window covers its display.
     fullscreen: bool,
+    /// Successful presentations, read by the VJ hardware watch.
+    frames: Arc<AtomicU64>,
+    gpu: flux_hardware::Gpu,
 }
 
 /// The window of one screen.
@@ -185,6 +188,13 @@ pub enum Scope {
 }
 
 pub type SharedVideoOutput = Arc<VideoOutputs>;
+
+/// The cheap part of an open output that the hardware watch samples.
+pub(crate) struct HardwareOutput {
+    pub screen: String,
+    pub frames: u64,
+    pub gpu: flux_hardware::Gpu,
+}
 
 fn display_id(monitor: &Monitor) -> String {
     monitor.name().cloned().unwrap_or_else(|| {

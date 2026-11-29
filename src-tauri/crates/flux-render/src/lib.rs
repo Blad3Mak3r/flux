@@ -165,6 +165,15 @@ pub struct Screen {
     compose: Option<compose::Compose>,
     /// What reads the composition back, made by the first [`Screen::capture`].
     capture: Option<capture::Capture>,
+    adapter: Adapter,
+}
+
+/// The graphics adapter a screen draws through, without exposing wgpu to the app crate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Adapter {
+    pub name: String,
+    pub vendor: u32,
+    pub device: u32,
 }
 
 /// The last error the GPU reported while drawing, shared with whoever reports it. A GPU error never
@@ -213,6 +222,7 @@ impl Screen {
         width: u32,
         height: u32,
     ) -> Result<Self, RenderError> {
+        let info = adapter.get_info();
         let (device, queue) =
             pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                 label: Some("flux-render"),
@@ -324,7 +334,17 @@ impl Screen {
             composition_format,
             compose: None,
             capture: None,
+            adapter: Adapter {
+                name: info.name,
+                vendor: info.vendor,
+                device: info.device,
+            },
         })
+    }
+
+    /// The graphics adapter this screen draws through.
+    pub fn adapter(&self) -> &Adapter {
+        &self.adapter
     }
 
     /// Where the last GPU error is kept.
@@ -359,23 +379,23 @@ impl Screen {
         quads: &[Quad],
         masks: &[Mask],
         post: &Post,
-    ) -> Result<(), RenderError> {
+    ) -> Result<bool, RenderError> {
         if self.surface.is_none() {
-            return Ok(());
+            return Ok(false);
         }
         let staged = self.stage(items, composition, quads, masks, post);
         let Some(surface) = &self.surface else {
-            return Ok(());
+            return Ok(false);
         };
         let frame = match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame)
             | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
             wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
-                return Ok(());
+                return Ok(false);
             }
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Validation => {
                 surface.configure(&self.device, &self.config);
-                return Ok(());
+                return Ok(false);
             }
             wgpu::CurrentSurfaceTexture::Lost => return Err(RenderError::Lost),
         };
@@ -391,7 +411,7 @@ impl Screen {
         self.present_pass(&mut encoder, &view, items, staged.result);
         self.queue.submit([encoder.finish()]);
         self.queue.present(frame);
-        Ok(())
+        Ok(true)
     }
 
     /// Uploads the pictures and writes the vertices, masks and effects of a frame: what the

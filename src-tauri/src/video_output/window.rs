@@ -160,6 +160,8 @@ impl VideoOutput {
         let grid = Arc::clone(&app.state::<crate::vj_commands::SharedGrid>());
         let modulation = Arc::clone(&app.state::<crate::modulation::SharedModulation>());
         let render_stop = Arc::clone(&stop);
+        let frames = Arc::new(AtomicU64::new(0));
+        let render_frames = Arc::clone(&frames);
         let pattern = Arc::clone(&self.pattern);
         let controls = Arc::clone(&self.controls);
         let screen_id = self.screen.clone();
@@ -194,12 +196,19 @@ impl VideoOutput {
             vj: None,
             drawn: None,
             last_frame: None,
+            frames: render_frames,
         };
         let thread = thread::Builder::new()
             .name("flux-video-output".into())
             .spawn(move || match Screen::new(target, width, height) {
                 Ok(screen) => {
-                    let _ = ready_tx.send(Ok(screen.errors()));
+                    let adapter = screen.adapter();
+                    let gpu = flux_hardware::Gpu {
+                        name: adapter.name.clone(),
+                        vendor: adapter.vendor,
+                        device: adapter.device,
+                    };
+                    let _ = ready_tx.send(Ok((screen.errors(), gpu)));
                     render(screen).run();
                 }
                 Err(err) => {
@@ -210,8 +219,8 @@ impl VideoOutput {
         let started = ready_rx
             .recv_timeout(Duration::from_secs(30))
             .unwrap_or_else(|_| Err("the graphics device did not answer".into()));
-        let gpu_errors = match started {
-            Ok(errors) => errors,
+        let (gpu_errors, gpu) = match started {
+            Ok(started) => started,
             Err(err) => {
                 stop.store(true, Ordering::Relaxed);
                 let _ = window.destroy();
@@ -226,6 +235,8 @@ impl VideoOutput {
             thread: Some(thread),
             gpu_errors,
             fullscreen,
+            frames,
+            gpu,
         });
         Ok(())
     }
