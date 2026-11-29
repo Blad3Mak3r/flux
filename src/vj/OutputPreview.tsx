@@ -1,7 +1,7 @@
 // The picture of the Advanced Output: the live frame, and the drawing of a screen with its slices and masks over it.
 
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { Mask, Point, Slice } from "../video/mapping";
 import { bindOutput } from "./store";
 import { picture } from "./picture";
@@ -15,66 +15,88 @@ const STEPS = 8;
  */
 export function useLivePicture(screenId: string) {
   const source = useMemo(() => document.createElement("canvas"), []);
-  // The test cards the backend lays over the picture, small and clear where there is none.
+  const frame = useMemo(() => document.createElement("canvas"), []);
   const card = useMemo(() => document.createElement("canvas"), []);
   const listeners = useRef(new Set<() => void>());
-  const paint = () => {
-    const context = source.getContext("2d");
-    if (context && card.width > 0 && source.width > 0) context.drawImage(card, 0, 0, source.width, source.height);
-  };
+  const paint = useCallback(() => {
+    // Composite at the card's resolution so the monitor frame never reduces the card's detail.
+    if (card.width > 0) {
+      const { width, height } = card;
+      if (source.width !== width || source.height !== height) {
+        source.width = width;
+        source.height = height;
+      }
+      const context = source.getContext("2d");
+      if (!context) return;
+      context.clearRect(0, 0, width, height);
+      context.drawImage(frame, 0, 0, width, height);
+      context.drawImage(card, 0, 0);
+    }
+    listeners.current.forEach((draw) => draw());
+  }, [source, frame, card]);
   useEffect(
     () =>
       bindOutput((picture) => {
-        const context = source.getContext("2d");
+        const context = frame.getContext("2d");
         if (!context) return;
         if (picture) {
-          if (source.width !== picture.width || source.height !== picture.height) {
-            source.width = picture.width;
-            source.height = picture.height;
+          if (frame.width !== picture.width || frame.height !== picture.height) {
+            frame.width = picture.width;
+            frame.height = picture.height;
           }
           context.putImageData(picture, 0, 0);
-        } else context.clearRect(0, 0, source.width, source.height);
+        } else context.clearRect(0, 0, frame.width, frame.height);
         paint();
-        listeners.current.forEach((draw) => draw());
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [source, card],
+    [frame, paint],
   );
   useEffect(() => {
     let stopped = false;
-    const ask = () =>
-      void invoke<ArrayBuffer>("video_card_preview", { screen: screenId }).then(
-        (bytes) => {
-          if (stopped) return;
-          const image = picture(bytes);
-          if (!image) card.width = 0;
-          else {
+    let timer: number | undefined;
+    let revision = 0;
+    card.width = 0;
+    paint();
+    const ask = () => {
+      void invoke<ArrayBuffer>("video_card_preview", { screen: screenId, revision })
+        .then((bytes) => {
+          if (stopped || bytes.byteLength === 4) return;
+          if (bytes.byteLength === 0) {
+            revision = 0;
+            if (card.width > 0) {
+              card.width = 0;
+              paint();
+            }
+            return;
+          }
+          const image = picture(bytes.slice(4));
+          if (!image) return;
+          if (card.width !== image.width || card.height !== image.height) {
             card.width = image.width;
             card.height = image.height;
-            card.getContext("2d")?.putImageData(image, 0, 0);
-            if (source.width === 0) {
-              source.width = image.width;
-              source.height = image.height;
-            }
           }
+          card.getContext("2d")?.putImageData(image, 0, 0);
+          revision = new DataView(bytes).getUint32(0, true);
           paint();
-          listeners.current.forEach((draw) => draw());
-        },
-        () => undefined,
-      );
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (!stopped) timer = window.setTimeout(ask, 700);
+        });
+    };
     ask();
-    const timer = window.setInterval(ask, 700);
     return () => {
       stopped = true;
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screenId, card, source]);
+  }, [screenId, card, paint]);
   const subscribe = (draw: () => void) => {
     listeners.current.add(draw);
     return () => void listeners.current.delete(draw);
   };
-  return { source, subscribe };
+  return {
+    get source() { return card.width > 0 ? source : frame; },
+    subscribe,
+  };
 }
 
 export type Live = ReturnType<typeof useLivePicture>;
