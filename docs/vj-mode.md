@@ -17,6 +17,23 @@ project is created (**New VJ show** or **New cue show** in the File menu) and **
 menus (File, Edit, Composition, Deck, Layer, Clip, Output, View, Help) and none of the timeline's tracks or
 transport.
 
+## FPS and hardware statistics
+
+The status bar shows the output frame rate and the computer's **GPU**, **CPU** and **RAM** use. **View > Show FPS and
+hardware statistics** hides or shows the readings; they start shown and the choice belongs to this computer, not to
+the project.
+
+- **FPS** is the slowest active output window, because that is the screen most at risk of stuttering. It is `—` when
+  no output window is open.
+- **GPU** is the native load the operating system exposes. On Linux FLUX matches the renderer by vendor and device
+  when the driver provides that counter; on Windows it shows the busiest GPU engine because the system counter has
+  no stable renderer identity; macOS shows `—` because it has no public system-wide utilization counter. The tooltip
+  names the FLUX renderer for context, but does not claim that an unmatched system reading belongs only to it.
+- **CPU** and **RAM** are the use of the whole computer, including other applications. Point at RAM to see the used
+  and total memory, and at GPU to see the renderer name.
+
+Each reading updates once a second. An unavailable reading does not stop the other three and is not an output error.
+
 ## The grid
 
 | Part | What it is |
