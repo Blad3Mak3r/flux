@@ -7,7 +7,7 @@ related_targets: ["site/style.css", "site/site.js"]
 
 # FLUX landing surface brief
 
-Mode: Persuade. A static GitHub Pages landing at https://blad3mak3r.github.io/flux/.
+Mode: Persuade. A static GitHub Pages landing at https://xhape.app/.
 
 ## Audience and action
 

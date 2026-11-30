@@ -187,7 +187,7 @@ docs/            Specs and guides
 
 ## Documentation
 
-The guides are published at [blad3mak3r.github.io/flux/docs](https://blad3mak3r.github.io/flux/docs/), built from
+The guides are published at [xhape.app/docs](https://xhape.app/docs/), built from
 the files below.
 
 | Guide | Covers |
@@ -196,7 +196,7 @@ the files below.
 | [Timecode signals](docs/timecode-signals.md) | How LTC and MTC are encoded and sent. |
 | [Setlists and show operation](docs/setlists.md) | Preparing and running a setlist, GO and transitions. |
 | [Remote control](docs/remote-control.md) | MIDI controllers and OSC as a remote. |
-| [OSC API](docs/osc-api.md) | The `/flux/...` addresses, queries and feedback. |
+| [OSC API](docs/osc-api.md) | The `/xhape/...` addresses, queries and feedback. |
 | [Audio routing](docs/audio-routing.md) | Per-track destinations and per-computer interfaces. |
 | [Voice operator](docs/voice-operator.md) | Spoken operator tracks. |
 | [Diagnostics](docs/diagnostics.md) | Logs and the diagnostics export. |
