@@ -74,9 +74,16 @@ straight onto the grid with the same targets: the first goes where you drop and 
 columns for the ones past the last column, and the gap line or the cell under the pointer lights up. Files that are not
 videos or images are left out, and the status bar says how many (`project_drop_vj`).
 
-A clip lands in its cell at once, with a loader over it, while FLUX opens the file, makes its thumbnail and decodes its
+A clip lands in its cell at once, with a loader over it, while FLUX opens the file, makes its thumbnail and opens its
 sound in the background; the grid stays usable and the clip can already be launched. When the loader goes, the clip
 starts with its picture and sound ready. A file FFmpeg cannot read is marked as failed in its cell instead.
+
+A clip's sound is not decoded into memory whole: it is read from the file while it plays, in blocks of one second, a
+few seconds ahead of the playhead (the other way when it plays in reverse). Only the first two seconds and the last
+second of each video are kept, so a clip starts at once, forward or backward, and the blocks left behind are given up
+within a budget of 64 MiB for all clips together, however many have sound. A very fast scrub or speed, a loop over a
+region far from the start, or a slow disk or network drive can outrun the reading: that part is silent for a moment
+and the log says so (see [Diagnostics](diagnostics.md#streamed-sound)).
 Generators are in the **Generators** tab of the browser, and effects in the **Effects** tab.
 
 ### Live input
