@@ -511,8 +511,8 @@ pub async fn project_import_video(
 }
 
 /// Adds a video file to the cell of the VJ grid at `layer` and `column`, in place of its clip, or
-/// to the layer's first empty cell in the deck shown with no `column`. FFmpeg reads it first, like
-/// [`project_import_video`].
+/// to the layer's first empty cell in the deck shown with no `column`. It is placed at once: the
+/// background probe marks a file FFmpeg cannot read.
 #[tauri::command]
 pub async fn project_import_vj_video(
     session: State<'_, SharedSession>,
@@ -523,7 +523,6 @@ pub async fn project_import_vj_video(
 ) -> Result<ProjectState> {
     log::info!("importing video {} into the grid", path.display());
     run(&session, move |s| {
-        check_video(&path)?;
         s.update(project);
         s.import_vj_video(&path, &layer, column.as_deref())
     })

@@ -72,7 +72,11 @@ each file in the layer's first empty cell. Then drag media from the browser onto
 Each drop is one step of the undo history (`dropClips` in the backend). You can also drag files from the file explorer
 straight onto the grid with the same targets: the first goes where you drop and each next one to its right, with new
 columns for the ones past the last column, and the gap line or the cell under the pointer lights up. Files that are not
-videos or images, or that FFmpeg cannot read, are left out, and the status bar says how many (`project_drop_vj`).
+videos or images are left out, and the status bar says how many (`project_drop_vj`).
+
+A clip lands in its cell at once, with a loader over it, while FLUX opens the file, makes its thumbnail and decodes its
+sound in the background; the grid stays usable and the clip can already be launched. When the loader goes, the clip
+starts with its picture and sound ready. A file FFmpeg cannot read is marked as failed in its cell instead.
 Generators are in the **Generators** tab of the browser, and effects in the **Effects** tab.
 
 ### Live input

@@ -3,7 +3,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { useT } from "../i18n";
 import { useMedia } from "../media/store";
-import { useVideoErrors } from "../state/video";
+import { useVideoErrors, useVideoSounds } from "../state/video";
 import type { VjClip, VjGenerator } from "../project/types";
 import { useDoc } from "../state/store";
 import type { VideoStrip } from "../video/api";
@@ -14,7 +14,9 @@ import { swatch } from "./generators";
 export function useVideoState(asset: string | undefined): "offline" | "failed" | "processing" | null {
   const error = useVideoErrors((errors) => (asset ? errors[asset] : undefined));
   const offline = useMedia((media) => asset !== undefined && media.offline.has(asset));
-  const ready = useDoc((doc) => !asset || (asset in doc.video && asset in doc.thumbs));
+  const vj = useDoc((doc) => doc.project.mode === "vj");
+  const sound = useVideoSounds((sounds) => !asset || !vj || asset in sounds);
+  const ready = useDoc((doc) => !asset || (asset in doc.video && asset in doc.thumbs)) && sound;
   if (offline) return "offline";
   if (error) return "failed";
   return ready ? null : "processing";

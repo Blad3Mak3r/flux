@@ -48,6 +48,9 @@ export interface VideoSound {
 /** Decodes the sound of a video in the backend; `null` for a video without sound. */
 export const videoSound = (asset: VideoAsset) => invoke<VideoSound | null>("video_sound", { asset });
 
+/** Decodes the sound of a video for the VJ grid ahead of its first launch; it never fails. */
+export const vjPrepareSound = (asset: VideoAsset) => invoke<void>("vj_prepare_sound", { asset });
+
 /** Whether the backend's FFmpeg can write HAP. */
 export const hapAvailable = () => invoke<boolean>("video_hap_available");
 

@@ -8,7 +8,7 @@ use std::sync::{Arc, PoisonError};
 use serde::Serialize;
 use tauri::State;
 
-use crate::commands::{SharedSession, check_video, run};
+use crate::commands::{SharedSession, run};
 use crate::live_commands::samples_of;
 use flux_audio::{ENGINE_RATE, SharedAudio};
 use flux_core::Clock;
@@ -124,7 +124,7 @@ pub async fn project_drop_vj(
 }
 
 /// Adds video files and images to the project's media without placing them anywhere, in one undo
-/// step. What is not media, or does not open, is counted as left out.
+/// step. What is not media is counted as left out.
 #[tauri::command]
 pub async fn project_add_vj_media(
     session: State<'_, SharedSession>,
@@ -144,12 +144,27 @@ pub async fn project_add_vj_media(
     .await
 }
 
-/// The files of `paths` that are a video or an image FFmpeg opens.
+/// The files of `paths` that are a video or an image by their extension. Whether FFmpeg opens one
+/// is found out in the background, where an unreadable clip is marked as failed.
 fn grid_media(paths: &[PathBuf]) -> Vec<PathBuf> {
     paths
         .iter()
         .filter(|path| matches!(media_kind(path), Some(MediaKind::Video | MediaKind::Image)))
-        .filter(|path| check_video(path).is_ok())
         .cloned()
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grid_media_keeps_unreadable_files_of_media_kinds() {
+        let paths = [
+            PathBuf::from("/nowhere/clip.mp4"),
+            PathBuf::from("/nowhere/notes.txt"),
+            PathBuf::from("/nowhere/logo.png"),
+        ];
+        assert_eq!(grid_media(&paths), [paths[0].clone(), paths[2].clone()]);
+    }
 }
