@@ -47,8 +47,8 @@ fn a_hap_copy_should_hold_the_same_frames_at_the_same_rate() {
         // Out of order, as a seek: HAP's textures move a level by a step or two at most.
         for index in [49, 0, 24, 13, 1] {
             let (x, y) = (
-                source.frame(index).unwrap().rgba[0],
-                copy.frame(index).unwrap().rgba[0],
+                source.frame(index).unwrap().rgba()[0],
+                copy.frame(index).unwrap().rgba()[0],
             );
             assert!(x.abs_diff(y) <= 3, "{name} frame {index}: {x} vs {y}");
         }

@@ -268,6 +268,99 @@ mod tests {
         assert_eq!(&out[12..], &[2; 12]);
     }
 
+    /// BC1 pictures (as the GPU takes them, or decoded when it cannot) are opaque: a block whose
+    /// every texel is the "transparent black" of the three-colour form draws black over white,
+    /// and a red block draws red.
+    #[test]
+    fn a_bc1_picture_should_draw_opaque() {
+        let Ok(mut screen) = Screen::offscreen() else {
+            eprintln!("no graphics adapter: capture test skipped");
+            return;
+        };
+        let white = [255u8; 16 * 4];
+        // colour0 <= colour1, every texel index 3.
+        let clear: [u8; 8] = [0, 0, 1, 0, 255, 255, 255, 255];
+        // colour0 = pure red > colour1, every texel index 0.
+        let red: [u8; 8] = [0x00, 0xF8, 0, 0, 0, 0, 0, 0];
+        let picture = |id, pixels, place| crate::Picture {
+            id,
+            width: 4,
+            height: 4,
+            pixels,
+            place,
+            opacity: 1.0,
+            blend: crate::Blend::Alpha,
+            effects: Default::default(),
+            graph: None,
+            graph_effects: None,
+            nearest: false,
+        };
+        let items = [
+            Item::Picture(picture(
+                1,
+                crate::Pixels::Rgba(&white),
+                [0.0, 0.0, 1.0, 1.0],
+            )),
+            Item::Picture(picture(2, crate::Pixels::Bc1(&clear), [0.0, 0.0, 0.5, 1.0])),
+            Item::Picture(picture(3, crate::Pixels::Bc1(&red), [0.5, 0.0, 0.5, 1.0])),
+        ];
+        let mut frames = screen.capture(&items, (60, 34), &Post::default(), 1);
+        frames.extend(screen.capture_finish());
+        let frame = frames.first().expect("the frame arrives");
+        let at = |x: usize| &frame.rgba[(17 * 60 + x) * 4..][..4];
+        assert_eq!(at(15), [0, 0, 0, 255], "clear block is opaque black");
+        assert_eq!(at(45), [255, 0, 0, 255], "red block");
+    }
+
+    /// BC3 pictures keep their alpha: a red block with alpha 0 leaves the white below, and one with
+    /// alpha 128 lets it through, half way.
+    #[test]
+    fn a_bc3_picture_should_keep_its_alpha() {
+        let Ok(mut screen) = Screen::offscreen() else {
+            eprintln!("no graphics adapter: capture test skipped");
+            return;
+        };
+        let white = [255u8; 16 * 4];
+        // Both alpha end points the same, every texel index 0; colour0 = pure red, index 0.
+        let block = |alpha: u8| -> [u8; 16] {
+            [alpha, alpha, 0, 0, 0, 0, 0, 0, 0x00, 0xF8, 0, 0, 0, 0, 0, 0]
+        };
+        let (clear, half) = (block(0), block(128));
+        let picture = |id, pixels, place| crate::Picture {
+            id,
+            width: 4,
+            height: 4,
+            pixels,
+            place,
+            opacity: 1.0,
+            blend: crate::Blend::Alpha,
+            effects: Default::default(),
+            graph: None,
+            graph_effects: None,
+            nearest: false,
+        };
+        let items = [
+            Item::Picture(picture(
+                1,
+                crate::Pixels::Rgba(&white),
+                [0.0, 0.0, 1.0, 1.0],
+            )),
+            Item::Picture(picture(2, crate::Pixels::Bc3(&clear), [0.0, 0.0, 0.5, 1.0])),
+            Item::Picture(picture(3, crate::Pixels::Bc3(&half), [0.5, 0.0, 0.5, 1.0])),
+        ];
+        let mut frames = screen.capture(&items, (60, 34), &Post::default(), 1);
+        frames.extend(screen.capture_finish());
+        let frame = frames.first().expect("the frame arrives");
+        let at = |x: usize| &frame.rgba[(17 * 60 + x) * 4..][..4];
+        assert_eq!(at(15), [255, 255, 255, 255], "alpha 0 shows what is below");
+        let mixed = at(45);
+        assert_eq!(mixed[0], 255, "red over white stays full red");
+        assert!(
+            (60..200).contains(&mixed[1]) && mixed[1] == mixed[2],
+            "alpha 128 is a mix: {mixed:?}"
+        );
+    }
+
     /// A solid red picture drawn offscreen comes back red, with the size asked for; skipped when
     /// the machine has no graphics adapter.
     #[test]
@@ -281,7 +374,7 @@ mod tests {
             id: 1,
             width: 4,
             height: 4,
-            rgba: &rgba,
+            pixels: crate::Pixels::Rgba(&rgba),
             place: [0.0, 0.0, 1.0, 1.0],
             opacity: 1.0,
             blend: crate::Blend::Alpha,

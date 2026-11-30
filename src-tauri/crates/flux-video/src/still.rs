@@ -28,6 +28,7 @@ pub fn info(path: &Path) -> Result<VideoInfo, VideoError> {
         rate: SVG_RATE,
         frames: 1,
         codec: "svg".into(),
+        profile: None,
         has_audio: false,
         alpha: true,
     })
@@ -47,6 +48,7 @@ pub fn first_frame(path: &Path, longest: u32) -> Result<Frame, VideoError> {
         ((h * scale).round() as u32).max(1),
     );
     Ok(Frame {
+        texture: None,
         index: 0,
         width,
         height,

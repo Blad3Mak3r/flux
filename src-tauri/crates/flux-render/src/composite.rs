@@ -2,7 +2,7 @@
 //! same places, opacities and blends the GPU draws on the screens, before their mapping.
 
 use crate::post::{History, Post};
-use crate::{Blend, Item, Picture};
+use crate::{Blend, Item, Picture, Pixels};
 
 /// Where an output column or row samples a picture: between its pixels `a` and `b`, `t` of the
 /// way to `b`.
@@ -97,7 +97,7 @@ pub fn composite_items(
                         id: 0,
                         width,
                         height,
-                        rgba: &rgba,
+                        pixels: Pixels::Rgba(&rgba),
                         place: [0.0, 0.0, 1.0, 1.0],
                         opacity: group.opacity,
                         blend: group.blend,
@@ -171,12 +171,13 @@ impl Canvas {
         let (w, h) = (self.w, self.h);
         let [px, py, pw, ph] = picture.place;
         let (sw, sh) = (picture.width as usize, picture.height as usize);
+        let source = picture.pixels.rgba(picture.width, picture.height);
         if pw <= 0.0
             || ph <= 0.0
             || sw == 0
             || sh == 0
             || picture.opacity <= 0.0
-            || picture.rgba.len() < sw * sh * 4
+            || source.len() < sw * sh * 4
         {
             return;
         }
@@ -188,7 +189,7 @@ impl Canvas {
         // One source pixel: its light times its cover (premultiplied), and its cover.
         let pixel = |row: usize, column: usize| {
             let at = (row * sw + column) * 4;
-            let p = &picture.rgba[at..at + 4];
+            let p = &source[at..at + 4];
             let cover = f32::from(p[3]) / 255.0;
             [
                 linear[usize::from(p[0])] * cover,

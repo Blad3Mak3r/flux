@@ -44,7 +44,7 @@ fn logo_for(session: &SharedSession, cache: &Path, id: &str) -> Option<Logo> {
             id: id.to_owned(),
             width: frame.width,
             height: frame.height,
-            rgba: frame.rgba.into(),
+            rgba: frame.rgba().into(),
         })
     });
     known

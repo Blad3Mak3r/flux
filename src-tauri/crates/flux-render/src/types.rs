@@ -1,13 +1,63 @@
 use super::*;
 
-/// A picture to show: `rgba` is `width * height` pixels of 8-bit sRGB RGBA, rows top to bottom.
+/// The pixels of a [`Picture`], `width * height` of them, rows top to bottom.
+#[derive(Debug, Clone, Copy)]
+pub enum Pixels<'a> {
+    /// 8-bit sRGB RGBA.
+    Rgba(&'a [u8]),
+    /// A BC1 (DXT1) texture, opaque: the GPU takes it as it is when it can, which is an eighth of
+    /// the data of RGBA. Width and height are multiples of 4.
+    Bc1(&'a [u8]),
+    /// A BC3 (DXT5) texture, with its alpha: a quarter of the data of RGBA. Width and height are
+    /// multiples of 4.
+    Bc3(&'a [u8]),
+}
+
+impl<'a> Pixels<'a> {
+    /// Whether the data is the size `width` x `height` needs.
+    pub(super) fn fits(&self, width: u32, height: u32) -> bool {
+        match self {
+            Self::Rgba(data) => data.len() == width as usize * height as usize * 4,
+            Self::Bc1(data) => {
+                width.is_multiple_of(4)
+                    && height.is_multiple_of(4)
+                    && data.len() == flux_core::bc1_len(width, height)
+            }
+            Self::Bc3(data) => {
+                width.is_multiple_of(4)
+                    && height.is_multiple_of(4)
+                    && data.len() == flux_core::bc3_len(width, height)
+            }
+        }
+    }
+
+    /// The blocks and the bytes of each, for a compressed texture.
+    pub(super) fn blocks(self) -> Option<(&'a [u8], u32)> {
+        match self {
+            Self::Rgba(_) => None,
+            Self::Bc1(data) => Some((data, 8)),
+            Self::Bc3(data) => Some((data, 16)),
+        }
+    }
+
+    /// The pixels as RGBA, decoded on the CPU when they are not.
+    pub fn rgba(self, width: u32, height: u32) -> std::borrow::Cow<'a, [u8]> {
+        match self {
+            Self::Rgba(data) => std::borrow::Cow::Borrowed(data),
+            Self::Bc1(data) => std::borrow::Cow::Owned(flux_core::bc1_to_rgba(data, width, height)),
+            Self::Bc3(data) => std::borrow::Cow::Owned(flux_core::bc3_to_rgba(data, width, height)),
+        }
+    }
+}
+
+/// A picture to show: `pixels` is `width * height` pixels, rows top to bottom.
 /// `id` tells pictures apart, so the same one is not uploaded again.
 #[derive(Debug, Clone, Copy)]
 pub struct Picture<'a> {
     pub id: u64,
     pub width: u32,
     pub height: u32,
-    pub rgba: &'a [u8],
+    pub pixels: Pixels<'a>,
     /// A GPU source in place of uploaded RGBA.
     pub graph: Option<GraphSource<'a>>,
     pub graph_effects: Option<GraphEffects<'a>>,

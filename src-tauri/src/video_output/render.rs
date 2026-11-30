@@ -48,6 +48,10 @@ pub(super) struct Render {
     pub(super) card_seq: u64,
     /// Where the clips were decoded at the last refresh, written to the log when it changes.
     pub(super) decoding: Option<flux_video::Decoding>,
+    /// Where each clip was decoded the last time it was logged, by clip id.
+    pub(super) players: std::collections::HashMap<String, flux_video::Decoding>,
+    /// When the decode timings were last written to the log.
+    pub(super) timing_logged: Instant,
     /// What the VJ grid plays, and the grid copied from the session for a VJ project, which
     /// shows its grid instead of a timeline.
     pub(super) grid: crate::vj_commands::SharedGrid,
@@ -156,11 +160,11 @@ impl Render {
                 id: self.card_ids[at],
                 width,
                 height,
-                rgba: if moving.is_empty() {
+                pixels: flux_render::Pixels::Rgba(if moving.is_empty() {
                     fixed.map_or(&[][..], |f| &f[..])
                 } else {
                     moving
-                },
+                }),
                 place: [
                     x as f32 / cw,
                     y as f32 / ch,
@@ -241,6 +245,34 @@ impl Render {
                 log::info!("video: decoding on {}", decoding_name(decoding));
             }
             self.decoding = now;
+        }
+        let reports = self
+            .deck
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .map(flux_video::VideoDeck::players_decoding)
+            .unwrap_or_default();
+        self.players
+            .retain(|clip, _| reports.iter().any(|r| &r.clip == clip));
+        for report in reports {
+            if self.players.insert(report.clip.clone(), report.decoding) != Some(report.decoding) {
+                log::info!("video: {}", decoding_line(&report));
+            }
+        }
+        if self.timing_logged.elapsed() >= TIMING_EVERY {
+            let seconds = self.timing_logged.elapsed().as_secs();
+            self.timing_logged = Instant::now();
+            let timings = self
+                .deck
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .as_ref()
+                .map(flux_video::VideoDeck::take_decode_timings)
+                .unwrap_or_default();
+            for clip in timings.iter().filter(|clip| clip.timing.frames > 0) {
+                log::info!("video: {}", timing_line(clip, seconds));
+            }
         }
     }
 
@@ -337,11 +369,57 @@ impl Render {
     }
 }
 
-/// `cpu`, or the GPU device's name.
+/// One clip's file and where it decodes: `WhatsApp Video.mp4 (h264 Baseline 720x1280) decoding on d3d11va`.
+pub(super) fn decoding_line(report: &flux_video::PlayerDecoding) -> String {
+    let profile = report
+        .profile
+        .as_ref()
+        .map_or(String::new(), |p| format!(" {p}"));
+    format!(
+        "{} ({}{} {}x{}) decoding on {}",
+        report.file,
+        report.codec,
+        profile,
+        report.width,
+        report.height,
+        decoding_name(report.decoding)
+    )
+}
+
+/// How often the decode timings are written to the log.
+const TIMING_EVERY: Duration = Duration::from_secs(30);
+
+/// One clip's decode cost over `seconds`:
+/// `VP_x.mov (dxv 1920x1080) on cpu: 742 frames in 30 s, decode avg 6.3 ms max 14.1 ms`.
+pub(super) fn timing_line(clip: &flux_video::PlayerTiming, seconds: u64) -> String {
+    let report = &clip.player;
+    let timing = clip.timing;
+    let profile = report
+        .profile
+        .as_ref()
+        .map_or(String::new(), |p| format!(" {p}"));
+    let avg = timing.total_nanos as f64 / timing.frames.max(1) as f64 / 1e6;
+    format!(
+        "{} ({}{} {}x{}) on {}: {} frames in {} s, decode avg {:.1} ms max {:.1} ms",
+        report.file,
+        report.codec,
+        profile,
+        report.width,
+        report.height,
+        decoding_name(report.decoding),
+        timing.frames,
+        seconds,
+        avg,
+        timing.max_nanos as f64 / 1e6
+    )
+}
+
+/// `cpu`, the GPU device's name, or `gpu texture` and the format uploaded as it is.
 pub(super) fn decoding_name(decoding: flux_video::Decoding) -> String {
     match decoding {
         flux_video::Decoding::Software => "cpu".to_owned(),
         flux_video::Decoding::Hardware(device) => device.to_owned(),
+        flux_video::Decoding::Texture(format) => format!("gpu texture {format}"),
     }
 }
 
@@ -396,5 +474,60 @@ pub(super) fn blend(blend: flux_project::vj::Blend) -> flux_render::Blend {
         B::Mask50 => flux_render::Blend::Mask50,
         B::Rgb => flux_render::Blend::Rgb,
         B::Displace => flux_render::Blend::Displace,
+    }
+}
+
+#[cfg(test)]
+mod decoding_line_tests {
+    use super::*;
+
+    fn report(profile: Option<&str>, decoding: flux_video::Decoding) -> flux_video::PlayerDecoding {
+        flux_video::PlayerDecoding {
+            clip: "c".into(),
+            file: "WhatsApp Video.mp4".into(),
+            codec: "h264".into(),
+            profile: profile.map(str::to_owned),
+            width: 720,
+            height: 1280,
+            decoding,
+        }
+    }
+
+    #[test]
+    fn the_line_names_the_file_and_where_it_decodes() {
+        assert_eq!(
+            decoding_line(&report(
+                Some("Baseline"),
+                flux_video::Decoding::Hardware("d3d11va")
+            )),
+            "WhatsApp Video.mp4 (h264 Baseline 720x1280) decoding on d3d11va"
+        );
+        assert_eq!(
+            decoding_line(&report(None, flux_video::Decoding::Software)),
+            "WhatsApp Video.mp4 (h264 720x1280) decoding on cpu"
+        );
+    }
+
+    #[test]
+    fn the_timing_line_gives_the_average_and_the_slowest_frame() {
+        let clip = flux_video::PlayerTiming {
+            player: flux_video::PlayerDecoding {
+                profile: None,
+                file: "VP_x.mov".into(),
+                codec: "dxv".into(),
+                width: 1920,
+                height: 1080,
+                ..report(None, flux_video::Decoding::Software)
+            },
+            timing: flux_video::DecodeTiming {
+                frames: 742,
+                total_nanos: 742 * 6_300_000,
+                max_nanos: 14_100_000,
+            },
+        };
+        assert_eq!(
+            timing_line(&clip, 30),
+            "VP_x.mov (dxv 1920x1080) on cpu: 742 frames in 30 s, decode avg 6.3 ms max 14.1 ms"
+        );
     }
 }

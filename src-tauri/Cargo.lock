@@ -1658,6 +1658,7 @@ dependencies = [
 name = "flux-render"
 version = "0.4.1"
 dependencies = [
+ "flux-core",
  "flux-project",
  "flux-text",
  "naga",

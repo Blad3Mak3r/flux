@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
+use std::time::Instant;
 
 use crate::decode::{Decoding, Frame, VideoError, VideoFile, VideoInfo};
 
@@ -17,6 +18,41 @@ pub struct PlayerStats {
     pub errors: AtomicU64,
     /// Where the frames are decoded now: it changes to the CPU when the GPU fails.
     pub decoding: Mutex<Decoding>,
+    /// Time spent in `VideoFile::frame` (decode and conversion) by the frames that decoded.
+    timing: TimingCounters,
+}
+
+/// How long the frames decoded since the last [`PlayerStats::take_timing`] took.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DecodeTiming {
+    pub frames: u64,
+    pub total_nanos: u64,
+    pub max_nanos: u64,
+}
+
+#[derive(Debug, Default)]
+struct TimingCounters {
+    frames: AtomicU64,
+    total_nanos: AtomicU64,
+    max_nanos: AtomicU64,
+}
+
+impl PlayerStats {
+    /// Counts a frame that took `nanos` to decode.
+    fn record_decode(&self, nanos: u64) {
+        self.timing.frames.fetch_add(1, Ordering::Relaxed);
+        self.timing.total_nanos.fetch_add(nanos, Ordering::Relaxed);
+        self.timing.max_nanos.fetch_max(nanos, Ordering::Relaxed);
+    }
+
+    /// The decode timing since the last call, which starts counting again from zero.
+    pub fn take_timing(&self) -> DecodeTiming {
+        DecodeTiming {
+            frames: self.timing.frames.swap(0, Ordering::Relaxed),
+            total_nanos: self.timing.total_nanos.swap(0, Ordering::Relaxed),
+            max_nanos: self.timing.max_nanos.swap(0, Ordering::Relaxed),
+        }
+    }
 }
 
 /// Decodes one video file on a thread of its own. The caller asks for the frame the clock is at
@@ -154,7 +190,9 @@ fn run(
         if shown == Some(index) {
             continue;
         }
+        let started = Instant::now();
         let decoded = file.frame(index);
+        let nanos = u64::try_from(started.elapsed().as_nanos()).unwrap_or(u64::MAX);
         *stats
             .decoding
             .lock()
@@ -163,10 +201,32 @@ fn run(
             Ok(frame) => {
                 *latest.lock().unwrap_or_else(PoisonError::into_inner) = Some(Arc::new(frame));
                 stats.decoded.fetch_add(1, Ordering::Relaxed);
+                stats.record_decode(nanos);
             }
             Err(_) => {
                 stats.errors.fetch_add(1, Ordering::Relaxed);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timing_is_read_and_reset() {
+        let stats = PlayerStats::default();
+        stats.record_decode(4_000_000);
+        stats.record_decode(10_000_000);
+        assert_eq!(
+            stats.take_timing(),
+            DecodeTiming {
+                frames: 2,
+                total_nanos: 14_000_000,
+                max_nanos: 10_000_000
+            }
+        );
+        assert_eq!(stats.take_timing(), DecodeTiming::default());
     }
 }
