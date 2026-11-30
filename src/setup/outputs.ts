@@ -4,7 +4,7 @@ import type { MtcOutputConfig } from "../project/types";
 /**
  * The pages of the Setup dialog, gathered in the groups the page list folds into, in the order
  * they are listed. Audio holds every sound the show plays and where it goes; Outputs, the timecode and show
- * control the show sends out; Remote control, what drives FLUX
+ * control the show sends out; Remote control, what drives Xhape
  * from outside.
  */
 export const SETUP_GROUPS = [
@@ -26,7 +26,7 @@ export const SETUP_SECTIONS: readonly SetupSection[] = SETUP_GROUPS.flatMap((gro
  */
 const NOT_VJ: readonly SetupSection[] = ["shortcuts", "timeline", "metronome", "operator", "ltc", "mtc", "osc", "dmx", "video"];
 
-/** The pages only a VJ show has: Flux is otherwise the master clock and reads no timecode, and only a VJ grid is modulated by sound. */
+/** The pages only a VJ show has: Xhape is otherwise the master clock and reads no timecode, and only a VJ grid is modulated by sound. */
 const ONLY_VJ: readonly SetupSection[] = ["timecodeIn", "analysis", "snapshots", "recordings"];
 
 /** Whether a page is listed for a show of this kind. */

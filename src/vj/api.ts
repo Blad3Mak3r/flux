@@ -160,7 +160,7 @@ export const vjPreview = (op: VjOp) => invoke<void>("vj_preview", { op });
 export const vjImport = (project: Project, path: string, layer: string, column: string | null) =>
   invoke<ProjectState>("project_import_vj_video", { project, path, layer, column });
 
-/** Adds the files to the project's media without placing them; `skipped` counts the ones Flux cannot read. */
+/** Adds the files to the project's media without placing them; `skipped` counts the ones Xhape cannot read. */
 export const vjAddMedia = (project: Project, paths: string[]) =>
   invoke<ProjectState & { skipped: number }>("project_add_vj_media", { project, paths });
 

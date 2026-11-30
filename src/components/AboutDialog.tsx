@@ -28,7 +28,7 @@ const LAMP: Record<UpdateState["step"], "off" | "on" | "cue" | "fault"> = {
   failed: "fault",
 };
 
-/** Who made Flux and which build this is, and the way to the next one. Mounted while shown; Escape or the X unmounts it. */
+/** Who made Xhape and which build this is, and the way to the next one. Mounted while shown; Escape or the X unmounts it. */
 export function AboutDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);

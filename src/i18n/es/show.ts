@@ -79,7 +79,7 @@ export const show = {
   "show.summary.after": "Continúa tras una espera",
   "show.explain.wait": "Al terminar, se prepara la siguiente entrada. Pulsa GO cuando quieras arrancarla.",
   "show.explain.continue": "La siguiente entrada arranca en cuanto termina esta.",
-  "show.explain.after": "Al terminar, FLUX espera el intervalo indicado y arranca la siguiente entrada.",
+  "show.explain.after": "Al terminar, Xhape espera el intervalo indicado y arranca la siguiente entrada.",
   "show.omitted": "Omitida",
   "show.hasNotes": "Tiene notas de operador",
   "show.notesShort": "Notas",

@@ -128,7 +128,7 @@ export interface VjLink {
   max: number;
 }
 
-/** Flux's own transport, or timecode coming in by LTC or MTC. */
+/** Xhape's own transport, or timecode coming in by LTC or MTC. */
 export type VjClockSource = "internal" | "ltc" | "mtc";
 
 export interface VjDeck {
@@ -482,9 +482,9 @@ export interface ProjectMeta {
   /** RFC 3339 UTC. */
   createdAt: string;
   modifiedAt: string;
-  /** FLUX version that created it; empty when unknown. */
+  /** Xhape version that created it; empty when unknown. */
   createdWith: string;
-  /** FLUX version of the last save. */
+  /** Xhape version of the last save. */
   savedWith: string;
   author?: string;
   description?: string;

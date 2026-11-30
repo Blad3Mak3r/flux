@@ -77,7 +77,7 @@ export const show = {
   "show.summary.after": "Continues after a wait",
   "show.explain.wait": "When this entry ends, the next one is prepared. Press GO when you are ready to start it.",
   "show.explain.continue": "The next entry starts as soon as this one ends.",
-  "show.explain.after": "After this entry ends, FLUX waits for the interval below and starts the next one.",
+  "show.explain.after": "After this entry ends, Xhape waits for the interval below and starts the next one.",
   "show.omitted": "Omitted",
   "show.hasNotes": "Has operator notes",
   "show.notesShort": "Notes",

@@ -141,7 +141,7 @@ function LinkToggle() {
 }
 
 /**
- * The show's timecode. On the internal clock it is Flux's transport: played, paused and taken back
+ * The show's timecode. On the internal clock it is Xhape's transport: played, paused and taken back
  * to the start here, and typed while it does not run. From LTC or MTC it shows what comes in, which
  * the backend reads from the input chosen in Preferences, and nothing here moves it.
  */
@@ -155,7 +155,7 @@ export function TimecodeClock({ grid }: { grid: VjGrid }) {
   const [draft, setDraft] = useState<string | null>(null);
   const incoming = useTimecodeIn(internal ? null : source);
   const reading = incoming?.reading ?? null;
-  // The input stays open while the clock shows it, and closes when it goes back to Flux's own.
+  // The input stays open while the clock shows it, and closes when it goes back to Xhape's own.
   useEffect(() => {
     if (!internal) return () => void closeTimecodeIn();
   }, [internal]);

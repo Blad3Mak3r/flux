@@ -106,7 +106,7 @@ export const outputs = {
   "routing.test": "Probar esta salida",
   "routing.active": "Salida activa: {output}",
   "routing.preview": "Edit usa la salida de preescucha. Las pistas sin salida permanecen silenciadas. Live usa la salida de cada pista.",
-  "routing.clocks": "Las interfaces independientes siguen a FLUX con corrección de deriva. No se garantiza alineación de fase entre dispositivos independientes.",
+  "routing.clocks": "Las interfaces independientes siguen a Xhape con corrección de deriva. No se garantiza alineación de fase entre dispositivos independientes.",
   "routing.channels": "Canales",
   "routing.how": "Preescucha e interfaces independientes",
   "routing.builtins": "Programa y Operador",

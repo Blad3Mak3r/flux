@@ -104,7 +104,7 @@ export const outputs = {
   "routing.test": "Test this output",
   "routing.active": "Active output: {output}",
   "routing.preview": "Edit auditions through the preview output. Silent tracks stay silent. Live uses each track’s output.",
-  "routing.clocks": "Separate interfaces follow FLUX with drift correction. Phase alignment between independent devices is not guaranteed.",
+  "routing.clocks": "Separate interfaces follow Xhape with drift correction. Phase alignment between independent devices is not guaranteed.",
   "routing.channels": "Channels",
   "routing.how": "Preview and independent interfaces",
   "routing.builtins": "Programme and Operator",

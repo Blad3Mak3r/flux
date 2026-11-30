@@ -10,7 +10,7 @@ import { say } from "../state/ui";
 import { vjMappingsExport, vjMappingsImport, vjMappingsImportPreview } from "./api";
 import type { MapImportChoice, MapImportPlan } from "./api";
 
-const FILTER = { name: "FLUX mappings", extensions: ["flxmap"] };
+const FILTER = { name: "Xhape mappings", extensions: ["flxmap"] };
 
 interface Pending {
   path: string;
