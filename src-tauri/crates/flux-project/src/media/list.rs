@@ -36,6 +36,7 @@ pub fn list(project: &Project) -> MediaList {
             id: e.id.to_owned(),
             name: e.name.to_owned(),
             kind: e.kind(),
+            vector: e.vector(),
             state: match e.link {
                 None => MediaState::Embedded,
                 Some(_) if e.offline() => MediaState::Offline,

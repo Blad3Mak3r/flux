@@ -11,7 +11,9 @@ use crate::model::{MediaLink, Project, TrackKind};
 
 pub const AUDIO_EXTENSIONS: &[&str] = &["wav", "aif", "aiff", "flac", "mp3", "ogg"];
 pub const VIDEO_EXTENSIONS: &[&str] = &["mp4", "m4v", "mov", "webm"];
-pub const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff"];
+pub const IMAGE_EXTENSIONS: &[&str] = &[
+    "png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff", "svg",
+];
 
 /// How deep and how wide a folder search goes: a drive root must not hang the app.
 const SEARCH_DEPTH: usize = 8;
@@ -40,6 +42,8 @@ pub struct MediaItem {
     pub id: String,
     pub name: String,
     pub kind: MediaKind,
+    /// An image that is an SVG (a kind of image drawn as vectors).
+    pub vector: bool,
     pub state: MediaState,
     pub path: Option<String>,
     /// Clips (and test cards) that show it.
@@ -69,6 +73,13 @@ impl Entry<'_> {
         } else {
             kind_of(Path::new(self.file)).unwrap_or(MediaKind::Video)
         }
+    }
+
+    fn vector(&self) -> bool {
+        !self.audio
+            && Path::new(self.file)
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("svg"))
     }
 
     fn offline(&self) -> bool {

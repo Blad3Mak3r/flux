@@ -54,6 +54,7 @@ export const media = {
   "media.kind.audio": "Audio",
   "media.kind.video": "Vídeo",
   "media.kind.image": "Imagen",
+  "media.kind.vector": "Vector",
   "media.state.online": "Disponible",
   "media.state.offline": "Sin conexión",
   "media.progress.probe": "Abriendo el vídeo",

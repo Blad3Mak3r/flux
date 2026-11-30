@@ -137,7 +137,8 @@ folder cannot be written, the conversion says so instead of putting the copy som
 
 Audio, videos and images are **linked, not stored**: importing a file adds a reference to where it is, like a media
 server does, and the `.flx` stays small. Moving the show to another computer therefore needs its media too, which is what
-**Collect media** is for.
+**Collect media** is for. Images include SVG files, which are drawn as vectors at the size they are shown (see
+[SVG](./video.md#svg)).
 
 - **File > Media…** lists every file of the project (name, kind, state, file and how many clips use it). The status bar
   shows a vermilion **N offline** button whenever a file is missing; opening a project never stops for one and never asks.

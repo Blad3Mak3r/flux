@@ -5,9 +5,7 @@ use std::path::Path;
 use super::error::{ProjectError, Result};
 use super::model::{AudioAsset, AudioClip, Timeline, Track, TrackKind, VideoAsset, VideoClip};
 
-const AUDIO: [&str; 6] = ["wav", "aif", "aiff", "flac", "mp3", "ogg"];
-const VIDEO: [&str; 4] = ["mp4", "m4v", "mov", "webm"];
-const IMAGE: [&str; 8] = ["png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff"];
+use super::media::{AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS};
 
 /// What a dropped file is, told by its extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,11 +19,11 @@ pub enum MediaKind {
 pub fn media_kind(path: &Path) -> Option<MediaKind> {
     let extension = path.extension()?.to_str()?.to_ascii_lowercase();
     let is = |list: &[&str]| list.contains(&extension.as_str());
-    if is(&AUDIO) {
+    if is(AUDIO_EXTENSIONS) {
         Some(MediaKind::Audio)
-    } else if is(&VIDEO) {
+    } else if is(VIDEO_EXTENSIONS) {
         Some(MediaKind::Video)
-    } else if is(&IMAGE) {
+    } else if is(IMAGE_EXTENSIONS) {
         Some(MediaKind::Image)
     } else {
         None

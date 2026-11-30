@@ -259,11 +259,21 @@ transition time (T), the deck's tabs under the grid and the crossfader. Its Outp
 
 A clip launched on the grid plays the sound of its video, at the level of the layer's A fader (`Layer.volume`) times its master and its crossfader side; the opacity is the picture's and does not touch it. A bypassed layer, or any layer while another is soloed, is silent. The backend builds the sound (`vj_audio::refresh`, from the grid, the project and the sound decoded for the cues, `video:<id>` in the audio cache) and leaves it to the output's audio callback through a mutex the callback only `try_lock`s (`flux_engine::grid_audio`), so it never waits; the callback mixes it on the programme's channels whether the transport plays or not. Sound and picture wrap together (Loop, Once, PingPong, which plays the sound backwards on the way back), and a layer's transition fades the sound in and out as it does the picture. A video is decoded on a thread of its own the first time a clip of it plays, and its sound joins in step when ready. The sound needs the output to be open, as the VJ screen does; stills and generators have none. The routing of tracks to interface channels (Audio routing) does not carry it yet.
 
-A VJ project also takes still images (PNG, JPEG, WebP, BMP, TIFF, GIF), imported like videos. FFmpeg reads one as a
+A VJ project also takes still images (PNG, JPEG, WebP, BMP, TIFF, GIF, and [SVG](#svg)), imported like videos. FFmpeg reads one as a
 video of one frame (`VideoFile` opens a file that has no length as one frame, and does not seek a file still at its
 start), `video_probe` answers `still: true` for it, and `grid_frame` keeps showing it until it is stopped, whatever its
 playback; the play state gives it no `progress` or `remaining`. The media browser filters its items by kind: all, video
-or image.
+or image (an SVG is an image, and its badge reads Vector, from `vector` in the probe and in the media list).
+
+### SVG
+
+An `.svg` file is a still that stays sharp at any size: logos, lettering and line art. It is imported and linked by path
+like any image (so **Media**, relink, search and collect work as for a PNG) and has a still's **Duration**. FFmpeg does not
+read it: `flux-svg` parses it once with resvg and draws it as vectors, with a transparent background, at the pixels it
+covers on the composition (its fit, times the clip's **Scale**, at most 8192 on the longest side), so a logo scaled up is
+drawn again large instead of enlarged from a small bitmap. It is drawn again only when that size changes, never on every
+frame. `<text>` uses the machine's fonts, and a relative `<image>` link is read from the SVG's folder. Scripts, animation
+(SMIL, CSS animations) and interactivity are ignored: it is drawn as at time zero. **Stretch** distorts the drawing to the composition, as it does a video. An SVG that cannot be read behaves like offline media.
 
 Effects work as in Resolume: an ordered stack on each clip and on each layer, listed in the inspector's Clip and Layer
 tabs under **Effects** (up to 16 per stack). **Add effect** picks one from a list grouped by category, and the media

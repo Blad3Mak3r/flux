@@ -22,8 +22,8 @@ const SCHEMES = ["vivid", "dark", "light", "contrast"] as const;
 const MODES: CardMode[] = ["pattern", "red", "green", "blue", "white", "black", "custom"];
 const LAYERS: (keyof CardLayers)[] = ["grid", "numbers", "circle", "diagonals", "crosshair", "label", "bars", "motion"];
 const WIDTHS = ["1", "2", "3", "4", "6"] as const;
-const IMAGE_FILES = { name: "Image", extensions: ["png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff"] };
-const IMAGE_FILE = /\.(png|jpe?g|webp|bmp|gif|tiff?)$/i;
+const IMAGE_FILES = { name: "Image", extensions: ["png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff", "svg"] };
+const IMAGE_FILE = /\.(png|jpe?g|webp|bmp|gif|tiff?|svg)$/i;
 const NO_VIDEOS: never[] = [];
 const MODE_SWATCH: Partial<Record<CardMode, string>> = { red: "#ff0000", green: "#00ff00", blue: "#0000ff", white: "#ffffff", black: "#000000" };
 

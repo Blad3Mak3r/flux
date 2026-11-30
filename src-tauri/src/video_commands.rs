@@ -28,6 +28,8 @@ pub struct VideoProbe {
     pub codec: String,
     /// A still image (PNG, JPEG...): one frame, shown until it is stopped.
     pub still: bool,
+    /// A still that is an SVG: an image drawn as vectors.
+    pub vector: bool,
 }
 
 /// What FFmpeg read from each video, by asset id: a video's bytes never change under its id.
@@ -92,9 +94,8 @@ fn probe(
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .video_path(asset, cache)?;
-    let video = flux_video::VideoFile::open(&path)
+    let info = flux_video::info(&path)
         .map_err(|err| ProjectError::Invalid(format!("{}: {err}", asset.name)))?;
-    let info = video.info();
     let probe = VideoProbe {
         frames: info.frames,
         rate_num: info.rate.num,
@@ -103,6 +104,7 @@ fn probe(
         height: info.height,
         codec: info.codec.clone(),
         still: info.frames == 1,
+        vector: info.codec == "svg",
     };
     probes
         .0

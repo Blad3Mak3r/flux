@@ -6,13 +6,17 @@
   position: relative;
   height: 44px;
   overflow: hidden;
-  background: var(--vj-well) center / 100% 100% no-repeat;
+  background: var(--vj-well);
   border-radius: 2px;
   box-shadow: inset 0 0 0 1px var(--vj-line);
   cursor: ew-resize;
   touch-action: none;
   user-select: none;
 }
+
+/* The frames of the clip side by side, each tile at the frame's own aspect. */
+.vj-tiles { position: absolute; inset: 0; display: flex; pointer-events: none; }
+.vj-tile { flex: none; }
 
 /* The sound of the clip, behind the region, the cues and the playhead. */
 .vj-wave { position: absolute; inset: 0; color: var(--vj-audio); pointer-events: none; }

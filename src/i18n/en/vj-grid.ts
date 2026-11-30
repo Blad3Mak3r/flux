@@ -108,6 +108,7 @@ export const vjGrid = {
   "vj.media.empty": "No media yet. Import videos or images and drag them onto the grid.",
   "vj.media.none": "Nothing of this kind.",
   "vj.media.still": "Image",
+  "vj.media.vector": "Vector",
   "vj.media.kind.all": "All",
   "vj.media.kind.video": "Video",
   "vj.media.kind.image": "Image",

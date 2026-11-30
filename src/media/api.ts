@@ -13,6 +13,8 @@ export interface MediaItem {
   id: string;
   name: string;
   kind: MediaKind;
+  /** An image that is an SVG: shown as Vector. */
+  vector: boolean;
   state: MediaStatus;
   path: string | null;
   /** Clips (and test cards) that show it. */
@@ -46,7 +48,7 @@ export const COLLECT_PROGRESS = "media-collect-progress";
 const EXTENSIONS: Record<MediaKind, string[]> = {
   audio: ["wav", "aif", "aiff", "flac", "mp3", "ogg"],
   video: ["mp4", "m4v", "mov", "webm"],
-  image: ["png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff"],
+  image: ["png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff", "svg"],
 };
 
 export const mediaList = (project: Project) => invoke<MediaList>("media_list", { project });

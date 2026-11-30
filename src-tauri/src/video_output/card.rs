@@ -11,6 +11,9 @@ pub(super) fn card_slice(slice: &flux_project::mapping::Slice) -> CardSlice {
     }
 }
 
+/// The longest side an SVG logo is drawn at: a card's logo is a fraction of a screen.
+const LOGO_LONGEST: u32 = 1024;
+
 /// The logos read so far, by the id of the project's image; `None` for one that could not be.
 static LOGOS: OnceLock<Mutex<HashMap<String, Option<Logo>>>> = OnceLock::new();
 
@@ -36,7 +39,7 @@ fn logo_for(session: &SharedSession, cache: &Path, id: &str) -> Option<Logo> {
         .video_file(id, cache)
         .ok();
     let logo = path.and_then(|path| {
-        let frame = flux_video::VideoFile::open(&path).ok()?.frame(0).ok()?;
+        let frame = flux_video::first_frame(&path, LOGO_LONGEST).ok()?;
         Some(Logo {
             id: id.to_owned(),
             width: frame.width,
