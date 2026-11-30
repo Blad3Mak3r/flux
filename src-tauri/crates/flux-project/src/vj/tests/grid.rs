@@ -453,3 +453,119 @@ fn a_drop_should_read_from_json() {
         )
     );
 }
+
+fn copy_op(clip: Clip, column: &str) -> VjOp {
+    let at = DropAt::Cell {
+        column: column.into(),
+    };
+    drop_op(
+        vec![DropSource::Copy {
+            clip: Box::new(clip),
+        }],
+        "g1",
+        at,
+    )
+}
+
+#[test]
+fn a_copy_should_get_new_ids_and_its_knobs_should_follow_them() {
+    let (mut project, mut new_id) = vj_project();
+    place(&mut project, "g1", "g5", &mut new_id); // clip g13
+    add_effect(
+        &mut project,
+        EffectTarget::Clip("g13".into()),
+        "blur",
+        &mut new_id,
+    ); // g14
+    let link = VjOp::DashboardLink {
+        scope: Scope::Clip { clip: "g13".into() },
+        knob: 0,
+        target: Target::EffectParam {
+            effect: "g14".into(),
+            param: "radius".into(),
+        },
+        min: None,
+        max: None,
+    };
+    run(&mut project, link, &mut new_id);
+    let original = project.vj.layers[0].clips[0].clone();
+    run(&mut project, copy_op(original.clone(), "g7"), &mut new_id);
+    let copy = project.vj.layers[0]
+        .clips
+        .iter()
+        .find(|c| c.column.as_deref() == Some("g7"))
+        .unwrap();
+    assert_ne!(copy.id, original.id);
+    assert_ne!(copy.effects[0].id, original.effects[0].id);
+    let Target::EffectParam { effect, .. } = &copy.dashboard[0].links[0].target else {
+        unreachable!()
+    };
+    assert_eq!(*effect, copy.effects[0].id);
+    // The original keeps its own.
+    let kept = &project.vj.layers[0]
+        .clips
+        .iter()
+        .find(|c| c.id == "g13")
+        .unwrap();
+    assert_eq!(kept.effects[0].id, "g14");
+}
+
+#[test]
+fn a_copy_with_a_missing_asset_should_be_refused() {
+    let (mut project, mut new_id) = vj_project();
+    place(&mut project, "g1", "g5", &mut new_id);
+    let mut clip = project.vj.layers[0].clips[0].clone();
+    clip.asset = "nope".into();
+    let before = project.clone();
+    let result = apply(&mut project, copy_op(clip, "g6"), &mut new_id);
+    assert!(matches!(result, Err(ProjectError::MissingAsset(_))));
+    assert_eq!(project, before);
+}
+
+#[test]
+fn duplicate_should_fill_the_empty_cell_to_the_right() {
+    let (mut project, mut new_id) = vj_project();
+    place(&mut project, "g1", "g5", &mut new_id);
+    let op = VjOp::DuplicateClip { clip: "g13".into() };
+    run(&mut project, op, &mut new_id);
+    assert_eq!(filled(&project, 0), [0, 1]);
+    assert_eq!(column_ids(&project).len(), DEFAULT_COLUMNS);
+}
+
+#[test]
+fn duplicate_should_insert_a_column_when_the_right_cell_is_taken_or_last() {
+    let (mut project, mut new_id) = vj_project();
+    place(&mut project, "g1", "g5", &mut new_id);
+    place(&mut project, "g1", "g6", &mut new_id);
+    let op = VjOp::DuplicateClip { clip: "g13".into() };
+    run(&mut project, op, &mut new_id);
+    assert_eq!(column_ids(&project).len(), DEFAULT_COLUMNS + 1);
+    assert_eq!(filled(&project, 0), [0, 1, 2]);
+    let last = column_ids(&project).last().unwrap().clone();
+    place(&mut project, "g1", &last, &mut new_id);
+    let id = project.vj.layers[0]
+        .clips
+        .iter()
+        .find(|c| c.column.as_deref() == Some(&last))
+        .unwrap()
+        .id
+        .clone();
+    run(&mut project, VjOp::DuplicateClip { clip: id }, &mut new_id);
+    assert_eq!(column_ids(&project).len(), DEFAULT_COLUMNS + 2);
+    assert_eq!(filled(&project, 0).last(), Some(&(DEFAULT_COLUMNS + 1)));
+}
+
+#[test]
+fn duplicate_should_work_on_a_global_layer() {
+    let (mut project, mut new_id) = vj_project();
+    run(&mut project, VjOp::AddLayer { global: true }, &mut new_id); // layer g13
+    let op = VjOp::PlaceVideo {
+        asset: "v1".into(),
+        layer: "g13".into(),
+        column: "g5".into(),
+    };
+    run(&mut project, op, &mut new_id);
+    let id = project.vj.layers[3].clips[0].id.clone();
+    run(&mut project, VjOp::DuplicateClip { clip: id }, &mut new_id);
+    assert_eq!(filled(&project, 3), [0, 1]);
+}

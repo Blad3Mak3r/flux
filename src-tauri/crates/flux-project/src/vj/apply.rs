@@ -228,6 +228,13 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
         VjOp::DropClips { sources, layer, at } => {
             drop_clips(project, &sources, &layer, &at, &mut new_id)?;
         }
+        VjOp::DuplicateClip { clip } => {
+            let (layer, copy, at) = duplicate_target(vj, &clip)?;
+            let sources = [DropSource::Copy {
+                clip: Box::new(copy),
+            }];
+            drop_clips(project, &sources, &layer, &at, &mut new_id)?;
+        }
         VjOp::RemoveClip { clip } => {
             vj.clip_mut(&clip)?;
             for layer in &mut vj.layers {
@@ -506,6 +513,14 @@ fn drop_clips(
             DropSource::Clip { clip } => {
                 vj.clip_mut(clip)?;
             }
+            DropSource::Copy { clip } => {
+                if clip.generator.is_none() && !project.videos.iter().any(|v| v.id == clip.asset) {
+                    return Err(ProjectError::MissingAsset(clip.asset.clone()));
+                }
+                if let Some(generator) = &clip.generator {
+                    graph_generator(&vj, generator)?;
+                }
+            }
             _ => {}
         }
     }
@@ -544,10 +559,84 @@ fn drop_clips(
                 let to = vj.cell_of(layer, &column)?;
                 move_clip(&mut vj, clip, layer, to)?;
             }
+            DropSource::Copy { clip } => {
+                let copy = copy_of(clip, &mut *new_id);
+                place_clip(&mut vj, layer, &column, copy)?;
+            }
         }
     }
     project.vj = vj;
     Ok(())
+}
+
+/// A copy of `clip` with a new id and new ids for its effects, its dashboard following them; it is in no cell.
+fn copy_of(clip: &Clip, mut new_id: impl FnMut() -> String) -> Clip {
+    use crate::vj_mapping::Target;
+    let mut copy = clip.clone();
+    copy.id = new_id();
+    copy.column = None;
+    copy.slot = None;
+    let mut effects = Vec::new();
+    for effect in &mut copy.effects {
+        let id = new_id();
+        effects.push((std::mem::replace(&mut effect.id, id.clone()), id));
+    }
+    let renamed = |old: &String| {
+        effects
+            .iter()
+            .find(|(from, _)| from == old)
+            .map(|(_, to)| to)
+    };
+    for link in copy.dashboard.iter_mut().flat_map(|knob| &mut knob.links) {
+        match &mut link.target {
+            Target::EffectParam { effect, .. } | Target::EffectBypass { effect } => {
+                if let Some(id) = renamed(effect) {
+                    effect.clone_from(id);
+                }
+            }
+            Target::ClipSpeed { clip: id }
+            | Target::GeneratorNumber { clip: id, .. }
+            | Target::ClipDashboard { clip: id, .. }
+                if *id == clip.id =>
+            {
+                id.clone_from(&copy.id);
+            }
+            _ => {}
+        }
+    }
+    copy
+}
+
+/// What [`VjOp::DuplicateClip`] drops: the layer, the clip, and where it goes.
+fn duplicate_target(vj: &Vj, clip: &str) -> Result<(String, Clip, DropAt)> {
+    let (layer, found) = vj
+        .find_clip(clip)
+        .ok_or_else(|| ProjectError::Invalid(format!("no clip {clip}")))?;
+    let columns = &vj
+        .shown_deck()
+        .ok_or_else(|| ProjectError::Invalid("no deck is shown".into()))?
+        .columns;
+    let here = match found.cell() {
+        Some(Cell::Slot(slot)) => Some(slot),
+        Some(Cell::Column(column)) => columns.iter().position(|c| c.id == column),
+        None => None,
+    }
+    .ok_or_else(|| ProjectError::Invalid(format!("clip {clip} is not in the deck shown")))?;
+    let at = match columns.get(here + 1) {
+        None => DropAt::End,
+        Some(next) => {
+            let taken = vj
+                .cell_of(&layer.id, &next.id)
+                .is_ok_and(|cell| layer.clips.iter().any(|c| c.cell().as_ref() == Some(&cell)));
+            let column = next.id.clone();
+            if taken {
+                DropAt::Before { column }
+            } else {
+                DropAt::Cell { column }
+            }
+        }
+    };
+    Ok((layer.id.clone(), found.clone(), at))
 }
 
 /// Puts `clip` in the cell of `layer` that `column` names, in place of the clip that was there.
