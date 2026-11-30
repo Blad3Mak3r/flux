@@ -295,7 +295,22 @@ export type VjGenerator =
       lines?: VjTextLines;
       line?: number;
       advance?: number;
+    }
+  /** The outline of the Advanced Output's slices, drawn at each one's input. `lineWidth` and `radius` are pixels of
+   * the composition, `length` the fraction of each perimeter drawn from `offset` (both 0 to 1); `slices` are the ids
+   * outlined, all the visible ones when empty. */
+  | {
+      kind: "outline";
+      colour?: string;
+      lineWidth?: number;
+      radius?: number;
+      fill?: number;
+      length?: number;
+      offset?: number;
+      position?: VjOutlinePosition;
+      slices?: string[];
     };
+export type VjOutlinePosition = "inside" | "center" | "outside";
 export type VjTextAlign = "left" | "center" | "right";
 export type VjTextLines = "all" | "one";
 /** A font family the machine has, with the names of its faces. */

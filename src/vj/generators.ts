@@ -4,7 +4,7 @@ import type { MessageKey, Translate } from "../i18n";
 import type { GraphLibrary } from "../graph/api";
 
 /** The generators the browser offers, in its order. */
-export const GENERATORS: Exclude<VjGeneratorKind, "graph">[] = ["solid", "strobe", "gradient", "bars", "noise", "text", "liveInput"];
+export const GENERATORS: Exclude<VjGeneratorKind, "graph">[] = ["solid", "strobe", "gradient", "bars", "noise", "text", "outline", "liveInput"];
 
 const GRAPH_PRESET_LABELS = new Map<string, MessageKey>([
   ["builtin/line-weave", "vj.generator.lineWeave"],
@@ -44,6 +44,12 @@ const NOISE = `url("data:image/svg+xml,${encodeURIComponent(
 const CAMERA = `url("data:image/svg+xml,${encodeURIComponent(
   "<svg xmlns='http://www.w3.org/2000/svg' width='160' height='90'><rect x='46' y='28' width='68' height='40' rx='5' fill='none' stroke='#8a929a' stroke-width='4'/><circle cx='80' cy='48' r='11' fill='none' stroke='#8a929a' stroke-width='4'/></svg>",
 )}")`;
+
+/** An outline's sketch: a rectangle's outline in its colour on the dark of an empty composition. */
+const outline = (colour: string) =>
+  `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='160' height='90'><rect x='30' y='18' width='100' height='54' fill='none' stroke='${colour.replace(/[^#0-9a-fA-F]/g, "")}' stroke-width='5'/></svg>`,
+  )}")`;
 
 /** A text block's sketch: its letters in its colour on the dark of an empty composition. */
 const sketch = (colour: string) =>
@@ -98,6 +104,8 @@ export function swatch(generator: VjGenerator): CSSProperties {
       }
     case "text":
       return { backgroundColor: "#050607", backgroundImage: sketch(generator.colour ?? "#ffffff"), backgroundSize: "cover" };
+    case "outline":
+      return { backgroundColor: "#050607", backgroundImage: outline(generator.colour ?? "#ffffff"), backgroundSize: "cover" };
     case "liveInput":
       return { backgroundColor: "#050607", backgroundImage: CAMERA, backgroundSize: "cover" };
     case "noise":
