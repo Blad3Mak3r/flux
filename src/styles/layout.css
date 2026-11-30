@@ -194,3 +194,10 @@
 .work[data-inspector-collapsed="true"] {
   grid-template-columns: minmax(0, 1fr) 40px;
 }
+
+/* Over the editor while a project is switched: the editor stays mounted underneath. */
+.editor-loading-over {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}

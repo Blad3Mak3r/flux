@@ -28,11 +28,15 @@ import { currentFrame } from "../transport/store";
 import { seek, startTransport } from "../transport/playback";
 import { analyse, detectTempos, forgetAnalyses } from "./audio";
 import { probeVideos } from "./video";
+import { loadEffectCatalog } from "../vj/effects";
+import { loadPresets } from "../vj/presets";
+import { loadLayout } from "../vj/store";
 import { activeTimeline, isDirty } from "./doc";
 import { editItem } from "./items";
 import { dispatch, useDoc } from "./store";
 import { ask, resetView, say, select } from "./ui";
 import { showProjectRoute } from "../routes";
+import { beginLoading, endLoading, setPhase } from "./loading";
 
 const basename = (path: string) => path.split(/[\\/]/).pop() ?? path;
 let documentEpoch = 0;
@@ -74,8 +78,6 @@ function restore({ project, path, baseline, active }: BackendDocument): Project 
   return project;
 }
 
-export type EditorPhase = "project" | "audio" | "outputs";
-
 let started: Promise<void> | null = null;
 
 /**
@@ -86,7 +88,8 @@ let started: Promise<void> | null = null;
  * always this window's own. Outside the desktop app there is no backend and the window keeps its
  * own. Once only.
  */
-export function startDocument(t: Translate, phase: (value: EditorPhase) => void): Promise<void> {
+export function startDocument(t: Translate): Promise<void> {
+  beginLoading();
   started ??= (async () => {
     let found: BackendDocument | null;
     try {
@@ -111,40 +114,33 @@ export function startDocument(t: Translate, phase: (value: EditorPhase) => void)
         load(fresh, null);
       }
     }
-    if (project?.assets.length || project?.videos?.length) {
-      phase("audio");
-      await prepareAudio(project);
-    }
+    if (project) await prepareDocument(project);
   })().catch(fail).then(() => {
-    phase("outputs");
+    setPhase("outputs");
     return startTransport();
-  }).catch(fail);
+  }).catch(fail).finally(endLoading);
   return started;
 }
 
 /** A new show of the kind `mode`: a cue show with a timeline, or a VJ show with a grid. */
 export const newDocument = (t: Translate, mode: ProjectMode = "timeline") =>
-  replaceDoc(async () => {
+  replaceDoc(() => switchDocument(async () => {
     await flushDocumentSync();
-    try {
-      load(await newProject(t("project.untitled"), "fps25", mode), null);
-      say("status.ready");
-    } catch (err) {
-      fail(err);
-    }
-  });
+    const fresh = await newProject(t("project.untitled"), "fps25", mode);
+    load(fresh, null);
+    say("status.ready");
+    return fresh.project;
+  }));
 
 /** A new VJ show with the structure of the template `id` (see `vj_presets`). */
 export const newFromTemplate = (t: Translate, id: string) =>
-  replaceDoc(async () => {
-    try {
-      await flushDocumentSync();
-      load(await vjTemplateNew(id, t("project.untitled")), null);
-      say("status.ready");
-    } catch (err) {
-      fail(err);
-    }
-  });
+  replaceDoc(() => switchDocument(async () => {
+    await flushDocumentSync();
+    const fresh = await vjTemplateNew(id, t("project.untitled"));
+    load(fresh, null);
+    say("status.ready");
+    return fresh.project;
+  }));
 
 async function openAt(path: string): Promise<Project | undefined> {
   try {
@@ -158,18 +154,50 @@ async function openAt(path: string): Promise<Project | undefined> {
   }
 }
 
-async function prepareAudio(project: Project): Promise<void> {
-  void probeVideos(project.videos ?? []);
+async function prepareAudio(project: Project, videos = true): Promise<void> {
+  if (videos) void probeVideos(project.videos ?? []);
   await analyse(project.assets);
   await detectTempos(project.assets, true);
+}
+
+/** What a project needs before the editor shows it, behind the loading screen: a VJ show reads its clips, a cue show its waveforms and tempos. */
+async function prepareDocument(project: Project): Promise<void> {
+  if (project.mode === "vj") {
+    setPhase("clips");
+    await Promise.all([
+      probeVideos(project.videos ?? [], (done, total) => setPhase("clips", { done, total })),
+      loadEffectCatalog(),
+      loadPresets(),
+      loadLayout(),
+    ]);
+    if (project.assets.length) {
+      setPhase("audio");
+      await prepareAudio(project, false);
+    }
+  } else if (project.assets.length || project.videos?.length) {
+    setPhase("audio");
+    await prepareAudio(project);
+  }
+}
+
+/** Switches the open project behind the loading screen: `open` loads the new one, which is then prepared. */
+async function switchDocument(open: () => Promise<Project | undefined>): Promise<void> {
+  beginLoading();
+  try {
+    const project = await open();
+    if (project) await prepareDocument(project);
+  } catch (err) {
+    fail(err);
+  } finally {
+    endLoading();
+  }
 }
 
 export const openDocument = () =>
   replaceDoc(async () => {
     try {
       const path = await pickProjectPath();
-      const project = path && await openAt(path);
-      if (project) void prepareAudio(project);
+      if (path) await switchDocument(() => openAt(path));
     } catch (err) {
       fail(err);
     }

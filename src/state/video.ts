@@ -30,10 +30,12 @@ export const useVideoSounds = create<Record<string, true>>(() => ({}));
  * Asks the backend about each video; one it cannot read is reported and drawn at the guessed length.
  * A VJ project needs neither the waveform nor the tempo of a video's sound.
  */
-export async function probeVideos(all: VideoAsset[]): Promise<void> {
+export async function probeVideos(all: VideoAsset[], onDone?: (done: number, total: number) => void): Promise<void> {
   const vj = useDoc.getState().project.mode === "vj";
   // An offline video is not an error: the media page lists it, and it is read once it is relinked.
   const assets = await withoutOffline(all);
+  let done = 0;
+  onDone?.(0, assets.length);
   await Promise.all(
     assets.map((asset) =>
       probeVideo(asset)
@@ -42,7 +44,8 @@ export async function probeVideos(all: VideoAsset[]): Promise<void> {
         .catch((err) => {
           useVideoErrors.setState({ [asset.id]: errorMessage(err) });
           sayError(`${asset.name}: ${errorMessage(err)}`);
-        }),
+        })
+        .finally(() => onDone?.(++done, assets.length)),
     ),
   );
 }
