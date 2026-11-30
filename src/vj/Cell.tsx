@@ -6,6 +6,7 @@ import { Marquee } from "../components/Marquee";
 import { useT } from "../i18n";
 import { MediaProgressBar } from "../media/progress";
 import { focusMedia } from "../media/store";
+import { clipItems, slotMenu } from "./ClipMenu";
 import type { VjClip, VjColumn, VjGrid, VjLayer } from "../project/types";
 import { useDoc } from "../state/store";
 import { startDrag, useDropTarget } from "../state/pointerDrag";
@@ -40,6 +41,7 @@ export function Cell({ layer, column, at, next, graphs }: { layer: VjLayer; colu
   const videoState = useVideoState(clip?.asset);
   const graph = clip?.generator?.kind === "graph" ? clip.generator.patch : null;
   const state = graph && !graphName(t, graph, graphs) ? "offline" : videoState;
+  const [renaming, setRenaming] = useState(false);
   const slotSelected = useVj((vj) => vj.slot === `${layer.id}/${column.id}`);
 
   const dropping = useDropTarget({
@@ -69,7 +71,12 @@ export function Cell({ layer, column, at, next, graphs }: { layer: VjLayer; colu
   if (!clip) {
     // As on a media server, an empty cell stops its layer, over the layer's transition.
     return (
-      <div className={`vj-slot${lit ? " over" : ""}${slotSelected ? " sel" : ""}${gap}`} data-drop-layer={layer.id} data-drop-column={column.id} data-drop-next={next?.id} ref={dropping}>
+      <div className={`vj-slot${lit ? " over" : ""}${slotSelected ? " sel" : ""}${gap}`} data-drop-layer={layer.id} data-drop-column={column.id} data-drop-next={next?.id} ref={dropping}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          selectSlot(layer.id, column.id);
+          openMenu({ x: event.clientX, y: event.clientY, items: slotMenu(t, layer.id, column.id) });
+        }}>
         <div className="vj-slot-pic" title={t("vj.cell.empty")} onPointerDown={(event) => { if (event.button === 0) void stopLayer(layer.id); }} />
         <div className="vj-pick" title={t("vj.cell.select")} onPointerDown={(event) => { if (event.button === 0) selectSlot(layer.id, column.id); }} />
       </div>
@@ -96,9 +103,7 @@ export function Cell({ layer, column, at, next, graphs }: { layer: VjLayer; colu
       onContextMenu={(event) => {
         event.preventDefault();
         selectClip(clip.id, layer.id);
-        openMenu({ x: event.clientX, y: event.clientY, items: [
-          { label: t("vj.clip.remove"), run: () => void edit({ op: "removeClip", clip: clip.id }) },
-        ] });
+        openMenu({ x: event.clientX, y: event.clientY, items: clipItems(t, { clip, layer, column: column.id, videos, offline: state === "offline", rename: () => setRenaming(true) }) });
       }}
     >
       <div className="vj-pic">
@@ -117,11 +122,22 @@ export function Cell({ layer, column, at, next, graphs }: { layer: VjLayer; colu
             onKeyUp={(event) => { if (piano && (event.key === "Enter" || event.key === " ")) void release(clip.id); }} />
         )}
       </div>
-      {/* The name strip selects the clip without launching it. */}
+      {/* The name strip selects the clip without launching it, and drags it as the picture does; a double click renames it. */}
       <div className="vj-pick" aria-label={t("vj.clip.select")}
-        onPointerDown={(event) => { event.stopPropagation(); if (event.button === 0) selectClip(clip.id, layer.id); }}
-        onPointerUp={(event) => event.stopPropagation()}>
-        <Marquee className="vj-cn">{name}</Marquee>
+        onPointerDown={(event) => {
+          event.stopPropagation();
+          if (event.button !== 0 || renaming) return;
+          selectClip(clip.id, layer.id);
+          startDrag(event, { [DRAG]: JSON.stringify({ clip: clip.id } satisfies Dragged) }, name);
+        }}
+        onPointerUp={(event) => event.stopPropagation()}
+        onDoubleClick={() => { if (!renaming) setRenaming(true); }}>
+        {renaming ? (
+          <InlineName value={clip.name ?? ""} label={t("vj.clip.rename")} onDone={() => setRenaming(false)}
+            onCommit={(text) => void edit({ op: "renameClip", clip: clip.id, name: text })} />
+        ) : (
+          <Marquee className="vj-cn">{name}</Marquee>
+        )}
         <span className="vj-cm">{t(`vj.trigger.short.${clip.trigger ?? "normal"}`)}{clip.playback && clip.playback !== "loop" ? ` · ${t(`vj.playback.short.${clip.playback}`)}` : ""}{motion ? ` · ${motion}` : ""}</span>
       </div>
     </div>

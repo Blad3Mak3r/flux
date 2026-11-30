@@ -25,6 +25,9 @@ pub enum DropSource {
     /// An existing clip, moved as by [`VjOp::MoveClip`]: a clip already in the cell takes the place
     /// the moved one left, and a cell made by the drop leaves the old one empty.
     Clip { clip: String },
+    /// A new clip made from a copy of a clip given whole (what the UI's clipboard holds): it gets
+    /// a new id, new ids for its effects, and its dashboard follows them. Its own cell is ignored.
+    Copy { clip: Box<Clip> },
 }
 
 /// Where a drop lands, in the deck the grid shows.
@@ -267,6 +270,11 @@ pub enum VjOp {
         at: DropAt,
     },
     RemoveClip {
+        clip: String,
+    },
+    /// Puts a copy of the clip (new ids, as for [`DropSource::Copy`]) in the cell to its right in
+    /// the deck shown if it is empty, and otherwise in a new column inserted right after the clip's.
+    DuplicateClip {
         clip: String,
     },
     RenameClip {

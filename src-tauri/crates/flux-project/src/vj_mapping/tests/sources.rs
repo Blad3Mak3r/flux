@@ -83,6 +83,10 @@ fn the_keys_the_app_uses_should_be_refused_and_the_others_taken() {
         combo("Digit1", true, true),
         combo("Digit9", true, true),
         key("Escape", false),
+        key("Delete", false),
+        combo("KeyC", true, false),
+        combo("KeyX", true, false),
+        combo("KeyV", true, false),
         key("ShiftLeft", false),
     ] {
         assert!(used.is_app_shortcut(), "{used:?}");
@@ -96,7 +100,6 @@ fn the_keys_the_app_uses_should_be_refused_and_the_others_taken() {
         combo("KeyK", false, true),
         key("Space", false),
         key("Enter", false),
-        key("Delete", false),
         key("Tab", false),
         key("ArrowLeft", false),
         key("PageUp", false),

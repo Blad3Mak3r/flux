@@ -69,6 +69,19 @@ each file in the layer's first empty cell. Then drag media from the browser onto
 - Dragging a clip of the grid works the same way: onto a cell it swaps with the clip there, and into a gap or the end zone
   it moves to a new column, leaving its old cell empty.
 
+Both the picture and the **name strip** of a clip start a drag. The picture also launches the clip; the name strip only
+selects it, so it is the way to move a clip without playing it. A click on the name strip selects, and a double click
+renames the clip in place.
+
+**Right-click** a clip for its menu, in Resolume Arena's order: **Cut**, **Copy**, **Paste** (disabled while the clipboard
+is empty; it replaces this clip), **Duplicate**, **Rename**, **Clear**; **Trigger style** (Normal or Piano) and **Resize**
+(Fit, Fill, Stretch, No fit); **Show in media browser** and **Show in folder** (videos only; the folder item only while the
+file is online); and **Properties**, which shows the clip in the inspector. Right-click an empty cell for **Paste**.
+The clipboard holds the clip inside FLUX (not the system clipboard); a paste or a duplicate makes a new clip with its own
+effects, and the clip's dashboard follows them (`DropSource::Copy`, `duplicateClip` in the backend). **Duplicate** puts the
+copy in the empty cell to the right of the clip, or in a new column right after it when that cell is taken. The same
+items are in the **Edit** and **Clip** menus and act on the selected clip.
+
 Each drop is one step of the undo history (`dropClips` in the backend). You can also drag files from the file explorer
 straight onto the grid with the same targets: the first goes where you drop and each next one to its right, with new
 columns for the ones past the last column, and the gap line or the cell under the pointer lights up. Files that are not
@@ -640,6 +653,8 @@ are in the menus. The backend refuses to learn exactly these keys (the list is `
 | Ctrl+Z / Ctrl+Y | Undo / redo. |
 | Ctrl+K / Ctrl+L / Ctrl+T | New deck / new layer / new column. |
 | Ctrl+G | New group from the picked layers. |
+| Ctrl+C / Ctrl+X / Ctrl+V | Copy / cut / paste the selected clip. A paste goes to the selected clip's cell, or the selected empty cell. |
+| Delete | Clear the selected clip. |
 | Ctrl+Shift+C | Composition settings (the inspector's Composition tab). |
 | Ctrl+Shift+M, Ctrl+Shift+K, Ctrl+Shift+O, Ctrl+Shift+X | Map mode (MIDI, keys, OSC, DMX: one mode learns all four); Esc stops it. |
 | Ctrl+Shift+A | Open the advanced output. |

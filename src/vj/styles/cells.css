@@ -30,6 +30,8 @@
 .vj-clip.on-air .vj-thumb { filter: none; }
 .vj-shade { display: none; }
 .vj-pick { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 6px; padding: 0 6px; height: 24px; background: var(--vj-row); cursor: default; }
+.vj-clip .vj-pick { cursor: grab; }
+.vj-pick .inline-name { height: 18px; font-size: 11px; }
 .vj-pick:hover { background: var(--vj-ctl); box-shadow: inset 0 1px 0 var(--phosphor); }
 .vj-clip.on-air .vj-pick { color: oklch(0.16 0.03 32); background: var(--signal); box-shadow: none; }
 

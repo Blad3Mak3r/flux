@@ -88,7 +88,7 @@ fn app_shortcuts() -> &'static [AppShortcut] {
 impl Source {
     /// Whether this is a key the app uses itself, so a mapping would fight its shortcuts: one of
     /// the combinations in `vj_shortcuts.json` (the list the window reads too; Resolume's
-    /// defaults: Ctrl or Cmd with N, O, S, Z, Y, K, L, G, T, Ctrl or Cmd and Shift with S, C, K, M,
+    /// defaults: Ctrl or Cmd with N, O, S, Z, Y, K, L, G, T, C, X, V (copy, cut, paste), Delete, Ctrl or Cmd and Shift with S, C, K, M,
     /// O, X, A, D, L, P, 1 to 9, and Esc), or a modifier alone. Every other key is free.
     pub fn is_app_shortcut(&self) -> bool {
         let Self::Key {
