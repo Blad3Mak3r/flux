@@ -70,8 +70,9 @@ fn strip(
         let Ok(frame) = file.frame((i * every).min(info.frames.saturating_sub(1))) else {
             continue;
         };
+        let rgba = frame.rgba();
         for y in 0..height as usize {
-            let from = &frame.rgba[y * row..(y + 1) * row];
+            let from = &rgba[y * row..(y + 1) * row];
             let at = y * strip_row + i as usize * row;
             let to = &mut strip[at..at + row];
             to.copy_from_slice(from);

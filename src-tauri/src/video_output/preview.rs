@@ -74,8 +74,10 @@ fn monitor_picture(
     if let Some((gpu, key, wait)) = gpu
         && let Some(picture) = gpu.draw(key, &items, (width, height), &post, wait)
     {
+        trace::gpu();
         return picture;
     }
+    trace::cpu();
     let rgba = flux_render::composite_items(&items, width, height, &post, history);
     monitor_gpu::pack_picture((width, height), &rgba)
 }
@@ -187,7 +189,9 @@ impl VideoOutputs {
     ) -> Result<Option<Vec<u8>>, String> {
         let session = Arc::clone(&app.state::<SharedSession>());
         // The grid is copied again only when the session moved.
+        let waiting = Instant::now();
         let mut guard = self.monitor.lock().unwrap_or_else(PoisonError::into_inner);
+        trace::lock_waited(waiting.elapsed());
         let frames = &mut *guard;
         {
             let session = session.lock().unwrap_or_else(PoisonError::into_inner);
@@ -223,6 +227,7 @@ impl VideoOutputs {
             && let Some((at, rev, picture)) = frames.pictures.get(&key)
             && picture_is_fresh(at.elapsed(), *rev, revision)
         {
+            trace::cached();
             return Ok(Some(picture.clone()));
         }
         let Some(vj) = frames.grid.as_ref().and_then(|(_, _, vj)| vj.as_ref()) else {
@@ -320,7 +325,9 @@ impl VideoOutputs {
     /// a clock of its own from its start, whatever is on air. `None` stops the preview, and so
     /// does going unasked for a second. Empty when there is no such clip.
     pub fn preview(&self, app: &AppHandle, clip: Option<&str>) -> Result<Vec<u8>, String> {
+        let waiting = Instant::now();
         let mut guard = self.preview.lock().unwrap_or_else(PoisonError::into_inner);
+        trace::lock_waited(waiting.elapsed());
         let preview = &mut *guard;
         let Some(clip) = clip else {
             preview.stop();

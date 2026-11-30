@@ -7,7 +7,7 @@ fn picture(rgba: &[u8], place: [f32; 4], opacity: f32, blend: Blend) -> Picture<
         id: 0,
         width: 1,
         height: 1,
-        rgba,
+        pixels: Pixels::Rgba(rgba),
         place,
         opacity,
         blend,

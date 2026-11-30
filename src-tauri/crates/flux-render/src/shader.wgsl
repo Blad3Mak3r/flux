@@ -70,8 +70,16 @@ fn fold(v: f32) -> f32 {
     return v;
 }
 
+// Set by `layer` for a BC1 picture, whose blocks may read as transparent black (the GPU's way) where
+// the picture is opaque.
+var<private> opaque: bool = false;
+
 fn tap(uv: vec2f) -> vec4f {
-    return textureSampleLevel(picture, linear_sampler, uv, 0.0);
+    var t = textureSampleLevel(picture, linear_sampler, uv, 0.0);
+    if opaque {
+        t.a = 1.0;
+    }
+    return t;
 }
 
 fn rot(v: vec2f, a: f32) -> vec2f {
@@ -459,6 +467,7 @@ struct Layer {
 fn layer(in: Out) -> Layer {
     // The slice's texture coordinate is in the composition; the picture sits at `place` in it.
     let at = (in.uvq.xy / in.uvq.z - in.place.xy) / in.place.zw;
+    opaque = effects[u32(in.fx)].info.w > 0.5;
     let colour = shade(u32(in.fx), at);
     let within = all(at >= vec2f(0.0)) && all(at <= vec2f(1.0));
     let l = in.local / in.uvq.z;

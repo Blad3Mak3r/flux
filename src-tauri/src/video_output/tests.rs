@@ -112,6 +112,7 @@ fn shown(vj: &Vj, play: &GridPlay, tick: Tick) -> Vec<Shown> {
         .map(|layer| Shown {
             graph: None,
             frame: Some(Arc::new(flux_video::Frame {
+                texture: None,
                 index: layer.frame,
                 width: 1920,
                 height: 800,

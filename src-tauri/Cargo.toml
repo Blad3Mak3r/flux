@@ -74,6 +74,13 @@ opt-level = 3
 [profile.dev.package.ab_glyph]
 opt-level = 3
 
+# DXV unpacking (LZF / opcodes) and BC1 loops run per frame: ~7x slower unoptimized (2.85 ms vs 0.43 ms on 1080p).
+[profile.dev.package.flux-video]
+opt-level = 3
+
+[profile.dev.package.flux-core]
+opt-level = 3
+
 [profile.dev.package.ab_glyph_rasterizer]
 opt-level = 3
 

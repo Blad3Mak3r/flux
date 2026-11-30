@@ -1,4 +1,6 @@
+use std::borrow::Cow;
 use std::path::Path;
+use std::sync::Arc;
 
 use ffmpeg_next::codec::context::Context as CodecContext;
 use ffmpeg_next::format::{Pixel, context::Input};
@@ -11,6 +13,7 @@ use ffmpeg_next::util::error::EAGAIN;
 use ffmpeg_next::{Rational, codec, decoder, frame};
 use thiserror::Error;
 
+use crate::dxv::Texture;
 use crate::mapping::Rate;
 
 /// FFmpeg's own time base, in which a whole-file seek is given.
@@ -48,6 +51,9 @@ pub enum Decoding {
     Software,
     /// On the GPU, through FFmpeg's device of this name (`d3d11va`, `videotoolbox`, `vaapi`...).
     Hardware(&'static str),
+    /// On the GPU as a texture: the file is compressed as the GPU's own block format (`dxt1` or `dxt5`),
+    /// so the CPU only undoes the file's light compression and the blocks are uploaded as they are.
+    Texture(&'static str),
 }
 
 #[derive(Debug, Error)]
@@ -70,6 +76,8 @@ pub enum VideoError {
     NoHap,
     #[error("the conversion was cancelled")]
     Cancelled,
+    #[error("a DXV packet is invalid: {0}")]
+    Dxv(&'static str),
     #[error("frame {index} is past the end of the video ({frames} frames)")]
     PastEnd { index: u64, frames: u64 },
 }
@@ -84,21 +92,41 @@ pub struct VideoInfo {
     pub frames: u64,
     /// FFmpeg's short name of the codec, e.g. `h264`, `hevc`, `hap`, `prores`.
     pub codec: String,
+    /// The codec's profile when it is worth telling (H.264: `Baseline`, `High`...).
+    pub profile: Option<String>,
     pub has_audio: bool,
     /// The picture carries transparency: an alpha channel (ProRes 4444, HAP Alpha, PNG, QuickTime
     /// Animation) or a WebM alpha track.
     pub alpha: bool,
 }
 
-/// One decoded picture, packed RGBA (4 bytes a pixel, rows without padding).
+/// One decoded picture, packed RGBA (4 bytes a pixel, rows without padding), or a BC1 or BC3 texture
+/// (`texture`, with `rgba` empty). Read the pixels with [`Frame::rgba`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
     pub index: u64,
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
+    /// The picture as blocks of the GPU's own format, for it to take as they are.
+    pub texture: Option<(Texture, Arc<[u8]>)>,
     /// It has an alpha channel: where it is not opaque, what is below it shows.
     pub alpha: bool,
+}
+
+impl Frame {
+    /// The pixels as packed RGBA, decoded on the CPU when the frame is a texture.
+    pub fn rgba(&self) -> Cow<'_, [u8]> {
+        match &self.texture {
+            Some((Texture::Bc1, blocks)) => {
+                Cow::Owned(flux_core::bc1_to_rgba(blocks, self.width, self.height))
+            }
+            Some((Texture::Bc3, blocks)) => {
+                Cow::Owned(flux_core::bc3_to_rgba(blocks, self.width, self.height))
+            }
+            None => Cow::Borrowed(&self.rgba),
+        }
+    }
 }
 
 /// An open video file that hands out any of its frames by index, exactly: a frame far from the last
@@ -127,6 +155,10 @@ pub struct VideoFile {
     decoding: Decoding,
     /// The decoder holds a GPU device, even when FFmpeg went on on the CPU without it.
     gpu: bool,
+    /// DXV DXT1 or DXT5 read straight from the packets, as BC1 or BC3 blocks (see [`crate::dxv`]).
+    direct: bool,
+    /// Like `ahead`, for `direct`: the packet of a frame past the one asked for.
+    ahead_packet: Option<(u64, Vec<u8>)>,
 }
 
 impl VideoFile {
@@ -143,7 +175,7 @@ impl VideoFile {
 
     fn open_with(path: &Path, accelerate: bool) -> Result<Self, VideoError> {
         crate::init()?;
-        let input = ffmpeg_next::format::input(path)?;
+        let mut input = ffmpeg_next::format::input(path)?;
         let stream = input
             .streams()
             .best(Type::Video)
@@ -183,12 +215,20 @@ impl VideoFile {
                 _ => None,
             })
             .flatten();
+        let texture = if accelerate && parameters.id() == codec::Id::DXV {
+            let (width, height) = parameters_size(&parameters);
+            first_packet_texture(&mut input, index, start_pts, width, height)?
+        } else {
+            None
+        };
+        let direct = texture.is_some();
         let (decoder, decoding) = match alpha_decoder {
             Some(alpha) => (
-                CodecContext::from_parameters(parameters)?
-                    .decoder()
-                    .open_as(alpha)?
-                    .video()?,
+                {
+                    let mut context = CodecContext::from_parameters(parameters)?;
+                    threaded(&mut context);
+                    context.decoder().open_as(alpha)?.video()?
+                },
                 Decoding::Software,
             ),
             None => open_decoder(parameters, accelerate)?,
@@ -201,8 +241,15 @@ impl VideoFile {
             rate,
             frames,
             codec,
+            profile: match decoder.profile() {
+                ffmpeg_next::codec::Profile::H264(profile) => Some(format!("{profile:?}")),
+                _ => None,
+            },
             has_audio,
-            alpha: alpha_decoder.is_some() || has_alpha(decoder.format()),
+            alpha: match texture {
+                Some(texture) => texture == Texture::Bc3,
+                None => alpha_decoder.is_some() || has_alpha(decoder.format()),
+            },
         };
         Ok(Self {
             input,
@@ -217,10 +264,17 @@ impl VideoFile {
             ahead: None,
             decoded: None,
             sought: None,
-            untouched: true,
+            // Looking at the first packet moved the file on.
+            untouched: !direct,
             eof: false,
-            decoding,
-            gpu: decoding != Decoding::Software,
+            decoding: match texture {
+                Some(Texture::Bc1) => Decoding::Texture("dxt1"),
+                Some(Texture::Bc3) => Decoding::Texture("dxt5"),
+                None => decoding,
+            },
+            gpu: !direct && decoding != Decoding::Software,
+            direct,
+            ahead_packet: None,
         })
     }
 
@@ -247,6 +301,13 @@ impl VideoFile {
 
     /// Converts the frames to `width` x `height` from now on, e.g. for thumbnails.
     pub fn set_output_size(&mut self, width: u32, height: u32) {
+        if self.direct {
+            // Only the decoder converts sizes: go on with it, from a seek.
+            self.direct = false;
+            self.decoding = Decoding::Software;
+            self.ahead_packet = None;
+            self.decoded = None;
+        }
         self.output = Some((width.max(1), height.max(1)));
     }
 
@@ -268,9 +329,9 @@ impl VideoFile {
                 return Ok(last.clone());
             }
             // A frame kept from a gap is on screen until the next one starts.
-            if let Some((next, _)) = &self.ahead
+            if let Some(next) = self.ahead_index()
                 && last.index < index
-                && index < *next
+                && index < next
             {
                 return Ok(Frame {
                     index,
@@ -299,8 +360,91 @@ impl VideoFile {
         if !on_course && !at_start {
             self.seek(index)?;
         }
+        if self.direct {
+            return self.decode_direct(index);
+        }
         let picture = self.decode_up_to(index)?;
         self.convert(index, &picture)
+    }
+
+    /// The index of the frame kept past the one asked for, if there is one.
+    fn ahead_index(&self) -> Option<u64> {
+        let packet = self.ahead_packet.as_ref().map(|(at, _)| *at);
+        packet.or(self.ahead.as_ref().map(|(at, _)| *at))
+    }
+
+    /// [`Self::decode_up_to`] for `direct`: every packet is a whole frame, so the ones before
+    /// `index` are not even unpacked.
+    fn decode_direct(&mut self, index: u64) -> Result<Frame, VideoError> {
+        let mut before = match self.ahead_packet.take() {
+            Some((at, packet)) if at == index => return self.texture(index, &packet),
+            Some((at, packet)) if at < index => Some(packet),
+            Some(_) => {
+                self.seek(index)?;
+                None
+            }
+            None => None,
+        };
+        loop {
+            let Some((at, packet)) = self.next_packet() else {
+                let shown = before.ok_or(VideoError::PastEnd {
+                    index,
+                    frames: self.info.frames,
+                })?;
+                return self.texture(index, &shown);
+            };
+            self.decoded = Some(at);
+            match at.cmp(&index) {
+                Ordering::Less => before = Some(packet),
+                Ordering::Equal => return self.texture(index, &packet),
+                Ordering::Greater => match before {
+                    Some(shown) => {
+                        self.ahead_packet = Some((at, packet));
+                        return self.texture(index, &shown);
+                    }
+                    // The container's keyframe index was off (see `reseek_before`).
+                    None => {
+                        let shown = self.sought.unwrap_or(index);
+                        if shown == 0 {
+                            return self.texture(index, &packet);
+                        }
+                        self.seek(shown.saturating_sub(DECODE_AHEAD))?;
+                        return self.decode_direct(index);
+                    }
+                },
+            }
+        }
+    }
+
+    /// The next packet of the video stream with the index of its frame; `None` at the end.
+    fn next_packet(&mut self) -> Option<(u64, Vec<u8>)> {
+        self.untouched = false;
+        let (start, time_base, rate) = (self.start_pts, self.time_base, self.info.rate);
+        self.input.packets().find_map(|(stream, packet)| {
+            let data = packet.data()?;
+            let pts = packet.pts().or(packet.dts()).unwrap_or(start);
+            (stream.index() == self.stream).then(|| {
+                (
+                    ticks_to_index((pts - start).max(0), time_base, rate),
+                    data.to_vec(),
+                )
+            })
+        })
+    }
+
+    /// The frame at `index` out of `packet`, as the blocks in it.
+    fn texture(&self, index: u64, packet: &[u8]) -> Result<Frame, VideoError> {
+        let (width, height) = (self.info.width, self.info.height);
+        let (texture, blocks) = crate::dxv::blocks(packet, width, height)
+            .unwrap_or(Err(VideoError::Dxv("the packet is not DXT1 or DXT5")))?;
+        Ok(Frame {
+            index,
+            width,
+            height,
+            rgba: Vec::new(),
+            texture: Some((texture, blocks.into())),
+            alpha: texture == Texture::Bc3,
+        })
     }
 
     fn seek(&mut self, index: u64) -> Result<(), VideoError> {
@@ -314,6 +458,7 @@ impl VideoFile {
         self.input.seek(ts, ..ts)?;
         self.decoder.flush();
         self.ahead = None;
+        self.ahead_packet = None;
         self.decoded = None;
         self.sought = Some(index);
         self.eof = false;
@@ -429,6 +574,25 @@ impl VideoFile {
         };
         let (source_width, source_height) = (picture.width(), picture.height());
         let (width, height) = self.output.unwrap_or((source_width, source_height));
+        let row = width as usize * 4;
+        // Same-size RGBA through swscale costs several ms per 1080p frame, so skip it when it
+        // would only copy. `rgb0` (what HAP gives) has junk in the 4th byte: opaque it.
+        if (width, height) == (source_width, source_height)
+            && matches!(picture.format(), Pixel::RGBA | Pixel::RGBZ)
+        {
+            let mut rgba = pack_rows(picture.data(0), picture.stride(0), row, height as usize);
+            if picture.format() == Pixel::RGBZ {
+                rgba.iter_mut().skip(3).step_by(4).for_each(|a| *a = 255);
+            }
+            return Ok(Frame {
+                texture: None,
+                index,
+                width,
+                height,
+                rgba,
+                alpha: has_alpha(picture.format()),
+            });
+        }
         let scaler = match &mut self.scaler {
             Some(scaler)
                 if scaler.input().width == source_width
@@ -455,14 +619,9 @@ impl VideoFile {
         };
         let mut rgba = frame::Video::empty();
         scaler.run(picture, &mut rgba)?;
-        let row = width as usize * 4;
-        let stride = rgba.stride(0);
-        let data = rgba.data(0);
-        let mut packed = Vec::with_capacity(row * height as usize);
-        for y in 0..height as usize {
-            packed.extend_from_slice(&data[y * stride..y * stride + row]);
-        }
+        let packed = pack_rows(rgba.data(0), rgba.stride(0), row, height as usize);
         Ok(Frame {
+            texture: None,
             index,
             width,
             height,
@@ -472,11 +631,61 @@ impl VideoFile {
     }
 }
 
+fn parameters_size(parameters: &codec::Parameters) -> (u32, u32) {
+    // SAFETY: the parameters are valid; `width` and `height` are plain fields.
+    let raw = unsafe { &*parameters.as_ptr() };
+    (raw.width.unsigned_abs(), raw.height.unsigned_abs())
+}
+
+/// The kind of texture of the stream's first packet when it is DXV that [`crate::dxv`] reads. The
+/// file is put back at its start after.
+fn first_packet_texture(
+    input: &mut Input,
+    stream: usize,
+    start_pts: i64,
+    width: u32,
+    height: u32,
+) -> Result<Option<Texture>, VideoError> {
+    let found = input
+        .packets()
+        .find(|(s, _)| s.index() == stream)
+        .and_then(|(_, packet)| {
+            crate::dxv::blocks(packet.data()?, width, height)?
+                .ok()
+                .map(|(texture, _)| texture)
+        });
+    if found.is_some() {
+        let ts = rescale(
+            start_pts,
+            input.stream(stream).ok_or(VideoError::NoVideo)?.time_base(),
+            Rational::new(1, AV_TIME_BASE as i32),
+        );
+        input.seek(ts, ..ts)?;
+    }
+    Ok(found)
+}
+
 /// Whether pictures in `format` carry an alpha channel.
 fn has_alpha(format: Pixel) -> bool {
     // SAFETY: the descriptors are static; an unknown format has none.
     let descriptor = unsafe { ffmpeg_next::ffi::av_pix_fmt_desc_get(format.into()).as_ref() };
     descriptor.is_some_and(|d| d.flags & ffmpeg_next::ffi::AV_PIX_FMT_FLAG_ALPHA as u64 != 0)
+}
+
+/// Lets FFmpeg pick the decoder's thread count. The default is one thread, which leaves software
+/// decoding (DXV and HAP slices, H.264 frames, ProRes, PNG, libvpx) on a single core.
+fn threaded(context: &mut CodecContext) {
+    // SAFETY: the context is not open yet; `thread_count` is a plain field read when it opens.
+    unsafe { (*context.as_mut_ptr()).thread_count = 0 };
+}
+
+/// Packs `height` rows of `row` bytes out of a plane with `stride` bytes per line.
+fn pack_rows(data: &[u8], stride: usize, row: usize, height: usize) -> Vec<u8> {
+    let mut packed = Vec::with_capacity(row * height);
+    for y in 0..height {
+        packed.extend_from_slice(&data[y * stride..y * stride + row]);
+    }
+    packed
 }
 
 /// A decoder for a stream of `parameters`, on the GPU when `accelerate` and this computer has a
@@ -486,15 +695,23 @@ fn open_decoder(
     accelerate: bool,
 ) -> Result<(decoder::Video, Decoding), VideoError> {
     let mut context = CodecContext::from_parameters(parameters.clone())?;
+    threaded(&mut context);
     let device = accelerate.then(|| gpu_device(context.id())).flatten();
     let Some((device, name)) = device else {
         return Ok((context.decoder().video()?, Decoding::Software));
     };
+    let h264 = context.id() == codec::Id::H264;
     // SAFETY: the context is not open yet; it takes over the device reference and frees it.
     unsafe {
         let raw = context.as_mut_ptr();
         (*raw).hw_device_ctx = device;
         (*raw).extra_hw_frames = EXTRA_HW_FRAMES;
+        if h264 {
+            // Phone videos are tagged Baseline (not Constrained Baseline) without using FMO or
+            // ASO, so GPUs decode them; FFmpeg's hwaccels refuse the profile unless told not to
+            // and the file would silently fall back to the CPU.
+            (*raw).hwaccel_flags |= ffmpeg_next::ffi::AV_HWACCEL_FLAG_ALLOW_PROFILE_MISMATCH;
+        }
     }
     match context.decoder().video() {
         Ok(decoder) => Ok((decoder, Decoding::Hardware(name))),
@@ -564,6 +781,12 @@ fn ticks_to_index(ticks: i64, time_base: Rational, rate: Rate) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pack_rows_should_drop_the_stride_padding() {
+        let data = [1, 2, 3, 9, 9, 4, 5, 6, 9, 9];
+        assert_eq!(pack_rows(&data, 5, 3, 2), [1, 2, 3, 4, 5, 6]);
+    }
 
     #[test]
     fn timestamps_and_indexes_should_round_trip_at_common_time_bases() {

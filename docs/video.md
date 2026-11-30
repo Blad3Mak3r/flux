@@ -47,6 +47,12 @@ closes it when none does. See [Live input](vj-generators.md#live-input-liveinput
   FFmpeg cannot take the stream on the GPU (a profile the GPU lacks, such as 4:2:2 or lossless) it goes on on the CPU by
   itself, and a decode error on the GPU reopens the decoder on the CPU and tries the frame again; either way the file
   stays on the CPU from then on. `decoding()` says which it is. Probing and thumbnails use `open`, on the CPU.
+  Resolume DXV in its DXT1 ("Normal Quality") and DXT5 ("High Quality", with alpha) variants, at a size that is a
+  multiple of 4, takes a shorter way: the CPU only undoes the file's light compression (`dxv.rs`, after FFmpeg's `dxv`
+  decoder) and the blocks reach the GPU as a BC1 or BC3 texture, an eighth or a quarter of the data of RGBA
+  (`Frame::texture`, `Decoding::Texture`). Without BC texture support, and for the monitors' CPU fallback, thumbnails and
+  recordings, `Frame::rgba()` decodes them on the CPU (`flux-core`'s `bc1.rs` and `bc3.rs`, byte for byte as FFmpeg
+  does). YCG6 and YG10 go through FFmpeg as before.
 - **`VideoPlayer`**: one `VideoFile` on a thread of its own. The caller requests the frame the clock is at and
   reads the newest decoded one; only the newest request is decoded, so a slow decode drops frames instead of
   lagging behind the clock. The thread never logs: it counts decoded, skipped and failed requests in atomics
@@ -90,7 +96,7 @@ are made with the pointer, not with HTML5 drag and drop.
 refused with the reason, and then adds it on a new video track of the active timeline with a clip at the playhead.
 The file is copied into the project's `video/` folder when the project is saved, like audio.
 
-The dialog offers MP4, M4V, MOV and WebM. WebM (VP8, VP9 or AV1 in Matroska) uses FFmpeg's own VP8/VP9 decoders and
+The dialog offers MP4, M4V, MOV, WebM, MKV and AVI. What plays depends on the codec inside the file, not on the container. WebM (VP8, VP9 or AV1 in Matroska) uses FFmpeg's own VP8/VP9 decoders and
 dav1d for AV1. A WebM file has no frame count per stream, so the count comes from the container's duration. A VP8/VP9
 WebM with an alpha track (Matroska's `alpha_mode` tag) is decoded with libvpx (`libvpx`, `libvpx-vp9`) instead, the
 only decoder that reads that track; it decodes on the CPU. Formats with an alpha channel of their own (ProRes 4444, HAP

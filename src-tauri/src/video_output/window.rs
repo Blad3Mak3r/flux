@@ -193,6 +193,8 @@ impl VideoOutput {
             card_ids: Vec::new(),
             card_seq: 0,
             decoding: None,
+            players: Default::default(),
+            timing_logged: Instant::now(),
             grid,
             graph_feed,
             modulation,

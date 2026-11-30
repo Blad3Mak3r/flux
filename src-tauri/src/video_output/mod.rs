@@ -16,7 +16,7 @@ use flux_engine::output::PositionReader;
 use flux_engine::transport::TransportState;
 use flux_project::Timeline;
 use flux_render::pattern::{CardSlice, Logo};
-use flux_render::{Mask, Picture, Quad, Screen};
+use flux_render::{Mask, Picture, Pixels, Quad, Screen};
 use flux_video::{Cue, VideoDeck};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
@@ -36,6 +36,7 @@ mod monitor_gpu;
 pub(crate) mod outputs;
 mod preview;
 mod render;
+pub(crate) mod trace;
 mod window;
 
 use self::card::*;
@@ -169,8 +170,8 @@ struct MonitorFrames {
 /// How long a screen's chosen display size is kept before it is looked up again.
 const DISPLAY_SIZE_KEPT: Duration = Duration::from_secs(1);
 
-/// How long a drawn picture is shared by monitor streams, just under their 33 ms frame interval.
-const FRESH: Duration = Duration::from_millis(30);
+/// How long a drawn picture is shared by monitor streams, just under their 16.7 ms frame interval (60 fps).
+const FRESH: Duration = Duration::from_millis(15);
 
 /// Whether a picture drawn `age` ago at `drawn_at` is still the one to show at `revision`.
 fn picture_is_fresh(age: Duration, drawn_at: u64, revision: u64) -> bool {
