@@ -12,12 +12,6 @@
 use crate::commands::SharedSession;
 use crate::preferences::{self, Change};
 use crate::transport_commands::SharedOutput;
-use flux_engine::output::PositionReader;
-use flux_engine::transport::TransportState;
-use flux_project::Timeline;
-use flux_render::pattern::{CardSlice, Logo};
-use flux_render::{Mask, Picture, Pixels, Quad, Screen};
-use flux_video::{Cue, VideoDeck};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -27,6 +21,12 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
 use tauri::{AppHandle, Manager, Monitor, State, Window, WindowEvent};
+use xhape_engine::output::PositionReader;
+use xhape_engine::transport::TransportState;
+use xhape_project::Timeline;
+use xhape_render::pattern::{CardSlice, Logo};
+use xhape_render::{Mask, Picture, Pixels, Quad, Screen};
+use xhape_video::{Cue, VideoDeck};
 
 pub(crate) mod card;
 pub(crate) mod graph_feed;
@@ -97,12 +97,12 @@ struct Live {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     /// The last error the GPU reported while drawing.
-    gpu_errors: flux_render::Errors,
+    gpu_errors: xhape_render::Errors,
     /// The window covers its display.
     fullscreen: bool,
     /// Successful presentations, read by the VJ hardware watch.
     frames: Arc<AtomicU64>,
-    gpu: flux_hardware::Gpu,
+    gpu: xhape_hardware::Gpu,
 }
 
 /// The window of one screen.
@@ -156,11 +156,11 @@ pub struct VideoOutputs {
 struct MonitorFrames {
     gpu: monitor_gpu::MonitorGpu,
     scoped_gpu: monitor_gpu::MonitorGpu,
-    history: flux_render::History,
+    history: xhape_render::History,
     last: Option<Instant>,
     /// The grid copied from the session, the revision it was copied at, and its modulated copy.
-    grid: Option<(u64, String, Option<Arc<flux_project::vj::Vj>>)>,
-    drawn: Option<flux_project::vj::Vj>,
+    grid: Option<(u64, String, Option<Arc<xhape_project::vj::Vj>>)>,
+    drawn: Option<xhape_project::vj::Vj>,
     /// The last picture drawn per scope (see [`scope_key`]): when, from which revision, and it.
     pictures: HashMap<String, (Instant, u64, Vec<u8>)>,
     /// The size of the display each screen is set to, by screen id, and when it was looked up.
@@ -198,7 +198,7 @@ pub type SharedVideoOutput = Arc<VideoOutputs>;
 pub(crate) struct HardwareOutput {
     pub screen: String,
     pub frames: u64,
-    pub gpu: flux_hardware::Gpu,
+    pub gpu: xhape_hardware::Gpu,
 }
 
 fn display_id(monitor: &Monitor) -> String {

@@ -1,10 +1,10 @@
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use flux_project::Result;
-use flux_project::graph::{Library, Patch, PatchKind, invalid};
-use flux_render::{Blend, Effects, Item, Picture, Post, Screen, Time};
 use tauri::{AppHandle, Manager, ipc::Response};
+use xhape_project::Result;
+use xhape_project::graph::{Library, Patch, PatchKind, invalid};
+use xhape_render::{Blend, Effects, Item, Picture, Post, Screen, Time};
 
 use crate::commands::SharedSession;
 use crate::video_output::{self, SharedVideoOutput};
@@ -52,7 +52,7 @@ pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Resul
         .is_none_or(|before| before.id != patch.id);
     let changed = renderer.patch.as_ref() != Some(&patch);
     if changed {
-        flux_render::validate_graph(&patch)?;
+        xhape_render::validate_graph(&patch)?;
         renderer.patch = Some(patch.clone());
         // A show layer and the preview can reference two versions of the same graph.
         patch.id = renderer.draft.patches.first().map_or_else(
@@ -113,11 +113,11 @@ pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Resul
             if let Some(frame) = &show {
                 post = post.with_graph_mixer(frame.graphs(), time, bpm, bands);
             }
-            let effect = flux_project::vj_effects::Effect {
+            let effect = xhape_project::vj_effects::Effect {
                 id: String::new(),
                 bypass: false,
                 modulation: Default::default(),
-                kind: flux_project::vj_effects::EffectKind::Graph {
+                kind: xhape_project::vj_effects::EffectKind::Graph {
                     patch: draft.patches[0].id.clone(),
                 },
             };
@@ -215,7 +215,7 @@ fn sample() -> Item<'static> {
         id: 1,
         width: 16,
         height: 9,
-        pixels: flux_render::Pixels::Rgba(&MAIN),
+        pixels: xhape_render::Pixels::Rgba(&MAIN),
         place: [0.0, 0.0, 1.0, 1.0],
         opacity: 1.0,
         blend: Blend::Alpha,

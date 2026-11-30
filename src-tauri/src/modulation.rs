@@ -1,4 +1,4 @@
-//! Modulation of the VJ grid while it plays (see `flux_project::vj_modulation`): every frame step
+//! Modulation of the VJ grid while it plays (see `xhape_project::vj_modulation`): every frame step
 //! and the grid's sound ask for a copy of the grid with its modulated values in place of the
 //! stored ones, evaluated on the composition's clock and the analysis' bands.
 //!
@@ -7,16 +7,16 @@
 //! times a second, and the callback smooths the gain between two builds. Nothing is evaluated in
 //! the callback.
 //!
-//! [`GridMix`]: flux_engine::grid_audio::GridMix
+//! [`GridMix`]: xhape_engine::grid_audio::GridMix
 
 use std::borrow::Cow;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use flux_project::vj::Vj;
-use flux_project::vj_modulation::{self, Bands, Clock, Modulator, Values};
 use tauri::{AppHandle, Manager, State};
+use xhape_project::vj::Vj;
+use xhape_project::vj_modulation::{self, Bands, Clock, Modulator, Values};
 
 use crate::analysis::SharedAnalysis;
 use crate::commands::SharedSession;
@@ -141,7 +141,7 @@ pub fn wake() {
 pub fn start(app: &AppHandle) {
     let app = app.clone();
     let _ = thread::Builder::new()
-        .name("flux-vj-modulation".into())
+        .name("xhape-vj-modulation".into())
         .spawn(move || {
             let mut tempo = 0.0;
             let _ = TIMER.set(thread::current());

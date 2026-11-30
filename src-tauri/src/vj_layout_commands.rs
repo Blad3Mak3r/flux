@@ -1,13 +1,13 @@
 //! Where the VJ screen's dock layout is kept (one `vj-layout.json` in the app data folder, per
 //! machine) and the commands that edit it. Every command answers with the whole state so the UI
-//! only draws it. The rules are in `flux_project::vj_layout`.
+//! only draws it. The rules are in `xhape_project::vj_layout`.
 
 use std::sync::{Mutex, PoisonError};
 
 use tauri::{AppHandle, Manager};
 
-use flux_project::vj_layout::{ClipSize, Layout, MonitorKind, State, Store, Target};
-use flux_project::{ProjectError, Result};
+use xhape_project::vj_layout::{ClipSize, Layout, MonitorKind, State, Store, Target};
+use xhape_project::{ProjectError, Result};
 
 /// Commands read and rewrite the whole file, and windows can ask at the same time.
 static STORE: Mutex<()> = Mutex::new(());

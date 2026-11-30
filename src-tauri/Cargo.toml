@@ -2,7 +2,7 @@
 members = ["crates/*"]
 
 [package]
-name = "flux-timecode"
+name = "xhape"
 version = "0.4.1"
 license = "GPL-3.0-or-later"
 description = "Timecode track editor and show-control desktop app (MTC / LTC)"
@@ -15,26 +15,26 @@ edition = "2024"
 # The `_lib` suffix may seem redundant but it is necessary
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
-name = "flux_timecode_lib"
+name = "xhape_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-flux-voice = { path = "crates/flux-voice" }
+xhape-voice = { path = "crates/xhape-voice" }
 keyring = { version = "4.2", features = ["v1"] }
 tempfile = "3.27.0"
-flux-core = { path = "crates/flux-core" }
-flux-project = { path = "crates/flux-project" }
-flux-audio = { path = "crates/flux-audio" }
-flux-engine = { path = "crates/flux-engine" }
-flux-video = { path = "crates/flux-video" }
-flux-capture = { path = "crates/flux-capture" }
-flux-render = { path = "crates/flux-render" }
-flux-text = { path = "crates/flux-text" }
-flux-link = { path = "crates/flux-link" }
-flux-hardware = { path = "crates/flux-hardware" }
+xhape-core = { path = "crates/xhape-core" }
+xhape-project = { path = "crates/xhape-project" }
+xhape-audio = { path = "crates/xhape-audio" }
+xhape-engine = { path = "crates/xhape-engine" }
+xhape-video = { path = "crates/xhape-video" }
+xhape-capture = { path = "crates/xhape-capture" }
+xhape-render = { path = "crates/xhape-render" }
+xhape-text = { path = "crates/xhape-text" }
+xhape-link = { path = "crates/xhape-link" }
+xhape-hardware = { path = "crates/xhape-hardware" }
 tauri = { version = "2", features = ["unstable"] }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2.8.4"
@@ -64,21 +64,21 @@ tempfile = "3.27.0"
 
 # The output monitor draws and encodes a picture many times a second: unoptimized, that alone
 # takes most of a frame in `tauri dev`.
-[profile.dev.package.flux-render]
+[profile.dev.package.xhape-render]
 opt-level = 3
 
 # A text block is drawn pixel by pixel when it changes: its glyphs are drawn by these.
-[profile.dev.package.flux-text]
+[profile.dev.package.xhape-text]
 opt-level = 3
 
 [profile.dev.package.ab_glyph]
 opt-level = 3
 
 # DXV unpacking (LZF / opcodes) and BC1 loops run per frame: ~7x slower unoptimized (2.85 ms vs 0.43 ms on 1080p).
-[profile.dev.package.flux-video]
+[profile.dev.package.xhape-video]
 opt-level = 3
 
-[profile.dev.package.flux-core]
+[profile.dev.package.xhape-core]
 opt-level = 3
 
 [profile.dev.package.ab_glyph_rasterizer]

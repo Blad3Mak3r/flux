@@ -1,8 +1,8 @@
-//! Tauri commands that list and look up devices; the work is in [`flux_engine::devices`].
+//! Tauri commands that list and look up devices; the work is in [`xhape_engine::devices`].
 
 use std::io;
 
-use flux_engine::devices::{
+use xhape_engine::devices::{
     AudioDevice, AudioHost, DeviceError, MidiPort, find_by_name, list_audio, list_hosts, list_midi,
 };
 

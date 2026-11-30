@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use flux_project::graph::{
-    Library, Node, NodeKind, Patch, PatchKind, Spec, generator_presets, invalid,
-};
-use flux_project::{ProjectMode, Result, Session};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
+use xhape_project::graph::{
+    Library, Node, NodeKind, Patch, PatchKind, Spec, generator_presets, invalid,
+};
+use xhape_project::{ProjectMode, Result, Session};
 
 use crate::commands::{SharedSession, run};
 
@@ -52,7 +52,7 @@ pub fn graph_template(kind: PatchKind) -> Patch {
         id: Uuid::new_v4().to_string(),
         name: String::new(),
         kind,
-        duration: flux_project::vj::DEFAULT_DURATION,
+        duration: xhape_project::vj::DEFAULT_DURATION,
         output: node.id.clone(),
         comments: Vec::new(),
         exposed: Vec::new(),
@@ -96,23 +96,23 @@ pub async fn graph_active(
 
 #[tauri::command]
 pub fn graph_validate(patch: Patch) -> Result<()> {
-    flux_render::validate_graph(&patch)
+    xhape_render::validate_graph(&patch)
 }
 
 #[tauri::command]
 pub fn graph_canvas_edit(
     patch: Patch,
     selected: Vec<String>,
-    edit: flux_project::graph::CanvasEdit,
-) -> Result<flux_project::graph::CanvasEditResult> {
+    edit: xhape_project::graph::CanvasEdit,
+) -> Result<xhape_project::graph::CanvasEditResult> {
     patch.edit_canvas(selected, edit)
 }
 
 #[tauri::command]
 pub async fn graph_import(path: PathBuf) -> Result<Patch> {
     file_job(move || {
-        let mut patch = flux_project::graph::read(&path)?;
-        flux_render::validate_graph(&patch)?;
+        let mut patch = xhape_project::graph::read(&path)?;
+        xhape_render::validate_graph(&patch)?;
         patch.id = Uuid::new_v4().to_string();
         Ok(patch)
     })
@@ -122,8 +122,8 @@ pub async fn graph_import(path: PathBuf) -> Result<Patch> {
 #[tauri::command]
 pub async fn graph_export(path: PathBuf, patch: Patch) -> Result<()> {
     file_job(move || {
-        flux_render::validate_graph(&patch)?;
-        flux_project::graph::write(&path, &patch)
+        xhape_render::validate_graph(&patch)?;
+        xhape_project::graph::write(&path, &patch)
     })
     .await
 }
@@ -145,7 +145,7 @@ fn change(
             return Err(invalid("the VJ project for this graph is no longer open"));
         }
         edit(&mut project.vj.graphs)?;
-        flux_render::validate_graph_library(&project.vj.graphs)
+        xhape_render::validate_graph_library(&project.vj.graphs)
     })?;
     let _ = app.emit("graph-patches-changed", &state.project.vj.graphs.patches);
     let _ = app.emit("graph-project-changed", &state);
@@ -161,7 +161,7 @@ pub async fn graph_save(
     project_id: Option<String>,
 ) -> Result<Patch> {
     run(&session, move |session| {
-        flux_render::validate_graph(&patch)?;
+        xhape_render::validate_graph(&patch)?;
         change(session, &app, project_id, |library| {
             let current = library.patches.iter_mut().find(|p| p.id == patch.id);
             if current.as_deref() != expected.as_ref() {
@@ -219,7 +219,7 @@ pub async fn graph_activate(
                     "only mixer graphs can be assigned to the composition",
                 ));
             }
-            flux_render::validate_graph(patch)?;
+            xhape_render::validate_graph(patch)?;
             library.active.insert(patch.kind, id);
             Ok(())
         })?;

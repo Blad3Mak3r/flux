@@ -26,7 +26,7 @@ impl Lights {
     ) -> Option<Self> {
         let stop = Arc::new(AtomicBool::new(false));
         let thread = thread::Builder::new()
-            .name("flux-control-lights".into())
+            .name("xhape-control-lights".into())
             .spawn({
                 let stop = Arc::clone(&stop);
                 move || run_lights(&app, &port, index, &bindings, &stop)

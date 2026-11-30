@@ -11,11 +11,11 @@ use std::io;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use flux_core::Timecode;
-use flux_engine::devices;
-use flux_engine::ltc::{LtcConfig, LtcStream};
-use flux_engine::mtc::{full_frame, quarter_frames};
-use flux_project::FrameRate;
+use xhape_core::Timecode;
+use xhape_engine::devices;
+use xhape_engine::ltc::{LtcConfig, LtcStream};
+use xhape_engine::mtc::{full_frame, quarter_frames};
+use xhape_project::FrameRate;
 
 const EVENT: &str = "startup-step";
 

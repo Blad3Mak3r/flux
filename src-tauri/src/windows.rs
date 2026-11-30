@@ -8,8 +8,8 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use flux_project::ProjectMode;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use xhape_project::ProjectMode;
 
 use crate::commands::SharedSession;
 use crate::recovery::{self, SharedRecoveries};
@@ -148,7 +148,7 @@ pub fn window_pending_path(pending: State<'_, PendingOpen>) -> Option<PathBuf> {
 fn project_arg(args: impl IntoIterator<Item = OsString>) -> Option<PathBuf> {
     args.into_iter()
         .map(PathBuf::from)
-        .find(|path| flux_project::is_project_path(path) && path.is_file())
+        .find(|path| xhape_project::is_project_path(path) && path.is_file())
 }
 
 /// A template id is a file name the backend made (letters, digits, dashes), so it needs no escaping.
@@ -174,7 +174,7 @@ async fn opening_mode(path: &Path) -> ProjectMode {
     let path = path.to_path_buf();
     // The normal project open still reports an unreadable or malformed file to the editor.
     tauri::async_runtime::spawn_blocking(move || {
-        flux_project::read_meta(&path).map_or(ProjectMode::default(), |meta| meta.mode)
+        xhape_project::read_meta(&path).map_or(ProjectMode::default(), |meta| meta.mode)
     })
     .await
     .unwrap_or_default()
@@ -202,7 +202,7 @@ pub async fn window_show_welcome(
 ) -> Result<(), String> {
     let dir = store.dir.clone();
     let recoveries =
-        tauri::async_runtime::spawn_blocking(move || flux_project::recovery::list(&dir))
+        tauri::async_runtime::spawn_blocking(move || xhape_project::recovery::list(&dir))
             .await
             .map_err(|err| err.to_string())?;
     // Even an unreadable record is offered for discard. Failure to read the directory is nonfatal.
@@ -288,7 +288,7 @@ pub async fn window_close_editor(
         .ensure_editable()
         .map_err(|e| match e {
             // The code of a locked show is a message key the window translates.
-            flux_project::ProjectError::Invalid(code) => code,
+            xhape_project::ProjectError::Invalid(code) => code,
             other => other.to_string(),
         })?;
     let _voice_transition = voice.begin_transition().map_err(|e| e.to_string())?;
@@ -346,14 +346,14 @@ pub async fn window_open_original(
     let dir = store.dir.clone();
     let record_id = id.clone();
     let (original, _lease) = tauri::async_runtime::spawn_blocking(move || {
-        let lease = flux_project::recovery::claim(&dir, &record_id)?;
-        let original = flux_project::recovery::read(&dir, &record_id)?
+        let lease = xhape_project::recovery::claim(&dir, &record_id)?;
+        let original = xhape_project::recovery::read(&dir, &record_id)?
             .document
             .path
             .ok_or_else(|| {
-                flux_project::ProjectError::Invalid("the project has never been saved".into())
+                xhape_project::ProjectError::Invalid("the project has never been saved".into())
             })?;
-        Ok::<_, flux_project::ProjectError>((original, lease))
+        Ok::<_, xhape_project::ProjectError>((original, lease))
     })
     .await
     .map_err(|err| err.to_string())?
@@ -369,7 +369,7 @@ pub async fn window_open_original(
     )?;
     crate::recents::remember(&app, &recent);
     let dir = store.dir.clone();
-    tauri::async_runtime::spawn_blocking(move || flux_project::recovery::remove(&dir, &id))
+    tauri::async_runtime::spawn_blocking(move || xhape_project::recovery::remove(&dir, &id))
         .await
         .map_err(|err| err.to_string())?
         .map_err(|err| err.to_string())?;

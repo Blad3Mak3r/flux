@@ -4,9 +4,9 @@ use super::{
     transport_stopped, worker,
 };
 use crate::{commands::SharedSession, preferences, transport_commands::SharedOutput};
-use flux_project::{Project, TrackKind};
 use std::sync::{Arc, PoisonError, atomic::Ordering};
 use tauri::{AppHandle, Manager, State};
+use xhape_project::{Project, TrackKind};
 
 fn preview_epoch(state: &VoiceState, output: &SharedOutput) -> Result<u64> {
     let _gate = state.control.lock().unwrap_or_else(PoisonError::into_inner);
@@ -28,26 +28,26 @@ fn audition(
     state: &VoiceState,
     output: &SharedOutput,
     epoch: u64,
-    decoded: flux_audio::Decoded,
-    route: flux_project::AudioOutput,
+    decoded: xhape_audio::Decoded,
+    route: xhape_project::AudioOutput,
     driver: Option<String>,
 ) -> Result<()> {
     let frames = decoded.frames() as u64;
-    let project = Project::new("Preview", flux_project::FrameRate::Fps25);
-    let clip = flux_engine::mixer::ClipPlayer::new(Arc::new(decoded), 0, 1.0, 0);
-    let set = flux_engine::mixer::ClipSet::new(vec![clip], vec![("preview".into(), 1.0)])
+    let project = Project::new("Preview", xhape_project::FrameRate::Fps25);
+    let clip = xhape_engine::mixer::ClipPlayer::new(Arc::new(decoded), 0, 1.0, 0);
+    let set = xhape_engine::mixer::ClipSet::new(vec![clip], vec![("preview".into(), 1.0)])
         .with_end(Some(frames));
-    let config = flux_project::OutputConfig {
+    let config = xhape_project::OutputConfig {
         audio_routes: Vec::new(),
         track_routes: Vec::new(),
         driver,
         audio: Some(route),
         ..Default::default()
     };
-    let preview = flux_engine::output::Output::start(
+    let preview = xhape_engine::output::Output::start(
         &config,
         &project.timelines[0],
-        flux_engine::mixer::Programme {
+        xhape_engine::mixer::Programme {
             set,
             warnings: vec![],
         },
@@ -62,7 +62,7 @@ fn audition(
         return Err(Error::Obsolete);
     }
     preview
-        .send(flux_engine::transport::Command::Play)
+        .send(xhape_engine::transport::Command::Play)
         .map_err(|_| Error::Audio)?;
     *state.preview.lock().unwrap_or_else(PoisonError::into_inner) = Some(preview);
     Ok(())
@@ -80,7 +80,7 @@ pub async fn voice_test_output(
         .map_err(|_| Error::Storage)?;
     let route = match output_id.as_deref().unwrap_or("operator") {
         "programme" => prefs.audio.clone().or_else(|| {
-            Some(flux_project::AudioOutput {
+            Some(xhape_project::AudioOutput {
                 device_name: String::new(),
                 channels: vec![1, 2],
             })
@@ -120,7 +120,7 @@ pub async fn voice_job_preview(
     let route = prefs
         .preview
         .or(prefs.audio)
-        .unwrap_or(flux_project::AudioOutput {
+        .unwrap_or(xhape_project::AudioOutput {
             device_name: String::new(),
             channels: vec![1, 2],
         });
@@ -147,7 +147,7 @@ pub async fn voice_preview(
     app: AppHandle,
     state: State<'_, Arc<VoiceState>>,
     session: State<'_, SharedSession>,
-    cache: State<'_, flux_audio::SharedAudio>,
+    cache: State<'_, xhape_audio::SharedAudio>,
     output: State<'_, SharedOutput>,
     project: Project,
     id: String,
@@ -165,7 +165,7 @@ pub async fn voice_preview(
     let route = prefs
         .preview
         .or(prefs.audio)
-        .unwrap_or(flux_project::AudioOutput {
+        .unwrap_or(xhape_project::AudioOutput {
             device_name: String::new(),
             channels: vec![1, 2],
         });
@@ -182,7 +182,7 @@ pub async fn voice_preview(
                 orders.retain(|o| o.id == id);
                 if let Some(order) = orders.first_mut() {
                     order.at = 0;
-                    order.alignment = flux_project::Alignment::Start;
+                    order.alignment = xhape_project::Alignment::Start;
                     samples = order.play_samples().unwrap_or(0);
                     track.muted = false;
                     return true;
@@ -191,18 +191,18 @@ pub async fn voice_preview(
             false
         });
         if samples == 0 { return Err(Error::Audio); }
-        let mut programme = flux_engine::mixer::build(&project, &timeline, |a| crate::audio_commands::load(&session, &cache, a));
+        let mut programme = xhape_engine::mixer::build(&project, &timeline, |a| crate::audio_commands::load(&session, &cache, a));
         if !programme.warnings.is_empty() { return Err(Error::Audio); }
         programme.set = programme.set.with_end(Some(samples));
-        let config = flux_project::OutputConfig { audio_routes: Vec::new(), track_routes: Vec::new(), driver: prefs.driver, audio: Some(route.clone()), operator: Some(route), ..Default::default() };
-        let preview = flux_engine::output::Output::start(&config, &timeline, programme, false).map_err(|_| Error::Output)?;
+        let config = xhape_project::OutputConfig { audio_routes: Vec::new(), track_routes: Vec::new(), driver: prefs.driver, audio: Some(route.clone()), operator: Some(route), ..Default::default() };
+        let preview = xhape_engine::output::Output::start(&config, &timeline, programme, false).map_err(|_| Error::Output)?;
         let _gate = state.control.lock().unwrap_or_else(PoisonError::into_inner);
         if state.preview_epoch.load(Ordering::Acquire) != epoch || !transport_stopped(&output) { return Err(Error::Obsolete); }
         {
             let session = session.lock().unwrap_or_else(PoisonError::into_inner);
             if session.recovery_revision().0 != session_id || session.document().is_none_or(|d| d.project.meta.id != project.meta.id || d.active != timeline.id) { return Err(Error::Obsolete); }
         }
-        preview.send(flux_engine::transport::Command::Play).map_err(|_| Error::Audio)?;
+        preview.send(xhape_engine::transport::Command::Play).map_err(|_| Error::Audio)?;
         *state.preview.lock().unwrap_or_else(PoisonError::into_inner) = Some(preview);
         Ok(())
     }).await

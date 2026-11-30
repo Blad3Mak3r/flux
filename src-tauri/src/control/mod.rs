@@ -8,10 +8,10 @@
 //! because a controller is unplugged.
 //!
 //! The inputs live as long as the app, not as long as an output: the output is closed and
-//! reopened on every timeline change. The decoding and mapping are in [`flux_engine::control`] and
-//! the sockets in [`flux_engine::control_in`]; what is here is the lifecycle, the preferences and
+//! reopened on every timeline change. The decoding and mapping are in [`xhape_engine::control`] and
+//! the sockets in [`xhape_engine::control_in`]; what is here is the lifecycle, the preferences and
 //! the execution. Executing needs the running output, the session and the window, so it is done on
-//! a thread of its own (`flux-control`), the only one that logs.
+//! a thread of its own (`xhape-control`), the only one that logs.
 
 use crate::commands::SharedSession;
 use crate::graphics::IDENTIFIER;
@@ -20,18 +20,6 @@ use crate::transport_commands::{
 };
 use crate::vj_commands::SharedGrid;
 use crate::vj_control::{SharedLearn, VjRunner};
-use flux_engine::control::KeyMsg;
-use flux_engine::control::{
-    Binding, ControlAction, Feedback, MidiTrigger, action_for, dedup, marker_target, osc_action,
-    seek_target,
-};
-use flux_engine::control_in::{ARTNET_UDP_PORT, ArtnetListener, Input, ListenError, MidiListener};
-use flux_engine::control_light::{Facts, Lamps, LightPort, by_port};
-use flux_engine::devices::{self, MidiPort};
-use flux_engine::output::OutputError;
-use flux_engine::transport::{Command, TransportState};
-use flux_project::vj_feedback::{self, Lights as PadLights, Pad};
-use flux_project::vj_mapping::{Command as VjCommand, Target};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -43,6 +31,18 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
+use xhape_engine::control::KeyMsg;
+use xhape_engine::control::{
+    Binding, ControlAction, Feedback, MidiTrigger, action_for, dedup, marker_target, osc_action,
+    seek_target,
+};
+use xhape_engine::control_in::{ARTNET_UDP_PORT, ArtnetListener, Input, ListenError, MidiListener};
+use xhape_engine::control_light::{Facts, Lamps, LightPort, by_port};
+use xhape_engine::devices::{self, MidiPort};
+use xhape_engine::output::OutputError;
+use xhape_engine::transport::{Command, TransportState};
+use xhape_project::vj_feedback::{self, Lights as PadLights, Pad};
+use xhape_project::vj_mapping::{Command as VjCommand, Target};
 
 pub(crate) mod commands;
 mod dispatch;

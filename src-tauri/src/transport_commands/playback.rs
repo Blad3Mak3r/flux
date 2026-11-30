@@ -177,13 +177,13 @@ pub fn transport_position(state: State<'_, SharedOutput>) -> Option<Position> {
         .map(|running| running.output.reader().position())
 }
 
-pub(crate) fn show_reader(state: &SharedOutput) -> Option<flux_engine::output::PositionReader> {
+pub(crate) fn show_reader(state: &SharedOutput) -> Option<xhape_engine::output::PositionReader> {
     Some(lock(state).as_ref()?.output.reader())
 }
 
 pub(crate) fn show_send(
     state: &SharedOutput,
-    command: flux_engine::show::ShowCommand,
+    command: xhape_engine::show::ShowCommand,
 ) -> Result<(), OutputError> {
     let _transition = transition();
     let guard = lock(state);
@@ -191,10 +191,10 @@ pub(crate) fn show_send(
     let Some((plan, tick)) = running.output.reader().show() else {
         return Err(OutputError::NotRunning);
     };
-    if matches!(command, flux_engine::show::ShowCommand::Go)
+    if matches!(command, xhape_engine::show::ShowCommand::Go)
         && matches!(
             tick.go,
-            flux_engine::show::GoAction::Start | flux_engine::show::GoAction::Resume
+            xhape_engine::show::GoAction::Start | xhape_engine::show::GoAction::Resume
         )
     {
         plan.execution_lock.store(true, Ordering::Release);
@@ -202,7 +202,7 @@ pub(crate) fn show_send(
     if running.output.reader().position().device_lost {
         return Err(OutputError::Stream("show.error.deviceLost".into()));
     }
-    if matches!(command, flux_engine::show::ShowCommand::Prepare(_))
+    if matches!(command, xhape_engine::show::ShowCommand::Prepare(_))
         && running.output.reader().position().state != TransportState::Stopped
     {
         return Err(OutputError::Stream("show.error.stop".into()));

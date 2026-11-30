@@ -1,7 +1,7 @@
 //! The audio analysis the VJ grid's modulation listens to: a thread reads the source chosen in the
 //! preferences (the grid's own sound, an audio input, or nothing) and leaves the low, mid and high
 //! bands and the level in atomics for the video frame step (see `modulation.rs`) and the
-//! composition bar's meter. The logic is in [`flux_engine::analysis`]; this opens and closes the
+//! composition bar's meter. The logic is in [`xhape_engine::analysis`]; this opens and closes the
 //! sources, and retries an input that failed.
 
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
@@ -9,11 +9,11 @@ use std::sync::{Arc, LazyLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use flux_engine::analysis::{self, Analyzer, InputTap, Ring, SharedBands};
-use flux_project::vj::Vj;
-use flux_project::vj_modulation::Bands;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
+use xhape_engine::analysis::{self, Analyzer, InputTap, Ring, SharedBands};
+use xhape_project::vj::Vj;
+use xhape_project::vj_modulation::Bands;
 
 use crate::commands::SharedSession;
 use crate::preferences::{self, AnalysisSource};
@@ -240,7 +240,7 @@ pub fn start(app: &AppHandle) {
     let shared = Arc::clone(&app.state::<SharedAnalysis>());
     let app = app.clone();
     let _ = thread::Builder::new()
-        .name("flux-analysis".into())
+        .name("xhape-analysis".into())
         .spawn(move || run(&app, &shared));
 }
 

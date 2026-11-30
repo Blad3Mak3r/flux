@@ -183,7 +183,7 @@ pub(super) fn open(
             vj: VjRunner::new(app.clone(), Arc::clone(vj_learn), port),
         };
         running.worker = thread::Builder::new()
-            .name("flux-control".into())
+            .name("xhape-control".into())
             .spawn(move || dispatcher.run(&rx))
             .inspect_err(|err| log::warn!("remote control: the thread did not start: {err}"))
             .ok();

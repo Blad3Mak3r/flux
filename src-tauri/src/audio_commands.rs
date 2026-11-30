@@ -8,10 +8,10 @@ use tauri::{AppHandle, State};
 
 use crate::commands::SharedSession;
 use crate::media_progress::Stage;
-use flux_audio::{
+use xhape_audio::{
     AudioError, Decoded, PEAKS_PER_SECOND, SharedAudio, decode_with, detect_bpm, peaks,
 };
-use flux_project::{AudioAsset, AudioStamp, Preview};
+use xhape_project::{AudioAsset, AudioStamp, Preview};
 
 /// The decoded audio of `asset`, decoding it the first time and remembering it afterwards.
 pub fn load(
@@ -127,7 +127,7 @@ mod tests {
     use tempfile::TempDir;
 
     use super::*;
-    use flux_project::{FrameRate, Session};
+    use xhape_project::{FrameRate, Session};
 
     /// One second of a 48 kHz mono 16-bit WAV with a ramp, so its peaks are not silence.
     fn wav(seconds: u32) -> Vec<u8> {

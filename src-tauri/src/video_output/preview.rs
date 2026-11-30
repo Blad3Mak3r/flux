@@ -30,16 +30,16 @@ pub(crate) fn ensure_deck(deck: &SharedDeck, app: &AppHandle) -> Result<(), Stri
 /// output and the preview monitors both come from here, so a clip looks the same in each.
 #[allow(clippy::too_many_arguments)]
 fn monitor_picture(
-    shown: &[flux_video::Shown],
-    looks: &[flux_video::GroupLook],
-    vj: &flux_project::vj::Vj,
+    shown: &[xhape_video::Shown],
+    looks: &[xhape_video::GroupLook],
+    vj: &xhape_project::vj::Vj,
     size: (u32, u32),
     width: u32,
-    clock: flux_project::vj_modulation::Clock,
+    clock: xhape_project::vj_modulation::Clock,
     last: &mut Option<Instant>,
-    history: &mut flux_render::History,
+    history: &mut xhape_render::History,
     with_post: bool,
-    graph_clock: (f64, flux_project::vj_modulation::Bands),
+    graph_clock: (f64, xhape_project::vj_modulation::Bands),
     with_mixer: bool,
     gpu: Option<(&mut monitor_gpu::MonitorGpu, &str, bool)>,
 ) -> Vec<u8> {
@@ -51,9 +51,9 @@ fn monitor_picture(
     let mut post = if with_post {
         composition_post(vj, clock, dt)
     } else {
-        flux_render::Post::default()
+        xhape_render::Post::default()
     };
-    let time = flux_render::Time {
+    let time = xhape_render::Time {
         seconds: clock.seconds,
         beats: clock.beats,
     };
@@ -78,19 +78,22 @@ fn monitor_picture(
         return picture;
     }
     trace::cpu();
-    let rgba = flux_render::composite_items(&items, width, height, &post, history);
+    let rgba = xhape_render::composite_items(&items, width, height, &post, history);
     monitor_gpu::pack_picture((width, height), &rgba)
 }
 
 /// The grid cut down to `clip`'s layer, with that layer at full strength and its clip alone: what
 /// the preview plays, so the clip is drawn as it is placed and not as the layer is mixed.
-pub(super) fn preview_grid(vj: &flux_project::vj::Vj, clip: &str) -> Option<flux_project::vj::Vj> {
+pub(super) fn preview_grid(
+    vj: &xhape_project::vj::Vj,
+    clip: &str,
+) -> Option<xhape_project::vj::Vj> {
     let (layer, _) = vj.find_clip(clip)?;
     let mut layer = layer.clone();
     layer.clips.retain(|c| c.id == clip);
     layer.master = 1.0;
     layer.opacity = 1.0;
-    layer.blend = flux_project::vj::Blend::Alpha;
+    layer.blend = xhape_project::vj::Blend::Alpha;
     layer.transition = 0.0;
     layer.crossfade = None;
     layer.bypass = false;
@@ -114,10 +117,10 @@ pub(super) struct Preview {
     grid: crate::vj_commands::Grid,
     deck: Option<VideoDeck>,
     /// The session's revision and the clip the cut-down grid was made for, and the grid.
-    cut: Option<(u64, String, String, flux_project::vj::Vj)>,
-    drawn: Option<flux_project::vj::Vj>,
+    cut: Option<(u64, String, String, xhape_project::vj::Vj)>,
+    drawn: Option<xhape_project::vj::Vj>,
     gpu: monitor_gpu::MonitorGpu,
-    history: flux_render::History,
+    history: xhape_render::History,
     last: Option<Instant>,
     polled: Option<Instant>,
     /// A thread is watching for the preview to go unasked.
@@ -137,7 +140,7 @@ impl Preview {
 /// Stops `preview` once nobody has asked for a picture for [`PREVIEW_IDLE`]; ends with it.
 pub(super) fn watch(preview: Arc<Mutex<Preview>>) {
     let _ = thread::Builder::new()
-        .name("flux-vj-preview".into())
+        .name("xhape-vj-preview".into())
         .spawn(move || {
             loop {
                 thread::sleep(PREVIEW_IDLE / 2);
@@ -156,7 +159,7 @@ impl VideoOutputs {
         let mut monitor = self.monitor.lock().unwrap_or_else(PoisonError::into_inner);
         monitor.gpu = monitor_gpu::MonitorGpu::default();
         monitor.scoped_gpu = monitor_gpu::MonitorGpu::default();
-        monitor.history = flux_render::History::default();
+        monitor.history = xhape_render::History::default();
         monitor.last = None;
         monitor.pictures.clear();
     }
@@ -207,7 +210,7 @@ impl VideoOutputs {
                     .is_none_or(|(_, timeline, _)| timeline != active)
                 {
                     frames.gpu.forget_history();
-                    frames.history = flux_render::History::default();
+                    frames.history = xhape_render::History::default();
                     frames.last = None;
                 }
                 frames.grid = Some((
@@ -263,7 +266,7 @@ impl VideoOutputs {
                 shown: shown.clone(),
                 looks: looks.clone(),
                 vj: Arc::clone(vj),
-                time: flux_render::Time {
+                time: xhape_render::Time {
                     seconds: clock.seconds,
                     beats: clock.beats,
                 },
@@ -281,7 +284,7 @@ impl VideoOutputs {
             }
             None => {}
         }
-        let mut fresh = flux_render::History::default();
+        let mut fresh = xhape_render::History::default();
         let mut scoped_last = None;
         let (history, last) = if width.is_some() && scope.is_none() {
             (&mut frames.history, &mut frames.last)
@@ -371,16 +374,16 @@ impl VideoOutputs {
             preview.clip = Some(clip.to_owned());
             // A new deck, so the last clip's decoders close and a file that failed to open is tried again.
             preview.deck = None;
-            preview.history = flux_render::History::default();
+            preview.history = xhape_render::History::default();
             preview.gpu.forget_history();
             preview.last = None;
-            preview.grid.play = flux_video::GridPlay::default();
+            preview.grid.play = xhape_video::GridPlay::default();
             preview.grid.play.launch(vj, clip, tick);
         }
         if preview.deck.is_none() {
             preview.deck = Some(new_deck(app)?);
         }
-        let clock = flux_project::vj_modulation::Clock {
+        let clock = xhape_project::vj_modulation::Clock {
             seconds: tick.time.as_secs_f64(),
             beats: tick.beats,
         };

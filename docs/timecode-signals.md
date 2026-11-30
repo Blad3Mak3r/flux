@@ -1,6 +1,6 @@
 # Timecode signals
 
-Pure encoders in `src-tauri/crates/flux-engine/src/` (`flux-core` for timecode and the clock). They only build bits, bytes and samples; the transport decides when to
+Pure encoders in `src-tauri/crates/xhape-engine/src/` (`xhape-core` for timecode and the clock). They only build bits, bytes and samples; the transport decides when to
 send them. Frame math (`Timecode` <-> frame count, 29.97 drop-frame) is `timecode.rs`.
 
 ## LTC (`ltc.rs`)
@@ -60,7 +60,7 @@ at for a quarter second starts over instead of sending a burst.
   while Link is on), and Start, Continue and Stop only follow the transport's state.
 
 The tempo reaches the thread through `SharedClock::clock_bpm`, set when the output opens and by `output_set_tempo`. The thread
-is `flux-midi-clock`; it parks until shortly before a clock is due and spins the rest, as `flux-mtc` does, and a port that
+is `xhape-midi-clock`; it parks until shortly before a clock is due and spins the rest, as `xhape-mtc` does, and a port that
 goes away is marked lost and opened again.
 
 ## Transport (`transport.rs`)
@@ -141,7 +141,7 @@ Each video clip is a cue of kind `video`, named after the clip (or its video), r
 | `show_lock_get` / `show_lock_set` | `locked` | Whether the show is locked; `set` answers with the state it is in (see Show lock). |
 | `midi_panic` | `project` | A `PanicReport` (see MIDI panic). |
 
-With an output running, the `flux-live` lane sends the same `LiveState` over its channel; the output keeps a cue list
+With an output running, the `xhape-live` lane sends the same `LiveState` over its channel; the output keeps a cue list
 that `output_start` and `output_set_clips` rebuild, which the lane swaps in whole like the meters' state.
 
 ### Cue search (`cue_search.rs`)
@@ -171,7 +171,7 @@ latched by hand). The window stops the transport and then calls it. On each of t
 (CC 120), Reset All Controllers (CC 121) and All Notes Off (CC 123), 48 messages, to every MIDI port the project uses: the port of every
 MIDI track of every timeline (muted tracks too) and the MTC ports this machine assigned. Nothing is sent to a port the
 project does not use. The ports are opened for the burst, so it works with the output stopped; and because some systems let
-a port be opened once only, a request also raises a counter that the `flux-midi` threads read in their loop
+a port be opened once only, a request also raises a counter that the `xhape-midi` threads read in their loop
 (`Sink::panic`), so the ports a running output holds are silenced through the output's own connection. Nothing logs from
 that path. Each fire thread marks the port it holds (`midi_panic::Served`) while it lives, so a port the output holds is
 not opened a second time: it counts in `sent` and in `via_output`, and only a port that is neither held nor opens is in
@@ -211,8 +211,8 @@ pool and never touches a running output.
 ## Firing MIDI and OSC cues (`fire.rs`, `midi_cue.rs`, `osc.rs`, `cue_routes.rs`)
 
 The events of the `midi` and `osc` tracks are fired from threads that are not the audio callback. Each MIDI port and each
-OSC destination the unmuted tracks of the active timeline use gets a thread (`flux-midi`, `flux-osc`) that reads the
-position the audio callback publishes, like `flux-mtc`, and sleeps until the next event falls due (parking, then
+OSC destination the unmuted tracks of the active timeline use gets a thread (`xhape-midi`, `xhape-osc`) that reads the
+position the audio callback publishes, like `xhape-mtc`, and sleeps until the next event falls due (parking, then
 spinning the last 200 µs), so events are not quantised to the audio buffer. Tracks that share a port or destination
 share its thread and schedule.
 
@@ -238,13 +238,13 @@ share its thread and schedule.
 
 ## Sending DMX (`dmx.rs`, `cue_routes.rs`)
 
-The scenes of the `dmx` tracks are sent from a thread of their own, `flux-dmx`, one for each destination the unmuted
+The scenes of the `dmx` tracks are sent from a thread of their own, `xhape-dmx`, one for each destination the unmuted
 tracks of the active timeline use. Unlike the events above, DMX is a **state**: `DmxPlan::frames(position)` folds the
 scenes up to a position (each channel moves from where it is when a scene starts, and carries on with its own fade when
 a later scene does not name it; `releaseOthers` fades the channels the scene does not name to 0) and tracks that share a
 destination merge channel by channel, highest value wins. It is pure and tested without a socket.
 
-- The thread follows the published position like `flux-osc`. While the transport plays it recomputes every 25 ms and
+- The thread follows the published position like `xhape-osc`. While the transport plays it recomputes every 25 ms and
   sends a universe only when its values changed; so a fade goes out at up to 40 frames a second.
 - **Seek, start and loop** recompute the state at the new position, so locating in the middle of a fade is exact.
 - **Stop** holds the last frame: the lights stay as they were, whatever position the transport returns to. A seek while
@@ -255,7 +255,7 @@ destination merge channel by channel, highest value wins. It is pure and tested 
   `universe + 1`). Both go over UDP from an unconnected socket, so a closed port is not an error; a destination is
   resolved when the output opens (never from the thread), and broadcast is allowed.
 - A destination that cannot be opened is a warning in `OutputInfo.warnings` and an entry of `OutputInfo.cues` with
-  `kind: "dmx"`; a send that fails is counted (`Faults.cue_errors`). Nothing logs from `flux-dmx`.
+  `kind: "dmx"`; a send that fails is counted (`Faults.cue_errors`). Nothing logs from `xhape-dmx`.
 - DMX is not sent in a setlist show (`show_events.rs`) yet, and a destination edited while the output runs takes effect
   when it opens again (a new one is opened at once, as for OSC).
 
@@ -273,7 +273,7 @@ on the grid at once. It sounds only while the transport plays.
 - **Which stream plays it.** No device is opened twice: on the programme's device the click is mixed in by the
   `Renderer` (a metronome channel the programme also uses gets the click added; one it does not use carries the click
   alone); on the device of an own LTC stream it is written by that stream's `LtcFollower`; on any other device a stream
-  of its own (`flux-click`) is a follower with no LTC outputs. If the device cannot be opened, the output still starts
+  of its own (`xhape-click`) is a follower with no LTC outputs. If the device cannot be opened, the output still starts
   and `warnings` says so; `OutputInfo.metronome` reports `{ device, ok }`. A click stream that fails while running sets
   `Position.metronomeLost`.
 - **Following the master.** A follower reads the master's published position like LTC does, but starts the click over
@@ -325,9 +325,9 @@ While an output runs it reports over three lanes, each with a thread of its own 
 
 | Lane | Thread | Channel | Sends |
 | --- | --- | --- | --- |
-| Position | `flux-position` | `onPosition`: `Channel<Position>` | The initial `Position` for the subscriber, then updates when it changes. |
-| Live | `flux-live` | `onLive`: `Channel<LiveState>` | Where the show stands among its cues (see Cues and the Live view), initially and when it changes. |
-| Levels | `flux-levels` | `onLevels`: `Channel<[{ id, peak }]>` | The peak of each track since the previous message; silence once after the sound stops, then nothing. |
+| Position | `xhape-position` | `onPosition`: `Channel<Position>` | The initial `Position` for the subscriber, then updates when it changes. |
+| Live | `xhape-live` | `onLive`: `Channel<LiveState>` | Where the show stands among its cues (see Cues and the Live view), initially and when it changes. |
+| Levels | `xhape-levels` | `onLevels`: `Channel<[{ id, peak }]>` | The peak of each track since the previous message; silence once after the sound stops, then nothing. |
 
 The lanes are independent, so a slow consumer of the meters never delays the timecode. A channel is ordered
 and goes only to its subscriber; the UI also drops messages from outputs it has replaced or closed.
@@ -341,20 +341,20 @@ No command runs on the main thread, which belongs to the window and its event lo
 
 | Thread | Work |
 | --- | --- |
-| `flux-audio` | The audio callback: programme, LTC when it shares the device, position. Never allocates or waits. |
-| `flux-ltc` | The LTC callback, when LTC plays on a device other than the programme's (it carries the metronome too when that device is the metronome's). Never allocates or waits. |
-| `flux-click` | The metronome callback, when the metronome plays on a device nothing else uses. Never allocates or waits. |
-| `flux-mtc` | MIDI Timecode quarter frames. |
-| `flux-midi-clock` | MIDI clock: timing clocks, Start, Continue, Stop and Song Position (see MIDI clock). |
-| `flux-midi`, `flux-osc` | Fire the events of the MIDI and OSC tracks, one thread per port / destination (see Firing MIDI and OSC cues). |
-| `flux-dmx` | Sends the lighting state of the DMX tracks over Art-Net or sACN, one thread per destination (see Sending DMX). |
-| `flux-position`, `flux-live`, `flux-levels` | The three lanes above. |
-| `flux-advance` | With `advance` on: sees the show end and makes the next timeline the active one. |
-| `flux-log` | Writes the log for the output (see [diagnostics.md](diagnostics.md)): transport and device changes, and the fault counters. |
+| `xhape-audio` | The audio callback: programme, LTC when it shares the device, position. Never allocates or waits. |
+| `xhape-ltc` | The LTC callback, when LTC plays on a device other than the programme's (it carries the metronome too when that device is the metronome's). Never allocates or waits. |
+| `xhape-click` | The metronome callback, when the metronome plays on a device nothing else uses. Never allocates or waits. |
+| `xhape-mtc` | MIDI Timecode quarter frames. |
+| `xhape-midi-clock` | MIDI clock: timing clocks, Start, Continue, Stop and Song Position (see MIDI clock). |
+| `xhape-midi`, `xhape-osc` | Fire the events of the MIDI and OSC tracks, one thread per port / destination (see Firing MIDI and OSC cues). |
+| `xhape-dmx` | Sends the lighting state of the DMX tracks over Art-Net or sACN, one thread per destination (see Sending DMX). |
+| `xhape-position`, `xhape-live`, `xhape-levels` | The three lanes above. |
+| `xhape-advance` | With `advance` on: sees the show end and makes the next timeline the active one. |
+| `xhape-log` | Writes the log for the output (see [diagnostics.md](diagnostics.md)): transport and device changes, and the fault counters. |
 
-**Nothing logs from `flux-audio`, `flux-ltc`, `flux-click`, `flux-mtc`, `flux-midi-clock`, `flux-midi`, `flux-osc` or `flux-dmx`**: writing a file waits. Their error callbacks and
+**Nothing logs from `xhape-audio`, `xhape-ltc`, `xhape-click`, `xhape-mtc`, `xhape-midi-clock`, `xhape-midi`, `xhape-osc` or `xhape-dmx`**: writing a file waits. Their error callbacks and
 send failures only bump atomic counters (`SharedClock::faults`: `xruns`, `stream_errors`, `mtc_errors`, `cue_errors`) and raise the
-`lost` flags, and the `flux-log` lane turns the changes into log lines. A dropout (`ErrorKind::Xrun`) is counted and
+`lost` flags, and the `xhape-log` lane turns the changes into log lines. A dropout (`ErrorKind::Xrun`) is counted and
 does not mark the device as lost; any other stream error does.
 
 Commands that set the transport only enqueue a message for the audio callback, so two of them issued back to back
@@ -367,7 +367,7 @@ output to open) and sends dragged seeks and faders one at a time, newest value l
   each hint opens, so an empty name and the default device's name are the same). Neither LTC nor MTC is needed to
   play the music. The stream opens at 48 kHz with the fewest channels that cover the highest channel used, in 32-bit
   float, else 32, 24 or 16-bit integer. The programme (below) uses the same stream.
-- **LTC on its own device**: when `output.ltc` names another device, a second stream (`flux-ltc`) plays only LTC.
+- **LTC on its own device**: when `output.ltc` names another device, a second stream (`xhape-ltc`) plays only LTC.
   Two devices have two sample clocks that drift apart, so `LtcFollower` does not count samples against the
   transport: each callback reads the master's published position (`try_load`, never waiting; extrapolated with the
   wall clock like MTC) and plays LTC from there. It starts the LTC stream over at the master's position when the
@@ -460,7 +460,7 @@ outputs of each kind have a bit. `Position.metronomeLost` covers the stream the 
 programme's own device; the LTC outputs and the click that play on the programme's stream are lost with it, so their
 bits (and `metronomeLost`) are set as well. Each stream and each MTC thread owns an atomic flag (`Health` in
 `output.rs`) that its error callback or send loop sets; `PositionReader::position` folds them into the masks, and the
-`flux-log` lane logs each output that becomes lost and each that comes back. The UI shows the lamp, the faceplate tooltip and
+`xhape-log` lane logs each output that becomes lost and each that comes back. The UI shows the lamp, the faceplate tooltip and
 the Setup rows from the masks.
 
 ### Detecting and recovering
@@ -472,7 +472,7 @@ the Setup rows from the masks.
   second until its device is back; it follows the master's position, so nothing else needs to change. An MTC thread
   does the same with its port and sends a full frame when it is back. The other outputs keep running meanwhile.
 - The programme's stream cannot be reopened in place (the `Renderer` owns the transport's command receiver). The
-  `flux-device` lane looks for the device once a second while `deviceLost` is set and, when it is there, emits
+  `xhape-device` lane looks for the device once a second while `deviceLost` is set and, when it is there, emits
   `output-device-back`. The window reopens the output, which carries the playhead over and leaves it stopped: a show
   never resumes by itself.
 

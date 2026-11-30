@@ -1,5 +1,5 @@
 //! Sends the state of the VJ grid back over OSC to the destinations the show names (see
-//! `flux_project::vj_osc_feedback`). One thread looks at the grid about thirty times a second and
+//! `xhape_project::vj_osc_feedback`). One thread looks at the grid about thirty times a second and
 //! writes only what changed, at most thirty times a second per address; it never runs in an audio
 //! callback and only reads what the grid publishes (the session is only tried, so the window never
 //! waits for it).
@@ -9,11 +9,11 @@ use std::sync::PoisonError;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use flux_engine::fire::Sink;
-use flux_engine::osc::{OscSink, encode};
-use flux_project::vj_osc_feedback::{self as feedback, Live, Message, Throttle, Value};
-use flux_project::{OscArg, OscDestination};
 use tauri::{AppHandle, Manager};
+use xhape_engine::fire::Sink;
+use xhape_engine::osc::{OscSink, encode};
+use xhape_project::vj_osc_feedback::{self as feedback, Live, Message, Throttle, Value};
+use xhape_project::{OscArg, OscDestination};
 
 use crate::commands::SharedSession;
 use crate::vj_commands::SharedGrid;
@@ -95,7 +95,7 @@ fn connect(destination: &str) -> Result<OscSink, String> {
 pub fn start(app: &AppHandle) {
     let app = app.clone();
     let _ = thread::Builder::new()
-        .name("flux-vj-osc-feedback".into())
+        .name("xhape-vj-osc-feedback".into())
         .spawn(move || {
             let started = Instant::now();
             let mut targets: HashMap<String, Target> = HashMap::new();

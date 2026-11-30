@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use log::Level;
 
-use flux_engine::output::{Faults, Position};
+use xhape_engine::output::{Faults, Position};
 
 /// Faults are logged at most this often, so a device that keeps failing does not flood the log.
 const FAULT_INTERVAL: Duration = Duration::from_secs(1);
@@ -154,7 +154,7 @@ fn lost_lines(what: &str, before: u32, now: u32) -> impl Iterator<Item = (Level,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flux_engine::transport::TransportState;
+    use xhape_engine::transport::TransportState;
 
     fn at(state: TransportState) -> Position {
         Position {

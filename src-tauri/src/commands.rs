@@ -14,9 +14,9 @@ use crate::live_commands::samples_of;
 use crate::recents;
 use crate::recovery::{self, SharedRecoveries};
 use crate::transport_commands::{SharedOutput, is_playing, release};
-use flux_audio::{ENGINE_RATE, SharedAudio};
-use flux_core::Clock;
-use flux_project::{
+use xhape_audio::{ENGINE_RATE, SharedAudio};
+use xhape_core::Clock;
+use xhape_project::{
     AudioAsset, BeatSegment, ClipOp, CueEdited, CueOp, Document, Extent, FrameRate, ItemOp,
     ItemsOp, Lengths, MarksOp, Project, ProjectError, ProjectState, Result, Session, TempoMap,
     marker_step,
@@ -67,7 +67,7 @@ pub async fn project_new(
     output: State<'_, SharedOutput>,
     name: String,
     frame_rate: FrameRate,
-    mode: Option<flux_project::ProjectMode>,
+    mode: Option<xhape_project::ProjectMode>,
     voice: State<'_, Arc<crate::voice_commands::VoiceState>>,
 ) -> Result<ProjectState> {
     session
@@ -119,7 +119,7 @@ pub async fn project_open(
             .iter()
             .flat_map(|t| &t.tracks)
             .filter_map(|t| match &t.kind {
-                flux_project::TrackKind::Operator { orders, .. } => Some(orders),
+                xhape_project::TrackKind::Operator { orders, .. } => Some(orders),
                 _ => None,
             })
             .flatten()
@@ -387,8 +387,8 @@ pub fn tempo_segments(project: Project, timeline: String) -> Vec<BeatSegment> {
 
 /// The frame count that typed timecode text means at `rate`, `None` when it is not a timecode.
 #[tauri::command]
-pub fn parse_timecode(text: String, rate: flux_core::FrameRate) -> Option<u64> {
-    flux_core::Timecode::parse_frames(&text, rate)
+pub fn parse_timecode(text: String, rate: xhape_core::FrameRate) -> Option<u64> {
+    xhape_core::Timecode::parse_frames(&text, rate)
 }
 
 /// The frame of the marker before or after `from` on a timeline, `None` when there is none that way.
@@ -443,7 +443,7 @@ pub async fn cue_edit(
 pub async fn dmx_edit(
     session: State<'_, SharedSession>,
     project: Project,
-    op: flux_project::DmxOp,
+    op: xhape_project::DmxOp,
 ) -> Result<CueEdited> {
     run(&session, move |s| {
         s.update(project);
@@ -456,7 +456,7 @@ pub async fn dmx_edit(
 pub async fn output_signal_edit(
     session: State<'_, SharedSession>,
     project: Project,
-    op: flux_project::SignalOp,
+    op: xhape_project::SignalOp,
 ) -> Result<ProjectState> {
     run(&session, move |s| {
         s.update(project);
@@ -469,8 +469,8 @@ pub async fn output_signal_edit(
 pub async fn audio_routing_edit(
     session: State<'_, SharedSession>,
     project: Project,
-    op: flux_project::routing::AudioRoutingOp,
-) -> std::result::Result<ProjectState, flux_project::routing::RoutingError> {
+    op: xhape_project::routing::AudioRoutingOp,
+) -> std::result::Result<ProjectState, xhape_project::routing::RoutingError> {
     run(&session, move |s| {
         s.update(project);
         s.edit_audio_routing(op)
@@ -478,7 +478,7 @@ pub async fn audio_routing_edit(
     .await
     .map_err(|error| match error {
         ProjectError::AudioRouting(code) => code,
-        _ => flux_project::routing::RoutingError::InvalidProject,
+        _ => xhape_project::routing::RoutingError::InvalidProject,
     })
 }
 
@@ -548,7 +548,7 @@ pub async fn project_import_image(
 
 /// Opens a video with FFmpeg and logs what it is; a file it cannot decode is refused with the reason.
 pub(crate) fn check_video(path: &Path) -> Result<()> {
-    let info = flux_video::info(path)
+    let info = xhape_video::info(path)
         .map_err(|err| ProjectError::Invalid(format!("{}: {err}", path.display())))?;
     log::info!(
         "video {}x{} {} at {}/{} fps, {} frames",
@@ -562,17 +562,17 @@ pub(crate) fn check_video(path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Edits the VJ grid of a VJ project (see [`flux_project::vj`]); the answer is the project with
+/// Edits the VJ grid of a VJ project (see [`xhape_project::vj`]); the answer is the project with
 /// the edit made.
 #[tauri::command]
 pub async fn vj_edit(
     app: AppHandle,
     session: State<'_, SharedSession>,
     project: Project,
-    op: flux_project::VjOp,
+    op: xhape_project::VjOp,
 ) -> Result<ProjectState> {
     let graph_app =
-        matches!(&op, flux_project::VjOp::SetGraphParameter { .. }).then(|| app.clone());
+        matches!(&op, xhape_project::VjOp::SetGraphParameter { .. }).then(|| app.clone());
     let state = run(&session, move |s| {
         s.update(project);
         let state = s.edit_vj(op)?;
@@ -623,9 +623,9 @@ pub async fn vj_mappings_import_preview(
     session: State<'_, SharedSession>,
     project: Project,
     path: String,
-) -> Result<flux_project::vj_mapfile::ImportPlan> {
+) -> Result<xhape_project::vj_mapfile::ImportPlan> {
     run(&session, move |s| {
-        let file = flux_project::vj_mapfile::parse(&std::fs::read_to_string(&path)?)?;
+        let file = xhape_project::vj_mapfile::parse(&std::fs::read_to_string(&path)?)?;
         s.update(project);
         s.plan_vj_mappings(&file)
     })
@@ -640,10 +640,10 @@ pub async fn vj_mappings_import(
     session: State<'_, SharedSession>,
     project: Project,
     path: String,
-    choice: flux_project::vj_mapfile::ImportChoice,
+    choice: xhape_project::vj_mapfile::ImportChoice,
 ) -> Result<MappingsImported> {
     run(&session, move |s| {
-        let file = flux_project::vj_mapfile::parse(&std::fs::read_to_string(&path)?)?;
+        let file = xhape_project::vj_mapfile::parse(&std::fs::read_to_string(&path)?)?;
         s.update(project);
         let (state, report) = s.import_vj_mappings(&file, &choice)?;
         log::info!(
@@ -667,7 +667,7 @@ pub async fn vj_mappings_import(
 pub fn vj_preview(
     app: AppHandle,
     session: State<'_, SharedSession>,
-    op: flux_project::VjOp,
+    op: xhape_project::VjOp,
 ) -> Result<()> {
     session
         .lock()
@@ -684,11 +684,11 @@ pub fn vj_preview(
 #[tauri::command]
 pub fn vj_effect_catalog() -> serde_json::Value {
     serde_json::json!({
-        "max": flux_project::vj_effects::MAX_EFFECTS,
-        "categories": flux_project::vj_effects::CATEGORIES,
-        "effects": flux_project::vj_effects::catalog(),
-        "modulation": flux_project::vj_modulation::catalog(),
-        "targets": flux_project::vj_mapping::target_kinds(),
+        "max": xhape_project::vj_effects::MAX_EFFECTS,
+        "categories": xhape_project::vj_effects::CATEGORIES,
+        "effects": xhape_project::vj_effects::catalog(),
+        "modulation": xhape_project::vj_modulation::catalog(),
+        "targets": xhape_project::vj_mapping::target_kinds(),
     })
 }
 
@@ -698,7 +698,7 @@ pub fn vj_effect_catalog() -> serde_json::Value {
 #[tauri::command]
 pub async fn vj_fonts() -> Vec<serde_json::Value> {
     tauri::async_runtime::spawn_blocking(|| {
-        flux_text::families()
+        xhape_text::families()
             .into_iter()
             .map(|f| serde_json::json!({ "name": f.name, "styles": f.styles }))
             .collect()
@@ -713,7 +713,7 @@ pub async fn vj_fonts() -> Vec<serde_json::Value> {
 #[tauri::command]
 pub async fn vj_capture_devices() -> Vec<serde_json::Value> {
     tauri::async_runtime::spawn_blocking(|| {
-        flux_capture::devices()
+        xhape_capture::devices()
             .into_iter()
             .map(|d| serde_json::json!({ "name": d.name, "label": d.label }))
             .collect()
@@ -729,14 +729,14 @@ pub fn vj_capture_watch(
     watches: State<'_, crate::watch::Watches>,
     on_state: tauri::ipc::Channel<serde_json::Value>,
 ) {
-    use flux_capture::State;
+    use xhape_capture::State;
     let mut changes = crate::watch::Changes::default();
     watches.start(
         on_state,
         std::time::Duration::from_millis(1500),
         move || {
             changes
-                .next(flux_capture::status(&device))
+                .next(xhape_capture::status(&device))
                 .map(|status| match status {
                     None => serde_json::json!({ "state": "idle", "refused": false }),
                     Some(status) => {
@@ -779,7 +779,7 @@ pub async fn project_set_autosave(
         .map_err(|_| ProjectError::Invalid("invalid autosave interval".into()))?;
     run(&session, move |s| {
         s.update(project);
-        s.set_autosave(flux_project::Autosave {
+        s.set_autosave(xhape_project::Autosave {
             enabled,
             interval_seconds,
         })
@@ -801,7 +801,7 @@ pub async fn project_delete(app: AppHandle, path: PathBuf) -> Result<()> {
 
 /// Only a regular `.xhape`, `.flx` or `.fxtc` file is removed, so a wrong path cannot take anything else.
 fn delete_show(path: &Path) -> Result<()> {
-    if !flux_project::is_project_path(path) {
+    if !xhape_project::is_project_path(path) {
         return Err(ProjectError::Invalid("not a project file".into()));
     }
     if !fs::metadata(path)?.is_file() {

@@ -1,5 +1,5 @@
 use super::*;
-use flux_render::{Captured, Item, Post};
+use xhape_render::{Captured, Item, Post};
 
 /// The editor submits a small render and uses the latest completed readback without waiting.
 /// A snapshot waits for its own full-resolution readback.

@@ -100,8 +100,8 @@ their slot).
 The tempo addresses also work as `/tempocontroller/...`. A message to a layer, column or deck that does not exist is
 ignored.
 
-**Execution.** The `flux-control` thread resolves a message to an edit of the show through the same operations the
-window uses (`flux_project::vj_mapping::plan`), so a mapped control does exactly what its on-screen twin does. Fast
+**Execution.** The `xhape-control` thread resolves a message to an edit of the show through the same operations the
+window uses (`xhape_project::vj_mapping::plan`), so a mapped control does exactly what its on-screen twin does. Fast
 moves are coalesced: the thread applies every value as it comes but sends the window a state at most every 33 ms
 (`vj-control`), and the whole sweep, which ends 500 ms after the last value, is one undo step. A button press is its
 own step. Learning is `vj_learn` (the target waited for, `null` to stop); the learned source arrives as `vj-learned`.
@@ -174,16 +174,16 @@ step. The format is in [fxtc-format.md](fxtc-format.md#mappings-file-xhapemap).
 
 ## How it works
 
-- `flux-engine/src/control.rs` decodes MIDI and OSC, maps them to a `ControlAction` and finds the frame of a cue action. It
+- `xhape-engine/src/control.rs` decodes MIDI and OSC, maps them to a `ControlAction` and finds the frame of a cue action. It
   is pure and tested without hardware. `control_in.rs` holds the MIDI input port and the UDP socket.
 - `src-tauri/src/control/` keeps the preferences, opens the inputs when the app starts or the preferences change, and runs
-  the `flux-control` thread that executes the actions. The inputs live as long as the app, not as long as an output: the
+  the `xhape-control` thread that executes the actions. The inputs live as long as the app, not as long as an output: the
   output is closed and reopened on every timeline change.
 - What only the window can do (open the output to play, switch the view) is sent to it as the `control-action` event; a
   timeline change reuses `timeline-advanced`. While learning, the next trigger is sent as `control-learned` and not run.
 - Commands: `control_get`, `control_set`, `control_learn`.
 - The preferences hold `midi.feedback` (off by default) and, per binding, an optional `feedback: { on, off }`.
-- **Logging.** The MIDI callback and the socket thread only decode and send; they never log. `flux-control` logs the inputs
+- **Logging.** The MIDI callback and the socket thread only decode and send; they never log. `xhape-control` logs the inputs
   coming and going (`info`, `warn`) and each action (`debug`).
 
 ## Light feedback
@@ -230,9 +230,9 @@ The APC values come from the manufacturers' published tables and **have not been
 yet**: verify them on yours and correct them per binding. Add the values you confirm for other controllers to this
 table.
 
-**How it is derived.** The pads are decided in `flux-engine/src/control_light.rs` from the same facts the Live view draws
+**How it is derived.** The pads are decided in `xhape-engine/src/control_light.rs` from the same facts the Live view draws
 (the transport position, the cues and the setlist's tick, read by `transport_commands::light_snapshot`), so a controller
-cannot disagree with the screen. The `flux-control-lights` thread looks at that state every 50 ms and writes only what
+cannot disagree with the screen. The `xhape-control-lights` thread looks at that state every 50 ms and writes only what
 changed, nothing is sent periodically. It only reads the output's published state: it never blocks or delays the clock,
 and it is not in the audio path. A write that fails is counted, logged from that thread (at most once every two seconds) and the port is reopened.
 

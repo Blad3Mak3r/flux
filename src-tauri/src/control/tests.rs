@@ -1,6 +1,6 @@
 use super::*;
-use flux_engine::control::TriggerKind;
 use tempfile::TempDir;
+use xhape_engine::control::TriggerKind;
 
 fn binding(number: u8, action: ControlAction) -> Binding {
     Binding {
@@ -70,7 +70,7 @@ fn normalize_should_drop_what_cannot_work() {
 #[test]
 fn preferences_should_survive_a_save_and_a_load() {
     let dir = TempDir::new().unwrap();
-    let file = dir.path().join("flux").join(FILE_NAME);
+    let file = dir.path().join("xhape").join(FILE_NAME);
     let mut prefs = ControlPrefs::default();
     prefs.midi.enabled = true;
     prefs.midi.port_name = Some("APC40 mkII".into());

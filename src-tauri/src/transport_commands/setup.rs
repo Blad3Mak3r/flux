@@ -370,8 +370,8 @@ pub fn output_set_track_gain(
 pub fn output_set_tempo(
     state: State<'_, SharedOutput>,
     tempo: Tempo,
-    changes: Vec<flux_project::TempoChange>,
-    frame_rate: flux_project::FrameRate,
+    changes: Vec<xhape_project::TempoChange>,
+    frame_rate: xhape_project::FrameRate,
 ) {
     if let Some(running) = lock(&state).as_ref() {
         running.output.set_tempo(tempo, &changes, frame_rate);

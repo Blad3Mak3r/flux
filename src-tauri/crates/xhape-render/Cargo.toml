@@ -1,0 +1,16 @@
+[package]
+name = "xhape-render"
+version = "0.4.1"
+license = "GPL-3.0-or-later"
+description = "Draws the video frames on an output window through the GPU (wgpu)"
+edition = "2024"
+
+[dependencies]
+thiserror = "2.0.21"
+wgpu = "30"
+pollster = "0.4"
+xhape-core = { path = "../xhape-core" }
+xhape-text = { path = "../xhape-text" }
+xhape-project = { path = "../xhape-project" }
+
+naga = { version = "30", features = ["wgsl-in"] }

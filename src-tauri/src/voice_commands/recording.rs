@@ -2,22 +2,22 @@
 use super::*;
 
 pub(super) struct ActiveRecording {
-    capture: flux_engine::recording::Capture,
+    capture: xhape_engine::recording::Capture,
     snapshot: Snapshot,
     session_id: String,
     token: u64,
 }
 
-fn capture_error(error: flux_engine::recording::Error) -> Error {
+fn capture_error(error: xhape_engine::recording::Error) -> Error {
     match error {
-        flux_engine::recording::Error::Storage => Error::Storage,
+        xhape_engine::recording::Error::Storage => Error::Storage,
         _ => Error::Capture,
     }
 }
 
 #[tauri::command]
-pub async fn voice_inputs(driver: Option<String>) -> Result<Vec<flux_engine::recording::Input>> {
-    worker(move || flux_engine::recording::inputs(driver.as_deref()).map_err(capture_error)).await
+pub async fn voice_inputs(driver: Option<String>) -> Result<Vec<xhape_engine::recording::Input>> {
+    worker(move || xhape_engine::recording::inputs(driver.as_deref()).map_err(capture_error)).await
 }
 
 #[tauri::command]
@@ -72,7 +72,7 @@ pub async fn voice_record_start(
             .keep()
             .map_err(|_| Error::Storage)?;
         let capture =
-            flux_engine::recording::Capture::start(mic.driver, mic.device, mic.channel, path)
+            xhape_engine::recording::Capture::start(mic.driver, mic.device, mic.channel, path)
                 .map_err(capture_error)?;
         *state
             .recording
@@ -99,7 +99,7 @@ const STATUS_EVERY: std::time::Duration = std::time::Duration::from_millis(100);
 pub fn voice_record_watch(
     state: State<'_, Arc<VoiceState>>,
     watches: State<'_, crate::watch::Watches>,
-    on_status: tauri::ipc::Channel<Option<flux_engine::recording::Status>>,
+    on_status: tauri::ipc::Channel<Option<xhape_engine::recording::Status>>,
 ) {
     let state = Arc::clone(&state);
     let mut changes = crate::watch::Changes::default();
@@ -136,7 +136,7 @@ pub async fn voice_record_stop(
         let bytes = active.capture.finish().map_err(capture_error)?;
         let decoded = decode_recording(bytes.clone(), "wav")?;
         let audio = Unsaved {
-            origin: flux_project::operator::RecordingOrigin::Recorded,
+            origin: xhape_project::operator::RecordingOrigin::Recorded,
             extension: "wav".into(),
             voice_name: None,
             snapshot: active.snapshot,
@@ -196,7 +196,7 @@ pub async fn voice_job_discard(
         let session = session.lock().unwrap_or_else(PoisonError::into_inner);
         let doc = session.document().ok_or(Error::Obsolete)?;
         if doc.project.meta.id != job.snapshot.project
-            || job.origin != flux_project::operator::RecordingOrigin::Recorded
+            || job.origin != xhape_project::operator::RecordingOrigin::Recorded
             || doc.project.assets.iter().any(|a| a.id == job_id)
         {
             return Err(Error::Obsolete);

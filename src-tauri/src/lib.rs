@@ -75,7 +75,7 @@ pub fn run() {
         .manage(vj_commands::frames::FrameStreams::default())
         .manage(preferences::Store::default())
         .manage(std::sync::Arc::new(voice_commands::VoiceState::default()))
-        .manage(flux_audio::SharedAudio::default())
+        .manage(xhape_audio::SharedAudio::default())
         .manage(transport_commands::SharedOutput::default())
         .manage(video_output::SharedVideoOutput::default())
         .manage(vj_record::SharedRecording::default())
@@ -96,7 +96,7 @@ pub fn run() {
                 log::warn!("no video cache folder: {err}");
             }
             // The fonts a text block can use, read before the first one is drawn.
-            flux_text::warm();
+            xhape_text::warm();
             analysis::start(app.handle());
             modulation::start(app.handle());
             vj_link::start(app.handle());
@@ -106,7 +106,7 @@ pub fn run() {
             tauri::async_runtime::spawn_blocking(move || control::start(&app));
             // Follows the project's screens for as long as the app runs.
             let _ = std::thread::Builder::new()
-                .name("flux-video-screens".into())
+                .name("xhape-video-screens".into())
                 .spawn(move || video_output::restore(&video));
             Ok(())
         })

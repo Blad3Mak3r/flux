@@ -1,5 +1,5 @@
 //! Tauri commands for the project's media: which files it links, which are offline, and how to find,
-//! relink or gather them. The logic is in `flux_project::media`; these only wire it to the session.
+//! relink or gather them. The logic is in `xhape_project::media`; these only wire it to the session.
 
 use std::io;
 use std::path::PathBuf;
@@ -11,9 +11,9 @@ use tauri::{AppHandle, Emitter, State};
 
 use crate::commands::{SharedSession, run};
 use crate::video_output::SharedVideoOutput;
-use flux_audio::SharedAudio;
-use flux_project::media::MediaList;
-use flux_project::{Project, ProjectError, ProjectState, Result};
+use xhape_audio::SharedAudio;
+use xhape_project::media::MediaList;
+use xhape_project::{Project, ProjectError, ProjectState, Result};
 
 pub const COLLECT_PROGRESS: &str = "media-collect-progress";
 
@@ -75,7 +75,7 @@ fn media_changed(audio: &SharedAudio, output: &SharedVideoOutput) {
 /// the project changes and when the window gets the focus back.
 #[tauri::command]
 pub async fn media_list(project: Project) -> Result<MediaList> {
-    tauri::async_runtime::spawn_blocking(move || flux_project::media::list(&project))
+    tauri::async_runtime::spawn_blocking(move || xhape_project::media::list(&project))
         .await
         .map_err(|err| ProjectError::Io(io::Error::other(err)))
 }
@@ -96,7 +96,7 @@ pub async fn media_relink(
     let relinked = run(&session, move |s| {
         s.update(project);
         let (state, found) = s.media_relink(&id, &path)?;
-        let missing = flux_project::media::offline_ids(&state.project).len();
+        let missing = xhape_project::media::offline_ids(&state.project).len();
         Ok(Relinked {
             state,
             found,

@@ -1,5 +1,5 @@
 //! Per-installation routing and language. Nothing here belongs to an undo history.
-use flux_project::{
+use xhape_project::{
     AudioOutput, LtcOutput, MetronomeOutput, MidiClockOutput, MtcOutput, OutputConfig, ShowOutputs,
 };
 
@@ -19,7 +19,7 @@ mod store;
 pub use self::change::Change;
 pub use self::commands::{analysis_source, preferences_change, preferences_get};
 use self::store::*;
-pub use flux_project::UNASSIGNED_DEVICE as UNASSIGNED;
+pub use xhape_project::UNASSIGNED_DEVICE as UNASSIGNED;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -58,11 +58,11 @@ pub struct Preferences {
     pub snapshot_media: bool,
     /// The folder the VJ recording saves into; absent is `Videos/Xhape`.
     pub recordings_dir: Option<String>,
-    /// The keys the user changed in a cue show; see `flux_project::keymap`.
-    pub shortcuts: flux_project::keymap::Overrides,
+    /// The keys the user changed in a cue show; see `xhape_project::keymap`.
+    pub shortcuts: xhape_project::keymap::Overrides,
     /// The keys every action has now: what the window looks key presses up in. Worked out when sent.
     #[serde(skip_deserializing, skip_serializing_if = "Vec::is_empty")]
-    pub keymap: Vec<flux_project::keymap::ActionView>,
+    pub keymap: Vec<xhape_project::keymap::ActionView>,
     #[serde(skip_deserializing)]
     pub revision: u64,
     #[serde(skip_deserializing)]

@@ -138,7 +138,7 @@ pub fn vj_frames_watch(
     let active = Arc::clone(&streams);
     let worker_output = Arc::clone(&output);
     let worker = thread::Builder::new()
-        .name("flux-vj-monitor".into())
+        .name("xhape-vj-monitor".into())
         .spawn(move || {
             let mut failed = false;
             let name = format!("{source:?}");

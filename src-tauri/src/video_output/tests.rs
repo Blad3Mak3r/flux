@@ -40,10 +40,10 @@ fn controls_should_start_off_and_flip_one_flag_at_a_time() {
 fn card_caption_should_name_the_screen_and_the_window_size() {
     assert_eq!(card_caption("Main", 1920, 1080), "Main  1920 x 1080");
 }
-use flux_project::playhead::Tick;
-use flux_project::vj::{Blend, Clip, Layer, Playback, Side, Trigger, Vj};
-use flux_project::{VideoFit, vj::Direction};
-use flux_video::{GridPlay, Rate, Shown};
+use xhape_project::playhead::Tick;
+use xhape_project::vj::{Blend, Clip, Layer, Playback, Side, Trigger, Vj};
+use xhape_project::{VideoFit, vj::Direction};
+use xhape_video::{GridPlay, Rate, Shown};
 
 fn clip(id: &str) -> Clip {
     Clip {
@@ -56,7 +56,7 @@ fn clip(id: &str) -> Clip {
         playback: Playback::Loop,
         trigger: Trigger::Normal,
         speed: 1.0,
-        duration: flux_project::vj::DEFAULT_DURATION,
+        duration: xhape_project::vj::DEFAULT_DURATION,
         direction: Direction::default(),
         tempo: Default::default(),
         region: Default::default(),
@@ -111,7 +111,7 @@ fn shown(vj: &Vj, play: &GridPlay, tick: Tick) -> Vec<Shown> {
         .into_iter()
         .map(|layer| Shown {
             graph: None,
-            frame: Some(Arc::new(flux_video::Frame {
+            frame: Some(Arc::new(xhape_video::Frame {
                 texture: None,
                 index: layer.frame,
                 width: 1920,

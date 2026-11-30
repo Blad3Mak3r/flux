@@ -44,7 +44,7 @@ impl VideoOutputs {
             .outputs
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .get(flux_project::mapping::MAIN_SCREEN)
+            .get(xhape_project::mapping::MAIN_SCREEN)
             .cloned();
         let on = main.and_then(|output| {
             let live = output.live.lock().unwrap_or_else(PoisonError::into_inner);
@@ -69,7 +69,7 @@ impl VideoOutputs {
             .outputs
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .get(flux_project::mapping::MAIN_SCREEN)
+            .get(xhape_project::mapping::MAIN_SCREEN)
             .cloned()
             .ok_or("the project has no output screen")?;
         let wish = match display {
@@ -83,7 +83,7 @@ impl VideoOutputs {
                     app.clone(),
                     app.state::<preferences::Store>(),
                     Change::VideoDisplay {
-                        screen: flux_project::mapping::MAIN_SCREEN.into(),
+                        screen: xhape_project::mapping::MAIN_SCREEN.into(),
                         display: Some(id),
                     },
                 )?;
@@ -255,7 +255,7 @@ impl VideoOutputs {
                 usize::from(u16::from_le_bytes([frame[2], frame[3]])),
             );
             let quads: Vec<Quad> = if found.slices.is_empty() {
-                vec![flux_render::fitted_quad(size, (ow, oh))]
+                vec![xhape_render::fitted_quad(size, (ow, oh))]
             } else {
                 found
                     .slices
@@ -264,7 +264,7 @@ impl VideoOutputs {
                     .map(quad_of)
                     .collect()
             };
-            flux_render::map_screen(
+            xhape_render::map_screen(
                 &frame[4..],
                 (cw, ch),
                 &quads,

@@ -1,0 +1,14 @@
+[package]
+name = "xhape-audio"
+version = "0.4.1"
+license = "GPL-3.0-or-later"
+description = "Audio files as the engine plays them: decoding, waveform peaks and tempo detection"
+edition = "2024"
+
+[dependencies]
+xhape-core = { path = "../xhape-core" }
+xhape-project = { path = "../xhape-project" }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2.0.21"
+symphonia = { version = "0.6.1", features = ["mp3", "aiff"] }
+rubato = "5.0.1"

@@ -120,11 +120,11 @@ pub async fn voice_key_delete(state: State<'_, Arc<VoiceState>>) -> Result<()> {
 }
 
 #[tauri::command]
-pub async fn voice_list(state: State<'_, Arc<VoiceState>>) -> Result<Vec<flux_voice::Voice>> {
+pub async fn voice_list(state: State<'_, Arc<VoiceState>>) -> Result<Vec<xhape_voice::Voice>> {
     let state = Arc::clone(&state);
     worker(move || {
         let api_key = key(&state)?;
-        let voices = flux_voice::SpeechClient::new()
+        let voices = xhape_voice::SpeechClient::new()
             .and_then(|client| client.voices(&api_key))
             .map_err(|error| Error::Provider { error })?;
         *state.voices.lock().unwrap_or_else(PoisonError::into_inner) = voices

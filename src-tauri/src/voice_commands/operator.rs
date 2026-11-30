@@ -9,7 +9,7 @@ pub(super) fn local_voice(app: &AppHandle) -> Result<Option<String>> {
 #[tauri::command]
 pub fn operator_views(app: AppHandle, project: Project) -> Result<Vec<VoiceView>> {
     project.validate().map_err(|_| Error::InvalidInput)?;
-    Ok(flux_project::operator::views(
+    Ok(xhape_project::operator::views(
         &project,
         local_voice(&app)?.as_deref(),
     ))
@@ -33,7 +33,7 @@ pub async fn operator_preflight(
     session: State<'_, SharedSession>,
     output: State<'_, SharedOutput>,
     project: Project,
-) -> Result<flux_engine::preflight::Report> {
+) -> Result<xhape_engine::preflight::Report> {
     if !transport_stopped(&output) {
         return Err(Error::Stopped);
     }
@@ -51,18 +51,18 @@ pub async fn operator_preflight(
                 config.operator = bus.route.clone();
                 routes
                     .entry(bus.id.clone())
-                    .or_insert_with(|| flux_engine::preflight::probe(&config));
+                    .or_insert_with(|| xhape_engine::preflight::probe(&config));
             }
         }
         let mut checked = std::collections::HashMap::new();
-        let mut report = flux_engine::preflight::check_routes(
+        let mut report = xhape_engine::preflight::check_routes(
             &project,
             prefs.voice.as_deref(),
             |_, track| {
-                flux_project::routing::target(track)
+                xhape_project::routing::target(track)
                     .and_then(|id| routes.get(id))
                     .copied()
-                    .unwrap_or(flux_engine::preflight::RouteCheck {
+                    .unwrap_or(xhape_engine::preflight::RouteCheck {
                         available: false,
                         ltc_conflict: false,
                     })
@@ -84,18 +84,18 @@ pub async fn operator_preflight(
         // Cue tracks and timecode outputs are the same for every timeline; the output config only
         // varies per timeline in its audio routes.
         let output = prefs.resolve(&project.output, false);
-        let hardware = flux_engine::preflight::Hardware::scan(output.driver.as_deref());
-        report.extend(flux_engine::preflight::check_hardware(
+        let hardware = xhape_engine::preflight::Hardware::scan(output.driver.as_deref());
+        report.extend(xhape_engine::preflight::check_hardware(
             &project, &output, &hardware,
         ));
         let uses_video = project.timelines.iter().any(|timeline| {
             timeline.tracks.iter().any(|track| {
-                matches!(&track.kind, flux_project::TrackKind::Video { clips } if !clips.is_empty())
+                matches!(&track.kind, xhape_project::TrackKind::Video { clips } if !clips.is_empty())
             })
         });
         // A screen on a display that is not connected is reported first; otherwise whether any
         // screen opens at all.
-        let chosen: Vec<String> = flux_project::mapping::screens(&project.output.screens)
+        let chosen: Vec<String> = xhape_project::mapping::screens(&project.output.screens)
             .iter()
             .filter_map(|screen| prefs.video_display_for(&screen.id))
             .collect();

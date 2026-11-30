@@ -32,8 +32,8 @@ pub fn vj_hardware_watch(
     on_stats: Channel<VjHardwareStats>,
 ) {
     let output = Arc::clone(&output);
-    let mut system = flux_hardware::Sampler::default();
-    let mut fps = flux_hardware::Fps::default();
+    let mut system = xhape_hardware::Sampler::default();
+    let mut fps = xhape_hardware::Fps::default();
     let mut changes = Changes::default();
     watches.start(on_stats, SAMPLE_EVERY, move || {
         let outputs = output.hardware_outputs();
