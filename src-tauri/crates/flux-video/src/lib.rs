@@ -16,7 +16,7 @@ mod record;
 mod still;
 mod thumbs;
 
-pub use audio::audio_wav;
+pub use audio::{AudioReader, audio_wav};
 pub use deck::{PRELOAD_FRAMES, Shown, VideoDeck};
 pub use decode::{Decoding, Frame, VideoError, VideoFile, VideoInfo};
 pub use grid::{Fade, GridPlay, Launched, Leaving, frame_at, video_seconds};

@@ -56,6 +56,8 @@ pub enum VideoError {
     Ffmpeg(#[from] ffmpeg_next::Error),
     #[error("the file has no video stream")]
     NoVideo,
+    #[error("the file has no sound")]
+    NoSound,
     #[error("the video stream has no frame rate")]
     NoRate,
     #[error("the decoding thread could not start: {0}")]
