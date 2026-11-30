@@ -1,7 +1,7 @@
 //! A timeline's LTC rendered offline into a mono WAV file.
 //!
 //! The samples come from the same [`LtcStream`] the output plays, started at the first frame of the
-//! file, so the file is the signal Flux would send, frame for frame. It is rendered as fast as the
+//! file, so the file is the signal Xhape would send, frame for frame. It is rendered as fast as the
 //! disk takes it and in pieces, so a long show does not sit in memory. Nothing here touches a device
 //! or an open output.
 

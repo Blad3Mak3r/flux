@@ -58,7 +58,7 @@ pub struct Display {
     pub id: String,
     pub width: u32,
     pub height: u32,
-    /// A window of FLUX is on it: the output opens there as a window, not full screen.
+    /// A window of Xhape is on it: the output opens there as a window, not full screen.
     pub main: bool,
 }
 
@@ -209,7 +209,7 @@ fn display_id(monitor: &Monitor) -> String {
 }
 
 fn displays(app: &AppHandle) -> Vec<(Display, Monitor)> {
-    // The displays FLUX's own windows (the editor, the welcome window) are on.
+    // The displays Xhape's own windows (the editor, the welcome window) are on.
     let main: Vec<String> = app
         .webview_windows()
         .values()

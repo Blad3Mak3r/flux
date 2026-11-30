@@ -40,7 +40,7 @@ pub(crate) fn start(
     }
     let mut routes = Vec::new();
     for port in ports {
-        let (_, _, link) = connect_midi(&port.port_name, port.port_index, "FLUX show cues")
+        let (_, _, link) = connect_midi(&port.port_name, port.port_index, "Xhape show cues")
             .map_err(OutputError::Stream)?;
         let schedules = plan
             .entries

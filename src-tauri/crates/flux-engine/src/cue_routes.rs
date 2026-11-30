@@ -40,7 +40,7 @@ pub struct CueInfo {
     pub ok: bool,
 }
 
-const MIDI_CLIENT_NAME: &str = "FLUX cues";
+const MIDI_CLIENT_NAME: &str = "Xhape cues";
 
 /// The firing threads of an output and what they are sent.
 pub(crate) struct CueRoutes {

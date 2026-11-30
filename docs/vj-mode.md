@@ -1,11 +1,11 @@
 # VJ mode
 
-VJ mode turns FLUX into a clip launcher for video, in the manner of a media server: a grid of clips you launch by hand,
+VJ mode turns Xhape into a clip launcher for video, in the manner of a media server: a grid of clips you launch by hand,
 layers mixed into one composition, and that composition sent to your screens. This page is the overview. The details
 are in three reference pages:
 
 - [VJ effects](vj-effects.md): all 39 effects, their settings and the effect stacks.
-- [VJ generators](vj-generators.md): the clips FLUX draws itself, with the Text Block in depth, and the Live input for a camera or capture card.
+- [VJ generators](vj-generators.md): the clips Xhape draws itself, with the Text Block in depth, and the Live input for a camera or capture card.
 - [VJ blend modes](vj-blend-modes.md): all 29 ways a layer mixes with what is below.
 
 For mapping the composition onto projectors and screens see [Video and projection mapping](video-output.md). For driving the show from a MIDI controller or OSC see [Map mode](#map-mode-midi-osc-dmx-and-keys) and [Remote control](remote-control.md#vj-shows).
@@ -25,10 +25,10 @@ the project.
 
 - **FPS** is the slowest active output window, because that is the screen most at risk of stuttering. It is `—` when
   no output window is open.
-- **GPU** is the native load the operating system exposes. On Linux FLUX matches the renderer by vendor and device
+- **GPU** is the native load the operating system exposes. On Linux Xhape matches the renderer by vendor and device
   when the driver provides that counter; on Windows it shows the busiest GPU engine because the system counter has
   no stable renderer identity; macOS shows `—` because it has no public system-wide utilization counter. The tooltip
-  names the FLUX renderer for context, but does not claim that an unmatched system reading belongs only to it.
+  names the Xhape renderer for context, but does not claim that an unmatched system reading belongs only to it.
 - **CPU** and **RAM** are the use of the whole computer, including other applications. Point at RAM to see the used
   and total memory, and at GPU to see the renderer name.
 
@@ -77,7 +77,7 @@ renames the clip in place.
 is empty; it replaces this clip), **Duplicate**, **Rename**, **Clear**; **Trigger style** (Normal or Piano) and **Resize**
 (Fit, Fill, Stretch, No fit); **Show in media browser** and **Show in folder** (videos only; the folder item only while the
 file is online); and **Properties**, which shows the clip in the inspector. Right-click an empty cell for **Paste**.
-The clipboard holds the clip inside FLUX (not the system clipboard); a paste or a duplicate makes a new clip with its own
+The clipboard holds the clip inside Xhape (not the system clipboard); a paste or a duplicate makes a new clip with its own
 effects, and the clip's dashboard follows them (`DropSource::Copy`, `duplicateClip` in the backend). **Duplicate** puts the
 copy in the empty cell to the right of the clip, or in a new column right after it when that cell is taken. The same
 items are in the **Edit** and **Clip** menus and act on the selected clip.
@@ -87,7 +87,7 @@ straight onto the grid with the same targets: the first goes where you drop and 
 columns for the ones past the last column, and the gap line or the cell under the pointer lights up. Files that are not
 videos or images are left out, and the status bar says how many (`project_drop_vj`).
 
-A clip lands in its cell at once, with a loader over it, while FLUX opens the file, makes its thumbnail and opens its
+A clip lands in its cell at once, with a loader over it, while Xhape opens the file, makes its thumbnail and opens its
 sound in the background; the grid stays usable and the clip can already be launched. When the loader goes, the clip
 starts with its picture and sound ready. A file FFmpeg cannot read is marked as failed in its cell instead.
 
@@ -184,7 +184,7 @@ How a group plays:
 - **Global layers** can be in groups. A global layer keeps its clips when the deck changes and the group keeps its place, since groups belong to the show, not to a deck. A group's column launch skips global layers, as the composition's column launch does.
 - Groups use the crossfader through their layers as before; a group has no crossfader side of its own.
 
-Not in Flux: groups do not nest, a group cannot be moved as a block (move its layers) and a group's fields cannot be modulated. Group column launch has no mapping target or OSC address; the cells launch it.
+Not in Xhape: groups do not nest, a group cannot be moved as a block (move its layers) and a group's fields cannot be modulated. Group column launch has no mapping target or OSC address; the cells launch it.
 
 ### Autopilot
 
@@ -226,12 +226,12 @@ The **Output** menu has Resolume's functions for the screens, with its shortcuts
 | --- | --- | --- |
 | **Disable output** | Ctrl+Shift+D | Every screen goes black; press it again to bring the picture back. It affects the show, so while it is on the Output panel shows a solid vermilion **Output disabled** tag (click it to turn the screens back on) and the monitor is dimmed and framed in vermilion. Clips keep playing underneath. |
 | **Show test card** | Ctrl+Shift+L | Every screen shows the [test card](#the-test-card) of each slice instead of the picture, so you can line a wall or a projector up. An amber **Test card** tag shows while it is on. Disable output wins over it. |
-| **Snapshot** | Ctrl+Shift+P | Saves a PNG of the composition, at the composition's resolution, in the snapshot folder (`Pictures/Flux Snapshots` by default, or the app's data folder when there is no Pictures folder) as `Flux <date> <time>.png`, and says so in the status bar. It is the composition before the slices, as the Output monitor draws it but at full size. It needs a VJ show. |
+| **Snapshot** | Ctrl+Shift+P | Saves a PNG of the composition, at the composition's resolution, in the snapshot folder (`Pictures/Xhape Snapshots` by default, or the app's data folder when there is no Pictures folder) as `Xhape <date> <time>.png`, and says so in the status bar. It is the composition before the slices, as the Output monitor draws it but at full size. It needs a VJ show. |
 | **Full screen output > Display N** | Ctrl+Shift+1 to 9 | Puts the main screen's output full screen on display N (counted from 1, in the order the system lists the displays, the same order as Preferences > Video) and remembers the display. Pressing the same key again, or **Windowed**, takes it back to a window on that display. Other screens keep the display chosen in Preferences. |
 
 **Preferences > Snapshots** sets the snapshot folder and whether each snapshot is also added to the project's media as
 an image clip (in the selected layer, as with **File > Import media**). Disable output and the test card are
-not saved with the project: they are off again when FLUX starts.
+not saved with the project: they are off again when Xhape starts.
 
 ### The test card
 
@@ -293,11 +293,11 @@ The beat count keeps its phase when the tempo changes, so everything that follow
 
 The **LINK** button at the end of the BPM bar joins an [Ableton Link](https://www.ableton.com/en/link/) session: the other
 applications on the same network that use Link (Ableton Live, Resolume, DJ and music apps, many iOS apps) then share one
-tempo and one beat phase with FLUX, and the number beside the button is how many of them are in the session.
+tempo and one beat phase with Xhape, and the number beside the button is how many of them are in the session.
 
-- **Tempo goes both ways.** Change the BPM in FLUX and every peer follows; when a peer changes it, the BPM here follows
+- **Tempo goes both ways.** Change the BPM in Xhape and every peer follows; when a peer changes it, the BPM here follows
   (a drag on the peer is one step of the undo history).
-- **Phase.** FLUX's beats keep the phase of the session's bar of four, so the beat lights, the beat-based clips and the
+- **Phase.** Xhape's beats keep the phase of the session's bar of four, so the beat lights, the beat-based clips and the
   modulations land on the same beat as the other applications.
 - **Hold and nudge are yours.** While the beats are held or nudged they leave the session's phase, and go back to it when
   you let go. **RESYNC** does nothing in a session, because the bar is the session's and no peer is moved.
@@ -309,7 +309,7 @@ seeing each other.
 ### MIDI clock
 
 A VJ show can send **MIDI clock** to a MIDI port so drum machines, synths and software follow its tempo. Turn it on in
-Preferences > Outputs > MIDI clock and choose the port. FLUX only sends it; it never follows an external clock.
+Preferences > Outputs > MIDI clock and choose the port. Xhape only sends it; it never follows an external clock.
 
 - 24 timing clocks per quarter note at the show's tempo, which is the Link session's while Link is on. They go out all the
   time, from a thread of their own that places each on an absolute time, so a slow moment elsewhere does not delay them.
@@ -323,11 +323,11 @@ Next to the tempo is the show's **timecode clock**. Its source is chosen with it
 
 | Source | Behaviour |
 | --- | --- |
-| **INT** | FLUX's own clock. Play, pause, stop (back to the start) with the buttons or **Space**, and type a timecode and press Enter to go there. |
+| **INT** | Xhape's own clock. Play, pause, stop (back to the start) with the buttons or **Space**, and type a timecode and press Enter to go there. |
 | **LTC** | Shows the LTC timecode another machine sends. It cannot be typed or moved here. |
 | **MTC** | Shows the MTC timecode another machine sends. It cannot be typed or moved here. |
 
-Where LTC and MTC come in is chosen in Preferences > Remote control > Timecode input. Click the tag to open that page. FLUX
+Where LTC and MTC come in is chosen in Preferences > Remote control > Timecode input. Click the tag to open that page. Xhape
 shows the incoming timecode; it does not chase it with its own transport.
 
 ## Clip transport
@@ -464,7 +464,7 @@ or the app quits.
 Faders, knobs and taps have no light, whatever their button mode. A mapping that waits on an empty slot is dark.
 
 What a value means is the controller's. The AKAI **APC40** and **APC mini** pick a colour with the velocity, and
-Flux starts those with **Clip = yellow, On = green**, as Resolume does:
+Xhape starts those with **Clip = yellow, On = green**, as Resolume does:
 
 | Velocity | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -481,7 +481,7 @@ grid-wide **Pad colours** and a knob's modulation belong to the show, not to the
 
 Type where the feedback goes in the **OSC feedback** row of the Mappings tab: one or more `host:port` (at most 4,
 separated by commas or spaces), for example `192.168.1.20:9001`. The row is empty at first and nothing is sent. The
-destinations belong to the show, as the mappings do. Flux then echoes the state of the grid to every destination on
+destinations belong to the show, as the mappings do. Xhape then echoes the state of the grid to every destination on
 the **same addresses that control it**, with the new value, as Resolume does and as QLab's OSC state feedback does
 ([OSC API v1](osc-api.md) has its own, separate feedback):
 
@@ -559,7 +559,7 @@ that can write HAP: without it the item is disabled and says so.
   pixels added on the right and the bottom. It is the composition before the slices and masks, as **Snapshot** takes it.
   The frames are drawn by the GPU, as the output windows draw them, on a device of their own: recording works with the
   output windows closed, and the file is the GPU's picture, not the Output monitor's approximation.
-- **Where.** The recordings folder of **Preferences > Recordings** (`Videos/FLUX` by default, or `Recordings` in the
+- **Where.** The recordings folder of **Preferences > Recordings** (`Videos/Xhape` by default, or `Recordings` in the
   app's data when there is no Videos folder), named `<project> <date> <time>.mov`. When it stops, the file is added to
   the project's media, linked by its path like any other video (one step of undo), so it shows in **File > Media...**
   and can be dropped on a layer.
@@ -584,11 +584,11 @@ The VJ screen is made of panels docked inside the main window, as in Resolume: t
 - **Double-click a splitter** to give all the docks it separates the same size. When monitors sit side by side in a row, the gear of each one offers **Equal widths in this row**, which does the same for that row.
 - The panels are Composition, Group, Layer, Clip, Mappings, Dashboard, Files, Generators, Effects and the monitors.
 - A **monitor** shows the composition, the preview of the selected clip, one layer, one group or one **screen**. A layer or group monitor follows the selection, or stays on the layer or group it was set to. Up to 8 monitors can be open, each with its own settings. A layer monitor draws that layer alone with its effects, opacity and blend; a group monitor draws the group's layers as the group mixes them. A **screen monitor** (gear > Screens, then the screen's name) draws what that screen outputs: the composition through the screen's visible slices and masks (soft edges included), at the shape of the display the screen is on, or of the composition when it has none. Its footer reads like `Screen 1 · 1920×1080`, a **Disabled** tag shows when the screen is turned off (the monitor is then black), and a screen that was removed shows **Screen not found**. Only the VJ shows draw it.
-- The layout is kept **per machine**, not in the show. Three layouts come with Flux (Default, Performance, Monitors), you can save the current one under a name (the same name overwrites it), rename or delete your own, and reset to Default. A layout file that cannot be read, or that a newer Flux wrote, is replaced by the default one.
+- The layout is kept **per machine**, not in the show. Three layouts come with Xhape (Default, Performance, Monitors), you can save the current one under a name (the same name overwrites it), rename or delete your own, and reset to Default. A layout file that cannot be read, or that a newer Xhape wrote, is replaced by the default one.
 
 ## Presets and templates
 
-Both are **yours**, not the show's: FLUX keeps them in its app data folder (like Resolume keeps its presets in the user's
+Both are **yours**, not the show's: Xhape keeps them in its app data folder (like Resolume keeps its presets in the user's
 Documents folder), so they are there in every show and the show files stay self-contained. Using one copies it into the
 show; the show never refers back to it, and deleting a preset or a template changes no show.
 

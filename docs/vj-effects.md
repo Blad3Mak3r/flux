@@ -1,8 +1,8 @@
 # VJ effects
 
-An effect changes the picture of a clip, a layer, a group or the whole composition. FLUX has 39 built-in effects in seven categories,
+An effect changes the picture of a clip, a layer, a group or the whole composition. Xhape has 39 built-in effects in seven categories,
 listed here as the **Effects** tab of the media browser groups them. For the rest of VJ mode see the
-[VJ mode guide](vj-mode.md); for the pictures FLUX makes itself see [VJ generators](vj-generators.md).
+[VJ mode guide](vj-mode.md); for the pictures Xhape makes itself see [VJ generators](vj-generators.md).
 
 Each entry is headed by the effect's name and its file name in backticks, `like this`, which is what appears in the
 project file.
@@ -74,7 +74,7 @@ on each side of a Graph keep their usual processing stages. Feedback and Trails 
 stateless effects, and Bloom runs after them.
 
 Edit the patch in Graph to update every stack that uses it. A row can be reordered, duplicated, bypassed or removed.
-If its patch is missing, FLUX keeps the reference and skips the row. An effect preset stores the patch ID, so the patch
+If its patch is missing, Xhape keeps the reference and skips the row. An effect preset stores the patch ID, so the patch
 must also be available in any project that uses that preset.
 
 ## Colour

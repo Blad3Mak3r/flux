@@ -1,7 +1,7 @@
-//! Remote control: Flux obeys a MIDI controller (pads, buttons) and OSC messages (a Stream Deck),
+//! Remote control: Xhape obeys a MIDI controller (pads, buttons) and OSC messages (a Stream Deck),
 //! so a show can be run from a surface without touching the window.
 //!
-//! Flux stays the master clock: this only moves the transport. The choices are the machine's, not
+//! Xhape stays the master clock: this only moves the transport. The choices are the machine's, not
 //! the project's (a pad layout follows the controller, not the show), so they live in
 //! `control.json` in the app data folder, next to the graphics preferences. A missing file or a
 //! port that is not connected is a state to show, never an error: a show must not fail to start

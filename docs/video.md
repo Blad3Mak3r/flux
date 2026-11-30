@@ -2,7 +2,7 @@
 
 Video tracks ([project format](fxtc-format.md), version 13) are decoded by the `flux-video` crate
 (`src-tauri/crates/flux-video/`) through **FFmpeg**. This page records why, what the crate does, and what building
-FLUX needs now that it links FFmpeg. How to use video in a show is in [Video and projection mapping](video-output.md).
+Xhape needs now that it links FFmpeg. How to use video in a show is in [Video and projection mapping](video-output.md).
 
 ## Why FFmpeg
 
@@ -12,7 +12,7 @@ FLUX needs now that it links FFmpeg. How to use video in a show is in [Video and
 | Codecs made for shows (HAP, ProRes) | Decoded by the same library, so a show-ready file needs no second backend. |
 | Frame-exact seeking | Seek to the keyframe before a timestamp, then decode up to the frame: one code path for every codec. |
 | Three platforms | One API on Windows, macOS and Linux, instead of AVFoundation, Media Foundation and GStreamer side by side. |
-| Licence | FFmpeg is LGPL-2.1-or-later (GPL when built with GPL parts). Both can be combined with FLUX's GPL-3.0-or-later. |
+| Licence | FFmpeg is LGPL-2.1-or-later (GPL when built with GPL parts). Both can be combined with Xhape's GPL-3.0-or-later. |
 
 The alternatives weighed were GStreamer (a large runtime to bundle and harder to ask for "frame N"), the native
 frameworks of each system (three backends to maintain, and no HAP), libmpv (a player with a clock of its own, which
@@ -180,7 +180,7 @@ The output has one or more **screens**, each a window on a display of its own wi
 main screen always exists; **Add screen** in **Preferences > Outputs > Video** adds up to eight, which can be renamed and
 removed. The screens belong to the project (`output.screens`); which display each opens on is a local preference
 (`videoDisplays`, by screen id, like the audio devices; the older single `videoDisplay` is read as the main screen's). On
-a display that has a FLUX window on it, a screen opens as a window that can be moved aside, so one screen is never
+a display that has a Xhape window on it, a screen opens as a window that can be moved aside, so one screen is never
 covered; on any other display it fills the screen without decorations.
 
 `src-tauri/src/video_output/` owns the windows. A thread (`flux-video-screens`) follows the project and opens,
@@ -240,7 +240,7 @@ The Composition bar under the grid holds the show's tempo and its timecode clock
 sits under the layer headers beside the deck tabs. The tempo is the BPM of the show's one timeline, so the metronome and
 the engine follow it: typed, nudged a BPM, halved, doubled or tapped (`setBpm`, `nudgeBpm`, `scaleBpm`, `tapBpm`; the
 backend reads the tempo from the last run of taps, `flux_project::vj::tapped_bpm`). The clock's source is `vj.clock`:
-on `internal` it is Flux's transport, played, paused, stopped back to the start and typed while it does not run (a seek);
+on `internal` it is Xhape's transport, played, paused, stopped back to the start and typed while it does not run (a seek);
 on `ltc` or `mtc` it shows the timecode another machine sends, its keys are gone and it cannot be typed. Where that
 timecode comes in is the machine's, chosen in Preferences > Remote control > Timecode input (listed only for a VJ show):
 an audio input and channel for LTC, a MIDI input for MTC (`ltcIn`, `mtcIn` in the preferences). The backend opens the
@@ -248,7 +248,7 @@ input when the clock first asks (`timecode_in_status`) and closes it when the cl
 screen closes (`timecode_in_close`). `flux_engine::chase` decodes it: LTC from the edges of its biphase signal, its rate
 from the drop-frame flag and the length of a word; MTC from eight quarter frames (two frames on) or a full-frame SysEx.
 The clock shows the incoming time and rate, carried on between readings while it runs, and the tag beside it lights while
-the timecode runs; a click on the tag opens the page. Flux's own transport does not chase it. A layer folds to a thin row with the arrow beside its number, its right-click menu or Layer > Collapse layer, as in
+the timecode runs; a click on the tag opens the page. Xhape's own transport does not chase it. A layer folds to a thin row with the arrow beside its number, its right-click menu or Layer > Collapse layer, as in
 Resolume; it keeps playing, and the fold is saved with the show (`collapsed`).
 
 Output > Advanced output (Ctrl+Shift+A) opens the VJ show's video output over the whole window, as on a media server
@@ -390,7 +390,7 @@ The monitor draws the same on the CPU (`flux_render::composite_post`, with a `Hi
 approximation: its bloom averages 16 pixels for each level where the screens take four filtered taps, so a glow can
 differ by a little.
 
-Generators are clips whose picture Flux makes itself: a solid colour, a strobe, a gradient, colour bars and noise
+Generators are clips whose picture Xhape makes itself: a solid colour, a strobe, a gradient, colour bars and noise
 (`flux_project::generator`). The media browser lists them under its Generators tab and they are dragged onto the grid
 like media; the inspector edits their colours and numbers (`clipGenerator`, previewed live through `vj_preview` while a
 number is dragged or a colour picked). `GridPlay` gives a generator's layer the milliseconds since its launch instead of
@@ -574,7 +574,7 @@ ASIO bindings). CI installs FFmpeg in `.github/actions/linux-deps`, `.github/act
 
 ## FFmpeg in the installers
 
-FLUX always ships the FFmpeg it was built against, so a user installs nothing else:
+Xhape always ships the FFmpeg it was built against, so a user installs nothing else:
 
 | Installer | How FFmpeg comes with it |
 | --- | --- |

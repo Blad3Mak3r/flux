@@ -66,12 +66,12 @@ pub struct RecordStop {
     pub dropped: u64,
 }
 
-/// The folder recordings go to: the one chosen in the preferences, else `FLUX` in the user's
+/// The folder recordings go to: the one chosen in the preferences, else `Xhape` in the user's
 /// videos, else a `Recordings` folder in the app's data.
 pub fn folder(chosen: Option<&str>, videos: Option<PathBuf>, data: &Path) -> PathBuf {
     match chosen.map(str::trim).filter(|dir| !dir.is_empty()) {
         Some(dir) => PathBuf::from(dir),
-        None => videos.map_or_else(|| data.join("Recordings"), |dir| dir.join("FLUX")),
+        None => videos.map_or_else(|| data.join("Recordings"), |dir| dir.join("Xhape")),
     }
 }
 
@@ -90,7 +90,7 @@ pub fn file(dir: &Path, project: &str, stamp: &str) -> PathBuf {
         })
         .collect();
     let clean = clean.trim().trim_matches('.');
-    let name = if clean.is_empty() { "FLUX" } else { clean };
+    let name = if clean.is_empty() { "Xhape" } else { clean };
     let first = dir.join(format!("{name} {stamp}.mov"));
     if !first.exists() {
         return first;
@@ -531,9 +531,9 @@ mod tests {
         );
         assert_eq!(
             folder(Some("  "), videos.clone(), data),
-            Path::new("/vids/FLUX")
+            Path::new("/vids/Xhape")
         );
-        assert_eq!(folder(None, videos, data), Path::new("/vids/FLUX"));
+        assert_eq!(folder(None, videos, data), Path::new("/vids/Xhape"));
         assert_eq!(folder(None, None, data), Path::new("/data/Recordings"));
     }
 
@@ -553,7 +553,7 @@ mod tests {
         );
         assert_eq!(
             file(dir.path(), " .. ", "t").file_name().unwrap(),
-            "FLUX t.mov"
+            "Xhape t.mov"
         );
     }
 

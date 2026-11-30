@@ -46,7 +46,7 @@ the audio callback never allocates.
 ## MIDI clock (`midi_clock.rs`, `output/midi_clock.rs`)
 
 A project can also send MIDI clock to one port (Preferences > Outputs > MIDI clock; the project says whether, the computer
-says which port). Flux only sends it. `ClockScheduler` is pure: told the transport state, a position in samples and the
+says which port). Xhape only sends it. `ClockScheduler` is pure: told the transport state, a position in samples and the
 tempo, it says which messages are due: timing clocks (`F8`, 24 per quarter note), Start (`FA`), Continue (`FB`), Stop (`FC`)
 and Song Position Pointer (`F2`, in sixteenths, up to 16383, so about 34 minutes at 120 BPM). Each clock is due at a sample,
 and the next is a tick later than that one, not than the time it was sent, so nothing drifts; a scheduler that was not looked
@@ -182,7 +182,7 @@ A setlist run keeps its own cue thread, which is not marked: its ports are opene
 ### LTC to WAV (`ltc_wav.rs`, `export_commands.rs`)
 
 File > Export > LTC to WAV… renders the LTC of the active timeline offline. `ltc_export(project, path, options, on_progress)` uses
-the same `LtcStream` as the output, started at the timeline origin, so the file is the signal Flux would send frame for
+the same `LtcStream` as the output, started at the timeline origin, so the file is the signal Xhape would send frame for
 frame. It starts at the timeline's start timecode and runs for the whole timeline: up to the end of its last cue
 (`CueList::end_samples`), rounded up to a whole frame so the last word is complete, at the timeline's frame rate (29.97 drop-frame
 included). `options` (the export dialog) chooses the sample rate (44.1, 48 or 96 kHz), the bit depth (`pcm16`, `pcm24` or `float32`, a
@@ -197,7 +197,7 @@ bits of the file and compare them with the timecode of each frame at every frame
 
 ### Cue sheet (`cue_sheet.rs`, `export_commands.rs`)
 
-`cue_sheet_export(project, scope, labels, path)` writes the same cues as a file for people who do not look at FLUX.
+`cue_sheet_export(project, scope, labels, path)` writes the same cues as a file for people who do not look at Xhape.
 `scope` is `active` (the timeline the backend has active) or `all`. The extension of `path` picks the format: `.html` / `.htm`
 is a self-contained page (no scripts or outside files, light on white, one section per timeline with a page break
 between them when printed) and anything else is a CSV (UTF-8 with a byte order mark so Excel reads the accents, CRLF

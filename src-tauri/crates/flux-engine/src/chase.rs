@@ -1,7 +1,7 @@
-//! Reading an external timecode: MTC from a MIDI input and LTC from an audio input. Flux does not
+//! Reading an external timecode: MTC from a MIDI input and LTC from an audio input. Xhape does not
 //! chase it with its own transport; the VJ screen shows where the show that sends it is.
 //!
-//! The decoders are pure and tested against Flux's own encoders. The readers open the port or the
+//! The decoders are pure and tested against Xhape's own encoders. The readers open the port or the
 //! device and keep the latest reading in atomics. Nothing here logs: the MIDI and audio callbacks
 //! run on the drivers' threads.
 
@@ -297,7 +297,7 @@ impl Latest {
     }
 }
 
-const MIDI_CLIENT_NAME: &str = "FLUX timecode in";
+const MIDI_CLIENT_NAME: &str = "Xhape timecode in";
 
 /// An MTC input that is open. Dropping it closes the port.
 pub struct MtcReader {
@@ -322,7 +322,7 @@ impl MtcReader {
         let connection = client
             .connect(
                 &port,
-                "Flux timecode in",
+                "Xhape timecode in",
                 move |_, bytes, decoder| {
                     if let Some((frame, rate)) = decoder.feed(bytes) {
                         latest.store(frame, rate);

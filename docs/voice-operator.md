@@ -2,15 +2,15 @@
 
 Create an operator track in Edit and add an order by double-clicking its lane or choosing Add voice order.
 Write the dialogue in the inspector. Choose Start or End to align speech with its timeline anchor.
-The inspector shows the effective voice and where it comes from: track, project or FLUX.
+The inspector shows the effective voice and where it comes from: track, project or Xhape.
 Project and track voice selectors can inherit from the next level.
 
 In Preferences > Voice operator, supply your ElevenLabs API key and load the voices on your account.
-FLUX stores the key in the system credential store (Windows Credential Manager, macOS Keychain, Linux
+Xhape stores the key in the system credential store (Windows Credential Manager, macOS Keychain, Linux
 Secret Service), or in memory for the current session when explicitly selected. It never includes the key
 in a project, preferences JSON or diagnostic export. Delete key removes the stored credential.
 Keys need speech generation and voice-reading permissions. Generating and regenerating use the user's
-ElevenLabs quota; FLUX neither supplies a key nor forwards requests through another server.
+ElevenLabs quota; Xhape neither supplies a key nor forwards requests through another server.
 
 Generate one order at a time with the transport stopped. Generation is explicit: changing text or a voice
 never incurs a request automatically. Listen auditions existing audio through the Edit-preview route,
@@ -23,14 +23,14 @@ falling back to the programme route, without starting the show's clock, MIDI, OS
 
 Generating and generation errors appear separately from these content states. A failed request keeps the
 previous audio. A successful response is decoded and saved as a durable local job before attachment.
-If the order, dialogue, effective voice or open document changes, FLUX keeps that recording for explicit
+If the order, dialogue, effective voice or open document changes, Xhape keeps that recording for explicit
 recovery instead of attaching it automatically. Unrelated edits and anchor/alignment changes do not
 invalidate a generation. If saving fails, Retry saving uses the response retained in memory and makes
-no new provider request; keep FLUX open until it succeeds. Requests are never retried automatically
+no new provider request; keep Xhape open until it succeeds. Requests are never retried automatically
 because retries may consume more credits.
 
 Start alignment begins the audio at the anchor. End alignment finishes it there. If the complete phrase
-would begin before the timeline origin, FLUX keeps the position and audio, displays a warning and silences
+would begin before the timeline origin, Xhape keeps the position and audio, displays a warning and silences
 the order until it fits. Changing alignment preserves the anchor; regeneration preserves both and recomputes
 the interval from the decoded sample duration.
 

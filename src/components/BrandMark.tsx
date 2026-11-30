@@ -1,7 +1,7 @@
 import symbol from "../assets/fxtc-symbol.svg";
 import { useI18n } from "../i18n";
 
-/** The FLUX symbol and wordmark. With `onClick` it is a button. */
+/** The Xhape symbol and wordmark. With `onClick` it is a button. */
 export function BrandMark({ onClick }: { onClick?: () => void }) {
   const { t } = useI18n();
   const image = <><img src={symbol} alt="" draggable={false} /><span>{t("app.title")}</span></>;

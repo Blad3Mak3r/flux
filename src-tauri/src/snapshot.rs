@@ -2,24 +2,24 @@
 
 use std::path::{Path, PathBuf};
 
-/// The folder snapshots go to: the one chosen in the preferences, else `Flux Snapshots` in the
+/// The folder snapshots go to: the one chosen in the preferences, else `Xhape Snapshots` in the
 /// user's pictures, else a `Snapshots` folder in the app's data.
 pub fn folder(chosen: Option<&str>, pictures: Option<PathBuf>, data: &Path) -> PathBuf {
     match chosen.map(str::trim).filter(|dir| !dir.is_empty()) {
         Some(dir) => PathBuf::from(dir),
-        None => pictures.map_or_else(|| data.join("Snapshots"), |dir| dir.join("Flux Snapshots")),
+        None => pictures.map_or_else(|| data.join("Snapshots"), |dir| dir.join("Xhape Snapshots")),
     }
 }
 
 /// The path of a snapshot taken at `stamp` (`2026-01-31 12-00-00`) in `dir` that no file has yet:
 /// ` 2`, ` 3`... follow the stamp when two are taken in one second.
 pub fn file(dir: &Path, stamp: &str) -> PathBuf {
-    let first = dir.join(format!("Flux {stamp}.png"));
+    let first = dir.join(format!("Xhape {stamp}.png"));
     if !first.exists() {
         return first;
     }
     (2..)
-        .map(|n| dir.join(format!("Flux {stamp} {n}.png")))
+        .map(|n| dir.join(format!("Xhape {stamp} {n}.png")))
         .find(|path| !path.exists())
         .unwrap_or(first)
 }
@@ -90,7 +90,7 @@ mod tests {
         );
         assert_eq!(
             folder(Some("  "), pictures.clone(), data),
-            Path::new("/pics/Flux Snapshots")
+            Path::new("/pics/Xhape Snapshots")
         );
         assert_eq!(folder(None, None, data), Path::new("/data/Snapshots"));
     }
@@ -103,6 +103,6 @@ mod tests {
         let one = save(&dir, "2026-01-31 12-00-00", &rgba, 1, 1).unwrap();
         let two = save(&dir, "2026-01-31 12-00-00", &rgba, 1, 1).unwrap();
         assert_ne!(one, two);
-        assert!(one.ends_with("Flux 2026-01-31 12-00-00.png") && two.exists());
+        assert!(one.ends_with("Xhape 2026-01-31 12-00-00.png") && two.exists());
     }
 }

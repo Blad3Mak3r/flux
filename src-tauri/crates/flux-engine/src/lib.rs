@@ -1,4 +1,4 @@
-//! The real-time side of Flux: transport, signal encoders (LTC, MTC), the mixer, the cues of the
+//! The real-time side of Xhape: transport, signal encoders (LTC, MTC), the mixer, the cues of the
 //! Live view and the output that opens the audio and MIDI devices. No Tauri in here, so it is
 //! testable without a window.
 

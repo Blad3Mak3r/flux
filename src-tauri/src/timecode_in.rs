@@ -1,6 +1,6 @@
 //! The external timecode the VJ clock shows: LTC from an audio input or MTC from a MIDI input,
 //! as the preferences choose. A reader is opened when the clock first asks for its source and
-//! stays open until the clock goes back to Flux's own.
+//! stays open until the clock goes back to Xhape's own.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -141,7 +141,7 @@ pub fn timecode_in_status(
     })
 }
 
-/// Closes both inputs, when the clock goes back to Flux's own or the VJ screen closes.
+/// Closes both inputs, when the clock goes back to Xhape's own or the VJ screen closes.
 #[tauri::command]
 pub fn timecode_in_close(inputs: State<'_, SharedTimecodeIn>) {
     *inputs.lock().unwrap_or_else(PoisonError::into_inner) = TimecodeIn::default();

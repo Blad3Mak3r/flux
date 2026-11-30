@@ -8,13 +8,13 @@ const base = import.meta.env.BASE_URL;
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FLUX — Show control and live visuals</title>
-<meta name="description" content="Build shows on a timeline, run cues to LTC or MTC, and mix visuals live in VJ mode. FLUX is a desktop app for Windows and Linux.">
+<title>Xhape — Show control and live visuals</title>
+<meta name="description" content="Build shows on a timeline, run cues to LTC or MTC, and mix visuals live in VJ mode. Xhape is a desktop app for Windows and Linux.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#090b0b">
 <meta property="og:type" content="website">
-<meta property="og:title" content="FLUX — Show control and live visuals">
-<meta property="og:description" content="Build timelines, run cues, and play visuals live. FLUX brings show control and VJ performance into one desktop app.">
+<meta property="og:title" content="Xhape — Show control and live visuals">
+<meta property="og:description" content="Build timelines, run cues, and play visuals live. Xhape brings show control and VJ performance into one desktop app.">
 <meta property="og:url" content="https://blad3mak3r.github.io/flux/">
 <meta property="og:image" content="https://blad3mak3r.github.io/flux/img/edit-1440.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -28,9 +28,9 @@ const base = import.meta.env.BASE_URL;
 
 <header class="bar">
   <div class="bar-inner">
-    <a class="brand" href="#general" aria-label="FLUX">
+    <a class="brand" href="#general" aria-label="Xhape">
       <img src={base + "img/flux-symbol.svg"} alt="" width="28" height="28">
-      <span>FLUX</span>
+      <span>Xhape</span>
     </a>
     <nav class="links" aria-label="Main navigation" data-i18n-aria="nav_label">
       <a href="#cue">CUE</a>
@@ -52,7 +52,7 @@ const base = import.meta.env.BASE_URL;
     <h1 id="h1"><span data-i18n="h1a">Show control.</span> <span class="ph" data-i18n="h1b">Live visuals.</span></h1>
     <p class="lead" data-i18n="lead">Build timelines and run cues with timecode in CUE. Launch and mix visuals on the fly in VJ. Two modes in one desktop app for live shows.</p>
     <div id="order-strip" class="hero-actions">
-      <a class="btn" href="https://github.com/Blad3Mak3r/flux/releases/latest" data-i18n="download_flux">Download FLUX</a>
+      <a class="btn" href="https://github.com/Blad3Mak3r/flux/releases/latest" data-i18n="download_flux">Download Xhape</a>
       <a class="btn btn-2" href="#modes" data-i18n="explore">Explore the modes</a>
     </div>
     <p class="release">
@@ -62,9 +62,9 @@ const base = import.meta.env.BASE_URL;
     <figure class="hero-figure">
       <div class="hero-frame">
         <div class="hero-comparison" id="hero-comparison">
-          <img class="hero-comparison-image" src={base + "img/vj-workspace.webp"} width="1920" height="1032" alt="FLUX VJ workspace with visual clips, layers, monitors and effects" data-i18n-alt="hero_vj_alt">
+          <img class="hero-comparison-image" src={base + "img/vj-workspace.webp"} width="1920" height="1032" alt="Xhape VJ workspace with visual clips, layers, monitors and effects" data-i18n-alt="hero_vj_alt">
           <div class="hero-comparison-cue">
-            <img class="hero-comparison-image" src={base + "img/edit-1440.jpg"} srcset={`${base}img/edit-1440.jpg 1440w, ${base}img/edit-2880.jpg 2880w`} sizes="(min-width: 1200px) 1080px, 92vw" width="2880" height="1800" fetchpriority="high" alt="FLUX Edit view with audio, video, notes, MIDI and OSC on a timeline" data-i18n-alt="hero_alt">
+            <img class="hero-comparison-image" src={base + "img/edit-1440.jpg"} srcset={`${base}img/edit-1440.jpg 1440w, ${base}img/edit-2880.jpg 2880w`} sizes="(min-width: 1200px) 1080px, 92vw" width="2880" height="1800" fetchpriority="high" alt="Xhape Edit view with audio, video, notes, MIDI and OSC on a timeline" data-i18n-alt="hero_alt">
           </div>
           <span class="hero-comparison-label hero-comparison-label-cue" aria-hidden="true">CUE</span>
           <span class="hero-comparison-label hero-comparison-label-vj" aria-hidden="true">VJ</span>
@@ -107,7 +107,7 @@ const base = import.meta.env.BASE_URL;
       </div>
     </div>
     <figure class="fig">
-      <img class="shot" src={base + "img/vj-workspace.webp"} width="1920" height="1032" loading="lazy" alt="FLUX VJ workspace with visual clips, layers, monitors and effects" data-i18n-alt="vj_alt">
+      <img class="shot" src={base + "img/vj-workspace.webp"} width="1920" height="1032" loading="lazy" alt="Xhape VJ workspace with visual clips, layers, monitors and effects" data-i18n-alt="vj_alt">
       <figcaption data-i18n="vj_caption">The VJ workspace with clips, layers and visual monitors.</figcaption>
     </figure>
   </div>
@@ -136,7 +136,7 @@ const base = import.meta.env.BASE_URL;
   <h2 id="h-live"><span data-i18n="h_live">Run cues from the booth</span></h2>
   <p class="prose" data-i18n="live_p">Use Ctrl+1 for Edit and Ctrl+2 for Live. In Live, see the running cue, what is on standby and how long you have until the next cue.</p>
   <figure class="fig fig-live">
-    <img src={base + "img/live-1440.jpg"} srcset={`${base}img/live-1440.jpg 1440w, ${base}img/live-2880.jpg 2880w`} sizes="(min-width: 1100px) 1100px, 100vw" width="2880" height="1800" loading="lazy" alt="FLUX Live view: a large timecode readout and transport on top, the running cue with its countdown on the left, the cue list on the right" data-i18n-alt="live_alt">
+    <img src={base + "img/live-1440.jpg"} srcset={`${base}img/live-1440.jpg 1440w, ${base}img/live-2880.jpg 2880w`} sizes="(min-width: 1100px) 1100px, 100vw" width="2880" height="1800" loading="lazy" alt="Xhape Live view: a large timecode readout and transport on top, the running cue with its countdown on the left, the cue list on the right" data-i18n-alt="live_alt">
     <figcaption><span data-i18n="fig4">The Live view running a prepared setlist of the same show. A real screenshot of the app.</span></figcaption>
   </figure>
   <dl class="three cue-details">
@@ -262,7 +262,7 @@ const base = import.meta.env.BASE_URL;
   <h2 id="h-remote"><span data-i18n="h_remote">Drive it from a controller</span></h2>
   <div class="split">
     <div>
-      <p class="prose" data-i18n="remote_p">Start, stop, move between cues and timelines, and switch views from a MIDI controller (pads learned by touching them) or from OSC over UDP and TCP, for example a Stream Deck. FLUX stays the master clock: remote control moves it, and it never follows another.</p>
+      <p class="prose" data-i18n="remote_p">Start, stop, move between cues and timelines, and switch views from a MIDI controller (pads learned by touching them) or from OSC over UDP and TCP, for example a Stream Deck. Xhape stays the master clock: remote control moves it, and it never follows another.</p>
       <p class="prose" data-i18n="remote_p2">It is set up in Preferences and belongs to the computer, not to the project.</p>
     </div>
     <table class="osc">
@@ -284,7 +284,7 @@ const base = import.meta.env.BASE_URL;
   <h2 id="h-project"><span data-i18n="h_project">Project files and media</span></h2>
   <div class="split">
     <div>
-      <p class="prose" data-i18n="project_p">Choose CUE or VJ when you create a <span class="m">.flx</span> project. FLUX saves the show in the project and links to media on disk by default. Use File → Media to relink files or collect them when moving a show. Legacy <span class="m">.fxtc</span> projects still open.</p>
+      <p class="prose" data-i18n="project_p">Choose CUE or VJ when you create a <span class="m">.flx</span> project. Xhape saves the show in the project and links to media on disk by default. Use File → Media to relink files or collect them when moving a show. Legacy <span class="m">.fxtc</span> projects still open.</p>
     </div>
     <figure class="fig">
       <div class="tree">
@@ -336,15 +336,15 @@ const base = import.meta.env.BASE_URL;
 </section>
 
 <section id="order" class="wrap order-sec" aria-labelledby="h-order">
-  <h2 id="h-order"><span data-i18n="h_order">Get FLUX</span></h2>
-  <p class="prose" data-i18n="order_p">FLUX is in early development. Pick the installer for your system on the latest release page: the Windows setup, or the Linux AppImage, DEB or RPM.</p>
+  <h2 id="h-order"><span data-i18n="h_order">Get Xhape</span></h2>
+  <p class="prose" data-i18n="order_p">Xhape is in early development. Pick the installer for your system on the latest release page: the Windows setup, or the Linux AppImage, DEB or RPM.</p>
   <div class="order">
     <dl>
       <div><dt data-i18n="o_version">Version</dt><dd class="m"><span data-version>{version}</span></dd></div>
       <div><dt data-i18n="o_platforms">Platforms</dt><dd data-i18n="o_platforms_v">Windows, Linux</dd></div>
       <div><dt data-i18n="o_format">Project file</dt><dd class="m">.flx</dd></div>
     </dl>
-    <a class="btn" href="https://github.com/Blad3Mak3r/flux/releases/latest" data-i18n="download_flux">Download FLUX</a>
+    <a class="btn" href="https://github.com/Blad3Mak3r/flux/releases/latest" data-i18n="download_flux">Download Xhape</a>
   </div>
   <p class="links2">
     <a href="https://github.com/Blad3Mak3r/flux#getting-started" data-i18n="source">Run it from source</a>
@@ -357,7 +357,7 @@ const base = import.meta.env.BASE_URL;
 
 <footer class="foot">
   <img src={base + "img/flux-symbol.svg"} alt="" width="24" height="24">
-  <span class="brand-t">FLUX</span>
+  <span class="brand-t">Xhape</span>
   <span class="m">v<span data-version>{version}</span></span>
   <span class="sp"></span>
   <span data-i18n="license">Licensed under the GNU General Public License v3.0 or later.</span>

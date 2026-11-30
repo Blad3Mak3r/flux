@@ -1,15 +1,15 @@
 # Video and projection mapping
 
-FLUX plays video clips on the timeline, locked to the same clock as the timecode, and sends the picture to one or more
+Xhape plays video clips on the timeline, locked to the same clock as the timecode, and sends the picture to one or more
 displays or projectors. Each output can be cut into slices, bent to fit the surface it lands on, blended with the
 projector next to it and masked. This guide covers the whole path, from importing a file to lining up the projectors on
-stage. How the decoding works and what building FLUX needs is in [Video decoding](video.md).
+stage. How the decoding works and what building Xhape needs is in [Video decoding](video.md).
 
 ## Clips on the timeline
 
 ![The Edit view playing a show with an audio track, a video track with its thumbnails, notes, MIDI and OSC](./screenshots/edit-1440.jpg)
 
-**File > Import > Video** adds a file on a new video track of the active timeline, with a clip at the playhead. FLUX
+**File > Import > Video** adds a file on a new video track of the active timeline, with a clip at the playhead. Xhape
 reads MP4, M4V, MOV, WebM, MKV and AVI (VP8, VP9 or AV1 in WebM). What plays depends on the codec inside the file. A file it cannot read is refused with the reason. Transparency is kept:
 a WebM with alpha, or a MOV in ProRes 4444, HAP Alpha or QuickTime Animation, shows the tracks below where it is
 transparent, and black where nothing is below. The file is **not** copied into the project: the show refers to it by
@@ -54,7 +54,7 @@ its own, with its own slices and masks. Every project has one screen; **Add scre
 one per projector. The tabs at the top choose the screen being edited, and the dot on a tab is lit while its window is
 open. The **Output to this screen** switch turns a screen off without closing it: its window stays where it is and shows black, until the switch is turned back on. A screen can be renamed (its window title follows) and removed, except the first one.
 
-**Display** chooses where the screen opens. On a display that already has a FLUX window, the screen opens as a window you
+**Display** chooses where the screen opens. On a display that already has a Xhape window, the screen opens as a window you
 can move aside, so it never covers the editor; on any other display it fills the screen. **Off** closes it.
 
 The screens, their slices and masks belong to the project and travel with it. Which display each screen opens on is a
@@ -158,7 +158,7 @@ server does, and the `.flx` stays small. Moving the show to another computer the
 
 ## Decoding on the graphics card
 
-FLUX decodes H.264, HEVC, VP9 and AV1 clips on the graphics card when the computer has a decoder for them (Direct3D 11
+Xhape decodes H.264, HEVC, VP9 and AV1 clips on the graphics card when the computer has a decoder for them (Direct3D 11
 on Windows, VideoToolbox on macOS, VA-API or NVIDIA on Linux), which leaves the processor free and plays large
 files smoothly. When the card cannot take a file, it is decoded on the processor instead, without a break.
 **Preferences > Outputs > Video** says which one is in use while a clip is open.

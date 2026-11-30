@@ -15,7 +15,7 @@ export const vjMapping = {
   "vj.map.state.missing": "missing",
   "vj.map.state.listening": "on",
   "vj.map.state.error": "error",
-  "vj.map.keyTaken": "{key} is used by FLUX. Press another key.",
+  "vj.map.keyTaken": "{key} is used by Xhape. Press another key.",
   "vj.mappings.fine": "16-bit",
   "vj.mappings.fineNote": "Channel of the low byte of a 16-bit value (1 to 512); empty is 8 bits",
   "vj.mappings.parked": "Empty slot",

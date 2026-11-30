@@ -1,4 +1,4 @@
-//! Flux's startup windows and the graph editor owned by an open VJ window.
+//! Xhape's startup windows and the graph editor owned by an open VJ window.
 //!
 //! Only the launcher is created from `tauri.conf.json`; the others are declared there with
 //! `create: false` and built here, one after the other. The next window is always created before
@@ -111,7 +111,7 @@ fn encode_component(path: &Path) -> String {
         })
 }
 
-/// The project file the OS asked FLUX to open, kept until the launcher is done.
+/// The project file the OS asked Xhape to open, kept until the launcher is done.
 #[derive(Default)]
 pub struct PendingOpen(Mutex<Option<PathBuf>>);
 
@@ -193,7 +193,7 @@ fn current_mode(session: &SharedSession) -> ProjectMode {
 }
 
 /// Replaces the launcher with the welcome window, or straight with the editor when the OS asked
-/// Flux to open a file.
+/// Xhape to open a file.
 #[tauri::command]
 pub async fn window_show_welcome(
     app: AppHandle,

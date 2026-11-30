@@ -7,7 +7,7 @@ export interface RecentShow {
   path: string;
   /** Seconds since the Unix epoch. */
   openedAt: number;
-  /** `false` when the file was moved or deleted outside Flux. */
+  /** `false` when the file was moved or deleted outside Xhape. */
   exists: boolean;
   /** `null` when the file is missing or is not a readable show. */
   meta: {

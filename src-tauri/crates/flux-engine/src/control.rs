@@ -1,11 +1,11 @@
-//! Remote control: what a MIDI message or an OSC packet asks Flux to do.
+//! Remote control: what a MIDI message or an OSC packet asks Xhape to do.
 //!
 //! Only the pure part lives here: decoding the bytes, mapping them to a [`ControlAction`] and
 //! finding the frame a cue action goes to. The ports, the socket and the execution belong to the
 //! app, so this is testable without hardware.
 //!
 //! OSC has fixed addresses (see [`osc_action`]); MIDI has a list of [`Binding`]s the user makes,
-//! usually by touching a pad. Flux stays the master clock: this only moves the transport, it never
+//! usually by touching a pad. Xhape stays the master clock: this only moves the transport, it never
 //! follows a timecode.
 
 use serde::{Deserialize, Serialize};

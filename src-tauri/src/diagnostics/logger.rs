@@ -104,7 +104,7 @@ struct Logger {
 
 impl Log for Logger {
     fn enabled(&self, metadata: &Metadata) -> bool {
-        // The libraries Flux builds on only get to report their warnings and errors.
+        // The libraries Xhape builds on only get to report their warnings and errors.
         let ours = metadata.target().starts_with("flux");
         metadata.level() <= if ours { self.level } else { LevelFilter::Warn }
     }

@@ -69,7 +69,7 @@ pub(super) fn card_caption(name: &str, width: u32, height: u32) -> String {
 }
 
 pub(super) fn title(name: &str) -> String {
-    format!("FLUX video · {name}")
+    format!("Xhape video · {name}")
 }
 
 /// The test cards laid out on the composition for Advanced Output. Empty clears the overlay.

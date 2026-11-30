@@ -85,7 +85,7 @@ pub struct DmxState {
 impl DmxState {
     /// Keeps `frame` and returns what it changed. The first frame of a universe (and the
     /// channels a longer frame adds) is only the state to compare with: a console that was
-    /// already sending must not press every button the moment Flux starts to listen.
+    /// already sending must not press every button the moment Xhape starts to listen.
     pub fn update(&mut self, frame: &DmxFrame) -> Vec<Change> {
         let universe = self.universes.entry(frame.universe).or_insert(Universe {
             values: [0; DMX_CHANNELS as usize],

@@ -107,7 +107,7 @@ export const removeBinding = (prefs: ControlPrefs, index: number): ControlPrefs 
   midi: { ...prefs.midi, bindings: prefs.midi.bindings.filter((_, i) => i !== index) },
 });
 
-/** The OSC addresses Flux answers to, for the user to copy into a Stream Deck button. */
+/** The OSC addresses Xhape answers to, for the user to copy into a Stream Deck button. */
 export const OSC_ADDRESSES: { address: string; numbered?: boolean }[] = [
   { address: "/flux/go" },
   { address: "/flux/devamp" },

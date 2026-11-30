@@ -61,7 +61,7 @@ export const vjTransport = {
   "vj.tempo.tapNote": "Pulsa al ritmo: el tempo sigue tus últimas pulsaciones",
   "vj.clock.label": "Timecode",
   "vj.clock.source": "De dónde viene el timecode",
-  "vj.clock.internal": "Interno: Flux lleva el reloj",
+  "vj.clock.internal": "Interno: Xhape lleva el reloj",
   "vj.clock.ltc": "Externo: LTC de entrada",
   "vj.clock.mtc": "Externo: MTC de entrada",
   "vj.clock.short.internal": "INT",

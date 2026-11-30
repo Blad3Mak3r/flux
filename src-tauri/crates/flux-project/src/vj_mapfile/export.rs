@@ -64,7 +64,7 @@ pub fn parse(text: &str) -> Result<MapFile> {
     }
     if file.version > VERSION {
         return Err(ProjectError::Invalid(format!(
-            "the mappings file is version {}, and this FLUX reads up to {VERSION}",
+            "the mappings file is version {}, and this Xhape reads up to {VERSION}",
             file.version
         )));
     }

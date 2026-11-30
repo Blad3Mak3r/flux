@@ -1,10 +1,10 @@
 ---
-title: FLUX Docs
+title: Xhape Docs
 ---
 
-# FLUX documentation
+# Xhape documentation
 
-FLUX is a desktop app for running cues and mixing visuals at live shows. Choose **File > New cue show** or
+Xhape is a desktop app for running cues and mixing visuals at live shows. Choose **File > New cue show** or
 **File > New VJ show** when you create the project. Each project opens in its own mode.
 
 | Mode | Workflows |
@@ -15,7 +15,7 @@ FLUX is a desktop app for running cues and mixing visuals at live shows. Choose 
 The [landing page](https://blad3mak3r.github.io/flux/) shows both modes. Download installers from the
 [latest release](https://github.com/Blad3Mak3r/flux/releases/latest).
 
-## Use FLUX
+## Use Xhape
 
 | Guide | Covers |
 | --- | --- |

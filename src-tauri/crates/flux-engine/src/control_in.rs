@@ -19,7 +19,7 @@ use crate::artnet::{ARTNET_PORT, DmxFrame, parse_art_dmx};
 use crate::control::{KeyMsg, MidiMsg, OscMessage, decode_midi_message, decode_osc};
 use crate::devices::find_by_name;
 
-const MIDI_CLIENT_NAME: &str = "FLUX control";
+const MIDI_CLIENT_NAME: &str = "Xhape control";
 
 /// How long the socket thread waits for a packet before it looks at the stop flag again.
 const POLL: Duration = Duration::from_millis(100);
@@ -74,7 +74,7 @@ impl MidiListener {
         let connection = client
             .connect(
                 &port,
-                "Flux control in",
+                "Xhape control in",
                 move |_, bytes, ()| {
                     if let Some(message) = decode_midi_message(bytes) {
                         // The receiver is gone while the listener is being replaced.
@@ -162,7 +162,7 @@ impl ArtnetListener {
     /// Listens on `address` (a bind interface; `0.0.0.0` is every one) at `port` ([`ARTNET_PORT`]
     /// in the app, `0` picks a free one) and sends the frames of `universe` (every one when
     /// `None`) to `inputs`. The port is shared (`SO_REUSEADDR`, and `SO_REUSEPORT` on Unix), as lighting software does, so
-    /// another program that listens does not keep Flux from it.
+    /// another program that listens does not keep Xhape from it.
     pub fn bind(
         address: &str,
         port: u16,
