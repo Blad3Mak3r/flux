@@ -5,7 +5,8 @@ use std::sync::mpsc::{SyncSender, sync_channel};
 use std::thread;
 use tauri::ipc::Response;
 
-const FRAME_EVERY: Duration = Duration::from_millis(33);
+/// The pace of a monitor stream: one sixtieth of a second.
+const FRAME_EVERY: Duration = Duration::from_micros(16_667);
 const UNACKNOWLEDGED: Duration = Duration::from_secs(2);
 /// How often a stream writes its timing summary to the log.
 const REPORT_EVERY: Duration = Duration::from_secs(30);
