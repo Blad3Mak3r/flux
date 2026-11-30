@@ -3,6 +3,7 @@
 //! changes, and handed to the output without waiting for it.
 
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -11,9 +12,9 @@ use tauri::{AppHandle, Manager, State};
 use crate::commands::SharedSession;
 use crate::media_progress::Stage;
 use crate::transport_commands::SharedOutput;
-use crate::video_commands::{audio_key, load_audio, probed, read_probe, video_cache};
+use crate::video_commands::{probed, read_probe, video_cache, video_file};
 use crate::vj_commands::SharedGrid;
-use flux_audio::SharedAudio;
+use crate::vj_stream::{self, Found};
 use flux_engine::grid_audio::{GridMix, GridVoice, Ramp};
 use flux_project::VideoAsset;
 use flux_project::playhead::{Playhead, Tick};
@@ -22,10 +23,10 @@ use flux_project::vj_modulation::Clock;
 
 use crate::modulation::SharedModulation;
 
-/// The videos whose sound is being decoded now.
+/// The videos whose sound is being prepared now.
 static LOADING: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
-/// Held while a video's sound is decoded, so only one is at a time.
+/// Held while a video's sound is prepared, so only one is at a time.
 static DECODING: Mutex<()> = Mutex::new(());
 
 /// Rebuilds the grid's sound and gives it to the running output, if there is one. Never waits for
@@ -40,12 +41,7 @@ pub fn refresh(app: &AppHandle) {
         return;
     }
     let session = app.state::<SharedSession>();
-    let mix = build(
-        app,
-        &session,
-        &app.state::<SharedGrid>(),
-        &app.state::<SharedAudio>(),
-    );
+    let mix = build(app, &session, &app.state::<SharedGrid>());
     if let Some(running) = output
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -55,12 +51,16 @@ pub fn refresh(app: &AppHandle) {
     }
 }
 
-fn build(
-    app: &AppHandle,
-    session: &SharedSession,
-    grid: &SharedGrid,
-    cache: &SharedAudio,
-) -> GridMix {
+fn build(app: &AppHandle, session: &SharedSession, grid: &SharedGrid) -> GridMix {
+    // A video that left the project takes its streamed sound with it.
+    vj_stream::retain(|id| {
+        let asset = session
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .video_copy(id)?;
+        // A linked video may have been relinked; an embedded one stays where it was copied.
+        Some(asset.link.map(|link| PathBuf::from(link.path)))
+    });
     let vj = session
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -113,7 +113,7 @@ fn build(
         for (clip, at, head, rising, level) in entering.into_iter().chain(leaving) {
             let moving = Moving { head, tick, bpm };
             if let Some(voice) =
-                voice(app, session, cache, &vj, clip, moving, gain).map(|voice| GridVoice {
+                voice(app, session, &vj, clip, moving, gain).map(|voice| GridVoice {
                     key: key(layer_id, clip, at),
                     ramp: ramp(rising, level),
                     ..voice
@@ -142,12 +142,11 @@ struct Moving<'a> {
     bpm: f64,
 }
 
-/// The sound of `clip`; `None` for a clip without sound, or until its video is read
-/// and decoded.
+/// The sound of `clip`; `None` for a clip without sound, or until its video is opened and the
+/// start and end of its sound are read.
 fn voice(
     app: &AppHandle,
     session: &SharedSession,
-    cache: &SharedAudio,
     vj: &Vj,
     clip: &str,
     moving: Moving<'_>,
@@ -161,17 +160,25 @@ fn voice(
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .video_copy(&clip.asset)?;
-    let (Some(probe), Some(audio)) = (probed(&asset.id), cache.get(&audio_key(&asset.id))) else {
+    let Some(probe) = probed(&asset.id) else {
         prepare(app, session, &asset);
         return None;
     };
-    if probe.still || audio.frames() == 0 || probe.rate_num == 0 {
+    if probe.still || probe.rate_num == 0 {
         return None;
     }
+    let audio = match vj_stream::get(&asset.id) {
+        Found::Sound(sound) => sound,
+        Found::Silent => return None,
+        Found::Unknown => {
+            prepare(app, session, &asset);
+            return None;
+        }
+    };
     let length = probe.frames as f64 * f64::from(probe.rate_den) / f64::from(probe.rate_num);
     Some(GridVoice {
         key: 0,
-        audio,
+        audio: audio.into(),
         course: moving.head.course(moving.tick, length, moving.bpm),
         length: Duration::from_secs_f64(length),
         gain,
@@ -179,14 +186,15 @@ fn voice(
     })
 }
 
-/// Reads and decodes a video's sound on a thread of its own, once, and then refreshes.
+/// Opens a video's sound on a thread of its own, once, and then refreshes.
 fn prepare(app: &AppHandle, session: &SharedSession, asset: &VideoAsset) {
     let (app, session, asset) = (app.clone(), Arc::clone(session), asset.clone());
     std::thread::spawn(move || prepare_now(&app, &session, &asset));
 }
 
-/// Reads and decodes a video's sound, waiting for its turn, unless it is being decoded already,
-/// and then refreshes. A still image has no sound to decode.
+/// Opens a video's sound for streaming (see [`vj_stream`]) and reads the parts of it that are always
+/// kept, waiting for its turn, unless that is being done already, and then refreshes. A still image
+/// has no sound, and a video without sound is remembered as such.
 fn prepare_now(app: &AppHandle, session: &SharedSession, asset: &VideoAsset) {
     let first = LOADING
         .lock()
@@ -197,7 +205,7 @@ fn prepare_now(app: &AppHandle, session: &SharedSession, asset: &VideoAsset) {
         return;
     }
     let ready = {
-        // One decode at a time, so a project full of clips does not start dozens at once.
+        // One at a time, so a project full of clips does not start dozens at once.
         let _turn = DECODING.lock().unwrap_or_else(PoisonError::into_inner);
         match read_probe(session, asset) {
             None => {
@@ -205,10 +213,16 @@ fn prepare_now(app: &AppHandle, session: &SharedSession, asset: &VideoAsset) {
                 false
             }
             Some(probe) if probe.still => false,
+            Some(_) if !matches!(vj_stream::get(&asset.id), Found::Unknown) => false,
             Some(_) => {
                 let _stage = Stage::start(app, &asset.id, "sound");
-                match load_audio(session, &app.state::<SharedAudio>(), asset) {
-                    Ok(_) => true,
+                let opened = video_file(session, asset)
+                    .map_err(|err| err.to_string())
+                    .and_then(|path| {
+                        vj_stream::prepare(&asset.id, &path).map_err(|err| err.to_string())
+                    });
+                match opened {
+                    Ok(()) => true,
                     Err(err) => {
                         log::warn!("could not read the sound of video {}: {err}", asset.name);
                         false
@@ -230,8 +244,8 @@ fn prepare_now(app: &AppHandle, session: &SharedSession, asset: &VideoAsset) {
     }
 }
 
-/// Decodes the sound of a video when it is added to the grid, so its clips play with it the first
-/// time they launch. Never fails: a video that cannot be read is reported by its probe.
+/// Opens the sound of a video when it is added to the grid and reads its start and end, so its
+/// clips play with it the first time they launch. Never fails: a video that cannot be read is reported by its probe.
 #[tauri::command]
 pub async fn vj_prepare_sound(
     app: AppHandle,

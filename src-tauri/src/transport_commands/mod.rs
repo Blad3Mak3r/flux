@@ -14,7 +14,7 @@
 
 use crate::audio_commands::load;
 use crate::commands::SharedSession;
-use crate::diagnostics::{self, LogLane};
+use crate::diagnostics::{self, LogLane, StreamLane};
 use crate::live_commands::{active_timeline, cue_list};
 use flux_audio::SharedAudio;
 use flux_engine::cues::{CueList, LiveState, SharedCues};

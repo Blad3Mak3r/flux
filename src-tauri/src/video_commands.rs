@@ -182,6 +182,18 @@ pub fn audio_key(id: &str) -> String {
     format!("video:{id}")
 }
 
+/// Where the file of `asset` is on disk: in place when it is linked, otherwise copied once into the
+/// video cache. Only for a thread that may wait.
+pub fn video_file(session: &SharedSession, asset: &VideoAsset) -> Result<PathBuf> {
+    let dir = CACHE
+        .get()
+        .ok_or_else(|| ProjectError::Io(io::Error::other("the video cache is not ready")))?;
+    session
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .video_path(asset, dir)
+}
+
 /// What FFmpeg reads of `asset`, reading it now if it was not read yet: only for a thread that may
 /// wait. `None` when it cannot be read, or before the app has said where its video cache is.
 pub fn read_probe(session: &SharedSession, asset: &VideoAsset) -> Option<VideoProbe> {

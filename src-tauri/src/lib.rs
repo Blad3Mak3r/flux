@@ -35,6 +35,7 @@ mod vj_link;
 mod vj_osc_feedback;
 mod vj_presets_commands;
 mod vj_record;
+mod vj_stream;
 mod voice_commands;
 mod voice_jobs;
 mod watch;

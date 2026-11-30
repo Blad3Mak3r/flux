@@ -3,7 +3,7 @@
 mod lane;
 mod logger;
 
-pub use lane::LogLane;
+pub use lane::{LogLane, StreamLane};
 
 use std::fs::{self, File};
 use std::io::{self, Write};
