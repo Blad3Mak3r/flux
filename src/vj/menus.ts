@@ -202,7 +202,6 @@ function editMenu(t: Translate): MenuItem[] {
   return [
     ...undoRedoItems(t, acceleratorOf),
     "-",
-    "-",
     { label: t("vj.clip.cut"), shortcut: acceleratorOf("cutClip"), disabled: !clip, run: cutSelected },
     { label: t("vj.clip.copy"), shortcut: acceleratorOf("copyClip"), disabled: !clip, run: copySelected },
     { label: t("vj.clip.paste"), shortcut: acceleratorOf("pasteClip"), disabled: !canPaste(clip), run: pasteSelected },
