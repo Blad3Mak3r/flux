@@ -5,31 +5,12 @@
 //! follows FFmpeg's `dxv` decoder (libavcodec 6.1); YCG6, YG10 and sizes that are not multiples of 4
 //! are left to it (see [`blocks`]).
 
-use crate::decode::VideoError;
+use crate::decode::{Texture, VideoError};
 
 /// The tags of the new header, a FourCC read as a little endian number.
 const TAG_DXT1: u32 = u32::from_be_bytes(*b"DXT1");
 const TAG_DXT5: u32 = u32::from_be_bytes(*b"DXT5");
 const TAG_OTHERS: [u32; 2] = [u32::from_be_bytes(*b"YCG6"), u32::from_be_bytes(*b"YG10")];
-
-/// The block format a packet holds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Texture {
-    /// DXT1: opaque, 8 bytes a block.
-    Bc1,
-    /// DXT5: with alpha, 16 bytes a block.
-    Bc3,
-}
-
-impl Texture {
-    /// Bytes of a texture of this kind, `width` and `height` being multiples of 4.
-    fn len(self, width: u32, height: u32) -> usize {
-        match self {
-            Self::Bc1 => flux_core::bc1_len(width, height),
-            Self::Bc3 => flux_core::bc3_len(width, height),
-        }
-    }
-}
 
 fn invalid(what: &'static str) -> VideoError {
     VideoError::Dxv(what)

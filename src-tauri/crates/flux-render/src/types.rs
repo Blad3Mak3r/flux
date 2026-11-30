@@ -11,6 +11,9 @@ pub enum Pixels<'a> {
     /// A BC3 (DXT5) texture, with its alpha: a quarter of the data of RGBA. Width and height are
     /// multiples of 4.
     Bc3(&'a [u8]),
+    /// Opaque luma and interleaved chroma planes (NV12 or P010, see [`flux_core::yuv420_len`]),
+    /// which the GPU converts to RGBA itself: half the data of RGBA to upload.
+    Yuv(&'a [u8], flux_core::Yuv420),
 }
 
 impl<'a> Pixels<'a> {
@@ -28,13 +31,14 @@ impl<'a> Pixels<'a> {
                     && height.is_multiple_of(4)
                     && data.len() == flux_core::bc3_len(width, height)
             }
+            Self::Yuv(data, format) => data.len() == flux_core::yuv420_len(width, height, *format),
         }
     }
 
     /// The blocks and the bytes of each, for a compressed texture.
     pub(super) fn blocks(self) -> Option<(&'a [u8], u32)> {
         match self {
-            Self::Rgba(_) => None,
+            Self::Rgba(_) | Self::Yuv(..) => None,
             Self::Bc1(data) => Some((data, 8)),
             Self::Bc3(data) => Some((data, 16)),
         }
@@ -46,6 +50,9 @@ impl<'a> Pixels<'a> {
             Self::Rgba(data) => std::borrow::Cow::Borrowed(data),
             Self::Bc1(data) => std::borrow::Cow::Owned(flux_core::bc1_to_rgba(data, width, height)),
             Self::Bc3(data) => std::borrow::Cow::Owned(flux_core::bc3_to_rgba(data, width, height)),
+            Self::Yuv(data, format) => {
+                std::borrow::Cow::Owned(flux_core::yuv420_to_rgba(data, width, height, format))
+            }
         }
     }
 }

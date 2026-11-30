@@ -29,6 +29,7 @@ pub use graph_effects::GraphEffects;
 mod geometry;
 mod pipelines;
 mod types;
+mod yuv;
 
 pub use geometry::*;
 use pipelines::*;
@@ -157,6 +158,10 @@ pub struct Screen {
     nearest: wgpu::Sampler,
     /// The GPU takes BC (DXT) textures, so a BC1 or BC3 picture is uploaded as it is.
     bc_textures: bool,
+    /// The GPU takes 16-bit textures, so it converts P010 pictures (NV12 it always does).
+    wide_textures: bool,
+    /// Turns YUV pictures into RGBA, made by the first.
+    yuv: Option<yuv::Converter>,
     /// The texture of each layer, from the bottom.
     pictures: Vec<Option<Uploaded>>,
     ordered_effects: Option<graph_effects::Renderer>,
@@ -231,14 +236,20 @@ impl Screen {
         let bc_textures = adapter
             .features()
             .contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
+        let wide_textures = adapter
+            .features()
+            .contains(wgpu::Features::TEXTURE_FORMAT_16BIT_NORM);
+        let mut required_features = wgpu::Features::empty();
+        if bc_textures {
+            required_features |= wgpu::Features::TEXTURE_COMPRESSION_BC;
+        }
+        if wide_textures {
+            required_features |= wgpu::Features::TEXTURE_FORMAT_16BIT_NORM;
+        }
         let (device, queue) =
             pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                 label: Some("flux-render"),
-                required_features: if bc_textures {
-                    wgpu::Features::TEXTURE_COMPRESSION_BC
-                } else {
-                    wgpu::Features::empty()
-                },
+                required_features,
                 ..Default::default()
             }))?;
         let features = adapter.get_texture_format_features(wgpu::TextureFormat::Rgba16Float);
@@ -340,6 +351,8 @@ impl Screen {
             sampler,
             nearest,
             bc_textures,
+            wide_textures,
+            yuv: None,
             pictures: (0..MAX_LAYERS).map(|_| None).collect(),
             ordered_effects: None,
             errors,
@@ -716,6 +729,27 @@ impl Screen {
         });
         let uploaded =
             reuse.unwrap_or_else(|| self.picture_texture(size, picture.nearest, None, block));
+        // Planes the GPU converts into the texture; a GPU without 16-bit textures leaves P010 to the CPU.
+        if let Pixels::Yuv(planes, format) = picture.pixels
+            && (self.wide_textures || !format.wide)
+        {
+            let view = uploaded.texture.create_view(&Default::default());
+            self.yuv
+                .get_or_insert_with(|| yuv::Converter::new(&self.device))
+                .convert(
+                    (&self.device, &self.queue),
+                    slot,
+                    &view,
+                    (picture.width, picture.height),
+                    planes,
+                    format,
+                );
+            self.pictures[slot] = Some(Uploaded {
+                id: picture.id,
+                ..uploaded
+            });
+            return true;
+        }
         let decoded;
         let (data, bytes_per_row, rows) = match compressed {
             Some((blocks, bytes)) => (blocks, picture.width / 4 * bytes, picture.height / 4),
@@ -766,7 +800,12 @@ impl Screen {
                     16 => wgpu::TextureFormat::Bc3RgbaUnormSrgb,
                     _ => wgpu::TextureFormat::Rgba8UnormSrgb,
                 },
-                U::TEXTURE_BINDING | U::COPY_DST,
+                // An RGBA texture is also drawn into, when its picture is YUV (see [`yuv`]).
+                if block == 0 {
+                    U::TEXTURE_BINDING | U::COPY_DST | U::RENDER_ATTACHMENT
+                } else {
+                    U::TEXTURE_BINDING | U::COPY_DST
+                },
             )
         };
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
