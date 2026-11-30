@@ -2,7 +2,8 @@
 .vj-inspector-body { container: vj-inspector / inline-size; }
 .vj-insp { display: grid; grid-template-columns: 200px minmax(0, 1fr); align-content: start; gap: 14px 18px; height: 100%; padding: 14px 24px 14px 14px; overflow: auto; }
 .vj-insp.single { grid-template-columns: minmax(0, 1fr); }
-.vj-ithumb { width: min(200px, 100%); aspect-ratio: 16 / 9; border-radius: 1px; box-shadow: 0 0 0 2px var(--phosphor); }
+/* clip, not hidden: hidden makes .vj-thumb a scroll container whose minimum height is 0, so the grid row collapses and the picture spills over the fields when the panel overflows. */
+.vj-ithumb { overflow: clip; width: min(200px, 100%); aspect-ratio: 16 / 9; border-radius: 1px; box-shadow: 0 0 0 2px var(--phosphor); }
 .vj-fields { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .vj-f { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 10px; }
 .vj-f > span:first-child { color: var(--ink-faint); font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
