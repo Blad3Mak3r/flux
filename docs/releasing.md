@@ -1,7 +1,7 @@
 # Releasing and automatic updates
 
-FLUX is published as a GitHub Release of [Blad3Mak3r/flux](https://github.com/Blad3Mak3r/flux). The installed app
-checks that Release for a newer version and can install it (About FLUX > Check for updates).
+Xhape is published as a GitHub Release of [Blad3Mak3r/flux](https://github.com/Blad3Mak3r/flux). The installed app
+checks that Release for a newer version and can install it (About Xhape > Check for updates).
 
 ## One-time setup
 
@@ -56,8 +56,8 @@ File names are the ones Tauri gives them, so the exact spelling can differ.
 
 ## How each platform updates
 
-- **Windows**: downloads the installer and runs it in passive mode (a progress bar, no questions), then FLUX restarts.
-- **Linux AppImage**: replaces the AppImage in place, then FLUX restarts.
+- **Windows**: downloads the installer and runs it in passive mode (a progress bar, no questions), then Xhape restarts.
+- **Linux AppImage**: replaces the AppImage in place, then Xhape restarts.
 - **Linux DEB / RPM**: Tauri cannot update these. Install the new package with the system's package manager.
 - **macOS**: not built yet.
 

@@ -4,8 +4,8 @@ import { defineConfig } from "vitepress";
 // The markdown stays in docs/ so the README and GitHub keep linking to the same files.
 // A new user-facing guide needs a sidebar entry below.
 export default defineConfig({
-  title: "FLUX Docs",
-  description: "Guides and reference for FLUX: setlists, remote control, OSC, audio routing, the project file and timecode signals.",
+  title: "Xhape Docs",
+  description: "Guides and reference for Xhape: setlists, remote control, OSC, audio routing, the project file and timecode signals.",
   lang: "en-US",
   base: "/flux/docs/",
   cleanUrls: true,
@@ -18,17 +18,17 @@ export default defineConfig({
   ],
   themeConfig: {
     logo: "/flux-symbol.svg",
-    siteTitle: "FLUX",
+    siteTitle: "Xhape",
     nav: [
-      { text: "FLUX website", link: "../", target: "_self" },
-      { text: "Use FLUX", link: "/setlists", activeMatch: "/(timeline-editing|setlists|video-output|dmx-lighting|remote-control|audio-routing|voice-operator|diagnostics)" },
+      { text: "Xhape website", link: "../", target: "_self" },
+      { text: "Use Xhape", link: "/setlists", activeMatch: "/(timeline-editing|setlists|video-output|dmx-lighting|remote-control|audio-routing|voice-operator|diagnostics)" },
       { text: "VJ mode", link: "/vj-mode", activeMatch: "/vj-" },
       { text: "Integrate", link: "/osc-api", activeMatch: "/(osc-api|fxtc-format|timecode-signals)" },
       { text: "Download", link: "https://github.com/Blad3Mak3r/flux/releases/latest" },
     ],
     sidebar: [
       {
-        text: "Use FLUX",
+        text: "Use Xhape",
         items: [
           { text: "Editing the timeline", link: "/timeline-editing" },
           { text: "Setlists and show operation", link: "/setlists" },
@@ -68,6 +68,6 @@ export default defineConfig({
     },
     outline: { level: [2, 3], label: "On this page" },
     docFooter: { prev: "Previous", next: "Next" },
-    footer: { message: "FLUX is in early development and licensed under the GNU General Public License v3.0 or later." },
+    footer: { message: "Xhape is in early development and licensed under the GNU General Public License v3.0 or later." },
   },
 });

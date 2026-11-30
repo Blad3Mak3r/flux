@@ -1,6 +1,6 @@
 # VJ generators
 
-A generator is a clip whose picture FLUX makes itself, with no video file: a solid colour, a strobe, a gradient, colour
+A generator is a clip whose picture Xhape makes itself, with no video file: a solid colour, a strobe, a gradient, colour
 bars, noise, a block of text, the outlines of the output's slices, a chaser across them, a live camera or a graph. Generators fill the composition, take part in the grid like any clip (launch, layer
 blend, [effects](vj-effects.md), transport) and are stored with the project. See the [VJ mode guide](vj-mode.md) for the
 grid and [VJ blend modes](vj-blend-modes.md) for how layers mix.
@@ -213,24 +213,24 @@ project finds it again on the same machine, and the picture is stretched to the 
 
 | Setting | Range | Default | Does |
 | --- | --- | --- | --- |
-| Device | a camera or capture card the system lists | none | The device shown. The **↻** button looks for devices again, for one plugged in after FLUX started. |
+| Device | a camera or capture card the system lists | none | The device shown. The **↻** button looks for devices again, for one plugged in after Xhape started. |
 | Resolution | Auto, 1280 × 720, 1920 × 1080, 3840 × 2160 | Auto | The picture size asked of the device. |
 | Frame rate | Auto, 25, 30, 50, 59.94, 60 | Auto | The frame rate asked of the device. |
 
 - A device that is missing is a normal state, never an error: with no device chosen, or one that is not connected, the
-  clip draws **black** and the inspector says "Not connected". FLUX keeps trying to open it, so the picture appears by
+  clip draws **black** and the inspector says "Not connected". Xhape keeps trying to open it, so the picture appears by
   itself when the device is plugged in.
-- FLUX opens the device when a clip that uses it plays and closes it when no clip showing it is left. Clips that show the
+- Xhape opens the device when a clip that uses it plays and closes it when no clip showing it is left. Clips that show the
   same device share it.
 - A device that does not offer the Resolution or Frame rate asked is opened as Auto and the inspector says "This device
   doesn't offer that format, using Auto".
 - A device another app holds (OBS or the Elgato utility, for example) is **in use**, not missing: the inspector says so, the
-  clip stays black, and FLUX keeps trying, so the picture appears once the other app lets go.
+  clip stays black, and Xhape keeps trying, so the picture appears once the other app lets go.
 - The picture keeps the device's size, scaled down only to fit inside the composition (a 4K card on a 1080p composition is
   shown at 1080p; a 1080p card is never enlarged). The picture follows the device, not the grid's clock, so it is
   live and the clip has no length: it plays until something replaces it, shows no countdown, and has no Duration,
   At the end, region, speed, direction, tempo or cues (the inspector leaves them out).
-- The first time, macOS asks to let FLUX use the camera; allow it in System Settings > Privacy & Security > Camera if it
+- The first time, macOS asks to let Xhape use the camera; allow it in System Settings > Privacy & Security > Camera if it
   was refused. Windows lists DirectShow devices, macOS AVFoundation ones and Linux Video4Linux ones (`/dev/video*`).
 - It has no numbers to modulate.
 
@@ -242,7 +242,7 @@ Cards such as the Elgato HD60 S+ / HD60 X and the Cam Link 4K appear as cameras.
 - A source with HDCP on (a console, for example) shows black: turn HDCP off at the source.
 - Older Elgato models (HD60 without S, HD60 Pro) need Elgato's driver to appear as a DirectShow device on Windows.
 - The card's HDMI audio is not captured yet.
-- On Windows FLUX raises DirectShow's real-time buffer to stop dropped frames at 1080p60, and every system opens with low
+- On Windows Xhape raises DirectShow's real-time buffer to stop dropped frames at 1080p60, and every system opens with low
   latency, keeping only the newest picture.
 
 It is stored as `{ "kind": "liveInput", "device": "<name>", "size": "auto", "rate": "auto" }`, where `size` is `auto`,

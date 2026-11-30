@@ -1,7 +1,7 @@
 # VJ blend modes
 
 A layer's **blend mode** says how its picture mixes with what the layers below show. Pick it in the layer strip's blend
-menu (or the Layer inspector). FLUX has 29, grouped as the menu groups them. See the [VJ mode guide](vj-mode.md) for the
+menu (or the Layer inspector). Xhape has 29, grouped as the menu groups them. See the [VJ mode guide](vj-mode.md) for the
 grid. Each entry is headed by the blend's name and its file name in backticks, `like this`.
 
 ## How layers are composited
@@ -232,7 +232,7 @@ transition mode other than Alpha is worked out like this, with `t` the progress 
 At `t = 0` only the old clip shows and at `t = 1` only the new one, so the cut at the end of the transition does not
 jump. In between, **Add** adds the two lights, **Multiply** darkens where both are dark, **Difference** lights up where
 they differ, and so on for every mode. Resolume also has transition effects that are not blend modes (wipes and slides
-in its transition menu); FLUX does not have them yet. It does have the **Random** choice, below.
+in its transition menu); Xhape does not have them yet. It does have the **Random** choice, below.
 
 A layer that is in a [group](vj-mode.md#groups) cannot nest a second mix, so there the new clip is blended over the old
 one flat, with the transition's blend, and the group mixes the result.
@@ -247,7 +247,7 @@ mode that was set before is kept for when Random is turned off. It is saved with
 
 ## Choices where Resolume is silent
 
-Resolume's manual describes these modes in a line each. Where it leaves the detail open, FLUX makes these choices:
+Resolume's manual describes these modes in a line each. Where it leaves the detail open, Xhape makes these choices:
 
 | Mode | Choice |
 | --- | --- |

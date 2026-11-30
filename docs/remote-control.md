@@ -1,9 +1,9 @@
 # Remote control
 
-Flux can be run from a MIDI controller (an AKAI APC, any pad or button surface) and from OSC (a Stream Deck, QLab, a
-console). Flux stays the **master clock**: remote control starts, stops and moves it, it never follows another timecode.
+Xhape can be run from a MIDI controller (an AKAI APC, any pad or button surface) and from OSC (a Stream Deck, QLab, a
+console). Xhape stays the **master clock**: remote control starts, stops and moves it, it never follows another timecode.
 The one exception is the clock of a VJ show, which can show the LTC or MTC another machine sends; its input is chosen in
-**Preferences > Remote control > Timecode input** (see [Video](video.md)), and Flux's own transport still does not chase it.
+**Preferences > Remote control > Timecode input** (see [Video](video.md)), and Xhape's own transport still does not chase it.
 
 It is set up in **Preferences > Remote control**. The choices belong to the machine (a pad layout follows the
 controller, not the show), so they are **not** in the `.flx`: they live in `control.json` in the app data folder
@@ -116,7 +116,7 @@ bindings only).
 ## Art-Net
 
 A lighting console can drive the VJ grid like a MIDI controller. Enable it in **Preferences > Remote control > Art-Net**
-(off by default). Flux listens on **UDP port 6454**, the protocol's own, on every interface (or the one you type;
+(off by default). Xhape listens on **UDP port 6454**, the protocol's own, on every interface (or the one you type;
 note that a unicast address does not receive broadcasts), and shares the port with other programs (`SO_REUSEADDR`), so
 a console monitor on the same machine does not stop it. The page shows the state (**Listening**, or the reason, such as
 a bad interface address) and counts the **packets** received. An optional **universe** keeps only that Port-Address.
@@ -128,7 +128,7 @@ console's second universe is `1`. Up to 512 channels.
 
 **Sources.** A channel is a level (value / 255) or, with a 16-bit pair, (coarse × 256 + fine) / 65535: set the **16-bit**
 field of the mapping to the channel of the low byte. As a button a channel is pressed from **128**. A console sends every
-channel about 44 times a second, so Flux keeps the last frame of each universe and only a **change** is heard: a held
+channel about 44 times a second, so Xhape keeps the last frame of each universe and only a **change** is heard: a held
 button presses once, a fader that rests says nothing, and the first frame of a universe is only the state to compare
 with, so connecting to a console that is already running presses nothing. The source shows as `DMX 1:37` (universe:channel;
 `DMX 1:37/38` with a fine channel).
@@ -154,7 +154,7 @@ backend runs the mapping; Hold uses the release, so a Piano clip stops when the 
   because a key that does one thing in map mode and another in the show is a surprise on stage. Refused are
   only the keys Resolume also has by default (see [Keys](vj-mode.md#keys)): **Ctrl or Cmd** with N, O, S, Z, Y, K, L, T, C, X or V,
   **Ctrl or Cmd and Shift** with S, C, K, M, O, X or A, **Escape**, **Delete**, and a modifier on its own.
-  The learn says "X is used by FLUX. Press another key." and goes on waiting. Everything else is free: plain keys (Space, Enter, B, S, X, the digits, the arrows...),
+  The learn says "X is used by Xhape. Press another key." and goes on waiting. Everything else is free: plain keys (Space, Enter, B, S, X, the digits, the arrows...),
   Shift and Alt combinations, other Ctrl combinations, F-keys and symbols.
 
 ## Mapping files
@@ -188,10 +188,10 @@ step. The format is in [fxtc-format.md](fxtc-format.md#mappings-file-flxmap).
 
 ## Light feedback
 
-A controller that does not show state is easy to misread on stage, so Flux can send the state back and light the pads
+A controller that does not show state is easy to misread on stage, so Xhape can send the state back and light the pads
 that were learned. It is **off by default**: turn on **Light the pads with the state of the show** in Preferences >
-Remote control. Flux then opens the **output port with the same name** as the input port you chose (a controller has
-both) and writes to it, so the port has to be free: another program holding it keeps the lights from working, and Flux
+Remote control. Xhape then opens the **output port with the same name** as the input port you chose (a controller has
+both) and writes to it, so the port has to be free: another program holding it keeps the lights from working, and Xhape
 retries every two seconds and says so in `flux.log`.
 
 Only learned pads are written, and only a pad whose state changed. When the lights start, every learned pad is written
@@ -215,7 +215,7 @@ An action with no output open is out. A **program change** has no "off", so a pa
 note or a control change.
 
 **What is sent.** A pad learned as a note gets a *Note On* on its channel with the lit value as its velocity, and the
-unlit value (usually 0) when it goes out; a control change gets the value as its data. Blinking is done by Flux, which
+unlit value (usually 0) when it goes out; a control change gets the value as its data. Blinking is done by Xhape, which
 alternates the two values every half second, so it works on any controller whatever its own blink codes are.
 
 **Values.** Each binding has a *Lit value* and an *Unlit value* (0 to 127) in the page, which fall back to the preset of

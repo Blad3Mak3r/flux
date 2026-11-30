@@ -1,7 +1,7 @@
 # DMX lighting
 
 A **DMX track** drives lights over the network, locked to the timeline. Its items are **scenes**: at its time a scene
-fades the lights to the values it holds, the way a light cue does on a lighting console or in QLab. FLUX sends
+fades the lights to the values it holds, the way a light cue does on a lighting console or in QLab. Xhape sends
 **Art-Net** or **sACN (E1.31)**; it is the sender and never reads DMX from the network (that is the
 [Art-Net control input](remote-control.md), a different thing).
 
@@ -38,7 +38,7 @@ sends the same number plus one. A universe has channels 1 to 512.
 
 The lights always match the position: locating, starting from the middle or jumping to a cue in Live shows exactly the
 state of that point, including a fade in progress. **Stop and pause hold the last frame**; the lights do not go dark.
-FLUX repeats the frame once a second so a node that lost it recovers. To turn the lights off at the end of a show, end
+Xhape repeats the frame once a second so a node that lost it recovers. To turn the lights off at the end of a show, end
 it with a scene that sets channels to 0, or releases the others. While Edit auditions on a preview device the DMX
 tracks send nothing, like the other cue tracks.
 

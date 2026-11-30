@@ -76,7 +76,7 @@ export const TARGETS = {
   "README.md": [
     place(/(<img alt="Version )([^"]+)(")/),
     place(/(img\.shields\.io\/badge\/version-)([^-]+)(-)/),
-    place(/(FLUX is in early development \(`)([^`]+)(`\))/),
+    place(/(Xhape is in early development \(`)([^`]+)(`\))/),
   ],
 };
 

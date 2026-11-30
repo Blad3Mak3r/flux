@@ -1,8 +1,10 @@
 <div align="center">
 
-<img src="branding/app-icon.png" alt="FLUX app icon: a stepped green F above a timecode readout and a waveform" width="132">
+<img src="branding/app-icon.png" alt="Xhape app icon: a stepped green F above a timecode readout and a waveform" width="132">
 
-# FLUX
+# Xhape
+
+Xhape was previously called FLUX.
 
 **Build the show. Run the show. Trust the clock.**
 
@@ -26,7 +28,7 @@ QLab's cue model on a REAPER-style timeline.
 
 <br>
 
-<img src="docs/screenshots/edit-1440.jpg" alt="FLUX Edit view while playing: the timecode readout and transport on top, then an audio track, a video track with thumbnails, operator notes, MIDI Show Control cues and OSC cues under the playhead" width="860">
+<img src="docs/screenshots/edit-1440.jpg" alt="Xhape Edit view while playing: the timecode readout and transport on top, then an audio track, a video track with thumbnails, operator notes, MIDI Show Control cues and OSC cues under the playhead" width="860">
 
 <sub>The Edit view playing a sample show, at twice the pixel density. A real screenshot of the app.</sub>
 
@@ -34,10 +36,10 @@ QLab's cue model on a REAPER-style timeline.
 
 <br>
 
-## Why FLUX
+## Why Xhape
 
 Cue-based tools run cues without a real timeline. Timeline tools give you the timeline without show control.
-FLUX puts both in one place, and the timecode is generated from the same project that holds the audio and the cues,
+Xhape puts both in one place, and the timecode is generated from the same project that holds the audio and the cues,
 so what you see on screen and what goes out to the rig can never disagree.
 
 It is built for three people who share one project file:
@@ -67,7 +69,7 @@ It is built for three people who share one project file:
 - **Cues from the same clock.** MIDI tracks (notes, control and program change, MIDI Show Control, SysEx) and OSC
   tracks (UDP) fire in step with the timecode. Seeking never replays the events it jumped over.
 - **Cue sheet.** File → Export writes the cue list for the active timeline or all of them as a CSV for a
-  spreadsheet or a print-ready HTML page, for the people who work from paper instead of the FLUX screen.
+  spreadsheet or a print-ready HTML page, for the people who work from paper instead of the Xhape screen.
 - **Hardware is a normal state.** A missing device is explained and fixable, and never blocks opening a project.
 
 ### Run
@@ -78,7 +80,7 @@ It is built for three people who share one project file:
 - **Setlists.** Order timelines into a show with repeated or omitted entries, manual or automatic transitions, waits,
   and loops with devamp. Audio, cues and timecode repeat together, driven by a GO action.
 - **Remote control.** Start, stop, move between cues and timelines, and switch views from a MIDI controller (pads
-  learned by touching them) or from OSC over UDP and TCP, for example a Stream Deck. FLUX stays the master clock;
+  learned by touching them) or from OSC over UDP and TCP, for example a Stream Deck. Xhape stays the master clock;
   it never follows another.
 
 ### Everywhere
@@ -122,7 +124,7 @@ the backend sends and forwards the user's intent.
 
 ## Getting started
 
-FLUX is not packaged for download yet, so for now you run it from source.
+Xhape is not packaged for download yet, so for now you run it from source.
 
 **Prerequisites**
 
@@ -160,7 +162,7 @@ cargo test --workspace
 ```
 
 > [!NOTE]
-> Test FLUX through `npm run tauri dev`, not the Vite dev server in a browser. The UI depends on the Rust backend
+> Test Xhape through `npm run tauri dev`, not the Vite dev server in a browser. The UI depends on the Rust backend
 > for cues, transport, devices and project files, and it only behaves truthfully inside Tauri.
 
 ## Project layout
@@ -206,7 +208,7 @@ Product intent and visual language live in [PRODUCT.md](PRODUCT.md) and [DESIGN.
 
 ## Status
 
-FLUX is in early development (`0.4.1`).
+Xhape is in early development (`0.4.1`).
 
 | Available today | Not built yet |
 | --- | --- |
@@ -228,7 +230,7 @@ request, and every user-facing string goes through `src/i18n`.
 
 ## License
 
-FLUX is licensed under the GNU General Public License, version 3 or (at your option) any later version.
+Xhape is licensed under the GNU General Public License, version 3 or (at your option) any later version.
 See [LICENSE](LICENSE).
 
 The Windows build includes the Steinberg ASIO SDK (`third_party/asiosdk`), used under its GPLv3 option. ASIO is a trademark of Steinberg Media Technologies GmbH.

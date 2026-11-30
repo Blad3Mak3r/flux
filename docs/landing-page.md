@@ -8,7 +8,7 @@ The public site is published to GitHub Pages from one workflow, `.github/workflo
 | `https://blad3mak3r.github.io/flux/docs/` | `docs/` | VitePress, from the guides in this folder. |
 
 Astro uses base /flux/; VitePress uses /flux/docs/. Each has isolated dependencies and builds independently.
-One assembly publishes the documentation under the landing's docs path. The FLUX website link in the docs returns
+One assembly publishes the documentation under the landing's docs path. The Xhape website link in the docs returns
 to the landing on the same origin. This guide and the release/process documents stay excluded from the docs site.
 
 ## Publishing
@@ -32,7 +32,7 @@ launching clips and mixing visuals on the fly. Each section links to its corresp
 | `site/src/pages/index.astro` | The page and English strings, including the mode sections, download links and the inline signal path diagram. |
 | `site/src/styles/site.css` | The landing layout, dark palette, grid background and screenshot frames. |
 | `site/src/scripts/site.js` | Spanish translations, the EN/ES selector, the CUE/VJ image comparison and the demo clock. |
-| `site/public/img/` | FLUX screenshots and the F symbol. The video guide uses copies of some screenshots in `docs/screenshots/`. |
+| `site/public/img/` | Xhape screenshots and the F symbol. The video guide uses copies of some screenshots in `docs/screenshots/`. |
 | `site/public/fonts/` | Archivo (variable, latin), self-hosted, with its OFL licence. |
 
 The three version labels read the root package.json at build time. scripts/set-version.mjs updates that source
@@ -46,7 +46,7 @@ after scrolling and keeps the existing mobile navigation, language and download 
 landing, Archivo headline, grid, CUE/VJ copy, real screenshots and their provenance remain the visual authority.
 
 - Check product claims against the README and the guides. The browser timecode demo and signal path diagram explain
-  the CUE clock. Screenshots show FLUX running sample shows.
+  the CUE clock. Screenshots show Xhape running sample shows.
 - Every visible string has an English default in the HTML and a Spanish entry in `site/src/scripts/site.js`, keyed by `data-i18n`.
   Add both when adding text.
 - If the site moves to a custom domain, update the `og:url` and `og:image` addresses in `site/src/pages/index.astro` and `base` in

@@ -47,7 +47,7 @@ on a bar.
   are targets of the magnet (Snap > Markers and regions) and have a dashed line across the tracks.
 - **Regions** are named stretches. Drag in the empty lane to draw one, or select some clips or notes and press **R**
   (Transport > Region from selection) to cover them. Drag a region to move it, drag its edges to resize it, double-click to
-  rename. Regions are only marked and navigated for now: Flux has no loop playback, so a region does not loop.
+  rename. Regions are only marked and navigated for now: Xhape has no loop playback, so a region does not loop.
 - **Tempo changes** start a new tempo and time signature from a bar. The tempo bar holds the first point (BPM, beats per bar
   and the note a beat is); **+ Change** or the lane's context menu adds a change at the bar nearest the playhead (or where
   you right-clicked), with the tempo in force there. Pick a change to edit its BPM and signature or delete it, and drag it to
