@@ -165,6 +165,50 @@ it("keeps the draft if a graph switch is canceled", async () => {
   expect(calls("graph_save")).toHaveLength(0);
 });
 
+it("duplicates a selected group as one undoable canvas edit", async () => {
+  const user = userEvent.setup();
+  const copies = generator.nodes.map((node) => ({ ...node, id: `${node.id}-copy`, x: node.x + 32, y: node.y + 32 }));
+  answer("graph_canvas_edit", {
+    patch: { ...generator, nodes: [...generator.nodes, ...copies] },
+    selected: copies.map(({ id }) => id),
+    clipboard: null,
+  });
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const color = screen.getByRole("button", { name: "Solid color", pressed: true });
+  await user.click(color);
+  await user.keyboard("{Shift>}");
+  await user.click(screen.getByRole("button", { name: "Circle", pressed: false }));
+  await user.keyboard("{/Shift}");
+  await user.keyboard("{Control>}d{/Control}");
+  expect(await screen.findByRole("button", { name: "Solid color", pressed: true })).toBeDefined();
+  expect(screen.getAllByRole("article")).toHaveLength(4);
+  expect(calls("graph_canvas_edit")).toMatchObject([{
+    selected: ["color", "circle"],
+    edit: { type: "duplicate" },
+  }]);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+});
+
+it("restores the canvas view when returning to a graph", async () => {
+  const user = userEvent.setup();
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const canvas = screen.getByRole("group", { name: "Graph canvas" });
+  fireEvent.wheel(canvas, { ctrlKey: true, deltaY: -Math.log(2) / 0.002, clientX: 100, clientY: 50 });
+  try {
+    await user.click(screen.getByRole("button", { name: /Other graph/ }));
+    expect(screen.getByRole("group", { name: "Graph canvas" }).querySelector<HTMLElement>(".graph-plane")
+      ?.style.transform).toMatch(/^translate\(0px(?:, 0px)?\) scale\(1\)$/);
+    await user.click(screen.getByRole("button", { name: /Shapes/ }));
+    expect(screen.getByRole("group", { name: "Graph canvas" }).querySelector<HTMLElement>(".graph-plane")
+      ?.style.transform).toBe("translate(-100px, -50px) scale(2)");
+  } finally {
+    fireEvent.keyDown(screen.getByRole("group", { name: "Graph canvas" }), { key: "0" });
+  }
+});
+
 it("applies the generator's new clip duration with the graph draft", async () => {
   const user = userEvent.setup();
   render(<GraphWindow />);

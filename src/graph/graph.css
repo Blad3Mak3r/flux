@@ -100,6 +100,42 @@
   background: var(--screen);
 }
 
+.graph-edit-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 8px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--rule);
+}
+
+.graph-edit-tools .button { min-height: 28px; padding-inline: 8px; }
+.graph-node.graph-comment { outline-color: var(--amber-dim); }
+.graph-comment .graph-node-handle { color: var(--amber); }
+.graph-comment p {
+  margin: 0;
+  padding: 6px 10px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.graph-comment-field textarea {
+  min-height: 88px;
+  width: 100%;
+  padding: 8px;
+  background: var(--screen);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  resize: vertical;
+}
+.graph-marquee {
+  position: absolute;
+  z-index: 2;
+  border: 1px solid var(--phosphor);
+  background: color-mix(in oklab, var(--phosphor) 14%, transparent);
+  pointer-events: none;
+}
+
 .graph-canvas {
   display: flex;
   flex-direction: column;
@@ -201,6 +237,9 @@
 
 .graph-field { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 8px; align-items: center; }
 .graph-field input { width: 100%; font-family: var(--font-measure); }
+.graph-parameter { display: grid; gap: 4px; }
+.graph-parameter-range { width: 100%; accent-color: var(--phosphor); }
+.graph-expose { display: flex; align-items: center; gap: 5px; color: var(--ink-dim); }
 .graph-duration { margin-bottom: 16px; }
 .graph-inspector-body h3 { font-size: 15px; }
 .graph-inspector-body .graph-output-label { color: var(--phosphor); }
@@ -210,9 +249,10 @@
 .graph-inspector-actions { margin-top: 10px; }
 .graph-preview { display: grid; gap: 8px; margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--rule); }
 .graph-preview h2 { margin: 0; }
-.graph-preview .button { justify-self: start; }
+.graph-preview-controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.graph-preview-controls select { max-width: 100%; }
 .graph-monitor { display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--screen); border: 1px solid var(--rule); }
-.graph-monitor p { padding: 8px; text-align: center; }
-.graph-monitor canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+.graph-monitor p { padding: 8px; text-align: center; overflow-wrap: anywhere; }
+.graph-monitor canvas:not([hidden]) { display: block; width: 100%; height: 100%; object-fit: contain; }
 .graph-error { padding: 8px 12px; border-top: 1px solid var(--signal); color: var(--ink); max-height: 20vh; overflow: auto; overflow-wrap: anywhere; user-select: text; }
 .graph-error strong { color: var(--signal); }

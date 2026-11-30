@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
-import type { FocusEvent, KeyboardEvent, PointerEvent, Ref } from "react";
+import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, Ref } from "react";
 import { ZoomFitIcon, ZoomInIcon, ZoomOutIcon } from "../components/icons";
 import { useT } from "../i18n";
 import type { MessageKey, Translate } from "../i18n";
@@ -14,6 +14,29 @@ const MAX_ZOOM = 3;
 const ZOOM_STEP = 1.25;
 const FIT_MARGIN = 32;
 const HOME_VIEW = { x: 0, y: 0, zoom: 1 };
+const COMMENT_HEIGHT = 110;
+type View = typeof HOME_VIEW;
+type Point = { x: number; y: number };
+type Area = Point & { width: number; height: number };
+
+function readView(key: string): View {
+  try {
+    const saved: View | null = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y) &&
+      Number.isFinite(saved.zoom) && saved.zoom > 0 && saved.zoom <= MAX_ZOOM) return saved;
+  } catch {
+    // The graph is still editable when webview storage is unavailable.
+  }
+  return HOME_VIEW;
+}
+
+function writeView(key: string, view: View) {
+  try {
+    localStorage.setItem(key, JSON.stringify(view));
+  } catch {
+    // Webview storage is optional for navigation.
+  }
+}
 
 export interface GraphCanvasHandle {
   insertionPoint: () => { x: number; y: number };
@@ -24,13 +47,11 @@ export const inputLabel = (t: Translate, name: string) => t(`graph.input.${name}
 const typeLabel = (t: Translate, type: PortType) => t(type === "scalar" ? "graph.scalarPort" : "graph.imagePort");
 
 interface Drag {
-  id: string;
-  originX: number;
-  originY: number;
+  ids: string[];
   startX: number;
   startY: number;
-  x: number;
-  y: number;
+  dx: number;
+  dy: number;
 }
 
 interface WireGesture {
@@ -51,9 +72,9 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
   ref?: Ref<GraphCanvasHandle>;
   patch: GraphPatch;
   types: Map<string, GraphNodeType>;
-  selected: string | null;
-  select: (id: string | null) => void;
-  move: (id: string, x: number, y: number) => void;
+  selected: string[];
+  select: (ids: string[]) => void;
+  move: (ids: string[], dx: number, dy: number) => void;
   connect: (edge: GraphEdge) => void;
 }) {
   const t = useT();
@@ -62,7 +83,12 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
   const [position, setPosition] = useState<Drag | null>(null);
   const board = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState(HOME_VIEW);
+  const viewKey = `flux.graph.view.v1.${patch.id}`;
+  const [view, setView] = useState(() => readView(viewKey));
+  const lastView = useRef(view);
+  const marquee = useRef<{ start: Point; pointerId: number } | null>(null);
+  const [box, setBox] = useState<Area | null>(null);
+  const suppressNodeClick = useRef(false);
   const [panning, setPanning] = useState(false);
   const pan = useRef<{ pointerId: number; x: number; y: number; moved: boolean; clear: boolean } | null>(null);
   const wire = useRef<WireGesture | null>(null);
@@ -72,8 +98,22 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
   const sourceId = preview?.id ?? source;
   const sourceNode = sourceId ? nodes.get(sourceId) : undefined;
   const sourceType = sourceNode ? types.get(sourceNode.kind)?.output : undefined;
-  const place = (node: GraphNode) => position?.id === node.id ? position : node;
+  const comments = patch.comments ?? [];
+  const place = (item: Point & { id: string }) => position?.ids.includes(item.id)
+    ? { x: item.x + position.dx, y: item.y + position.dy } : item;
   const height = (node: GraphNode) => HEAD + ((types.get(node.kind)?.inputs.length ?? 0) + 1) * ROW;
+
+  useEffect(() => {
+    lastView.current = view;
+    const time = window.setTimeout(() => writeView(viewKey, view), 150);
+    return () => window.clearTimeout(time);
+  }, [view, viewKey]);
+
+  useEffect(() => {
+    const saveView = () => writeView(viewKey, lastView.current);
+    window.addEventListener("pagehide", saveView);
+    return () => { window.removeEventListener("pagehide", saveView); saveView(); };
+  }, [viewKey]);
 
   useImperativeHandle(ref, () => ({
     insertionPoint: () => ({ x: (42 - view.x) / view.zoom, y: (42 - view.y) / view.zoom }),
@@ -97,7 +137,7 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
     if (!viewport) return;
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
-      if (pan.current || drag.current || wire.current) return;
+      if (pan.current || marquee.current || drag.current || wire.current) return;
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1;
       if (event.ctrlKey || event.metaKey) {
         const rect = viewport.getBoundingClientRect();
@@ -112,21 +152,23 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
   }, []);
 
   function zoomFromCenter(factor: number) {
-    if (!board.current || pan.current || drag.current || wire.current) return;
+    if (!board.current || pan.current || marquee.current || drag.current || wire.current) return;
     zoomAt(factor, board.current.clientWidth / 2, board.current.clientHeight / 2);
   }
 
   function fit() {
     const viewport = board.current;
-    if (!viewport || pan.current || drag.current || wire.current) return;
-    if (patch.nodes.length === 0) {
+    if (!viewport || pan.current || marquee.current || drag.current || wire.current) return;
+    if (!patch.nodes.length && !comments.length) {
       setView(HOME_VIEW);
       return;
     }
-    const left = Math.min(...patch.nodes.map((node) => node.x)) - PAD;
-    const right = Math.max(...patch.nodes.map((node) => node.x + WIDTH)) + PAD;
-    const top = Math.min(...patch.nodes.map((node) => node.y));
-    const bottom = Math.max(...patch.nodes.map((node) => node.y + height(node)));
+    const items = [...patch.nodes, ...comments];
+    const left = Math.min(...items.map(({ x }) => x)) - PAD;
+    const right = Math.max(...items.map(({ x }) => x + WIDTH)) + PAD;
+    const top = Math.min(...items.map(({ y }) => y));
+    const bottom = Math.max(...patch.nodes.map((node) => node.y + height(node)),
+      ...comments.map(({ y }) => y + COMMENT_HEIGHT));
     const { clientWidth: width, clientHeight: heightPx } = viewport;
     if (!width || !heightPx) return;
     const zoom = Math.min(1, Math.max(1, width - FIT_MARGIN * 2) / (right - left),
@@ -135,12 +177,12 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
   }
 
   function reset() {
-    if (!pan.current && !drag.current && !wire.current) setView(HOME_VIEW);
+    if (!pan.current && !marquee.current && !drag.current && !wire.current) setView(HOME_VIEW);
   }
 
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (pan.current || drag.current || wire.current) return;
+    if (pan.current || marquee.current || drag.current || wire.current) return;
     const step = event.shiftKey ? 120 : 40;
     switch (event.key) {
       case "+": case "=": zoomFromCenter(ZOOM_STEP); break;
@@ -174,15 +216,35 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
 
   function startPan(event: PointerEvent<HTMLDivElement>) {
     const middle = event.button === 1;
-    if (!event.isPrimary || pan.current || drag.current || wire.current) return;
+    if (!event.isPrimary || pan.current || marquee.current || drag.current || wire.current) return;
     if (!middle && (event.button !== 0 || (event.target as HTMLElement).closest(".graph-node"))) return;
     event.preventDefault();
     event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
+    if (!middle && event.shiftKey) {
+      marquee.current = { start: boardPoint(event), pointerId: event.pointerId };
+      return;
+    }
     pan.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false, clear: !middle };
   }
 
+  function boardPoint(event: PointerEvent<HTMLDivElement>): Point {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+  }
+
+  function selectionBox(event: PointerEvent<HTMLDivElement>, start: Point): Area {
+    const end = boardPoint(event);
+    return { x: Math.min(start.x, end.x), y: Math.min(start.y, end.y),
+      width: Math.abs(start.x - end.x), height: Math.abs(start.y - end.y) };
+  }
+
   function trackPan(event: PointerEvent<HTMLDivElement>) {
+    const selecting = marquee.current;
+    if (selecting?.pointerId === event.pointerId) {
+      setBox(selectionBox(event, selecting.start));
+      return;
+    }
     const current = pan.current;
     if (!current || current.pointerId !== event.pointerId) return;
     const x = event.clientX - current.x;
@@ -196,28 +258,50 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
   }
 
   function finishPan(event: PointerEvent<HTMLDivElement>) {
+    const selecting = marquee.current;
+    if (selecting?.pointerId === event.pointerId) {
+      const area = selectionBox(event, selecting.start);
+      marquee.current = null;
+      setBox(null);
+      if (event.type === "pointerup" && (area.width > 4 || area.height > 4)) {
+        const intersects = (point: Point, itemHeight: number) => {
+          const x = point.x * view.zoom + view.x;
+          const y = point.y * view.zoom + view.y;
+          return x <= area.x + area.width && x + WIDTH * view.zoom >= area.x &&
+            y <= area.y + area.height && y + itemHeight * view.zoom >= area.y;
+        };
+        select([...new Set([...selected, ...patch.nodes.filter((node) => intersects(node, height(node))).map(({ id }) => id),
+          ...comments.filter((comment) => intersects(comment, COMMENT_HEIGHT)).map(({ id }) => id)])]);
+      }
+      return;
+    }
     const current = pan.current;
     if (!current || current.pointerId !== event.pointerId) return;
     pan.current = null;
     setPanning(false);
-    if (event.type === "pointerup" && current.clear && !current.moved) { select(null); setSource(null); }
+    if (event.type === "pointerup" && current.clear && !current.moved) { select([]); setSource(null); }
   }
 
-  function start(event: PointerEvent<HTMLButtonElement>, node: GraphNode) {
-    if (event.button !== 0 || !event.isPrimary || pan.current || wire.current) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = {
-      id: node.id, originX: node.x, originY: node.y, x: node.x, y: node.y,
-      startX: event.clientX, startY: event.clientY,
-    };
-    select(node.id);
+  function start(event: PointerEvent<HTMLButtonElement>, item: { id: string }) {
+    if (event.button !== 0 || !event.isPrimary || pan.current || marquee.current || wire.current) return;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    suppressNodeClick.current = false;
+    const ids = selected.includes(item.id) ? selected : event.shiftKey ? [...selected, item.id] : [item.id];
+    drag.current = { ids, dx: 0, dy: 0, startX: event.clientX, startY: event.clientY };
   }
 
   function track(event: PointerEvent<HTMLButtonElement>) {
     const current = drag.current;
     if (!current) return;
-    current.x = current.originX + (event.clientX - current.startX) / view.zoom;
-    current.y = current.originY + (event.clientY - current.startY) / view.zoom;
+    const x = event.clientX - current.startX;
+    const y = event.clientY - current.startY;
+    if (!suppressNodeClick.current) {
+      if (Math.hypot(x, y) < 4) return;
+      suppressNodeClick.current = true;
+      select(current.ids);
+    }
+    current.dx = x / view.zoom;
+    current.dy = y / view.zoom;
     setPosition({ ...current });
   }
 
@@ -225,9 +309,32 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
     const current = drag.current;
     drag.current = null;
     setPosition(null);
-    if (commit && current && (current.x !== current.originX || current.y !== current.originY)) {
-      move(current.id, current.x, current.y);
-    }
+    if (commit && current && (current.dx || current.dy)) move(current.ids, current.dx, current.dy);
+  }
+
+  function handle(item: { id: string }) {
+    const isSelected = selected.includes(item.id);
+    return {
+      "aria-pressed": isSelected,
+      onClick: (event: MouseEvent<HTMLButtonElement>) => {
+        if (event.detail > 0 && suppressNodeClick.current) return;
+        select(event.shiftKey ? isSelected ? selected.filter((id) => id !== item.id) : [...selected, item.id] : [item.id]);
+      },
+      onPointerDown: (event: PointerEvent<HTMLButtonElement>) => start(event, item),
+      onPointerMove: track,
+      onPointerUp: () => finish(true),
+      onPointerCancel: () => finish(false),
+      onLostPointerCapture: () => finish(false),
+      onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        const dx = event.key === "ArrowLeft" ? -12 : event.key === "ArrowRight" ? 12 : 0;
+        const dy = event.key === "ArrowUp" ? -12 : event.key === "ArrowDown" ? 12 : 0;
+        if (dx || dy) {
+          event.preventDefault();
+          move(isSelected ? selected : [item.id], dx, dy);
+        }
+      },
+    };
   }
 
   function compatible(from: string, to: string, inputType: PortType) {
@@ -273,7 +380,7 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
     if (!current.cursor) {
       if (Math.hypot(event.clientX - current.startX, event.clientY - current.startY) < 4) return;
       suppressPortClick.current = true;
-      select(current.id);
+      select([current.id]);
       setSource(null);
     }
     current.cursor = { x: event.clientX, y: event.clientY };
@@ -289,7 +396,7 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
       if (!current.cursor) return;
       const edge = targetAt(current.id, event.clientX, event.clientY);
       if (edge) {
-        select(edge.to);
+        select([edge.to]);
         connect(edge);
       }
     } else {
@@ -302,7 +409,10 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
 
   return (
     <section className="graph-canvas" aria-label={t("graph.canvas")} onKeyDown={(event) => {
-      if (event.key === "Escape") { finishWire(); setSource(null); }
+      if (event.key === "Escape") {
+        if (wire.current || source) { finishWire(); setSource(null); }
+        else select([]);
+      }
     }}>
       <div className="graph-navigation">
         <div className="graph-zoom" role="group" aria-label={t("status.zoom")}>
@@ -343,6 +453,15 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
           {preview && sourceNode && <path data-type={sourceType} className="graph-wire-preview"
             d={wirePath(place(sourceNode).x + WIDTH + PAD / 2, place(sourceNode).y + HEAD + ROW / 2, preview.x, preview.y)} />}
         </svg>
+        {comments.map((comment) => {
+          const point = place(comment);
+          return <article key={comment.id} className="graph-node graph-comment"
+            style={{ left: point.x, top: point.y, width: WIDTH }}
+            data-selected={selected.includes(comment.id)} aria-label={t("graph.comment")}>
+            <button type="button" className="graph-node-handle" {...handle(comment)}>{t("graph.comment")}</button>
+            <p style={{ height: COMMENT_HEIGHT - HEAD }}>{comment.text || t("graph.commentEmpty")}</p>
+          </article>;
+        })}
         {patch.nodes.map((node) => {
           const definition = types.get(node.kind);
           if (!definition) return null;
@@ -350,27 +469,15 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
           const title = nodeLabel(t, node.kind);
           return (
             <article key={node.id} className="graph-node" style={{ left: point.x, top: point.y, width: WIDTH }}
-              data-selected={node.id === selected} aria-label={title}>
-              <button type="button" className="graph-node-handle" aria-pressed={node.id === selected}
-                onClick={() => select(node.id)}
-                onPointerDown={(event) => start(event, node)}
-                onPointerMove={track} onPointerUp={() => finish(true)} onLostPointerCapture={() => finish(false)}
-                onKeyDown={(event) => {
-                  const delta = 12;
-                  const x = event.key === "ArrowLeft" ? -delta : event.key === "ArrowRight" ? delta : 0;
-                  const y = event.key === "ArrowUp" ? -delta : event.key === "ArrowDown" ? delta : 0;
-                  if (x || y) {
-                    event.preventDefault();
-                    move(node.id, node.x + x, node.y + y);
-                  }
-                }}>{title}</button>
+              data-selected={selected.includes(node.id)} aria-label={title}>
+              <button type="button" className="graph-node-handle" {...handle(node)}>{title}</button>
               <button type="button" className="graph-port graph-port-out" data-type={definition.output}
                 aria-pressed={sourceNode?.id === node.id}
                 onPointerDown={(event) => startWire(event, node)}
                 onPointerMove={trackWire} onPointerUp={finishWire} onPointerCancel={finishWire} onLostPointerCapture={finishWire}
                 onClick={(event) => {
                   if (event.detail > 0 && suppressPortClick.current) return;
-                  select(node.id);
+                  select([node.id]);
                   setSource(source === node.id ? null : node.id);
                 }}>
                 {t("graph.port", { name: t(patch.output === node.id ? "graph.patchOutput" : "graph.output"), type: typeLabel(t, definition.output) })}
@@ -384,7 +491,7 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
                     data-node={node.id} data-input={input.name} data-drop-target={dropTarget}
                     data-linked={!!edge} data-ready={ready} aria-disabled={sourceNode && !ready ? true : undefined}
                     onClick={() => {
-                      select(node.id);
+                      select([node.id]);
                       if (sourceNode && ready) {
                         connect({ from: sourceNode.id, to: node.id, input: input.name });
                         setSource(null);
@@ -398,6 +505,8 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
           );
         })}
       </div>
+      {box && <div className="graph-marquee" aria-hidden="true"
+        style={{ left: box.x, top: box.y, width: box.width, height: box.height }} />}
       </div>
       <div className="graph-connect-status">
         <span role="status">{sourceNode

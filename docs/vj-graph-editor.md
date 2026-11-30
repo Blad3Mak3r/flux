@@ -19,9 +19,19 @@ Choose what the graph will produce and where you will use it.
 1. Use **Add node** to find a node by name. Drag its title to position it on the canvas. Select a node to edit its numeric inputs in the **Inspector**. An empty numeric field uses the default shown in the field.
 2. Click a node's **Output**, then click a compatible input on another node. Connect **Image** to **Image** and **Number** to **Number**. To remove a wire, select the receiving node and click **Disconnect** next to the input in the Inspector.
 3. Select the image-producing node that should supply the final picture and click **Use as graph output**. The graph needs an image output and connections without loops.
-4. Click **Render preview** to capture a single frame of the draft. Render again after changing the graph or to sample the clock at another moment. Effects and mixers use sample images for their inputs.
+4. The **Preview** updates as you edit the draft. Use **Pause** to hold the picture and **Resume** to continue.
+
+Effects and mixers can use **Sample inputs** or **Current show**. To try the draft with the show, launch a clip and keep a VJ monitor or output open. The preview takes the layers before composition effects and output mapping. An effect previews on the blended image. A mixer previews by blending the actual layers with the draft. The draft affects only the preview until applied.
 
 For generators, **New clip duration (s)** sets the initial length of clips created from that graph. To change the length of an existing clip, use its clip inspector.
+
+The **Colour** picker edits the red, green and blue values of a **Solid color** or **Tint** node when those inputs are unwired. Alpha has its own control.
+
+### Control a graph from the VJ window
+
+Select a node and check **Expose in VJ** beside an unwired numeric input. Give the control a name and apply the graph. The control appears in the clip inspector for a generator, in the effect row for an effect, or in the Composition inspector for the active mixer. Type a value or scrub it to change the picture live.
+
+Every clip or effect that uses the graph shares that value. Save the VJ project to keep it on disk. Connecting a wire to an exposed input removes its control.
 
 For patterned images, add **Rings**, **Checkerboard**, **Waves**, **Spiral** or **Tunnel**. Connect image sources to **A** and **B**, then adjust the node's numeric controls to shape the pattern.
 
@@ -36,16 +46,16 @@ For patterned images, add **Rings**, **Checkerboard**, **Waves**, **Spiral** or 
 1. Choose the **Generator** template, click **New graph** and enter a name, such as **Green Circle**.
 2. Add **Circle**. Click **Solid color → Graph output**, then **Circle → Image**.
 3. Select **Circle** and set **Radius** to `0.35`. Click **Use as graph output**. Leave the solid color's inputs at their defaults, or select it and change its red, green and blue values.
-4. Enter `8` in **New clip duration (s)** and click **Render preview**. The preview should show a coloured circle against a dark background.
+4. Enter `8` in **New clip duration (s)**. The preview should show a coloured circle against a dark background.
 5. Click **Apply graph**. In the main VJ window, find **Green Circle** under **Generators → Graph generators**, drag it onto an empty cell and launch the clip.
 
 ## Customize a built-in preset
 
 1. Under **Built-in presets** in the Graph editor, choose **Line Weave** and click **Edit a copy**. The draft opens with **(copy)** in its name.
-2. Select **Instances** and change **Columns** from `16` to `8` to double the spacing between lines. Click **Render preview** to inspect the result.
+2. Select **Instances** and change **Columns** from `16` to `8` to double the spacing between lines. Check the result in the preview.
 3. Rename the draft and click **Apply graph**. Both the built-in and your new generator are available under **Generators → Graph generators**. Drag your version to a cell to use it.
 
-Try **Chromatic Drift** to experiment with colour. Its four **Solid color** nodes feed two **Gradient** nodes. Change a colour and render again to see it in the blend. The [generator reference](./vj-generators.md#graph-graph) lists all nine built-in presets.
+Try **Chromatic Drift** to experiment with colour. Its four **Solid color** nodes feed two **Gradient** nodes. Change a colour to see it immediately in the blend. The [generator reference](./vj-generators.md#graph-graph) lists all nine built-in presets.
 
 ## Undo, save and share
 

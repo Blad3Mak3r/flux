@@ -26,6 +26,7 @@ import type { MessageKey } from "../i18n";
 import type { VjEffect, VjEffectKind, VjGrid, VjModulations, VjParamValue } from "../project/types";
 import type { VjEffectSpec, VjParamSpec, VjPreset } from "./api";
 import { ColourField, Scrub, Segments } from "./controls";
+import { GraphControls } from "./GraphControls";
 import { mappable } from "./mapModel";
 import { categoryKey, choiceKey, effectKey, effectName, genericParamKey, paramKey, specOf, useEffectCatalog } from "./effects";
 import { ModPanel, ModScrub, beatLabel } from "./Modulation";
@@ -206,6 +207,7 @@ function EffectRow({ effect, index, stack, full, graphs }: {
   const spec = specOf(catalog, kind.effect);
   const count = stack.length;
   const graph = kind.effect === "graph";
+  const patch = graph ? graphs?.patches.find((item) => item.id === kind.patch && item.kind === "effect") : undefined;
   const name = effectName(t, effect, graphs);
   const button = (action: MessageKey, run: () => void, icon: ReactNode, disabled = false, pressed?: boolean) => {
     const label = `${t(action)}: ${name}`;
@@ -234,7 +236,7 @@ function EffectRow({ effect, index, stack, full, graphs }: {
       <div className="vj-fx-h">
         <span className="vj-fx-g" title={t("vj.effect.drag")} aria-label={t("vj.effect.drag")}
           onPointerDown={(event) => startDrag(event, { [DRAG_ROW]: id }, name)}><GripIcon /></span>
-        {graph ? <span className="vj-fx-n" title={name}><span>{name}</span></span> : (
+        {graph && !patch?.exposed?.length ? <span className="vj-fx-n" title={name}><span>{name}</span></span> : (
           <button type="button" className="vj-fx-n" aria-expanded={!folded} title={t(folded ? "vj.effect.open" : "vj.effect.fold")}
             onClick={() => foldEffect(id)}>
             {folded ? <ChevronRightIcon /> : <ChevronDownIcon />}
@@ -253,6 +255,7 @@ function EffectRow({ effect, index, stack, full, graphs }: {
         {button("vj.effect.remove", () => void edit({ op: "removeEffect", effect: id }), <CloseIcon />)}
       </div>
       {!folded && spec && <Settings id={id} spec={spec} kind={kind} modulation={effectModulation(effect)} />}
+      {!folded && patch && <GraphControls patch={patch} />}
     </li>
   );
 }

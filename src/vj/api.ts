@@ -35,6 +35,7 @@ export type VjLevel = "master" | "opacity" | "volume" | "transition";
 
 /** An edit of the grid; the backend applies it and answers with the project. */
 export type VjOp =
+  | { op: "setGraphParameter"; patch: string; node: string; input: string; value: number }
   | { op: "addLayer"; global: boolean }
   | { op: "removeLayer"; layer: string }
   | { op: "moveLayer"; layer: string; to: number }

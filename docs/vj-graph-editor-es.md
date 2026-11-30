@@ -23,9 +23,19 @@ Decide qué imagen debe producir el grafo y dónde la vas a usar.
 1. Usa **Añadir nodo** para buscar un nodo por su nombre. Arrastra el título del nodo para moverlo por el lienzo. Selecciónalo para editar sus entradas numéricas en el **Inspector**. Si dejas un campo numérico vacío, se usa el valor predeterminado que aparece en él.
 2. Pulsa la **Salida** de un nodo y luego una entrada compatible de otro nodo. Conecta **Imagen** con **Imagen** y **Número** con **Número**. Para quitar un cable, selecciona el nodo que lo recibe y pulsa **Desconectar** junto a la entrada en el Inspector.
 3. Selecciona el nodo de imagen que debe producir el resultado final y pulsa **Usar como salida del grafo**. El grafo necesita una salida de imagen y conexiones sin ciclos.
-4. Pulsa **Renderizar vista previa** para capturar un fotograma del borrador. Vuelve a renderizar tras cambiar el grafo o para ver el resultado en otro momento del reloj. Los efectos y mezcladores usan imágenes de muestra como entradas.
+4. La **Previsualización** se actualiza al editar el borrador. Pulsa **Pausar** para congelar la imagen y **Reanudar** para continuar.
+
+Los efectos y mezcladores pueden usar **Entradas de muestra** o **Show actual**. Para probar el borrador con el show, lanza un clip y deja abierto un monitor o una salida VJ. La previsualización toma las capas antes de los efectos de composición y del mapeo de salida. El efecto se muestra sobre la imagen mezclada. El mezclador combina las capas reales con el borrador. El borrador solo afecta a la previsualización hasta que lo apliques.
 
 En un generador, **Duración del clip nuevo (s)** fija la duración inicial de los clips que crees con ese grafo. Para cambiar la duración de un clip existente, usa el inspector del clip.
+
+El selector **Color** cambia los valores rojo, verde y azul de un nodo **Color uniforme** o **Tinte** cuando esas entradas están sin conectar. El canal alfa tiene su propio control.
+
+### Controla un grafo desde la ventana VJ
+
+Selecciona un nodo y marca **Mostrar en VJ** junto a una entrada numérica sin conectar. Dale un nombre al control y aplica el grafo. El control aparece en el inspector del clip para un generador, en la fila del efecto para un efecto o en el inspector de Composición para el mezclador activo. Escribe un valor o arrástralo para cambiar la imagen en directo.
+
+Todos los clips o efectos que usan ese grafo comparten el valor. Guarda el proyecto VJ para conservarlo en disco. Si conectas un cable a una entrada expuesta, su control desaparece.
 
 Para crear patrones, añade **Anillos**, **Damero**, **Ondas**, **Espiral** o **Túnel**. Conecta imágenes a **A** y **B**, y ajusta los controles numéricos del nodo para dar forma al patrón.
 
@@ -40,16 +50,16 @@ Para crear patrones, añade **Anillos**, **Damero**, **Ondas**, **Espiral** o **
 1. Elige la plantilla **Generador**, pulsa **Nuevo grafo** y ponle un nombre, por ejemplo **Círculo verde**.
 2. Añade **Círculo**. Pulsa **Color uniforme → Salida del grafo** y luego **Círculo → Imagen**.
 3. Selecciona **Círculo** y pon **Radio** en `0.35`. Pulsa **Usar como salida del grafo**. Puedes conservar el color predeterminado o seleccionar **Color uniforme** y ajustar sus valores de rojo, verde y azul.
-4. Escribe `8` en **Duración del clip nuevo (s)** y pulsa **Renderizar vista previa**. Deberías ver un círculo de color sobre un fondo oscuro.
+4. Escribe `8` en **Duración del clip nuevo (s)**. Deberías ver un círculo de color sobre un fondo oscuro en la previsualización.
 5. Pulsa **Aplicar grafo**. En la ventana principal del VJ, busca **Círculo verde** en **Generadores → Generadores de grafo**, arrástralo a una celda vacía y lanza el clip.
 
 ## Personaliza un preset incluido
 
 1. En **Presets incluidos** del Editor de grafos, elige **Trama de líneas** y pulsa **Editar una copia**. El borrador se abre con **(copia)** en el nombre.
-2. Selecciona **Instancias** y cambia **Columnas** de `16` a `8` para duplicar el espacio entre líneas. Pulsa **Renderizar vista previa** para comprobar el resultado.
+2. Selecciona **Instancias** y cambia **Columnas** de `16` a `8` para duplicar el espacio entre líneas. Comprueba el resultado en la previsualización.
 3. Cambia el nombre del borrador y pulsa **Aplicar grafo**. Tanto el original como tu generador aparecen en **Generadores → Generadores de grafo**. Arrastra tu versión a una celda para usarla.
 
-Prueba **Deriva cromática** para experimentar con el color. Sus cuatro nodos de **Color uniforme** alimentan dos nodos de **Degradado**. Cambia un color y vuelve a renderizar para ver el resultado en la mezcla. La [referencia de generadores](./vj-generators.md#graph-graph) recoge los nueve presets incluidos.
+Prueba **Deriva cromática** para experimentar con el color. Sus cuatro nodos de **Color uniforme** alimentan dos nodos de **Degradado**. Cambia un color para verlo enseguida en la mezcla. La [referencia de generadores](./vj-generators.md#graph-graph) recoge los nueve presets incluidos.
 
 ## Deshaz, guarda y comparte
 

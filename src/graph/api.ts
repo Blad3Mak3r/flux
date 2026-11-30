@@ -8,6 +8,8 @@ export interface GraphInput {
   name: string;
   type: PortType;
   default?: number | null;
+  step?: number;
+  range?: [number, number];
 }
 
 export interface GraphNodeType {
@@ -31,7 +33,28 @@ export interface GraphEdge {
   input: string;
 }
 
+export interface GraphComment {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+}
+
+export interface GraphClipboard {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  comments: GraphComment[];
+}
+
+export type GraphCanvasEdit =
+  | { type: "copy" | "duplicate" | "delete" }
+  | { type: "paste"; clipboard: GraphClipboard; x: number; y: number }
+  | { type: "move"; dx: number; dy: number }
+  | { type: "align"; vertical: boolean }
+  | { type: "addComment"; x: number; y: number };
+
 export interface GraphPatch {
+  exposed?: GraphParameter[];
   id: string;
   name: string;
   kind: GraphKind;
@@ -39,6 +62,13 @@ export interface GraphPatch {
   nodes: GraphNode[];
   edges: GraphEdge[];
   output: string;
+  comments?: GraphComment[];
+}
+
+export interface GraphParameter {
+  node: string;
+  input: string;
+  name: string;
 }
 
 export interface GraphLibrary {
@@ -64,4 +94,9 @@ export const graphDeactivate = (kind: GraphKind, projectId: string) =>
   invoke<void>("graph_deactivate", { kind, projectId });
 export const graphImport = (path: string) => invoke<GraphPatch>("graph_import", { path });
 export const graphExport = (path: string, patch: GraphPatch) => invoke<void>("graph_export", { path, patch });
-export const graphPreview = (patch: GraphPatch) => invoke<ArrayBuffer>("graph_preview", { patch });
+export const graphPreview = (patch: GraphPatch, showInput: boolean) =>
+  invoke<ArrayBuffer>("graph_preview", { patch, showInput });
+
+export const graphCanvasEdit = (patch: GraphPatch, selected: string[], edit: GraphCanvasEdit) =>
+  invoke<{ patch: GraphPatch | null; selected: string[]; clipboard: GraphClipboard | null }>(
+    "graph_canvas_edit", { patch, selected, edit });

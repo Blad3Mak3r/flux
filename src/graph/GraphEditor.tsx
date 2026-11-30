@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
@@ -11,12 +12,12 @@ import { graphPresetLabel } from "../vj/generators";
 import { GraphCanvas, nodeLabel } from "./GraphCanvas";
 import type { GraphCanvasHandle } from "./GraphCanvas";
 import { GraphInspector } from "./GraphInspector";
+import { GraphPreview } from "./GraphPreview";
 import {
-  graphActivate, graphActive, graphCatalog, graphCopyPreset, graphDeactivate, graphExport, graphImport, graphKinds,
-  graphPatches, graphPreview, graphProject, graphRemove, graphSave, graphTemplate,
+  graphActivate, graphActive, graphCanvasEdit, graphCatalog, graphCopyPreset, graphDeactivate, graphExport, graphImport, graphKinds,
+  graphPatches, graphProject, graphRemove, graphSave, graphTemplate,
 } from "./api";
-import type { GraphKind, GraphNodeType, GraphPatch } from "./api";
-import { picture } from "../vj/picture";
+import type { GraphCanvasEdit, GraphClipboard, GraphKind, GraphNodeType, GraphPatch } from "./api";
 import "./graph.css";
 
 interface Draft {
@@ -51,20 +52,19 @@ export function GraphEditor() {
   const [presets, setPresets] = useState<GraphPatch[]>([]);
   const [presetId, setPresetId] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selection, setSelected] = useState<string[]>([]);
+  const [clipboard, setClipboard] = useState<GraphClipboard | null>(null);
   const [query, setQuery] = useState("");
   const [template, setTemplate] = useState<GraphKind>("generator");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [leave, setLeave] = useState<LeaveRequest | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [preview, setPreview] = useState<{ patch: GraphPatch; image: ImageData } | null>(null);
   const close = useRef<Action>(() => undefined);
   const closeRequest = useRef<(id: string) => void>(() => undefined);
   const history = useRef<(direction: HistoryDirection) => void>(() => undefined);
   const working = useRef(false);
   const canvas = useRef<GraphCanvasHandle>(null);
-  const monitor = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     let disposed = false;
@@ -91,7 +91,7 @@ export function GraphEditor() {
     ];
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.isComposing || !(event.ctrlKey || event.metaKey)) return;
-      if (event.target instanceof HTMLInputElement && event.target.type === "search") return;
+      if ((event.target instanceof HTMLInputElement && event.target.type === "search") || event.target instanceof HTMLTextAreaElement) return;
       const key = event.key.toLowerCase();
       if (key !== "z" && key !== "y") return;
       event.preventDefault();
@@ -122,7 +122,10 @@ export function GraphEditor() {
   }
   const patch = current?.patch;
   const dirty = !!current && current.patch !== current.base;
-  const node = patch?.nodes.find((item) => item.id === selected);
+  const selected = selection.filter((id) =>
+    patch?.nodes.some((node) => node.id === id) || patch?.comments?.some((comment) => comment.id === id));
+  const node = selected.length === 1 ? patch?.nodes.find((item) => item.id === selected[0]) : undefined;
+  const comment = selected.length === 1 ? patch?.comments?.find((item) => item.id === selected[0]) : undefined;
   const active = patch && library?.active[patch.kind] === patch.id;
   const canSave = !!library?.id && !!current && (current.projectId === null || current.projectId === library.id);
 
@@ -143,7 +146,7 @@ export function GraphEditor() {
 
   function openDraft(next: Draft | null) {
     setDraft(next);
-    setSelected(next?.patch.output ?? null);
+    setSelected(next?.patch.output ? [next.patch.output] : []);
     setQuery("");
     setError("");
   }
@@ -175,16 +178,12 @@ export function GraphEditor() {
     };
   });
 
-  useEffect(() => {
-    if (preview && monitor.current) monitor.current.getContext("2d")?.putImageData(preview.image, 0, 0);
-  }, [preview, patch]);
-
-  function update(changes: Partial<GraphPatch>) {
-    if (!current || working.current) return;
+  function update(changes: Partial<GraphPatch>, source = working.current ? null : current) {
+    if (!source) return;
     setDraft({
-      ...current,
-      patch: { ...current.patch, ...changes },
-      past: [...current.past, current.patch].slice(-HISTORY_LIMIT),
+      ...source,
+      patch: { ...source.patch, ...changes },
+      past: [...source.past, source.patch].slice(-HISTORY_LIMIT),
       future: [],
     });
     setError("");
@@ -221,7 +220,40 @@ export function GraphEditor() {
     const offset = patch.nodes.filter((item) => Math.abs(item.x - x) < 85 && Math.abs(item.y - y) < 100).length * 36;
     const id = crypto.randomUUID();
     update({ nodes: [...patch.nodes, { id, kind, x: x + offset, y: y + offset, values: {} }] });
-    setSelected(id);
+    setSelected([id]);
+  }
+
+  function editCanvas(edit: GraphCanvasEdit, ids = selected) {
+    if (!current || leave || confirmDelete) return;
+    void run(async () => {
+      const result = await graphCanvasEdit(current.patch, ids, edit);
+      if (result.patch) {
+        if (JSON.stringify(result.patch) !== JSON.stringify(current.patch)) update(result.patch, current);
+        setSelected(result.selected);
+      }
+      if (result.clipboard) setClipboard(result.clipboard);
+    });
+  }
+
+  function pasteSelection() {
+    if (!clipboard) return;
+    const point = canvas.current?.insertionPoint() ?? { x: 42, y: 42 };
+    editCanvas({ type: "paste", clipboard, ...point });
+  }
+
+  function canvasShortcuts(event: ReactKeyboardEvent) {
+    if (event.defaultPrevented || event.altKey || event.nativeEvent.isComposing ||
+      (event.target as HTMLElement).closest("input, textarea, select, [contenteditable]")) return;
+    const key = event.key.toLowerCase();
+    const modifier = event.ctrlKey || event.metaKey;
+    if (!modifier && key === "delete" && selected.length) editCanvas({ type: "delete" });
+    else if (modifier && key === "a" && patch) {
+      setSelected([...patch.nodes, ...(patch.comments ?? [])].map(({ id }) => id));
+    } else if (modifier && key === "c" && selected.length) editCanvas({ type: "copy" });
+    else if (modifier && key === "v" && clipboard) pasteSelection();
+    else if (modifier && key === "d" && selected.length) editCanvas({ type: "duplicate" });
+    else return;
+    event.preventDefault();
   }
 
   const filter = { name: t("graph.exportFilter"), extensions: ["flxgraph"] };
@@ -317,12 +349,33 @@ export function GraphEditor() {
             </section>
           )}
         </aside>
-        <div className="graph-workspace">
+        <div className="graph-workspace" onKeyDown={canvasShortcuts}>
           {patch && current ? (
             <>
+              <div className="graph-edit-tools" role="group" aria-label={t("graph.editTools")}>
+                <button type="button" className="button" disabled={busy || !selected.length}
+                  aria-keyshortcuts="Control+C Meta+C" onClick={() => editCanvas({ type: "copy" })}>{t("graph.copySelection")}</button>
+                <button type="button" className="button" disabled={busy || !clipboard}
+                  aria-keyshortcuts="Control+V Meta+V" onClick={pasteSelection}>{t("graph.pasteSelection")}</button>
+                <button type="button" className="button" disabled={busy || !selected.length}
+                  aria-keyshortcuts="Control+D Meta+D" onClick={() => editCanvas({ type: "duplicate" })}>{t("graph.duplicateSelection")}</button>
+                <button type="button" className="button" disabled={busy || selected.length < 2}
+                  onClick={() => editCanvas({ type: "align", vertical: true })}>{t("graph.alignLeft")}</button>
+                <button type="button" className="button" disabled={busy || selected.length < 2}
+                  onClick={() => editCanvas({ type: "align", vertical: false })}>{t("graph.alignTop")}</button>
+                <button type="button" className="button" disabled={busy || !selected.length}
+                  aria-keyshortcuts="Delete" onClick={() => editCanvas({ type: "delete" })}>{t("graph.deleteSelection")}</button>
+                <button type="button" className="button" disabled={busy} onClick={() => {
+                  const point = canvas.current?.insertionPoint() ?? { x: 42, y: 42 };
+                  editCanvas({ type: "addComment", ...point });
+                }}>{t("graph.addComment")}</button>
+              </div>
               <GraphCanvas key={patch.id} ref={canvas} patch={patch} types={types} selected={selected} select={setSelected}
-                move={(id, x, y) => { if (!working.current) update({ nodes: patch.nodes.map((item) => item.id === id ? { ...item, x, y } : item) }); }}
-                connect={(edge) => { if (!working.current) update({ edges: [...patch.edges.filter((item) => item.to !== edge.to || item.input !== edge.input), edge] }); }} />
+                move={(ids, dx, dy) => editCanvas({ type: "move", dx, dy }, ids)}
+                connect={(edge) => { if (!working.current) update({
+                  edges: [...patch.edges.filter((item) => item.to !== edge.to || item.input !== edge.input), edge],
+                  exposed: patch.exposed?.filter((field) => field.node !== edge.to || field.input !== edge.input),
+                }); }} />
               <footer className="graph-patch-bar">
                 {current.projectId && !canSave && <p role="status">{t("graph.projectChanged")}</p>}
                 <div className="graph-actions">
@@ -356,40 +409,49 @@ export function GraphEditor() {
                   onChange={(event) => update({ duration: event.currentTarget.valueAsNumber || 0 })} />
               </label>
             )}
+            {comment ? (
+              <label className="graph-field graph-comment-field">
+                <span>{t("graph.comment")}</span>
+                <textarea value={comment.text} maxLength={1024} disabled={busy}
+                  onChange={(event) => {
+                    const text = event.currentTarget.value;
+                    update({ comments: patch.comments?.map((item) => item.id === comment.id ? { ...item, text } : item) });
+                  }} />
+              </label>
+            ) : selected.length > 1 ? <p role="status">{t("graph.selectionCount", { count: selected.length })}</p> : (
             <GraphInspector patch={patch} node={node} definition={node && types.get(node.kind)}
+              setColour={(channels) => {
+                if (!node || working.current) return;
+                update({ nodes: patch.nodes.map((item) => item === node ? { ...node, values: { ...node.values, ...channels } } : item) });
+              }}
               setValue={(port, value) => {
                 if (!node || working.current) return;
                 const values = { ...node.values };
-                if (value === undefined) delete values[port];
-                else values[port] = value;
+                const exposed = patch.exposed?.some((field) => field.node === node.id && field.input === port);
+                if (value === undefined && !exposed) delete values[port];
+                else values[port] = value ?? types.get(node.kind)?.inputs.find((input) => input.name === port)?.default ?? 0;
                 update({ nodes: patch.nodes.map((item) => item.id === node.id ? { ...item, values } : item) });
+              }}
+              setExposure={(port, name) => {
+                if (!node || working.current) return;
+                const fields = patch.exposed ?? [];
+                const current = fields.find((field) => field.node === node.id && field.input === port);
+                if (current) {
+                  update({ exposed: name === undefined ? fields.filter((field) => field !== current)
+                    : fields.map((field) => field === current ? { ...field, name } : field) });
+                } else if (name !== undefined) {
+                  const value = node.values[port] ?? types.get(node.kind)?.inputs.find((input) => input.name === port)?.default ?? 0;
+                  update({
+                    exposed: [...fields, { node: node.id, input: port, name }],
+                    nodes: patch.nodes.map((item) => item === node ? { ...node, values: { ...node.values, [port]: value } } : item),
+                  });
+                }
               }}
               disconnect={(edge) => { if (!working.current) update({ edges: patch.edges.filter((item) => item !== edge) }); }}
               makeOutput={() => { if (node && !working.current) update({ output: node.id }); }}
-              removeNode={() => {
-                if (!node || working.current) return;
-                update({
-                  nodes: patch.nodes.filter((item) => item.id !== node.id),
-                  edges: patch.edges.filter((item) => item.to !== node.id && item.from !== node.id),
-                  output: patch.output === node.id ? "" : patch.output,
-                });
-                setSelected(null);
-              }} />
-            <section className="graph-preview" aria-labelledby="graph-preview-title">
-              <h2 id="graph-preview-title">{t("graph.preview")}</h2>
-              <div className="graph-monitor">
-                {preview && preview.patch === patch
-                  ? <canvas ref={monitor} width={preview.image.width} height={preview.image.height}
-                    aria-label={t("graph.preview")} role="img" />
-                  : <p>{t("graph.previewEmpty")}</p>}
-              </div>
-              {patch.kind !== "generator" && <p>{t("graph.previewInputs")}</p>}
-              <button type="button" className="button" disabled={busy} onClick={() => void run(async () => {
-                const image = picture(await graphPreview(patch));
-                if (!image) throw new Error(t("graph.previewError"));
-                setPreview({ patch, image });
-              })}>{t("graph.refreshPreview")}</button>
-            </section>
+              removeNode={() => editCanvas({ type: "delete" })} />
+            )}
+            <GraphPreview key={patch.id} patch={patch} />
           </aside>
         )}
       </div>

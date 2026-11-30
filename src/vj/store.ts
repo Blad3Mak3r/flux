@@ -103,7 +103,9 @@ export function edit(op: VjOp): Promise<boolean> {
     await previewed;
     try {
       const { project, active } = await vjEdit(useDoc.getState().project, op);
-      dispatch({ type: "apply", project, active });
+      if (op.op !== "setGraphParameter") {
+        dispatch({ type: "apply", project, active });
+      }
       return true;
     } catch (err) {
       fail(err);
