@@ -38,7 +38,7 @@ const AUDIO_FILTER = {
 
 const VIDEO_FILTER = {
   name: "Video",
-  extensions: ["mp4", "m4v", "mov", "webm"],
+  extensions: ["mp4", "m4v", "mov", "webm", "mkv", "avi"],
 };
 
 const IMAGE_FILTER = {

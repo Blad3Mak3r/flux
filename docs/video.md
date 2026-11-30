@@ -90,7 +90,7 @@ are made with the pointer, not with HTML5 drag and drop.
 refused with the reason, and then adds it on a new video track of the active timeline with a clip at the playhead.
 The file is copied into the project's `video/` folder when the project is saved, like audio.
 
-The dialog offers MP4, M4V, MOV and WebM. WebM (VP8, VP9 or AV1 in Matroska) uses FFmpeg's own VP8/VP9 decoders and
+The dialog offers MP4, M4V, MOV, WebM, MKV and AVI. What plays depends on the codec inside the file, not on the container. WebM (VP8, VP9 or AV1 in Matroska) uses FFmpeg's own VP8/VP9 decoders and
 dav1d for AV1. A WebM file has no frame count per stream, so the count comes from the container's duration. A VP8/VP9
 WebM with an alpha track (Matroska's `alpha_mode` tag) is decoded with libvpx (`libvpx`, `libvpx-vp9`) instead, the
 only decoder that reads that track; it decodes on the CPU. Formats with an alpha channel of their own (ProRes 4444, HAP

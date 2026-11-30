@@ -176,14 +176,18 @@ mod tests {
                 kind("b.mp4"),
                 kind("c.png"),
                 kind("d.txt"),
-                kind("e")
+                kind("e"),
+                kind("f.MKV"),
+                kind("g.avi")
             ],
             [
                 Some(MediaKind::Audio),
                 Some(MediaKind::Video),
                 Some(MediaKind::Image),
                 None,
-                None
+                None,
+                Some(MediaKind::Video),
+                Some(MediaKind::Video)
             ]
         );
     }
