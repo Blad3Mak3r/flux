@@ -188,6 +188,7 @@ export const chrome = {
   "editor.loading.title": "Preparando el editor",
   "editor.loading.project": "Abriendo el proyecto…",
   "editor.loading.audio": "Preparando las formas de onda y los tempos…",
+  "editor.loading.clips": "Preparando los clips ({done} de {total})…",
   "editor.loading.outputs": "Conectando y comprobando las salidas…",
   "editor.loading.cues": "Preparando las cues de Live…",
   "status.analysing": "Leyendo el audio…",

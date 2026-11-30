@@ -7,7 +7,7 @@ import { AboutDialog } from "./components/AboutDialog";
 import { ErrorDialog } from "./components/ErrorDialog";
 import { bindVoice, protectVoiceWork } from "./voice/store";
 import { useOutputView } from "./preferences/outputs";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, useCallback, Suspense, useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { projectClose } from "./project/api";
@@ -55,7 +55,7 @@ import {
   saveDocument,
   startDocument,
 } from "./state/workflows";
-import type { EditorPhase } from "./state/workflows";
+import type { ClipProgress, EditorPhase } from "./state/workflows";
 import { bindTimelineAdvance, stepTimeline } from "./state/timelines";
 import { nominalFps } from "./timecode";
 import { patchReadout } from "./timeline/layout";
@@ -260,6 +260,11 @@ function Editor() {
   const t = useT();
   const native = hasNativeWindow();
   const [phase, setPhase] = useState<EditorPhase>("project");
+  const [clips, setClips] = useState<ClipProgress>({ done: 0, total: 0 });
+  const setPhaseOf = useCallback((value: EditorPhase, progress?: ClipProgress) => {
+    setPhase(value);
+    if (progress) setClips(progress);
+  }, []);
   const [connected, setConnected] = useState(!native);
   const [ready, setReady] = useState(!native);
   const output = useOutputView();
@@ -287,8 +292,8 @@ function Editor() {
   }, [native]);
   useEffect(bindMedia, []);
   useEffect(() => {
-    if (native) void startDocument(t, setPhase).then(() => setConnected(true));
-  }, [native, t]);
+    if (native) void startDocument(t, setPhaseOf).then(() => setConnected(true));
+  }, [native, t, setPhaseOf]);
   useEffect(() => {
     if (liveEnabled) return bindLive();
   }, [liveEnabled]);
@@ -323,8 +328,8 @@ function Editor() {
     <main className="editor-loading">
       <section className="editor-loading-panel" aria-labelledby="editor-loading-title">
         <h1 id="editor-loading-title">{t("editor.loading.title")}</h1>
-        <p role="status">{t(`editor.loading.${step}`)}</p>
-        <progress aria-labelledby="editor-loading-title" />
+        <p role="status">{step === "clips" ? t("editor.loading.clips", { done: clips.done, total: clips.total }) : t(`editor.loading.${step}`)}</p>
+        <progress aria-labelledby="editor-loading-title" {...(step === "clips" && clips.total ? { value: clips.done, max: clips.total } : {})} />
       </section>
     </main>
   );

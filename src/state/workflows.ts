@@ -28,6 +28,9 @@ import { currentFrame } from "../transport/store";
 import { seek, startTransport } from "../transport/playback";
 import { analyse, detectTempos, forgetAnalyses } from "./audio";
 import { probeVideos } from "./video";
+import { loadEffectCatalog } from "../vj/effects";
+import { loadPresets } from "../vj/presets";
+import { loadLayout } from "../vj/store";
 import { activeTimeline, isDirty } from "./doc";
 import { editItem } from "./items";
 import { dispatch, useDoc } from "./store";
@@ -74,7 +77,13 @@ function restore({ project, path, baseline, active }: BackendDocument): Project 
   return project;
 }
 
-export type EditorPhase = "project" | "audio" | "outputs";
+export type EditorPhase = "project" | "audio" | "clips" | "outputs";
+
+/** How many clips of a VJ project are read, for the loading screen. */
+export interface ClipProgress {
+  done: number;
+  total: number;
+}
 
 let started: Promise<void> | null = null;
 
@@ -86,7 +95,7 @@ let started: Promise<void> | null = null;
  * always this window's own. Outside the desktop app there is no backend and the window keeps its
  * own. Once only.
  */
-export function startDocument(t: Translate, phase: (value: EditorPhase) => void): Promise<void> {
+export function startDocument(t: Translate, phase: (value: EditorPhase, clips?: ClipProgress) => void): Promise<void> {
   started ??= (async () => {
     let found: BackendDocument | null;
     try {
@@ -111,7 +120,19 @@ export function startDocument(t: Translate, phase: (value: EditorPhase) => void)
         load(fresh, null);
       }
     }
-    if (project?.assets.length || project?.videos?.length) {
+    if (project?.mode === "vj") {
+      phase("clips");
+      await Promise.all([
+        probeVideos(project.videos ?? [], (done, total) => phase("clips", { done, total })),
+        loadEffectCatalog(),
+        loadPresets(),
+        loadLayout(),
+      ]);
+      if (project.assets.length) {
+        phase("audio");
+        await prepareAudio(project, false);
+      }
+    } else if (project?.assets.length || project?.videos?.length) {
       phase("audio");
       await prepareAudio(project);
     }
@@ -158,8 +179,8 @@ async function openAt(path: string): Promise<Project | undefined> {
   }
 }
 
-async function prepareAudio(project: Project): Promise<void> {
-  void probeVideos(project.videos ?? []);
+async function prepareAudio(project: Project, videos = true): Promise<void> {
+  if (videos) void probeVideos(project.videos ?? []);
   await analyse(project.assets);
   await detectTempos(project.assets, true);
 }
