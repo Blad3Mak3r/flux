@@ -361,6 +361,84 @@ mod tests {
         );
     }
 
+    /// NV12 and P010 pictures are converted on the GPU (P010 only where it takes 16-bit textures):
+    /// what it draws matches the CPU's conversion of the same planes.
+    #[test]
+    fn a_yuv_picture_should_draw_as_the_cpu_converts_it() {
+        let Ok(mut screen) = Screen::offscreen() else {
+            eprintln!("no graphics adapter: capture test skipped");
+            return;
+        };
+        use flux_core::{Yuv420, YuvMatrix, YuvRange};
+        let (width, height) = (6u32, 4u32);
+        for (id, (wide, matrix, range)) in [
+            (false, YuvMatrix::Bt709, YuvRange::Limited),
+            (false, YuvMatrix::Bt601, YuvRange::Full),
+            (true, YuvMatrix::Bt2020, YuvRange::Limited),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let format = Yuv420 {
+                wide,
+                matrix,
+                range,
+            };
+            // A gradient of luma and of chroma, so interpolation shows, and a flat block of it.
+            let len = flux_core::yuv420_len(
+                width,
+                height,
+                Yuv420 {
+                    wide: false,
+                    ..format
+                },
+            );
+            let values: Vec<u8> = (0..len)
+                .map(|i| {
+                    if i < (width * height) as usize {
+                        (40 + i * 37 % 200) as u8
+                    } else if i < len - 4 {
+                        (60 + (i - (width * height) as usize) * 17) as u8
+                    } else {
+                        128
+                    }
+                })
+                .collect();
+            let data: Vec<u8> = if wide {
+                values.iter().flat_map(|v| [0, *v]).collect()
+            } else {
+                values
+            };
+            let pixels = crate::Pixels::Yuv(&data, format);
+            let items = [Item::Picture(crate::Picture {
+                id: id as u64 + 1,
+                width,
+                height,
+                pixels,
+                place: [0.0, 0.0, 1.0, 1.0],
+                opacity: 1.0,
+                blend: crate::Blend::Alpha,
+                effects: Default::default(),
+                graph: None,
+                graph_effects: None,
+                nearest: true,
+            })];
+            let mut frames = screen.capture(&items, (width, height), &Post::default(), 1);
+            frames.extend(screen.capture_finish());
+            assert!(screen.errors().lock().unwrap().is_none());
+            assert!(screen.yuv.is_some(), "the GPU converted it");
+            let frame = frames.first().expect("the frame arrives");
+            let cpu = pixels.rgba(width, height);
+            assert_eq!(frame.rgba.len(), cpu.len());
+            for (i, (gpu, cpu)) in frame.rgba.iter().zip(cpu.iter()).enumerate() {
+                assert!(
+                    gpu.abs_diff(*cpu) <= 2,
+                    "{format:?} byte {i}: GPU {gpu}, CPU {cpu}"
+                );
+            }
+        }
+    }
+
     /// A solid red picture drawn offscreen comes back red, with the size asked for; skipped when
     /// the machine has no graphics adapter.
     #[test]
