@@ -139,7 +139,7 @@ pub fn picture(generator: &Generator, index: u64, moment: Moment<'_>) -> Frame {
         .flat_map(|&[r, g, b]| [r, g, b, 255])
         .collect();
     Frame {
-        bc1: None,
+        texture: None,
         index,
         width,
         height,
@@ -189,7 +189,7 @@ fn text(generator: &Generator, index: u64, moment: Moment<'_>) -> Frame {
         leading: *leading,
     };
     Frame {
-        bc1: None,
+        texture: None,
         index,
         width,
         height,
@@ -341,7 +341,7 @@ fn chaser(colour: &str, lit: &[(Rect, u8)], index: u64, moment: Moment<'_>) -> F
     }
     let [r, g, b] = rgb(colour).unwrap_or([255, 255, 255]);
     Frame {
-        bc1: None,
+        texture: None,
         index,
         width,
         height,
@@ -407,7 +407,7 @@ fn outline(generator: &Generator, index: u64, moment: Moment<'_>) -> Frame {
     }
     let [r, g, b] = rgb(colour).unwrap_or([255, 255, 255]);
     Frame {
-        bc1: None,
+        texture: None,
         index,
         width,
         height,

@@ -232,8 +232,9 @@ fn run_pictures<'a>(
                 frame.index,
                 frame.width,
                 frame.height,
-                match &frame.bc1 {
-                    Some(blocks) => Pixels::Bc1(blocks),
+                match &frame.texture {
+                    Some((flux_video::Texture::Bc1, blocks)) => Pixels::Bc1(blocks),
+                    Some((flux_video::Texture::Bc3, blocks)) => Pixels::Bc3(blocks),
                     None => Pixels::Rgba(&frame.rgba),
                 },
                 frame.alpha,

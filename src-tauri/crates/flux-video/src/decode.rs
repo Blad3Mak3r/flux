@@ -13,6 +13,7 @@ use ffmpeg_next::util::error::EAGAIN;
 use ffmpeg_next::{Rational, codec, decoder, frame};
 use thiserror::Error;
 
+use crate::dxv::Texture;
 use crate::mapping::Rate;
 
 /// FFmpeg's own time base, in which a whole-file seek is given.
@@ -50,8 +51,8 @@ pub enum Decoding {
     Software,
     /// On the GPU, through FFmpeg's device of this name (`d3d11va`, `videotoolbox`, `vaapi`...).
     Hardware(&'static str),
-    /// On the GPU as a texture: the file is compressed as the GPU's own block format (`dxt1`), so
-    /// the CPU only undoes the file's light compression and the blocks are uploaded as they are.
+    /// On the GPU as a texture: the file is compressed as the GPU's own block format (`dxt1` or `dxt5`),
+    /// so the CPU only undoes the file's light compression and the blocks are uploaded as they are.
     Texture(&'static str),
 }
 
@@ -97,16 +98,16 @@ pub struct VideoInfo {
     pub alpha: bool,
 }
 
-/// One decoded picture, packed RGBA (4 bytes a pixel, rows without padding), or a BC1 texture
-/// (`bc1`, with `rgba` empty). Read the pixels with [`Frame::rgba`].
+/// One decoded picture, packed RGBA (4 bytes a pixel, rows without padding), or a BC1 or BC3 texture
+/// (`texture`, with `rgba` empty). Read the pixels with [`Frame::rgba`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
     pub index: u64,
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
-    /// The picture as BC1 blocks (opaque), for the GPU to take as they are.
-    pub bc1: Option<Arc<[u8]>>,
+    /// The picture as blocks of the GPU's own format, for it to take as they are.
+    pub texture: Option<(Texture, Arc<[u8]>)>,
     /// It has an alpha channel: where it is not opaque, what is below it shows.
     pub alpha: bool,
 }
@@ -114,8 +115,13 @@ pub struct Frame {
 impl Frame {
     /// The pixels as packed RGBA, decoded on the CPU when the frame is a texture.
     pub fn rgba(&self) -> Cow<'_, [u8]> {
-        match &self.bc1 {
-            Some(blocks) => Cow::Owned(flux_core::bc1_to_rgba(blocks, self.width, self.height)),
+        match &self.texture {
+            Some((Texture::Bc1, blocks)) => {
+                Cow::Owned(flux_core::bc1_to_rgba(blocks, self.width, self.height))
+            }
+            Some((Texture::Bc3, blocks)) => {
+                Cow::Owned(flux_core::bc3_to_rgba(blocks, self.width, self.height))
+            }
             None => Cow::Borrowed(&self.rgba),
         }
     }
@@ -147,7 +153,7 @@ pub struct VideoFile {
     decoding: Decoding,
     /// The decoder holds a GPU device, even when FFmpeg went on on the CPU without it.
     gpu: bool,
-    /// DXV DXT1 read straight from the packets, as BC1 blocks (see [`crate::dxv`]).
+    /// DXV DXT1 or DXT5 read straight from the packets, as BC1 or BC3 blocks (see [`crate::dxv`]).
     direct: bool,
     /// Like `ahead`, for `direct`: the packet of a frame past the one asked for.
     ahead_packet: Option<(u64, Vec<u8>)>,
@@ -207,10 +213,13 @@ impl VideoFile {
                 _ => None,
             })
             .flatten();
-        let direct = accelerate && parameters.id() == codec::Id::DXV && {
+        let texture = if accelerate && parameters.id() == codec::Id::DXV {
             let (width, height) = parameters_size(&parameters);
-            first_packet_is_dxt1(&mut input, index, start_pts, width, height)?
+            first_packet_texture(&mut input, index, start_pts, width, height)?
+        } else {
+            None
         };
+        let direct = texture.is_some();
         let (decoder, decoding) = match alpha_decoder {
             Some(alpha) => (
                 {
@@ -235,7 +244,10 @@ impl VideoFile {
                 _ => None,
             },
             has_audio,
-            alpha: !direct && (alpha_decoder.is_some() || has_alpha(decoder.format())),
+            alpha: match texture {
+                Some(texture) => texture == Texture::Bc3,
+                None => alpha_decoder.is_some() || has_alpha(decoder.format()),
+            },
         };
         Ok(Self {
             input,
@@ -253,10 +265,10 @@ impl VideoFile {
             // Looking at the first packet moved the file on.
             untouched: !direct,
             eof: false,
-            decoding: if direct {
-                Decoding::Texture("dxt1")
-            } else {
-                decoding
+            decoding: match texture {
+                Some(Texture::Bc1) => Decoding::Texture("dxt1"),
+                Some(Texture::Bc3) => Decoding::Texture("dxt5"),
+                None => decoding,
             },
             gpu: !direct && decoding != Decoding::Software,
             direct,
@@ -418,18 +430,18 @@ impl VideoFile {
         })
     }
 
-    /// The frame at `index` out of `packet`, as the BC1 blocks in it.
+    /// The frame at `index` out of `packet`, as the blocks in it.
     fn texture(&self, index: u64, packet: &[u8]) -> Result<Frame, VideoError> {
         let (width, height) = (self.info.width, self.info.height);
-        let blocks = crate::dxv::dxt1_blocks(packet, width, height)
-            .unwrap_or(Err(VideoError::Dxv("the packet is not DXT1")))?;
+        let (texture, blocks) = crate::dxv::blocks(packet, width, height)
+            .unwrap_or(Err(VideoError::Dxv("the packet is not DXT1 or DXT5")))?;
         Ok(Frame {
             index,
             width,
             height,
             rgba: Vec::new(),
-            bc1: Some(blocks.into()),
-            alpha: false,
+            texture: Some((texture, blocks.into())),
+            alpha: texture == Texture::Bc3,
         })
     }
 
@@ -571,7 +583,7 @@ impl VideoFile {
                 rgba.iter_mut().skip(3).step_by(4).for_each(|a| *a = 255);
             }
             return Ok(Frame {
-                bc1: None,
+                texture: None,
                 index,
                 width,
                 height,
@@ -607,7 +619,7 @@ impl VideoFile {
         scaler.run(picture, &mut rgba)?;
         let packed = pack_rows(rgba.data(0), rgba.stride(0), row, height as usize);
         Ok(Frame {
-            bc1: None,
+            texture: None,
             index,
             width,
             height,
@@ -623,23 +635,24 @@ fn parameters_size(parameters: &codec::Parameters) -> (u32, u32) {
     (raw.width.unsigned_abs(), raw.height.unsigned_abs())
 }
 
-/// Whether the stream's first packet is DXV DXT1 that [`crate::dxv`] reads. The file is put back
-/// at its start after.
-fn first_packet_is_dxt1(
+/// The kind of texture of the stream's first packet when it is DXV that [`crate::dxv`] reads. The
+/// file is put back at its start after.
+fn first_packet_texture(
     input: &mut Input,
     stream: usize,
     start_pts: i64,
     width: u32,
     height: u32,
-) -> Result<bool, VideoError> {
+) -> Result<Option<Texture>, VideoError> {
     let found = input
         .packets()
         .find(|(s, _)| s.index() == stream)
         .and_then(|(_, packet)| {
-            crate::dxv::dxt1_blocks(packet.data()?, width, height).map(|blocks| blocks.is_ok())
-        })
-        .unwrap_or(false);
-    if found {
+            crate::dxv::blocks(packet.data()?, width, height)?
+                .ok()
+                .map(|(texture, _)| texture)
+        });
+    if found.is_some() {
         let ts = rescale(
             start_pts,
             input.stream(stream).ok_or(VideoError::NoVideo)?.time_base(),
