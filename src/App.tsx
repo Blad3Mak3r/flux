@@ -7,7 +7,7 @@ import { AboutDialog } from "./components/AboutDialog";
 import { ErrorDialog } from "./components/ErrorDialog";
 import { bindVoice, protectVoiceWork } from "./voice/store";
 import { useOutputView } from "./preferences/outputs";
-import { lazy, useCallback, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { projectClose } from "./project/api";
@@ -55,7 +55,7 @@ import {
   saveDocument,
   startDocument,
 } from "./state/workflows";
-import type { ClipProgress, EditorPhase } from "./state/workflows";
+import { useLoading } from "./state/loading";
 import { bindTimelineAdvance, stepTimeline } from "./state/timelines";
 import { nominalFps } from "./timecode";
 import { patchReadout } from "./timeline/layout";
@@ -259,17 +259,12 @@ function Shell({ devices }: { devices: Devices }) {
 function Editor() {
   const t = useT();
   const native = hasNativeWindow();
-  const [phase, setPhase] = useState<EditorPhase>("project");
-  const [clips, setClips] = useState<ClipProgress>({ done: 0, total: 0 });
-  const setPhaseOf = useCallback((value: EditorPhase, progress?: ClipProgress) => {
-    setPhase(value);
-    if (progress) setClips(progress);
-  }, []);
+  const { loading, phase, clips } = useLoading();
   const [connected, setConnected] = useState(!native);
   const [ready, setReady] = useState(!native);
   const output = useOutputView();
   const view = useUi((ui) => ui.view);
-  const devices = useDevices(output, !native || phase === "outputs");
+  const devices = useDevices(output, !native || ready || phase === "outputs");
   const liveEnabled = connected && view === "live";
   const cuesReady = useLive((live) => live.ready);
   const waiting = !connected || devices.loading || (liveEnabled && !cuesReady);
@@ -292,14 +287,29 @@ function Editor() {
   }, [native]);
   useEffect(bindMedia, []);
   useEffect(() => {
-    if (native) void startDocument(t, setPhaseOf).then(() => setConnected(true));
-  }, [native, t, setPhaseOf]);
+    if (native) void startDocument(t).then(() => setConnected(true));
+  }, [native, t]);
   useEffect(() => {
     if (liveEnabled) return bindLive();
   }, [liveEnabled]);
   useEffect(() => {
     if (!waiting) setReady(true);
   }, [waiting]);
+
+  // `inert` does not stop window-level key listeners: while a project loads, swallow keys before they run.
+  useEffect(() => {
+    if (!loading) return;
+    const block = (event: KeyboardEvent) => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", block, true);
+    window.addEventListener("keyup", block, true);
+    return () => {
+      window.removeEventListener("keydown", block, true);
+      window.removeEventListener("keyup", block, true);
+    };
+  }, [loading]);
 
   // The OS can request a close before the editor's controls are mounted.
   useEffect(() => {
@@ -322,10 +332,11 @@ function Editor() {
     return () => void listening.then((off) => off?.());
   }, [native]);
 
-  if (ready) return <Shell devices={devices} />;
-  const step = connected && !devices.loading && liveEnabled ? "cues" : phase;
-  return (
-    <main className="editor-loading">
+  // A project switched later is prepared behind the same panel, laid over the editor: the Shell stays
+  // mounted so its listeners and the VJ screen keep their state.
+  const step = connected && !devices.loading && liveEnabled && !loading ? "cues" : phase;
+  const panel = (
+    <main className={ready ? "editor-loading editor-loading-over" : "editor-loading"}>
       <section className="editor-loading-panel" aria-labelledby="editor-loading-title">
         <h1 id="editor-loading-title">{t("editor.loading.title")}</h1>
         <p role="status">{step === "clips" ? t("editor.loading.clips", { done: clips.done, total: clips.total }) : t(`editor.loading.${step}`)}</p>
@@ -333,6 +344,8 @@ function Editor() {
       </section>
     </main>
   );
+  if (!ready) return panel;
+  return <><div style={{ display: "contents" }} inert={loading}><Shell devices={devices} /></div>{loading && panel}</>;
 }
 
 export default function App() {
