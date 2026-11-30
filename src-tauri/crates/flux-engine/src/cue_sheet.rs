@@ -1,4 +1,4 @@
-//! The cue list written out for people who do not look at FLUX: a CSV for a spreadsheet and a
+//! The cue list written out for people who do not look at Xhape: a CSV for a spreadsheet and a
 //! self-contained HTML page for the printer.
 //!
 //! Both come from the cues the Live view already shows ([`crate::cues`]), so the sheet and the

@@ -15,8 +15,8 @@ use thiserror::Error;
 /// Rates worth offering in a picker; a device usually reports a continuous range instead.
 const STANDARD_RATES: [u32; 6] = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000];
 
-const MIDI_CLIENT_NAME: &str = "FLUX";
-const MIDI_INPUT_CLIENT_NAME: &str = "FLUX control";
+const MIDI_CLIENT_NAME: &str = "Xhape";
+const MIDI_INPUT_CLIENT_NAME: &str = "Xhape control";
 
 #[derive(Debug, Error)]
 pub enum DeviceError {
@@ -180,7 +180,7 @@ pub fn list_midi() -> Result<Vec<MidiPort>, DeviceError> {
         .collect())
 }
 
-/// The MIDI ports that send to Flux (controllers, pads), as [`list_midi`] lists those it sends to.
+/// The MIDI ports that send to Xhape (controllers, pads), as [`list_midi`] lists those it sends to.
 pub fn list_midi_inputs() -> Result<Vec<MidiPort>, DeviceError> {
     let input = midir::MidiInput::new(MIDI_INPUT_CLIENT_NAME)
         .map_err(|err| DeviceError::Midi(err.to_string()))?;

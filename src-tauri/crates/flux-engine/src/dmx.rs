@@ -293,7 +293,7 @@ impl DmxSink {
         };
         let packet = match self.protocol {
             DmxProtocol::Artnet => encode_artnet(*sequence, universe, data),
-            DmxProtocol::Sacn => encode_sacn(&self.cid, "FLUX", *sequence, universe + 1, data),
+            DmxProtocol::Sacn => encode_sacn(&self.cid, "Xhape", *sequence, universe + 1, data),
         };
         self.socket.send_to(&packet, self.address).is_ok()
     }
@@ -638,7 +638,7 @@ mod tests {
     #[test]
     fn an_sacn_packet_should_follow_the_e131_layout() {
         let cid = [9u8; 16];
-        let packet = encode_sacn(&cid, "FLUX", 4, 2, &[10, 20]);
+        let packet = encode_sacn(&cid, "Xhape", 4, 2, &[10, 20]);
         assert_eq!(packet.len(), 126 + 2);
         assert_eq!(&packet[..4], [0, 0x10, 0, 0]);
         assert_eq!(&packet[4..16], b"ASC-E1.17\0\0\0");
@@ -653,7 +653,7 @@ mod tests {
             (0x7000u16 | (128 - 38) as u16).to_be_bytes()
         );
         assert_eq!(&packet[40..44], [0, 0, 0, 2]);
-        assert_eq!(&packet[44..48], b"FLUX");
+        assert_eq!(&packet[44..49], b"Xhape");
         assert_eq!(packet[108], 100, "priority");
         assert_eq!(packet[111], 4, "sequence");
         assert_eq!(&packet[113..115], [0, 2], "universe");
@@ -665,7 +665,7 @@ mod tests {
         assert_eq!(packet[118], 0xA1);
         assert_eq!(&packet[123..125], [0, 3], "start code and two slots");
         assert_eq!(&packet[125..], [0, 10, 20]);
-        assert_eq!(encode_sacn(&cid, "FLUX", 0, 1, &[0; 512]).len(), 638);
+        assert_eq!(encode_sacn(&cid, "Xhape", 0, 1, &[0; 512]).len(), 638);
     }
 
     fn destination(protocol: DmxProtocol) -> DmxDestination {

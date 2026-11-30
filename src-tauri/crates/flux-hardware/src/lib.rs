@@ -11,7 +11,7 @@ mod gpu_linux;
 #[cfg(windows)]
 mod gpu_windows;
 
-/// A graphics adapter used by an open FLUX output.
+/// A graphics adapter used by an open Xhape output.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Gpu {
     pub name: String,
@@ -50,7 +50,7 @@ impl Default for Sampler {
 }
 
 impl Sampler {
-    /// Refreshes the system counters. `gpus` are the adapters used by open FLUX output windows.
+    /// Refreshes the system counters. `gpus` are the adapters used by open Xhape output windows.
     pub fn sample(&mut self, gpus: &[Gpu]) -> Usage {
         self.system.refresh_cpu_usage();
         self.system.refresh_memory();

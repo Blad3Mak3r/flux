@@ -1,5 +1,5 @@
 //! MIDI clock out: 24 timing clocks per quarter note, Start, Continue and Stop with the transport,
-//! and Song Position Pointer when the transport is moved. Flux only sends it; it never follows one.
+//! and Song Position Pointer when the transport is moved. Xhape only sends it; it never follows one.
 //!
 //! The schedule is pure, so it is tested without a port: [`ClockScheduler`] is told the transport's
 //! state and a position in samples and says which messages are due. The thread that sends them is

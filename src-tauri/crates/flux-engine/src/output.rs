@@ -62,7 +62,7 @@ use supervisor::*;
 #[cfg(test)]
 mod tests;
 
-const MIDI_CLIENT_NAME: &str = "FLUX";
+const MIDI_CLIENT_NAME: &str = "Xhape";
 /// The longest the MTC thread sleeps before it looks at the transport again.
 pub(crate) const MTC_TICK: Duration = Duration::from_millis(1);
 /// The last stretch before a quarter frame that the MTC thread spins instead of sleeping, because a

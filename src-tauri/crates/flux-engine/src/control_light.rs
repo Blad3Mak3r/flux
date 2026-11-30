@@ -21,7 +21,7 @@ use flux_project::vj_mapping::MidiKind;
 const NOTE_ON: u8 = 0x90;
 const CONTROL_CHANGE: u8 = 0xB0;
 
-const CLIENT_NAME: &str = "FLUX control light";
+const CLIENT_NAME: &str = "Xhape control light";
 
 /// How a pad should look.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

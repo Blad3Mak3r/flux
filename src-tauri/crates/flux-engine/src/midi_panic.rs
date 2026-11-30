@@ -1,6 +1,6 @@
 //! MIDI panic: one deliberate action that silences whatever the show's MIDI gear is holding.
 //!
-//! The fire threads already release the notes Flux itself holds (see [`crate::fire`]). That does not
+//! The fire threads already release the notes Xhape itself holds (see [`crate::fire`]). That does not
 //! help when the receiver is stuck for another reason (a lost Note Off after a cable drop, a synth
 //! latched by hand), so the operator can send, on every channel of every MIDI port the project
 //! uses, All Sound Off, All Notes Off and Reset All Controllers.
@@ -23,7 +23,7 @@ const ALL_SOUND_OFF: u8 = 120;
 const RESET_ALL_CONTROLLERS: u8 = 121;
 const ALL_NOTES_OFF: u8 = 123;
 
-const CLIENT_NAME: &str = "FLUX panic";
+const CLIENT_NAME: &str = "Xhape panic";
 
 /// How many panics were asked for. The fire threads read it in their loop (one atomic load, so the
 /// output path stays free of locks and logs) and send the panic through the ports they own: some
