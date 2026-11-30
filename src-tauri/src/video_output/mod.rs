@@ -16,7 +16,7 @@ use flux_engine::output::PositionReader;
 use flux_engine::transport::TransportState;
 use flux_project::Timeline;
 use flux_render::pattern::{CardSlice, Logo};
-use flux_render::{Mask, Picture, Quad, Screen};
+use flux_render::{Mask, Picture, Pixels, Quad, Screen};
 use flux_video::{Cue, VideoDeck};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};

@@ -105,7 +105,7 @@ fn fill(picture: &mut frame::Video, decoded: &Frame) {
     let row = decoded.width as usize * 4;
     let stride = picture.stride(0);
     let data = picture.data_mut(0);
-    for (y, line) in decoded.rgba.chunks_exact(row).enumerate() {
+    for (y, line) in decoded.rgba().chunks_exact(row).enumerate() {
         data[y * stride..y * stride + row].copy_from_slice(line);
     }
 }

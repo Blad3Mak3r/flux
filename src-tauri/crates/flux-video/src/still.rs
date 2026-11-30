@@ -48,6 +48,7 @@ pub fn first_frame(path: &Path, longest: u32) -> Result<Frame, VideoError> {
         ((h * scale).round() as u32).max(1),
     );
     Ok(Frame {
+        bc1: None,
         index: 0,
         width,
         height,

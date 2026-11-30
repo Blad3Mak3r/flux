@@ -227,15 +227,18 @@ fn run_pictures<'a>(
                 beats,
             },
         });
-        let (index, width, height, rgba, alpha) = match (&shown.frame, graph) {
+        let (index, width, height, pixels, alpha) = match (&shown.frame, graph) {
             (Some(frame), _) => (
                 frame.index,
                 frame.width,
                 frame.height,
-                &frame.rgba[..],
+                match &frame.bc1 {
+                    Some(blocks) => Pixels::Bc1(blocks),
+                    None => Pixels::Rgba(&frame.rgba),
+                },
                 frame.alpha,
             ),
-            (None, Some(_)) => (0, composition.0, composition.1, &[][..], true),
+            (None, Some(_)) => (0, composition.0, composition.1, Pixels::Rgba(&[]), true),
             (None, None) => continue,
         };
         let mut hash = DefaultHasher::new();
@@ -255,7 +258,7 @@ fn run_pictures<'a>(
             id: hash.finish(),
             width,
             height,
-            rgba,
+            pixels,
             graph,
             graph_effects,
             place,

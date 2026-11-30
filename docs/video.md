@@ -47,6 +47,10 @@ closes it when none does. See [Live input](vj-generators.md#live-input-liveinput
   FFmpeg cannot take the stream on the GPU (a profile the GPU lacks, such as 4:2:2 or lossless) it goes on on the CPU by
   itself, and a decode error on the GPU reopens the decoder on the CPU and tries the frame again; either way the file
   stays on the CPU from then on. `decoding()` says which it is. Probing and thumbnails use `open`, on the CPU.
+  Resolume DXV in its DXT1 variant ("Normal Quality", a size that is a multiple of 4) takes a shorter way: the CPU only
+  undoes the file's light compression (`dxv.rs`) and the DXT1 blocks reach the GPU as a BC1 texture, an eighth of the data
+  of RGBA (`Frame::bc1`, `Decoding::Texture`). Without BC texture support, and for the monitors' CPU fallback, thumbnails and
+  recordings, `Frame::rgba()` decodes them on the CPU. DXT5, YCG6 and YG10 go through FFmpeg as before.
 - **`VideoPlayer`**: one `VideoFile` on a thread of its own. The caller requests the frame the clock is at and
   reads the newest decoded one; only the newest request is decoded, so a slow decode drops frames instead of
   lagging behind the clock. The thread never logs: it counts decoded, skipped and failed requests in atomics

@@ -215,7 +215,7 @@ fn sample() -> Item<'static> {
         id: 1,
         width: 16,
         height: 9,
-        rgba: &MAIN,
+        pixels: flux_render::Pixels::Rgba(&MAIN),
         place: [0.0, 0.0, 1.0, 1.0],
         opacity: 1.0,
         blend: Blend::Alpha,

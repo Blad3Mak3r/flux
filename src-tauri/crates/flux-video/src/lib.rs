@@ -6,6 +6,7 @@
 mod audio;
 mod deck;
 mod decode;
+mod dxv;
 mod generate;
 mod grid;
 mod hap;
@@ -19,6 +20,7 @@ mod thumbs;
 pub use audio::audio_wav;
 pub use deck::{PRELOAD_FRAMES, PlayerDecoding, PlayerTiming, Shown, VideoDeck};
 pub use decode::{Decoding, Frame, VideoError, VideoFile, VideoInfo};
+pub use dxv::dxt1_blocks;
 pub use grid::{Fade, GridPlay, Launched, Leaving, frame_at, video_seconds};
 pub use hap::{convert_to_hap, hap_available};
 pub use layers::{Cue, GroupLook, Layer, Probe, layers, upcoming};

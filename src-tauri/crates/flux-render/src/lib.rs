@@ -116,6 +116,8 @@ struct Uploaded {
     width: u32,
     height: u32,
     nearest: bool,
+    /// The texture is BC1: opaque, whatever its blocks say (see `Pixels::Bc1`).
+    bc1: bool,
     texture: wgpu::Texture,
     view: wgpu::TextureView,
     bind_group: wgpu::BindGroup,
@@ -152,6 +154,8 @@ pub struct Screen {
     sampler: wgpu::Sampler,
     /// The same without smoothing, for the pictures that ask for it.
     nearest: wgpu::Sampler,
+    /// The GPU takes BC (DXT) textures, so a BC1 picture is uploaded as it is.
+    bc_textures: bool,
     /// The texture of each layer, from the bottom.
     pictures: Vec<Option<Uploaded>>,
     ordered_effects: Option<graph_effects::Renderer>,
@@ -223,9 +227,17 @@ impl Screen {
         height: u32,
     ) -> Result<Self, RenderError> {
         let info = adapter.get_info();
+        let bc_textures = adapter
+            .features()
+            .contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
         let (device, queue) =
             pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
                 label: Some("flux-render"),
+                required_features: if bc_textures {
+                    wgpu::Features::TEXTURE_COMPRESSION_BC
+                } else {
+                    wgpu::Features::empty()
+                },
                 ..Default::default()
             }))?;
         let features = adapter.get_texture_format_features(wgpu::TextureFormat::Rgba16Float);
@@ -326,6 +338,7 @@ impl Screen {
             layout,
             sampler,
             nearest,
+            bc_textures,
             pictures: (0..MAX_LAYERS).map(|_| None).collect(),
             ordered_effects: None,
             errors,
@@ -531,6 +544,8 @@ impl Screen {
                     }));
                     if processed.is_none() {
                         effects[slot] = picture.effects.pack();
+                        // The shader's fourth number: the picture is BC1, opaque whatever it says.
+                        effects[slot][3] = f32::from(u8::from(uploaded.bc1));
                     }
                     staged.push((binding, first..data.len() as u32));
                 }
@@ -670,8 +685,10 @@ impl Screen {
 
     /// Puts `picture` in the texture of layer `slot`; `false` when it cannot be shown.
     fn upload(&mut self, slot: usize, picture: Picture<'_>) -> bool {
-        let expected = picture.width as usize * picture.height as usize * 4;
-        if picture.width == 0 || picture.height == 0 || picture.rgba.len() != expected {
+        if picture.width == 0
+            || picture.height == 0
+            || !picture.pixels.fits(picture.width, picture.height)
+        {
             return false;
         }
         if self.pictures[slot]
@@ -685,12 +702,25 @@ impl Screen {
             height: picture.height,
             depth_or_array_layers: 1,
         };
+        // The graph's effects read the picture in their own passes, which know no BC textures.
+        let bc1 = matches!(picture.pixels, Pixels::Bc1(_))
+            && self.bc_textures
+            && picture.graph_effects.is_none();
         let reuse = self.pictures[slot].take().filter(|p| {
             p.graph.is_none()
-                && (p.width, p.height, p.nearest)
-                    == (picture.width, picture.height, picture.nearest)
+                && (p.width, p.height, p.nearest, p.bc1)
+                    == (picture.width, picture.height, picture.nearest, bc1)
         });
-        let uploaded = reuse.unwrap_or_else(|| self.picture_texture(size, picture.nearest, None));
+        let uploaded =
+            reuse.unwrap_or_else(|| self.picture_texture(size, picture.nearest, None, bc1));
+        let decoded;
+        let (data, bytes_per_row, rows) = match picture.pixels {
+            Pixels::Bc1(blocks) if bc1 => (blocks, picture.width / 4 * 8, picture.height / 4),
+            pixels => {
+                decoded = pixels.rgba(picture.width, picture.height);
+                (&decoded[..], picture.width * 4, picture.height)
+            }
+        };
         self.queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &uploaded.texture,
@@ -698,11 +728,11 @@ impl Screen {
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
-            picture.rgba,
+            data,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(picture.width * 4),
-                rows_per_image: Some(picture.height),
+                bytes_per_row: Some(bytes_per_row),
+                rows_per_image: Some(rows),
             },
             size,
         );
@@ -718,6 +748,7 @@ impl Screen {
         size: wgpu::Extent3d,
         nearest: bool,
         graph: Option<graph::PictureProgram>,
+        bc1: bool,
     ) -> Uploaded {
         use wgpu::TextureUsages as U;
         let (format, usage) = if graph.is_some() {
@@ -727,7 +758,11 @@ impl Screen {
             )
         } else {
             (
-                wgpu::TextureFormat::Rgba8UnormSrgb,
+                if bc1 {
+                    wgpu::TextureFormat::Bc1RgbaUnormSrgb
+                } else {
+                    wgpu::TextureFormat::Rgba8UnormSrgb
+                },
                 U::TEXTURE_BINDING | U::COPY_DST,
             )
         };
@@ -765,6 +800,7 @@ impl Screen {
             width: size.width,
             height: size.height,
             nearest,
+            bc1,
             texture,
             view,
             bind_group,
@@ -801,7 +837,7 @@ impl Screen {
                     height: size.1,
                     depth_or_array_layers: 1,
                 };
-                self.picture_texture(extent, false, Some(graph))
+                self.picture_texture(extent, false, Some(graph), false)
             }
         };
         let mut picture = picture;

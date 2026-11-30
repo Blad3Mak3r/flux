@@ -591,6 +591,7 @@ pub fn validate_graph_library(library: &Library) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Pixels;
     use flux_project::graph::{Edge, Node};
 
     fn patch(kind: PatchKind, nodes: &[NodeKind], edges: &[(usize, usize, &str)]) -> Patch {
@@ -732,7 +733,7 @@ mod tests {
                 id: 0,
                 width: 64,
                 height: 36,
-                rgba: &[],
+                pixels: Pixels::Rgba(&[]),
                 graph: Some(graph),
                 graph_effects: None,
                 place: [0.0, 0.0, 1.0, 1.0],
@@ -745,7 +746,7 @@ mod tests {
                 id: 1,
                 width: 1,
                 height: 1,
-                rgba: &[0, 28, 45, 255],
+                pixels: Pixels::Rgba(&[0, 28, 45, 255]),
                 graph: None,
                 graph_effects: None,
                 ..source
@@ -829,7 +830,7 @@ mod tests {
             id: 1,
             width: 1,
             height: 1,
-            rgba: &[255, 0, 0, 255],
+            pixels: Pixels::Rgba(&[255, 0, 0, 255]),
             graph: None,
             graph_effects: None,
             place: [0.0, 0.0, 1.0, 1.0],
@@ -909,7 +910,7 @@ mod tests {
                 id: i as u64 + 1,
                 width: 1,
                 height: 1,
-                rgba: &colours[i],
+                pixels: Pixels::Rgba(&colours[i]),
                 place: [0.0, 0.0, 1.0, 1.0],
                 opacity: 1.0,
                 blend: Blend::Alpha,

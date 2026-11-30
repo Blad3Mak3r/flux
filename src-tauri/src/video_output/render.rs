@@ -160,11 +160,11 @@ impl Render {
                 id: self.card_ids[at],
                 width,
                 height,
-                rgba: if moving.is_empty() {
+                pixels: flux_render::Pixels::Rgba(if moving.is_empty() {
                     fixed.map_or(&[][..], |f| &f[..])
                 } else {
                     moving
-                },
+                }),
                 place: [
                     x as f32 / cw,
                     y as f32 / ch,
@@ -414,11 +414,12 @@ pub(super) fn timing_line(clip: &flux_video::PlayerTiming, seconds: u64) -> Stri
     )
 }
 
-/// `cpu`, or the GPU device's name.
+/// `cpu`, the GPU device's name, or `gpu texture` and the format uploaded as it is.
 pub(super) fn decoding_name(decoding: flux_video::Decoding) -> String {
     match decoding {
         flux_video::Decoding::Software => "cpu".to_owned(),
         flux_video::Decoding::Hardware(device) => device.to_owned(),
+        flux_video::Decoding::Texture(format) => format!("gpu texture {format}"),
     }
 }
 
