@@ -42,6 +42,8 @@ pub struct MediaItem {
     pub id: String,
     pub name: String,
     pub kind: MediaKind,
+    /// An image that is an SVG (a kind of image drawn as vectors).
+    pub vector: bool,
     pub state: MediaState,
     pub path: Option<String>,
     /// Clips (and test cards) that show it.
@@ -71,6 +73,13 @@ impl Entry<'_> {
         } else {
             kind_of(Path::new(self.file)).unwrap_or(MediaKind::Video)
         }
+    }
+
+    fn vector(&self) -> bool {
+        !self.audio
+            && Path::new(self.file)
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("svg"))
     }
 
     fn offline(&self) -> bool {

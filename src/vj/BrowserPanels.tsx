@@ -95,7 +95,7 @@ export function FilesPanel({ grid }: { grid: VjGrid }) {
                   onClick={(event) => pick(event, video.id)}
                   onPointerDown={(event) => dragFrom(event, video.id, video.name)}>
                   <Thumb strip={thumbs[video.id]}>
-                    {probe && <span className="vj-d">{probe.still ? t("vj.media.still") : clock(probe.frames * probe.rateDen / probe.rateNum)}</span>}
+                    {probe && <span className="vj-d">{probe.vector ? t("vj.media.vector") : probe.still ? t("vj.media.still") : clock(probe.frames * probe.rateDen / probe.rateNum)}</span>}
                     <MediaState asset={video.id} />
                   </Thumb>
                   <figcaption><Marquee>{video.name}</Marquee><span className="vj-c">{probe?.codec ?? ""}</span></figcaption>

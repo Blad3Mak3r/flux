@@ -13,6 +13,8 @@ export interface VideoProbe {
   codec: string;
   /** A still image (PNG, JPEG...): one frame, shown until it is stopped. */
   still: boolean;
+  /** An SVG: a still drawn as vectors, a kind of image. */
+  vector: boolean;
 }
 
 /** Opens a video of the project in the backend. */

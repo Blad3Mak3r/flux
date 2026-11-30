@@ -28,6 +28,8 @@ pub struct VideoProbe {
     pub codec: String,
     /// A still image (PNG, JPEG...): one frame, shown until it is stopped.
     pub still: bool,
+    /// A still that is an SVG: an image drawn as vectors.
+    pub vector: bool,
 }
 
 /// What FFmpeg read from each video, by asset id: a video's bytes never change under its id.
@@ -102,6 +104,7 @@ fn probe(
         height: info.height,
         codec: info.codec.clone(),
         still: info.frames == 1,
+        vector: info.codec == "svg",
     };
     probes
         .0

@@ -263,7 +263,7 @@ A VJ project also takes still images (PNG, JPEG, WebP, BMP, TIFF, GIF, and [SVG]
 video of one frame (`VideoFile` opens a file that has no length as one frame, and does not seek a file still at its
 start), `video_probe` answers `still: true` for it, and `grid_frame` keeps showing it until it is stopped, whatever its
 playback; the play state gives it no `progress` or `remaining`. The media browser filters its items by kind: all, video
-or image.
+or image (an SVG is an image, and its badge reads Vector, from `vector` in the probe and in the media list).
 
 ### SVG
 

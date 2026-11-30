@@ -13,6 +13,8 @@ export interface MediaItem {
   id: string;
   name: string;
   kind: MediaKind;
+  /** An image that is an SVG: shown as Vector. */
+  vector: boolean;
   state: MediaStatus;
   path: string | null;
   /** Clips (and test cards) that show it. */
