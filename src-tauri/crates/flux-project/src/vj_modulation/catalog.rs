@@ -51,7 +51,7 @@ pub(crate) fn validate_map(
 }
 
 /// Each number of a generator with the value it starts at and where a new modulation of it starts.
-const GENERATOR_STARTS: [(&str, f32, (f32, f32)); 10] = [
+const GENERATOR_STARTS: [(&str, f32, (f32, f32)); 15] = [
     ("rate", 8.0, (1.0, 15.0)),
     ("width", 0.5, (0.1, 0.9)),
     ("angle", 0.0, (0.0, 360.0)),
@@ -62,6 +62,11 @@ const GENERATOR_STARTS: [(&str, f32, (f32, f32)); 10] = [
     ("rotation", 0.0, (-30.0, 30.0)),
     ("tracking", 0.0, (0.0, 0.3)),
     ("leading", 0.0, (0.0, 0.5)),
+    ("lineWidth", 4.0, (2.0, 20.0)),
+    ("radius", 0.0, (0.0, 50.0)),
+    ("fill", 0.0, (0.0, 1.0)),
+    ("length", 1.0, (0.1, 1.0)),
+    ("offset", 0.0, (0.0, 1.0)),
 ];
 
 /// What the inspector draws its modulation controls from, as the effect catalogue is: the shapes,
@@ -125,6 +130,15 @@ mod tests {
             "not a text block's"
         );
         assert_eq!(clip_field_range(clip, "generator.colour"), None);
+        let outline: crate::generator::Generator =
+            serde_json::from_str(r#"{"kind":"outline"}"#).unwrap();
+        let mut outlined = clip.clone();
+        outlined.generator = Some(outline);
+        assert_eq!(
+            clip_field_range(&outlined, "generator.lineWidth"),
+            Some((1.0, 200.0))
+        );
+        assert_eq!(clip_field_range(&outlined, "generator.size"), None);
         assert_eq!(clip_field_range(clip, "scale"), Some((0.0, MAX_SCALE)));
         let video = &grid_with_clip().layers[0].clips[0];
         assert_eq!(

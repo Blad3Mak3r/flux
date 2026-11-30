@@ -16,6 +16,10 @@ const TEXT_SIZE: (f32, f32) = (0.01, 2.0);
 const TEXT_POSITION: (f32, f32) = (-1.0, 2.0);
 /// The tracking and leading of a text block, in ems.
 const TEXT_SPACE: (f32, f32) = (-0.5, 2.0);
+/// The width of an outline's line, in composition pixels.
+const OUTLINE_WIDTH: (f32, f32) = (1.0, 200.0);
+/// The widest an outline's corner radius is, in composition pixels.
+const OUTLINE_RADIUS: f32 = 500.0;
 
 /// The size asked of a live input's device.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,7 +84,7 @@ impl LiveRate {
 /// The numbers of a generator that a modulation can move: its name, its range and the step a
 /// modulated value is rounded to. Rounding keeps a text block's picture the same while the value
 /// moves less than a step, which saves drawing it again; a step is about a pixel of the picture.
-pub const NUMBERS: [(&str, f32, f32, f32); 10] = [
+pub const NUMBERS: [(&str, f32, f32, f32); 15] = [
     ("rate", 0.01, MAX_RATE, 0.01),
     ("width", 0.01, 1.0, 0.01),
     ("angle", -360.0, 360.0, 0.1),
@@ -91,6 +95,11 @@ pub const NUMBERS: [(&str, f32, f32, f32); 10] = [
     ("rotation", -360.0, 360.0, 0.1),
     ("tracking", TEXT_SPACE.0, TEXT_SPACE.1, 0.002),
     ("leading", TEXT_SPACE.0, TEXT_SPACE.1, 0.002),
+    ("lineWidth", OUTLINE_WIDTH.0, OUTLINE_WIDTH.1, 0.1),
+    ("radius", 0.0, OUTLINE_RADIUS, 0.5),
+    ("fill", 0.0, 1.0, 1.0 / 255.0),
+    ("length", 0.0, 1.0, 0.001),
+    ("offset", 0.0, 1.0, 0.001),
 ];
 
 /// The range of the generator number `name`, whichever generator has it.
@@ -125,6 +134,16 @@ pub enum TextLines {
     #[default]
     All,
     One,
+}
+
+/// Where an outline's line sits against the edge of its slice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum OutlinePosition {
+    #[default]
+    Inside,
+    Center,
+    Outside,
 }
 
 /// What a generator draws, with its parameters. Colours are `#rrggbb`.
@@ -222,6 +241,36 @@ pub enum Generator {
         #[serde(default)]
         advance: u32,
     },
+    /// The outline of the slices of the Advanced Output, over a transparent background, as
+    /// Resolume's Slice Outline and Slice Snake. It is drawn at each slice's input, the part of the
+    /// composition the slice takes, so the line lands on the slice's edges at the output. `slices`
+    /// are the ids to outline, all the visible ones when empty. `line_width` and `radius` are in
+    /// composition pixels, `fill` the opacity of the slice's inside, `length` the fraction of each
+    /// perimeter drawn and `offset` where along it the drawn part starts, clockwise from the top
+    /// left corner.
+    #[serde(rename_all = "camelCase")]
+    Outline {
+        #[serde(default = "white")]
+        colour: String,
+        #[serde(default = "outline_width")]
+        line_width: f32,
+        #[serde(default)]
+        radius: f32,
+        #[serde(default)]
+        fill: f32,
+        #[serde(default = "full")]
+        length: f32,
+        #[serde(default)]
+        offset: f32,
+        #[serde(default)]
+        position: OutlinePosition,
+        #[serde(default)]
+        slices: Vec<String>,
+    },
+}
+
+fn outline_width() -> f32 {
+    4.0
 }
 
 fn white() -> String {
@@ -282,6 +331,7 @@ impl Generator {
                 "tracking",
                 "leading",
             ],
+            Self::Outline { .. } => &["lineWidth", "radius", "fill", "length", "offset"],
             Self::Solid { .. } | Self::Bars | Self::LiveInput { .. } | Self::Graph { .. } => &[],
         }
     }
@@ -298,6 +348,11 @@ impl Generator {
             (Self::Text { rotation, .. }, "rotation") => Some(rotation),
             (Self::Text { tracking, .. }, "tracking") => Some(tracking),
             (Self::Text { leading, .. }, "leading") => Some(leading),
+            (Self::Outline { line_width, .. }, "lineWidth") => Some(line_width),
+            (Self::Outline { radius, .. }, "radius") => Some(radius),
+            (Self::Outline { fill, .. }, "fill") => Some(fill),
+            (Self::Outline { length, .. }, "length") => Some(length),
+            (Self::Outline { offset, .. }, "offset") => Some(offset),
             _ => None,
         }
     }
@@ -319,7 +374,8 @@ impl Generator {
             Self::Solid { colour }
             | Self::Strobe { colour, .. }
             | Self::Noise { colour, .. }
-            | Self::Text { colour, .. } => vec![colour],
+            | Self::Text { colour, .. }
+            | Self::Outline { colour, .. } => vec![colour],
             Self::Gradient { from, to, .. } => vec![from, to],
             Self::Bars | Self::LiveInput { .. } | Self::Graph { .. } => Vec::new(),
         }
@@ -372,6 +428,20 @@ impl Generator {
                 if let Some(&nearest) = ADVANCES.iter().min_by_key(|a| a.abs_diff(*advance)) {
                     *advance = nearest;
                 }
+            }
+            Self::Outline {
+                line_width,
+                radius,
+                fill,
+                length,
+                offset,
+                ..
+            } => {
+                into(line_width, OUTLINE_WIDTH.0, OUTLINE_WIDTH.1);
+                into(radius, 0.0, OUTLINE_RADIUS);
+                into(fill, 0.0, 1.0);
+                into(length, 0.0, 1.0);
+                into(offset, 0.0, 1.0);
             }
             Self::Solid { .. } | Self::Bars | Self::LiveInput { .. } | Self::Graph { .. } => {}
         }
@@ -444,13 +514,27 @@ impl Generator {
                         .all(|s| (TEXT_SPACE.0..=TEXT_SPACE.1).contains(s))
                     && ADVANCES.contains(&advance)
             }
+            Self::Outline {
+                line_width,
+                radius,
+                fill,
+                length,
+                offset,
+                ..
+            } => {
+                (OUTLINE_WIDTH.0..=OUTLINE_WIDTH.1).contains(&line_width)
+                    && (0.0..=OUTLINE_RADIUS).contains(&radius)
+                    && [fill, length, offset]
+                        .iter()
+                        .all(|n| (0.0..=1.0).contains(n))
+            }
             Self::Solid { .. } | Self::Bars | Self::LiveInput { .. } | Self::Graph { .. } => true,
         };
         if fine {
             Ok(())
         } else {
             Err(ProjectError::Invalid(format!(
-                "a generator needs a rate of 0 to {MAX_RATE}, a width of 0 to 1, an angle of -360 to 360, and a text block a size of {} to {}, an opacity of 0 to 1, a position of {} to {}, spacing of {} to {} and an advance of 0, 1, 2, 4, 8 or 16 beats",
+                "a generator needs a rate of 0 to {MAX_RATE}, a width of 0 to 1, an angle of -360 to 360, and a text block a size of {} to {}, an opacity of 0 to 1, a position of {} to {}, spacing of {} to {} and an advance of 0, 1, 2, 4, 8 or 16 beats, and an outline a line width of 1 to 200, a radius of 0 to 500, and a fill, length and offset of 0 to 1",
                 TEXT_SIZE.0,
                 TEXT_SIZE.1,
                 TEXT_POSITION.0,
@@ -792,6 +876,57 @@ mod tests {
         assert!(!text("x").numbers().contains(&"rate"));
         for name in text("x").numbers() {
             assert!(number_range(name).is_some());
+        }
+    }
+
+    #[test]
+    fn an_outline_should_read_with_its_defaults_round_trip_and_be_checked() {
+        let outline: Generator = serde_json::from_str(r#"{"kind":"outline"}"#).unwrap();
+        assert_eq!(
+            outline,
+            Generator::Outline {
+                colour: "#ffffff".into(),
+                line_width: 4.0,
+                radius: 0.0,
+                fill: 0.0,
+                length: 1.0,
+                offset: 0.0,
+                position: OutlinePosition::Inside,
+                slices: Vec::new(),
+            }
+        );
+        assert!(outline.validate().is_ok());
+        let json = serde_json::to_value(&outline).unwrap();
+        assert_eq!(json["lineWidth"], 4.0);
+        assert_eq!(json["position"], "inside");
+        assert_eq!(serde_json::from_value::<Generator>(json).unwrap(), outline);
+        let bad = |field: &str, value: serde_json::Value| {
+            let mut json = serde_json::json!({ "kind": "outline" });
+            json[field] = value;
+            serde_json::from_value::<Generator>(json)
+                .unwrap()
+                .validate()
+        };
+        assert!(bad("lineWidth", 0.5.into()).is_err());
+        assert!(bad("lineWidth", 201.0.into()).is_err());
+        assert!(bad("radius", 501.0.into()).is_err());
+        assert!(bad("fill", 1.5.into()).is_err());
+        assert!(bad("length", (-0.1).into()).is_err());
+        assert!(bad("offset", 2.0.into()).is_err());
+        assert!(bad("colour", "red".into()).is_err());
+        assert!(bad("lineWidth", 200.0.into()).is_ok());
+        let mut moved = outline.clone();
+        moved.set_modulated("offset", 1.7);
+        moved.set_modulated("lineWidth", 0.0);
+        let Generator::Outline {
+            offset, line_width, ..
+        } = moved
+        else {
+            unreachable!()
+        };
+        assert_eq!((offset, line_width), (1.0, 1.0));
+        for name in outline.numbers() {
+            assert!(number_range(name).is_some(), "{name}");
         }
     }
 

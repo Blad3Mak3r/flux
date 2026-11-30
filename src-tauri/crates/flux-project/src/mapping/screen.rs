@@ -70,6 +70,18 @@ pub fn screens(screens: &[VideoScreen]) -> Vec<VideoScreen> {
     all
 }
 
+/// The slices an outline generator can draw: each visible slice of an enabled screen, as its id
+/// and its input (the part of the composition it takes).
+pub fn outline_inputs(screens: &[VideoScreen]) -> Vec<(String, Rect)> {
+    screens
+        .iter()
+        .filter(|screen| screen.enabled)
+        .flat_map(|screen| &screen.slices)
+        .filter(|slice| !slice.hidden)
+        .map(|slice| (slice.id.clone(), slice.input))
+        .collect()
+}
+
 fn with_main(screens: &mut Vec<VideoScreen>) {
     if !screens.iter().any(|screen| screen.id == MAIN_SCREEN) {
         screens.insert(0, VideoScreen::main());
@@ -206,5 +218,34 @@ mod tests {
             enabled: false,
         };
         assert!(edit_screens(&mut list, gone, String::new).is_err());
+    }
+
+    #[test]
+    fn outlines_should_skip_hidden_slices_and_disabled_screens() {
+        let slice = |id: &str, hidden: bool| Slice {
+            id: id.into(),
+            name: id.into(),
+            input: Rect::FULL,
+            corners: FULL_CORNERS,
+            hidden,
+            soft_edge: SoftEdge::default(),
+            test_card: TestCard::default(),
+        };
+        let screen = |id: &str, enabled: bool, slices: Vec<Slice>| VideoScreen {
+            id: id.into(),
+            name: id.into(),
+            slices,
+            masks: Vec::new(),
+            enabled,
+        };
+        let list = [
+            screen("a", true, vec![slice("s1", false), slice("s2", true)]),
+            screen("b", false, vec![slice("s3", false)]),
+        ];
+        let ids: Vec<_> = outline_inputs(&list)
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        assert_eq!(ids, ["s1"]);
     }
 }
