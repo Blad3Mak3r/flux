@@ -13,7 +13,6 @@ use ffmpeg_next::util::error::EAGAIN;
 use ffmpeg_next::{Rational, codec, decoder, frame};
 use thiserror::Error;
 
-use crate::dxv::Texture;
 use crate::mapping::Rate;
 
 /// FFmpeg's own time base, in which a whole-file seek is given.
@@ -100,8 +99,31 @@ pub struct VideoInfo {
     pub alpha: bool,
 }
 
-/// One decoded picture, packed RGBA (4 bytes a pixel, rows without padding), or a BC1 or BC3 texture
-/// (`texture`, with `rgba` empty). Read the pixels with [`Frame::rgba`].
+/// What a picture is when the GPU takes it as it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Texture {
+    /// DXT1: opaque, 8 bytes a block.
+    Bc1,
+    /// DXT5: with alpha, 16 bytes a block.
+    Bc3,
+    /// NV12 or P010, opaque: the luma plane then the interleaved chroma plane, rows without
+    /// padding (see [`flux_core::yuv420_len`]), and how the GPU turns them into colour.
+    Yuv(flux_core::Yuv420),
+}
+
+impl Texture {
+    /// Bytes of a texture of this kind, `width` and `height` being multiples of 4 for BC1 and BC3.
+    pub(crate) fn len(self, width: u32, height: u32) -> usize {
+        match self {
+            Self::Bc1 => flux_core::bc1_len(width, height),
+            Self::Bc3 => flux_core::bc3_len(width, height),
+            Self::Yuv(format) => flux_core::yuv420_len(width, height, format),
+        }
+    }
+}
+
+/// One decoded picture, packed RGBA (4 bytes a pixel, rows without padding), or a texture (BC1, BC3
+/// or YUV: `texture`, with `rgba` empty). Read the pixels with [`Frame::rgba`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
     pub index: u64,
@@ -124,6 +146,12 @@ impl Frame {
             Some((Texture::Bc3, blocks)) => {
                 Cow::Owned(flux_core::bc3_to_rgba(blocks, self.width, self.height))
             }
+            Some((Texture::Yuv(format), planes)) => Cow::Owned(flux_core::yuv420_to_rgba(
+                planes,
+                self.width,
+                self.height,
+                *format,
+            )),
             None => Cow::Borrowed(&self.rgba),
         }
     }
@@ -269,7 +297,8 @@ impl VideoFile {
             eof: false,
             decoding: match texture {
                 Some(Texture::Bc1) => Decoding::Texture("dxt1"),
-                Some(Texture::Bc3) => Decoding::Texture("dxt5"),
+                // `texture_kind` only finds DXV, which is BC1 or BC3.
+                Some(_) => Decoding::Texture("dxt5"),
                 None => decoding,
             },
             gpu: !direct && decoding != Decoding::Software,
@@ -572,6 +601,12 @@ impl VideoFile {
             copied = memory;
             &copied
         };
+        // A full-size picture the GPU can convert is kept as it is: no scaling and no RGBA copy.
+        if self.output.is_none()
+            && let Some(frame) = yuv_frame(index, picture)
+        {
+            return Ok(frame);
+        }
         let (source_width, source_height) = (picture.width(), picture.height());
         let (width, height) = self.output.unwrap_or((source_width, source_height));
         let row = width as usize * 4;
@@ -629,6 +664,84 @@ impl VideoFile {
             alpha: has_alpha(picture.format()),
         })
     }
+}
+
+/// `picture` as a YUV texture when it is NV12 or P010 (8 or 10 bits, what a GPU decoder gives).
+fn yuv_frame(index: u64, picture: &frame::Video) -> Option<Frame> {
+    let wide = match picture.format() {
+        Pixel::NV12 => false,
+        Pixel::P010LE => true,
+        _ => return None,
+    };
+    let (width, height) = (picture.width(), picture.height());
+    let format = yuv_format(picture.color_space(), picture.color_range(), height, wide);
+    let planes = pack_semi_planar(
+        [picture.data(0), picture.data(1)],
+        [picture.stride(0), picture.stride(1)],
+        (width, height),
+        wide,
+    );
+    Some(Frame {
+        index,
+        width,
+        height,
+        rgba: Vec::new(),
+        texture: Some((Texture::Yuv(format), planes.into())),
+        alpha: false,
+    })
+}
+
+/// How to read a picture's colours: the matrix and range it says, and when it says nothing, BT.709
+/// from 720 lines up (BT.601 below) and limited range.
+fn yuv_format(
+    space: ffmpeg_next::color::Space,
+    range: ffmpeg_next::color::Range,
+    height: u32,
+    wide: bool,
+) -> flux_core::Yuv420 {
+    use ffmpeg_next::color::{Range, Space};
+    use flux_core::{YuvMatrix, YuvRange};
+    let matrix = match space {
+        Space::BT709 => YuvMatrix::Bt709,
+        Space::BT470BG | Space::SMPTE170M => YuvMatrix::Bt601,
+        Space::BT2020NCL | Space::BT2020CL => YuvMatrix::Bt2020,
+        _ if height >= 720 => YuvMatrix::Bt709,
+        _ => YuvMatrix::Bt601,
+    };
+    flux_core::Yuv420 {
+        wide,
+        matrix,
+        range: if range == Range::JPEG {
+            YuvRange::Full
+        } else {
+            YuvRange::Limited
+        },
+    }
+}
+
+/// The luma plane then the chroma plane of a `width` x `height` picture, each row without the
+/// padding of its stride; `wide` samples are two bytes.
+fn pack_semi_planar(
+    planes: [&[u8]; 2],
+    strides: [usize; 2],
+    (width, height): (u32, u32),
+    wide: bool,
+) -> Vec<u8> {
+    let sample = if wide { 2 } else { 1 };
+    let (cw, ch) = flux_core::chroma_size(width, height);
+    let mut packed = pack_rows(
+        planes[0],
+        strides[0],
+        width as usize * sample,
+        height as usize,
+    );
+    packed.extend(pack_rows(
+        planes[1],
+        strides[1],
+        cw as usize * 2 * sample,
+        ch as usize,
+    ));
+    packed
 }
 
 fn parameters_size(parameters: &codec::Parameters) -> (u32, u32) {
@@ -781,6 +894,126 @@ fn ticks_to_index(ticks: i64, time_base: Rational, rate: Rate) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn semi_planar_packing_should_drop_the_padding_and_round_chroma_up() {
+        // 3 x 3: luma rows of 3 in a stride of 4, then 2 chroma rows of 2 pairs in a stride of 6.
+        let luma = [1, 2, 3, 9, 4, 5, 6, 9, 7, 8, 9, 9];
+        let chroma = [10, 11, 12, 13, 9, 9, 14, 15, 16, 17, 9, 9];
+        let packed = pack_semi_planar([&luma, &chroma], [4, 6], (3, 3), false);
+        assert_eq!(
+            packed,
+            [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+        );
+        assert_eq!(
+            packed.len(),
+            flux_core::yuv420_len(
+                3,
+                3,
+                flux_core::Yuv420 {
+                    wide: false,
+                    matrix: flux_core::YuvMatrix::Bt709,
+                    range: flux_core::YuvRange::Limited
+                }
+            )
+        );
+        // 16-bit samples: every width is doubled.
+        let luma = [1u8, 0, 2, 0, 9, 9, 3, 0, 4, 0, 9, 9];
+        let chroma = [5u8, 0, 6, 0, 9, 9];
+        let packed = pack_semi_planar([&luma, &chroma], [6, 6], (2, 2), true);
+        assert_eq!(packed, [1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0]);
+    }
+
+    #[test]
+    fn the_matrix_and_range_should_follow_the_stream_or_its_height() {
+        use ffmpeg_next::color::{Range, Space};
+        use flux_core::{YuvMatrix, YuvRange};
+        let pick = |space, range, height| {
+            let format = yuv_format(space, range, height, false);
+            (format.matrix, format.range)
+        };
+        assert_eq!(
+            pick(Space::BT709, Range::MPEG, 480),
+            (YuvMatrix::Bt709, YuvRange::Limited)
+        );
+        assert_eq!(
+            pick(Space::SMPTE170M, Range::JPEG, 1080),
+            (YuvMatrix::Bt601, YuvRange::Full)
+        );
+        assert_eq!(pick(Space::BT470BG, Range::MPEG, 1080).0, YuvMatrix::Bt601);
+        assert_eq!(
+            pick(Space::BT2020NCL, Range::Unspecified, 2160),
+            (YuvMatrix::Bt2020, YuvRange::Limited)
+        );
+        assert_eq!(
+            pick(Space::Unspecified, Range::Unspecified, 720).0,
+            YuvMatrix::Bt709
+        );
+        assert_eq!(
+            pick(Space::Unspecified, Range::Unspecified, 576).0,
+            YuvMatrix::Bt601
+        );
+    }
+
+    /// The path a GPU decoder's NV12 frame takes: kept as planes, and read back as the right colour.
+    #[test]
+    fn an_nv12_picture_should_become_a_yuv_frame() {
+        let (width, height) = (5, 3);
+        let mut picture = frame::Video::new(Pixel::NV12, width, height);
+        picture.set_color_space(ffmpeg_next::color::Space::BT709);
+        picture.set_color_range(ffmpeg_next::color::Range::MPEG);
+        let (stride0, stride1) = (picture.stride(0), picture.stride(1));
+        picture.data_mut(0).fill(235);
+        picture.data_mut(1).fill(128);
+        // The last luma sample of the first row is black.
+        picture.data_mut(0)[4] = 16;
+        assert!(stride0 >= 5 && stride1 >= 6);
+        let frame = yuv_frame(7, &picture).expect("NV12 is a YUV picture");
+        let Some((Texture::Yuv(format), planes)) = &frame.texture else {
+            panic!("the frame is a YUV texture");
+        };
+        assert!(!format.wide && frame.rgba.is_empty() && !frame.alpha);
+        assert_eq!(planes.len(), 15 + 12);
+        let rgba = frame.rgba();
+        assert_eq!(&rgba[..4], [255, 255, 255, 255]);
+        assert_eq!(&rgba[16..20], [0, 0, 0, 255]);
+        let rgb = frame::Video::new(Pixel::RGBA, 2, 2);
+        assert!(yuv_frame(0, &rgb).is_none());
+    }
+
+    /// Timing of the two ways a 4K NV12 frame reaches the GPU: `cargo test --release -- --ignored
+    /// --nocapture nv12_costs`.
+    #[test]
+    #[ignore = "a timing, not a check"]
+    fn nv12_costs() {
+        use std::time::Instant;
+        let mut picture = frame::Video::new(Pixel::NV12, 3840, 2160);
+        picture.data_mut(0).fill(100);
+        picture.data_mut(1).fill(120);
+        let mut scaler = Scaler::get(
+            Pixel::NV12,
+            3840,
+            2160,
+            Pixel::RGBA,
+            3840,
+            2160,
+            Flags::BILINEAR,
+        )
+        .unwrap();
+        let runs = 20;
+        let start = Instant::now();
+        for _ in 0..runs {
+            let mut rgba = frame::Video::empty();
+            scaler.run(&picture, &mut rgba).unwrap();
+            std::hint::black_box(pack_rows(rgba.data(0), rgba.stride(0), 3840 * 4, 2160));
+        }
+        println!("swscale + pack RGBA: {:?} a frame", start.elapsed() / runs);
+        let start = Instant::now();
+        for _ in 0..runs {
+            std::hint::black_box(yuv_frame(0, &picture));
+        }
+        println!("pack NV12: {:?} a frame", start.elapsed() / runs);
+    }
 
     #[test]
     fn pack_rows_should_drop_the_stride_padding() {
