@@ -47,7 +47,13 @@ pub fn bc1_to_rgba(blocks: &[u8], width: u32, height: u32) -> Vec<u8> {
     let (w, h) = (width as usize, height as usize);
     let mut out = vec![0; w * h * 4];
     let across = w / 4;
-    for (n, block) in blocks.chunks_exact(8).take(across * (h / 4)).enumerate() {
+    for (n, block) in blocks
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .take(across * (h / 4))
+        .enumerate()
+    {
         let colors = palette(
             u16::from_le_bytes([block[0], block[1]]),
             u16::from_le_bytes([block[2], block[3]]),
