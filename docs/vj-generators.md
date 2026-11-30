@@ -1,7 +1,7 @@
 # VJ generators
 
 A generator is a clip whose picture FLUX makes itself, with no video file: a solid colour, a strobe, a gradient, colour
-bars, noise, a block of text, the outlines of the output's slices, a live camera or a graph. Generators fill the composition, take part in the grid like any clip (launch, layer
+bars, noise, a block of text, the outlines of the output's slices, a chaser across them, a live camera or a graph. Generators fill the composition, take part in the grid like any clip (launch, layer
 blend, [effects](vj-effects.md), transport) and are stored with the project. See the [VJ mode guide](vj-mode.md) for the
 grid and [VJ blend modes](vj-blend-modes.md) for how layers mix.
 
@@ -18,6 +18,7 @@ backticks, `like this`.
 | [Noise](#noise-noise) | Random snow. |
 | [Text Block](#text-block-text) | Lines of text over a clear background. |
 | [Outline](#outline-outline) | The outline of the output's slices. |
+| [Chaser](#chaser-chaser) | A beat-synced strobe that runs across the output's slices. |
 | [Live input](#live-input-liveinput) | A camera or capture card. |
 | [Graph](#graph-graph) | The picture made by a generator graph. |
 
@@ -176,6 +177,35 @@ slices of screens that are off are skipped, and with no slices nothing is drawn.
 Modulate **Offset** with a sawtooth LFO to make the snake chase round each slice. Where slices overlap, the stronger of
 their pixels shows. A static outline is drawn once, not on every frame. Slices are made in the Advanced Output.
 
+## Chaser · `chaser`
+
+A beat-synced strobe that runs across the slices of the [Advanced Output](video-output.md), over a transparent
+background, as Hybrid Constructs' Chaser for Resolume. Each step lights one slice, filled with the colour at the
+slice's **input** (the part of the composition it takes), then the next. It follows the beat clock of the grid, so a
+tap or [Ableton Link](vj-mode.md#ableton-link) tempo change moves it. Hidden slices and the slices of screens that are off are
+skipped, and with no slices nothing is drawn.
+
+| Setting | Range | Default | Does |
+| --- | --- | --- | --- |
+| Colour | `#rrggbb` | white | The colour of the lit slices. |
+| Beats | 0.0625 to 16 | 1 | The beats a step takes. The step is counted from the beats the grid's clock has counted, as a text block's lines are. |
+| Flash | 0.01 to 1 | 0.5 | The part of each step the slice is lit at full. |
+| Fade | 0 to 1 | 0 | The part of a step, after the flash, over which the light fades out. 0 is a hard strobe. |
+| Echoes | 0 to 8, whole | 0 | How many previous steps stay lit, each dimmer than the one after it. |
+| Pattern | Forward, Backward, Ping pong, Random, Odd even, All | Forward | The order the slices are lit in. |
+| Order | List, Left to right, Top to bottom | List | How the slices are numbered for the chase. |
+| Slices | the project's slices | all | The slices to chase, grouped by screen. None chosen chases all of them. |
+
+Patterns: **Forward** goes through the slices and starts again, **Backward** goes the other way, **Ping pong** goes
+there and back, **Random** lights every slice once in a shuffled order, round after round, never the same one twice
+in a row, **Odd even** lights the first, third, fifth... slices together and then the second, fourth... and **All**
+lights every slice together, a plain strobe through the shape of the slices.
+
+Order **List** is the order of the Advanced Output, screen by screen and slice by slice. **Left to right** and **Top
+to bottom** sort by the centre of each slice's input, the other axis breaking ties. Each echo keeps the brightness
+`1 - k / (echoes + 1)` of its step `k` back, whatever the flash. Where slices overlap, the brighter shows. Between
+flashes, with no echoes, nothing is drawn.
+
 ## Live input · `liveInput`
 
 The picture of a camera or a capture card, like a source in Resolume. The clip stores the device by **name**, so the
@@ -247,6 +277,7 @@ numbers that can be modulated:
 | Noise | Rate |
 | Text Block | Size, Opacity, Position X, Position Y, Rotation, Spacing X, Spacing Y |
 | Outline | Width, Radius, Fill, Length, Offset |
+| Chaser | Beats, Flash, Fade, Echoes |
 
 Colours, the text itself, the font, style, alignment, Lines, Line and Advance cannot be modulated. A modulated value
 stays within the range of its setting. Moving values are rounded to about a pixel, so a slow value costs nothing; very

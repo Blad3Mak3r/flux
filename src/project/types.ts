@@ -309,7 +309,23 @@ export type VjGenerator =
       offset?: number;
       position?: VjOutlinePosition;
       slices?: string[];
+    }
+  /** A beat-synced strobe across the Advanced Output's slices: a step takes `beats` of the grid's clock, the slice is
+   * lit for the first `flash` of it and fades over `fade`; `echoes` earlier steps stay lit. `slices` are the ids
+   * chased, all the visible ones when empty. */
+  | {
+      kind: "chaser";
+      colour?: string;
+      beats?: number;
+      flash?: number;
+      fade?: number;
+      echoes?: number;
+      pattern?: VjChaserPattern;
+      order?: VjChaserOrder;
+      slices?: string[];
     };
+export type VjChaserPattern = "forward" | "backward" | "pingPong" | "random" | "oddEven" | "all";
+export type VjChaserOrder = "list" | "leftToRight" | "topToBottom";
 export type VjOutlinePosition = "inside" | "center" | "outside";
 export type VjTextAlign = "left" | "center" | "right";
 export type VjTextLines = "all" | "one";

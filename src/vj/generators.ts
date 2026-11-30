@@ -4,7 +4,7 @@ import type { MessageKey, Translate } from "../i18n";
 import type { GraphLibrary } from "../graph/api";
 
 /** The generators the browser offers, in its order. */
-export const GENERATORS: Exclude<VjGeneratorKind, "graph">[] = ["solid", "strobe", "gradient", "bars", "noise", "text", "outline", "liveInput"];
+export const GENERATORS: Exclude<VjGeneratorKind, "graph">[] = ["solid", "strobe", "gradient", "bars", "noise", "text", "outline", "chaser", "liveInput"];
 
 const GRAPH_PRESET_LABELS = new Map<string, MessageKey>([
   ["builtin/line-weave", "vj.generator.lineWeave"],
@@ -49,6 +49,14 @@ const CAMERA = `url("data:image/svg+xml,${encodeURIComponent(
 const outline = (colour: string) =>
   `url("data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns='http://www.w3.org/2000/svg' width='160' height='90'><rect x='30' y='18' width='100' height='54' fill='none' stroke='${colour.replace(/[^#0-9a-fA-F]/g, "")}' stroke-width='5'/></svg>`,
+  )}")`;
+
+/** A chaser's sketch: a row of small rectangles in its colour, one lit, on the dark of an empty composition. */
+const chaser = (colour: string) =>
+  `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='160' height='90'>${[0, 1, 2, 3]
+      .map((i) => `<rect x='${14 + i * 36}' y='28' width='28' height='34' fill='${i === 1 ? colour.replace(/[^#0-9a-fA-F]/g, "") : "#2a3036"}'/>`)
+      .join("")}</svg>`,
   )}")`;
 
 /** A text block's sketch: its letters in its colour on the dark of an empty composition. */
@@ -106,6 +114,8 @@ export function swatch(generator: VjGenerator): CSSProperties {
       return { backgroundColor: "#050607", backgroundImage: sketch(generator.colour ?? "#ffffff"), backgroundSize: "cover" };
     case "outline":
       return { backgroundColor: "#050607", backgroundImage: outline(generator.colour ?? "#ffffff"), backgroundSize: "cover" };
+    case "chaser":
+      return { backgroundColor: "#050607", backgroundImage: chaser(generator.colour ?? "#ffffff"), backgroundSize: "cover" };
     case "liveInput":
       return { backgroundColor: "#050607", backgroundImage: CAMERA, backgroundSize: "cover" };
     case "noise":

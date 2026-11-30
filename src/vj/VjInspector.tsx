@@ -21,6 +21,7 @@ import { useEffectCatalog } from "./effects";
 import { GeneratorModPanel, GeneratorScrub, ModPanel, ModScrub, fieldRange, inspectorModulated } from "./Modulation";
 import { TextFields } from "./TextFields";
 import { OutlineFields } from "./OutlineFields";
+import { ChaserFields } from "./ChaserFields";
 import { LiveInputFields } from "./LiveInputFields";
 import { Transport } from "./Transport";
 import { Select } from "../components/Select";
@@ -106,6 +107,8 @@ function GeneratorFields({ clip, generator, modulation }: { clip: string; genera
       return <TextFields clip={clip} generator={generator} modulation={modulation} />;
     case "outline":
       return <OutlineFields clip={clip} generator={generator} modulation={modulation} />;
+    case "chaser":
+      return <ChaserFields clip={clip} generator={generator} modulation={modulation} />;
     case "liveInput":
       return <LiveInputFields clip={clip} generator={generator} />;
     case "bars":

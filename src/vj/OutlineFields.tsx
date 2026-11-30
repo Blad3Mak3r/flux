@@ -3,16 +3,14 @@
 import type { ReactNode } from "react";
 import { useT } from "../i18n";
 import type { VjClip, VjGenerator, VjOutlinePosition } from "../project/types";
-import { useDoc } from "../state/store";
-import type { VideoScreen } from "../video/mapping";
 import { ColourField, Segments } from "./controls";
 import { GeneratorModPanel, GeneratorScrub } from "./Modulation";
+import { SlicesField } from "./SlicesField";
 import { edit, preview } from "./store";
 
 type Outline = Extract<VjGenerator, { kind: "outline" }>;
 
 const POSITIONS: VjOutlinePosition[] = ["inside", "center", "outside"];
-const NO_SCREENS: VideoScreen[] = [];
 
 type NumberKey = "lineWidth" | "radius" | "fill" | "length" | "offset";
 type NumberProps = { label: string; shown: number; reset: number; unit: string };
@@ -27,7 +25,6 @@ const NUMBERS: Record<NumberKey, NumberProps> = {
 
 export function OutlineFields({ clip, generator, modulation }: { clip: string; generator: Outline; modulation: VjClip["modulation"] }) {
   const t = useT();
-  const screens = useDoc((doc) => doc.project.output.screens ?? NO_SCREENS);
   const g = {
     colour: generator.colour ?? "#ffffff",
     lineWidth: generator.lineWidth ?? 4,
@@ -53,8 +50,6 @@ export function OutlineFields({ clip, generator, modulation }: { clip: string; g
       <GeneratorModPanel clip={clip} modulation={modulation} field={key} shown={NUMBERS[key].shown} unit={NUMBERS[key].unit} />
     </>
   );
-  const toggle = (id: string) => keep({ slices: g.slices.includes(id) ? g.slices.filter((s) => s !== id) : [...g.slices, id] });
-  const listed = screens.filter((screen) => screen.slices?.length);
 
   return (
     <>
@@ -65,28 +60,7 @@ export function OutlineFields({ clip, generator, modulation }: { clip: string; g
       {one("length", t("vj.gen.length"), t("vj.gen.lengthHint"))}
       {one("offset", t("vj.gen.offset"), t("vj.gen.offsetHint"))}
       {row(t("vj.gen.position"), <Segments options={POSITIONS} value={g.position} label={(o) => t(`vj.gen.position.${o}`)} onPick={(position) => keep({ position })} />)}
-      {row(t("vj.gen.slices"),
-        listed.length === 0 ? (
-          <p className="vj-empty vj-outline-hint">{t("vj.gen.slicesNone")}</p>
-        ) : (
-          <div className="vj-outline-slices">
-            <label className="check-row">
-              <input type="checkbox" checked={g.slices.length === 0} disabled={g.slices.length === 0} onChange={() => keep({ slices: [] })} />
-              <span>{t("vj.gen.slicesAll")}</span>
-            </label>
-            {listed.map((screen) => (
-              <fieldset key={screen.id}>
-                <legend>{screen.name}</legend>
-                {screen.slices?.map((slice) => (
-                  <label key={slice.id} className="check-row">
-                    <input type="checkbox" checked={g.slices.includes(slice.id)} onChange={() => toggle(slice.id)} />
-                    <span>{slice.name}</span>
-                  </label>
-                ))}
-              </fieldset>
-            ))}
-          </div>
-        ))}
+      {row(t("vj.gen.slices"), <SlicesField slices={g.slices} onChange={(slices) => keep({ slices })} />)}
     </>
   );
 }

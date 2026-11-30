@@ -21,6 +21,11 @@ const OUTLINE_WIDTH: (f32, f32) = (1.0, 200.0);
 /// The widest an outline's corner radius is, in composition pixels.
 const OUTLINE_RADIUS: f32 = 500.0;
 
+/// The beats a chaser takes for a step.
+const CHASER_BEATS: (f32, f32) = (0.0625, 16.0);
+/// The most echoes a chaser leaves behind.
+const CHASER_ECHOES: f32 = 8.0;
+
 /// The size asked of a live input's device.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LiveSize {
@@ -84,7 +89,7 @@ impl LiveRate {
 /// The numbers of a generator that a modulation can move: its name, its range and the step a
 /// modulated value is rounded to. Rounding keeps a text block's picture the same while the value
 /// moves less than a step, which saves drawing it again; a step is about a pixel of the picture.
-pub const NUMBERS: [(&str, f32, f32, f32); 15] = [
+pub const NUMBERS: [(&str, f32, f32, f32); 19] = [
     ("rate", 0.01, MAX_RATE, 0.01),
     ("width", 0.01, 1.0, 0.01),
     ("angle", -360.0, 360.0, 0.1),
@@ -100,6 +105,10 @@ pub const NUMBERS: [(&str, f32, f32, f32); 15] = [
     ("fill", 0.0, 1.0, 1.0 / 255.0),
     ("length", 0.0, 1.0, 0.001),
     ("offset", 0.0, 1.0, 0.001),
+    ("beats", CHASER_BEATS.0, CHASER_BEATS.1, 0.01),
+    ("flash", 0.01, 1.0, 0.01),
+    ("fade", 0.0, 1.0, 0.01),
+    ("echoes", 0.0, CHASER_ECHOES, 1.0),
 ];
 
 /// The range of the generator number `name`, whichever generator has it.
@@ -144,6 +153,30 @@ pub enum OutlinePosition {
     Inside,
     Center,
     Outside,
+}
+
+/// The order a chaser visits its slices in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ChaserPattern {
+    #[default]
+    Forward,
+    Backward,
+    PingPong,
+    Random,
+    OddEven,
+    All,
+}
+
+/// How a chaser numbers its slices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ChaserOrder {
+    /// The Advanced Output's: by screen, then slice.
+    #[default]
+    List,
+    LeftToRight,
+    TopToBottom,
 }
 
 /// What a generator draws, with its parameters. Colours are `#rrggbb`.
@@ -267,6 +300,31 @@ pub enum Generator {
         #[serde(default)]
         slices: Vec<String>,
     },
+    /// A beat-synced strobe that runs across the slices of the Advanced Output, as Hybrid
+    /// Constructs' Chaser: each step lights one slice at its input, filled with `colour`, over a
+    /// transparent background. A step takes `beats` of the grid's clock (the beats since the grid
+    /// started counting, as a text block's lines step on); the slice is lit at full for the first
+    /// `flash` of the step, then fades out over `fade` of it. `echoes` previous steps stay lit,
+    /// each dimmer. `slices` are the ids chased, all the visible ones when empty.
+    #[serde(rename_all = "camelCase")]
+    Chaser {
+        #[serde(default = "white")]
+        colour: String,
+        #[serde(default = "full")]
+        beats: f32,
+        #[serde(default = "half")]
+        flash: f32,
+        #[serde(default)]
+        fade: f32,
+        #[serde(default)]
+        echoes: f32,
+        #[serde(default)]
+        pattern: ChaserPattern,
+        #[serde(default)]
+        order: ChaserOrder,
+        #[serde(default)]
+        slices: Vec<String>,
+    },
 }
 
 fn outline_width() -> f32 {
@@ -332,6 +390,7 @@ impl Generator {
                 "leading",
             ],
             Self::Outline { .. } => &["lineWidth", "radius", "fill", "length", "offset"],
+            Self::Chaser { .. } => &["beats", "flash", "fade", "echoes"],
             Self::Solid { .. } | Self::Bars | Self::LiveInput { .. } | Self::Graph { .. } => &[],
         }
     }
@@ -353,6 +412,10 @@ impl Generator {
             (Self::Outline { fill, .. }, "fill") => Some(fill),
             (Self::Outline { length, .. }, "length") => Some(length),
             (Self::Outline { offset, .. }, "offset") => Some(offset),
+            (Self::Chaser { beats, .. }, "beats") => Some(beats),
+            (Self::Chaser { flash, .. }, "flash") => Some(flash),
+            (Self::Chaser { fade, .. }, "fade") => Some(fade),
+            (Self::Chaser { echoes, .. }, "echoes") => Some(echoes),
             _ => None,
         }
     }
@@ -375,7 +438,8 @@ impl Generator {
             | Self::Strobe { colour, .. }
             | Self::Noise { colour, .. }
             | Self::Text { colour, .. }
-            | Self::Outline { colour, .. } => vec![colour],
+            | Self::Outline { colour, .. }
+            | Self::Chaser { colour, .. } => vec![colour],
             Self::Gradient { from, to, .. } => vec![from, to],
             Self::Bars | Self::LiveInput { .. } | Self::Graph { .. } => Vec::new(),
         }
@@ -442,6 +506,18 @@ impl Generator {
                 into(fill, 0.0, 1.0);
                 into(length, 0.0, 1.0);
                 into(offset, 0.0, 1.0);
+            }
+            Self::Chaser {
+                beats,
+                flash,
+                fade,
+                echoes,
+                ..
+            } => {
+                into(beats, CHASER_BEATS.0, CHASER_BEATS.1);
+                into(flash, LEAST, 1.0);
+                into(fade, 0.0, 1.0);
+                *echoes = echoes.round().clamp(0.0, CHASER_ECHOES);
             }
             Self::Solid { .. } | Self::Bars | Self::LiveInput { .. } | Self::Graph { .. } => {}
         }
@@ -528,13 +604,26 @@ impl Generator {
                         .iter()
                         .all(|n| (0.0..=1.0).contains(n))
             }
+            Self::Chaser {
+                beats,
+                flash,
+                fade,
+                echoes,
+                ..
+            } => {
+                (CHASER_BEATS.0..=CHASER_BEATS.1).contains(&beats)
+                    && (0.01..=1.0).contains(&flash)
+                    && (0.0..=1.0).contains(&fade)
+                    && echoes.fract() == 0.0
+                    && (0.0..=CHASER_ECHOES).contains(&echoes)
+            }
             Self::Solid { .. } | Self::Bars | Self::LiveInput { .. } | Self::Graph { .. } => true,
         };
         if fine {
             Ok(())
         } else {
             Err(ProjectError::Invalid(format!(
-                "a generator needs a rate of 0 to {MAX_RATE}, a width of 0 to 1, an angle of -360 to 360, and a text block a size of {} to {}, an opacity of 0 to 1, a position of {} to {}, spacing of {} to {} and an advance of 0, 1, 2, 4, 8 or 16 beats, and an outline a line width of 1 to 200, a radius of 0 to 500, and a fill, length and offset of 0 to 1",
+                "a generator needs a rate of 0 to {MAX_RATE}, a width of 0 to 1, an angle of -360 to 360, and a text block a size of {} to {}, an opacity of 0 to 1, a position of {} to {}, spacing of {} to {} and an advance of 0, 1, 2, 4, 8 or 16 beats, and an outline a line width of 1 to 200, a radius of 0 to 500, and a fill, length and offset of 0 to 1, and a chaser beats of 0.0625 to 16, a flash of 0.01 to 1, a fade of 0 to 1 and 0 to 8 echoes",
                 TEXT_SIZE.0,
                 TEXT_SIZE.1,
                 TEXT_POSITION.0,
@@ -926,6 +1015,64 @@ mod tests {
         };
         assert_eq!((offset, line_width), (1.0, 1.0));
         for name in outline.numbers() {
+            assert!(number_range(name).is_some(), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_chaser_should_read_with_its_defaults_round_trip_and_be_checked() {
+        let chaser: Generator = serde_json::from_str(r#"{"kind":"chaser"}"#).unwrap();
+        assert_eq!(
+            chaser,
+            Generator::Chaser {
+                colour: "#ffffff".into(),
+                beats: 1.0,
+                flash: 0.5,
+                fade: 0.0,
+                echoes: 0.0,
+                pattern: ChaserPattern::Forward,
+                order: ChaserOrder::List,
+                slices: Vec::new(),
+            }
+        );
+        assert!(chaser.validate().is_ok());
+        let json = serde_json::to_value(&chaser).unwrap();
+        assert_eq!(json["pattern"], "forward");
+        assert_eq!(serde_json::from_value::<Generator>(json).unwrap(), chaser);
+        let pong: Generator =
+            serde_json::from_str(r#"{"kind":"chaser","pattern":"pingPong","order":"leftToRight"}"#)
+                .unwrap();
+        assert!(matches!(
+            pong,
+            Generator::Chaser {
+                pattern: ChaserPattern::PingPong,
+                order: ChaserOrder::LeftToRight,
+                ..
+            }
+        ));
+        let bad = |field: &str, value: serde_json::Value| {
+            let mut json = serde_json::json!({ "kind": "chaser" });
+            json[field] = value;
+            serde_json::from_value::<Generator>(json)
+                .unwrap()
+                .validate()
+        };
+        assert!(bad("beats", 0.01.into()).is_err());
+        assert!(bad("beats", 17.0.into()).is_err());
+        assert!(bad("flash", 0.0.into()).is_err());
+        assert!(bad("fade", 1.5.into()).is_err());
+        assert!(bad("echoes", 9.0.into()).is_err());
+        assert!(bad("echoes", 1.5.into()).is_err());
+        assert!(bad("colour", "red".into()).is_err());
+        assert!(bad("echoes", 8.0.into()).is_ok());
+        let mut moved = chaser.clone();
+        moved.set_modulated("echoes", 3.4);
+        moved.set_modulated("beats", 99.0);
+        let Generator::Chaser { echoes, beats, .. } = moved else {
+            unreachable!()
+        };
+        assert_eq!((echoes, beats), (3.0, 16.0));
+        for name in chaser.numbers() {
             assert!(number_range(name).is_some(), "{name}");
         }
     }
