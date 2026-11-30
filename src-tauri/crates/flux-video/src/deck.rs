@@ -44,6 +44,19 @@ pub struct Shown {
     pub graph: Option<flux_project::graph::Patch>,
 }
 
+/// Where one open clip is decoded, with what is needed to say which file it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlayerDecoding {
+    pub clip: String,
+    /// The file's name, or the asset id when it has no path.
+    pub file: String,
+    pub codec: String,
+    pub profile: Option<String>,
+    pub width: u32,
+    pub height: u32,
+    pub decoding: crate::Decoding,
+}
+
 /// Turns where the transport is into pictures: it keeps a decoding player for each clip that is
 /// showing or about to, asks each for the frame the position maps to, and closes the rest. Every
 /// call is driven by the engine position, never by a timer of its own, so seek, stop and loops stay
@@ -179,6 +192,27 @@ impl VideoDeck {
         let mut all = self.players.values().map(VideoPlayer::decoding).peekable();
         all.peek()?;
         Some(all.find(|d| *d != Software).unwrap_or(Software))
+    }
+
+    /// Where each open clip is decoded, for the app to log; the deck itself never does.
+    pub fn players_decoding(&self) -> Vec<PlayerDecoding> {
+        let mut all: Vec<_> = self
+            .players
+            .iter()
+            .map(|(clip, player)| PlayerDecoding {
+                clip: clip.clone(),
+                file: (self.resolve)(player.asset())
+                    .and_then(|path| path.file_name().map(|n| n.to_string_lossy().into_owned()))
+                    .unwrap_or_else(|| player.asset().to_owned()),
+                codec: player.info().codec.clone(),
+                profile: player.info().profile.clone(),
+                width: player.info().width,
+                height: player.info().height,
+                decoding: player.decoding(),
+            })
+            .collect();
+        all.sort_by(|a, b| a.clip.cmp(&b.clip));
+        all
     }
 
     /// The layers to draw for `cue`, topmost first. Call it for every picture the outputs draw.

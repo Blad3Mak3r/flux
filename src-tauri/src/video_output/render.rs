@@ -48,6 +48,8 @@ pub(super) struct Render {
     pub(super) card_seq: u64,
     /// Where the clips were decoded at the last refresh, written to the log when it changes.
     pub(super) decoding: Option<flux_video::Decoding>,
+    /// Where each clip was decoded the last time it was logged, by clip id.
+    pub(super) players: std::collections::HashMap<String, flux_video::Decoding>,
     /// What the VJ grid plays, and the grid copied from the session for a VJ project, which
     /// shows its grid instead of a timeline.
     pub(super) grid: crate::vj_commands::SharedGrid,
@@ -242,6 +244,20 @@ impl Render {
             }
             self.decoding = now;
         }
+        let reports = self
+            .deck
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .map(flux_video::VideoDeck::players_decoding)
+            .unwrap_or_default();
+        self.players
+            .retain(|clip, _| reports.iter().any(|r| &r.clip == clip));
+        for report in reports {
+            if self.players.insert(report.clip.clone(), report.decoding) != Some(report.decoding) {
+                log::info!("video: {}", decoding_line(&report));
+            }
+        }
     }
 
     /// Makes the cards of the slices to show (all of them when `everywhere`, else those that ask
@@ -337,6 +353,23 @@ impl Render {
     }
 }
 
+/// One clip's file and where it decodes: `WhatsApp Video.mp4 (h264 Baseline 720x1280) decoding on d3d11va`.
+pub(super) fn decoding_line(report: &flux_video::PlayerDecoding) -> String {
+    let profile = report
+        .profile
+        .as_ref()
+        .map_or(String::new(), |p| format!(" {p}"));
+    format!(
+        "{} ({}{} {}x{}) decoding on {}",
+        report.file,
+        report.codec,
+        profile,
+        report.width,
+        report.height,
+        decoding_name(report.decoding)
+    )
+}
+
 /// `cpu`, or the GPU device's name.
 pub(super) fn decoding_name(decoding: flux_video::Decoding) -> String {
     match decoding {
@@ -396,5 +429,37 @@ pub(super) fn blend(blend: flux_project::vj::Blend) -> flux_render::Blend {
         B::Mask50 => flux_render::Blend::Mask50,
         B::Rgb => flux_render::Blend::Rgb,
         B::Displace => flux_render::Blend::Displace,
+    }
+}
+
+#[cfg(test)]
+mod decoding_line_tests {
+    use super::*;
+
+    fn report(profile: Option<&str>, decoding: flux_video::Decoding) -> flux_video::PlayerDecoding {
+        flux_video::PlayerDecoding {
+            clip: "c".into(),
+            file: "WhatsApp Video.mp4".into(),
+            codec: "h264".into(),
+            profile: profile.map(str::to_owned),
+            width: 720,
+            height: 1280,
+            decoding,
+        }
+    }
+
+    #[test]
+    fn the_line_names_the_file_and_where_it_decodes() {
+        assert_eq!(
+            decoding_line(&report(
+                Some("Baseline"),
+                flux_video::Decoding::Hardware("d3d11va")
+            )),
+            "WhatsApp Video.mp4 (h264 Baseline 720x1280) decoding on d3d11va"
+        );
+        assert_eq!(
+            decoding_line(&report(None, flux_video::Decoding::Software)),
+            "WhatsApp Video.mp4 (h264 720x1280) decoding on cpu"
+        );
     }
 }

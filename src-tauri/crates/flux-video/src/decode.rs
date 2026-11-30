@@ -82,6 +82,8 @@ pub struct VideoInfo {
     pub frames: u64,
     /// FFmpeg's short name of the codec, e.g. `h264`, `hevc`, `hap`, `prores`.
     pub codec: String,
+    /// The codec's profile when it is worth telling (H.264: `Baseline`, `High`...).
+    pub profile: Option<String>,
     pub has_audio: bool,
     /// The picture carries transparency: an alpha channel (ProRes 4444, HAP Alpha, PNG, QuickTime
     /// Animation) or a WebM alpha track.
@@ -199,6 +201,10 @@ impl VideoFile {
             rate,
             frames,
             codec,
+            profile: match decoder.profile() {
+                ffmpeg_next::codec::Profile::H264(profile) => Some(format!("{profile:?}")),
+                _ => None,
+            },
             has_audio,
             alpha: alpha_decoder.is_some() || has_alpha(decoder.format()),
         };
@@ -488,11 +494,18 @@ fn open_decoder(
     let Some((device, name)) = device else {
         return Ok((context.decoder().video()?, Decoding::Software));
     };
+    let h264 = context.id() == codec::Id::H264;
     // SAFETY: the context is not open yet; it takes over the device reference and frees it.
     unsafe {
         let raw = context.as_mut_ptr();
         (*raw).hw_device_ctx = device;
         (*raw).extra_hw_frames = EXTRA_HW_FRAMES;
+        if h264 {
+            // Phone videos are tagged Baseline (not Constrained Baseline) without using FMO or
+            // ASO, so GPUs decode them; FFmpeg's hwaccels refuse the profile unless told not to
+            // and the file would silently fall back to the CPU.
+            (*raw).hwaccel_flags |= ffmpeg_next::ffi::AV_HWACCEL_FLAG_ALLOW_PROFILE_MISMATCH;
+        }
     }
     match context.decoder().video() {
         Ok(decoder) => Ok((decoder, Decoding::Hardware(name))),
