@@ -130,8 +130,8 @@ jobs:
           NO_STRIP: "true"
         with:
           tagName: ${{ env.TAG }}
-          releaseName: FLUX ${{ env.TAG }}
-          releaseBody: Installers for FLUX ${{ env.TAG }}. The app checks this Release for updates.
+          releaseName: Xhape ${{ env.TAG }}
+          releaseBody: Installers for Xhape ${{ env.TAG }}. The app checks this Release for updates.
           releaseDraft: true
           prerelease: ${{ inputs.prerelease }}
           generateReleaseNotes: true
