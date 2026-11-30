@@ -40,7 +40,7 @@ mod window;
 
 use self::card::*;
 use self::grid::*;
-pub(crate) use self::grid::{GridSources, composition_size, grid_frame, items};
+pub(crate) use self::grid::{GridSources, composition_size, grid_frame, items, outlines};
 pub use self::outputs::{restore, window_gone};
 pub(crate) use self::preview::ensure_deck;
 use self::preview::*;
