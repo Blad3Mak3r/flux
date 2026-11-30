@@ -152,8 +152,8 @@ backend runs the mapping; Hold uses the release, so a Piano clip stops when the 
 - To learn, click a control in map mode and **press the key**. **Esc** cancels the learn and is never a source.
 - **Keys the app uses cannot be learned.** The choice is to refuse rather than let a mapping win only outside map mode,
   because a key that does one thing in map mode and another in the show is a surprise on stage. Refused are
-  only the keys Resolume also has by default (see [Keys](vj-mode.md#keys)): **Ctrl or Cmd** with N, O, S, Z, Y, K, L or T,
-  **Ctrl or Cmd and Shift** with S, C, K, M, O, X or A, **Escape**, and a modifier on its own.
+  only the keys Resolume also has by default (see [Keys](vj-mode.md#keys)): **Ctrl or Cmd** with N, O, S, Z, Y, K, L, T, C, X or V,
+  **Ctrl or Cmd and Shift** with S, C, K, M, O, X or A, **Escape**, **Delete**, and a modifier on its own.
   The learn says "X is used by FLUX. Press another key." and goes on waiting. Everything else is free: plain keys (Space, Enter, B, S, X, the digits, the arrows...),
   Shift and Alt combinations, other Ctrl combinations, F-keys and symbols.
 
