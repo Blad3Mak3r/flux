@@ -8,6 +8,9 @@ pub enum Pixels<'a> {
     /// A BC1 (DXT1) texture, opaque: the GPU takes it as it is when it can, which is an eighth of
     /// the data of RGBA. Width and height are multiples of 4.
     Bc1(&'a [u8]),
+    /// A BC3 (DXT5) texture, with its alpha: a quarter of the data of RGBA. Width and height are
+    /// multiples of 4.
+    Bc3(&'a [u8]),
 }
 
 impl<'a> Pixels<'a> {
@@ -20,6 +23,20 @@ impl<'a> Pixels<'a> {
                     && height.is_multiple_of(4)
                     && data.len() == flux_core::bc1_len(width, height)
             }
+            Self::Bc3(data) => {
+                width.is_multiple_of(4)
+                    && height.is_multiple_of(4)
+                    && data.len() == flux_core::bc3_len(width, height)
+            }
+        }
+    }
+
+    /// The blocks and the bytes of each, for a compressed texture.
+    pub(super) fn blocks(self) -> Option<(&'a [u8], u32)> {
+        match self {
+            Self::Rgba(_) => None,
+            Self::Bc1(data) => Some((data, 8)),
+            Self::Bc3(data) => Some((data, 16)),
         }
     }
 
@@ -28,6 +45,7 @@ impl<'a> Pixels<'a> {
         match self {
             Self::Rgba(data) => std::borrow::Cow::Borrowed(data),
             Self::Bc1(data) => std::borrow::Cow::Owned(flux_core::bc1_to_rgba(data, width, height)),
+            Self::Bc3(data) => std::borrow::Cow::Owned(flux_core::bc3_to_rgba(data, width, height)),
         }
     }
 }

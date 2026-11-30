@@ -12,7 +12,7 @@ fn expand(value: u16, max: u32, round: u32) -> u8 {
     ((tmp / (max + 1) + tmp) / (max + 1)) as u8
 }
 
-fn rgb565(color: u16) -> [u8; 3] {
+pub(crate) fn rgb565(color: u16) -> [u8; 3] {
     [
         expand(color >> 11, 31, 16),
         expand((color & 0x07E0) >> 5, 63, 32),

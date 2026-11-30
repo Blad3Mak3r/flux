@@ -116,8 +116,9 @@ struct Uploaded {
     width: u32,
     height: u32,
     nearest: bool,
-    /// The texture is BC1: opaque, whatever its blocks say (see `Pixels::Bc1`).
-    bc1: bool,
+    /// Bytes of a block when the texture is BC1 (8, opaque whatever its blocks say, see
+    /// `Pixels::Bc1`) or BC3 (16); 0 for RGBA.
+    block: u32,
     texture: wgpu::Texture,
     view: wgpu::TextureView,
     bind_group: wgpu::BindGroup,
@@ -154,7 +155,7 @@ pub struct Screen {
     sampler: wgpu::Sampler,
     /// The same without smoothing, for the pictures that ask for it.
     nearest: wgpu::Sampler,
-    /// The GPU takes BC (DXT) textures, so a BC1 picture is uploaded as it is.
+    /// The GPU takes BC (DXT) textures, so a BC1 or BC3 picture is uploaded as it is.
     bc_textures: bool,
     /// The texture of each layer, from the bottom.
     pictures: Vec<Option<Uploaded>>,
@@ -545,7 +546,7 @@ impl Screen {
                     if processed.is_none() {
                         effects[slot] = picture.effects.pack();
                         // The shader's fourth number: the picture is BC1, opaque whatever it says.
-                        effects[slot][3] = f32::from(u8::from(uploaded.bc1));
+                        effects[slot][3] = f32::from(u8::from(uploaded.block == 8));
                     }
                     staged.push((binding, first..data.len() as u32));
                 }
@@ -703,21 +704,23 @@ impl Screen {
             depth_or_array_layers: 1,
         };
         // The graph's effects read the picture in their own passes, which know no BC textures.
-        let bc1 = matches!(picture.pixels, Pixels::Bc1(_))
-            && self.bc_textures
-            && picture.graph_effects.is_none();
+        let compressed = picture
+            .pixels
+            .blocks()
+            .filter(|_| self.bc_textures && picture.graph_effects.is_none());
+        let block = compressed.map_or(0, |(_, bytes)| bytes);
         let reuse = self.pictures[slot].take().filter(|p| {
             p.graph.is_none()
-                && (p.width, p.height, p.nearest, p.bc1)
-                    == (picture.width, picture.height, picture.nearest, bc1)
+                && (p.width, p.height, p.nearest, p.block)
+                    == (picture.width, picture.height, picture.nearest, block)
         });
         let uploaded =
-            reuse.unwrap_or_else(|| self.picture_texture(size, picture.nearest, None, bc1));
+            reuse.unwrap_or_else(|| self.picture_texture(size, picture.nearest, None, block));
         let decoded;
-        let (data, bytes_per_row, rows) = match picture.pixels {
-            Pixels::Bc1(blocks) if bc1 => (blocks, picture.width / 4 * 8, picture.height / 4),
-            pixels => {
-                decoded = pixels.rgba(picture.width, picture.height);
+        let (data, bytes_per_row, rows) = match compressed {
+            Some((blocks, bytes)) => (blocks, picture.width / 4 * bytes, picture.height / 4),
+            None => {
+                decoded = picture.pixels.rgba(picture.width, picture.height);
                 (&decoded[..], picture.width * 4, picture.height)
             }
         };
@@ -748,7 +751,7 @@ impl Screen {
         size: wgpu::Extent3d,
         nearest: bool,
         graph: Option<graph::PictureProgram>,
-        bc1: bool,
+        block: u32,
     ) -> Uploaded {
         use wgpu::TextureUsages as U;
         let (format, usage) = if graph.is_some() {
@@ -758,10 +761,10 @@ impl Screen {
             )
         } else {
             (
-                if bc1 {
-                    wgpu::TextureFormat::Bc1RgbaUnormSrgb
-                } else {
-                    wgpu::TextureFormat::Rgba8UnormSrgb
+                match block {
+                    8 => wgpu::TextureFormat::Bc1RgbaUnormSrgb,
+                    16 => wgpu::TextureFormat::Bc3RgbaUnormSrgb,
+                    _ => wgpu::TextureFormat::Rgba8UnormSrgb,
                 },
                 U::TEXTURE_BINDING | U::COPY_DST,
             )
@@ -800,7 +803,7 @@ impl Screen {
             width: size.width,
             height: size.height,
             nearest,
-            bc1,
+            block,
             texture,
             view,
             bind_group,
@@ -837,7 +840,7 @@ impl Screen {
                     height: size.1,
                     depth_or_array_layers: 1,
                 };
-                self.picture_texture(extent, false, Some(graph), false)
+                self.picture_texture(extent, false, Some(graph), 0)
             }
         };
         let mut picture = picture;
