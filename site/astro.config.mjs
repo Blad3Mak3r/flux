@@ -1,8 +1,8 @@
 import { defineConfig } from "astro/config";
 
 export default defineConfig({
-  site: "https://blad3mak3r.github.io",
-  base: "/flux/",
+  site: "https://xhape.app",
+  base: "/",
   output: "static",
   compressHTML: true,
 });

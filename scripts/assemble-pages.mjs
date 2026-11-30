@@ -1,4 +1,4 @@
-// Astro owns /flux/; VitePress owns /flux/docs/. Ship one static Pages artifact.
+// Astro owns /; VitePress owns /docs/. Ship one static Pages artifact.
 import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -22,9 +22,8 @@ export async function assemblePages(projectRoot = root) {
   for (const match of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
     const value = match[1];
     if (/^(?:https?:|data:|mailto:)/.test(value)) continue;
-    const url = new URL(value, "https://example.test/flux/");
-    if (!url.pathname.startsWith("/flux/")) throw new Error(`Resource escapes Pages base: ${value}`);
-    let file = join(output, decodeURIComponent(url.pathname.slice("/flux/".length)));
+    const url = new URL(value, "https://example.test/");
+    let file = join(output, decodeURIComponent(url.pathname));
     if (url.pathname.endsWith("/")) file = join(file, "index.html");
     try {
       await stat(file);

@@ -1,7 +1,7 @@
 name: Pages
 
-# Publishes the public site to GitHub Pages: the landing page (site/) at /flux/ and the docs (docs/, built with
-# VitePress) at /flux/docs/. It runs when site/ or docs/ change on main (a release moves main to the version commit,
+# Publishes the public site to GitHub Pages: the landing page (site/) at the root and the docs (docs/, built with
+# VitePress) at /docs/. It runs when site/ or docs/ change on main (a release moves main to the version commit,
 # which also updates the version shown on the page) or by hand.
 # One-time setup: Settings > Pages > Build and deployment > Source: GitHub Actions. See docs/landing-page.md.
 
