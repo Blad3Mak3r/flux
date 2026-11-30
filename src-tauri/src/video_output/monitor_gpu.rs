@@ -82,8 +82,11 @@ impl MonitorGpu {
             return None;
         }
         let frame = self.ready.get(key)?;
-        ((frame.width, frame.height) == size && (!wait || frame.tag == self.tag))
-            .then(|| pack_picture(size, &frame.rgba))
+        let picture = ((frame.width, frame.height) == size && (!wait || frame.tag == self.tag))
+            .then(|| pack_picture(size, &frame.rgba))?;
+        static ANNOUNCED: std::sync::Once = std::sync::Once::new();
+        ANNOUNCED.call_once(|| log::info!("VJ monitor: drawing on the GPU"));
+        Some(picture)
     }
 
     fn fallback(&mut self, error: impl std::fmt::Display) {

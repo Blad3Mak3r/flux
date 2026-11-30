@@ -36,6 +36,7 @@ mod monitor_gpu;
 pub(crate) mod outputs;
 mod preview;
 mod render;
+pub(crate) mod trace;
 mod window;
 
 use self::card::*;
