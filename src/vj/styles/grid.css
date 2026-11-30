@@ -11,7 +11,7 @@
   position: sticky;
   left: 0;
   z-index: 3;
-  background: var(--vj-panel);
+  background: var(--vj-well);
 }
 
 /* Covers the column gap right of a header, so clips do not show through it while scrolling. */
@@ -43,7 +43,17 @@
   min-height: 0;
   overflow: auto;
   padding-right: 6px;
+  /* The header column is a darker zone for the full height; a scroller's background stays put while its content scrolls. */
+  background: linear-gradient(to right, var(--vj-well) var(--vj-header), transparent 0) no-repeat;
+  /* Own scrollbar so the horizontal track can start after the header column (an inherited scrollbar-color would disable ::-webkit-scrollbar). */
+  scrollbar-color: auto;
 }
+
+.vj-grid::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+.vj-grid::-webkit-scrollbar-track { background: var(--panel-lo); }
+.vj-grid::-webkit-scrollbar-track:horizontal { margin-left: var(--vj-header); }
+.vj-grid::-webkit-scrollbar-thumb { background: var(--grat-major); border: 3px solid var(--panel-lo); border-radius: 6px; }
+.vj-grid::-webkit-scrollbar-corner { background: transparent; }
 
 .vj-grid[data-size="small"] { --vj-clip-w: 88px; }
 .vj-grid[data-size="large"] { --vj-clip-w: 160px; }
