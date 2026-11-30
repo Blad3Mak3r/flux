@@ -822,9 +822,8 @@ impl Screen {
                 encoder,
                 &picture.view,
                 size,
-                source.time,
+                source,
                 post.graph_signals,
-                source.patch,
             )
         });
         self.pictures[slot] = Some(picture);

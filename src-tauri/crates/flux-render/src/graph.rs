@@ -7,7 +7,7 @@ use flux_project::graph::{
 };
 use flux_project::vj_modulation::Bands;
 
-use crate::Time;
+use crate::{GraphSource, Time};
 
 const SIGNAL_VALUES: usize = 16;
 pub(crate) const UNIFORM_VALUES: usize = SIGNAL_VALUES + 3 * MAX_EXPOSED_INPUTS;
@@ -104,9 +104,8 @@ impl PictureProgram {
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         size: (u32, u32),
-        time: Time,
+        GraphSource { patch, time }: GraphSource<'_>,
         (bpm, bands): (f32, Bands),
-        patch: &Patch,
     ) -> bool {
         let Some(pipeline) = &self.pipeline else {
             return false;
