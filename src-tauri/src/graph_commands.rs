@@ -54,6 +54,8 @@ pub fn graph_template(kind: PatchKind) -> Patch {
         kind,
         duration: flux_project::vj::DEFAULT_DURATION,
         output: node.id.clone(),
+        comments: Vec::new(),
+        exposed: Vec::new(),
         nodes: vec![node],
         edges: Vec::new(),
     }
@@ -95,6 +97,15 @@ pub async fn graph_active(
 #[tauri::command]
 pub fn graph_validate(patch: Patch) -> Result<()> {
     flux_render::validate_graph(&patch)
+}
+
+#[tauri::command]
+pub fn graph_canvas_edit(
+    patch: Patch,
+    selected: Vec<String>,
+    edit: flux_project::graph::CanvasEdit,
+) -> Result<flux_project::graph::CanvasEditResult> {
+    patch.edit_canvas(selected, edit)
 }
 
 #[tauri::command]
@@ -234,90 +245,14 @@ pub async fn graph_deactivate(
     .await
 }
 
-#[derive(Default)]
-pub struct Preview(std::sync::Mutex<Option<flux_render::Screen>>);
+mod preview;
+pub use preview::Preview;
 
 #[tauri::command]
-pub async fn graph_preview(app: AppHandle, patch: Patch) -> Result<tauri::ipc::Response> {
-    file_job(move || {
-        use flux_render::{Blend, Effects, Item, Picture, Post, Screen, Time};
-        use std::sync::PoisonError;
-        use tauri::Manager;
-
-        flux_render::validate_graph(&patch)?;
-        let mut library = Library::default();
-        library.active.insert(patch.kind, patch.id.clone());
-        let kind = patch.kind;
-        library.patches.push(patch);
-        if kind == PatchKind::Mixer {
-            let mut sample = graph_template(PatchKind::Generator);
-            sample.name = "Preview input B".into();
-            library.active.insert(sample.kind, sample.id.clone());
-            library.patches.push(sample);
-        }
-
-        let mut pixels = Vec::with_capacity(16 * 9 * 4);
-        for y in 0..9 {
-            for x in 0..16 {
-                let checker = if (x + y) % 2 == 0 { 40 } else { 95 };
-                pixels.extend_from_slice(&[20 + x * 13, 60 + y * 20, checker, 255]);
-            }
-        }
-        let sample = Item::Picture(Picture {
-            id: 1,
-            width: 16,
-            height: 9,
-            rgba: &pixels,
-            place: [0.0, 0.0, 1.0, 1.0],
-            opacity: 1.0,
-            blend: Blend::Alpha,
-            effects: Effects::default(),
-            graph: None,
-            graph_effects: None,
-            nearest: true,
-        });
-        let items = [sample];
-        let images = if kind == PatchKind::Generator {
-            &[][..]
-        } else {
-            &items
-        };
-        let session = app.state::<SharedSession>();
-        let clock =
-            crate::modulation::clock(&session, &app.state::<crate::vj_commands::SharedGrid>());
-        let bpm = session
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .tempo_bpm();
-        let bands = app.state::<crate::modulation::SharedModulation>().bands();
-        let post = Post::default().with_graph(
-            &library,
-            Time {
-                seconds: clock.seconds,
-                beats: clock.beats,
-            },
-            bpm,
-            bands,
-        );
-        let preview = app.state::<Preview>();
-        let mut preview = preview.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if preview.is_none() {
-            *preview = Some(Screen::offscreen().map_err(|err| invalid(err.to_string()))?);
-        }
-        let screen = preview
-            .as_mut()
-            .ok_or_else(|| invalid("graph preview GPU unavailable"))?;
-        let _ = screen.capture(images, (384, 216), &post, 1);
-        let frame = screen
-            .capture_finish()
-            .into_iter()
-            .find(|frame| frame.tag == 1)
-            .ok_or_else(|| invalid("graph preview readback failed"))?;
-        let mut rgba = Vec::with_capacity(4 + frame.rgba.len());
-        rgba.extend_from_slice(&(frame.width as u16).to_le_bytes());
-        rgba.extend_from_slice(&(frame.height as u16).to_le_bytes());
-        rgba.extend_from_slice(&frame.rgba);
-        Ok(tauri::ipc::Response::new(rgba))
-    })
-    .await
+pub async fn graph_preview(
+    app: AppHandle,
+    patch: Patch,
+    show_input: bool,
+) -> Result<tauri::ipc::Response> {
+    file_job(move || preview::draw(&app, patch, show_input)).await
 }

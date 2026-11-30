@@ -113,6 +113,7 @@ pub fn run() {
             graph_commands::graph_patches,
             graph_commands::graph_active,
             graph_commands::graph_validate,
+            graph_commands::graph_canvas_edit,
             graph_commands::graph_preview,
             graph_commands::graph_import,
             graph_commands::graph_export,

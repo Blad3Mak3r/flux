@@ -49,6 +49,7 @@ pub(super) struct Render {
     /// What the VJ grid plays, and the grid copied from the session for a VJ project, which
     /// shows its grid instead of a timeline.
     pub(super) grid: crate::vj_commands::SharedGrid,
+    pub(super) graph_feed: Arc<graph_feed::GraphFeed>,
     /// Puts the modulated values in the grid it draws.
     pub(super) modulation: crate::modulation::SharedModulation,
     pub(super) vj: Option<Arc<flux_project::vj::Vj>>,
@@ -87,7 +88,7 @@ impl Render {
             .replace(at)
             .map_or(1.0 / 60.0, |last| at.duration_since(last).as_secs_f32());
         let vj = self.vj.clone();
-        let (shown, looks, time, post) = match vj.as_deref() {
+        let (shown, looks, time, post) = match &vj {
             Some(vj) => {
                 let frame = grid_frame(
                     vj,
@@ -101,6 +102,14 @@ impl Render {
                     self.card_size,
                     dt,
                 );
+                self.graph_feed
+                    .publish(self.seen.0, || graph_feed::GraphFrame {
+                        shown: frame.shown.clone(),
+                        looks: frame.looks.clone(),
+                        vj: Arc::clone(vj),
+                        time: frame.time,
+                        size: self.card_size,
+                    });
                 (frame.shown, frame.looks, frame.time, frame.post)
             }
             None => (

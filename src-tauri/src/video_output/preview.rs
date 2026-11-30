@@ -206,7 +206,11 @@ impl VideoOutputs {
                     frames.history = flux_render::History::default();
                     frames.last = None;
                 }
-                frames.grid = Some((revision, active.to_owned(), session.grid_copy()));
+                frames.grid = Some((
+                    revision,
+                    active.to_owned(),
+                    session.grid_copy().map(Arc::new),
+                ));
                 frames.drawn = None;
                 frames.pictures.clear();
                 frames.gpu.invalidate();
@@ -249,6 +253,17 @@ impl VideoOutputs {
             .map(|deck| deck.show_grid(drawn, &play, now, size))
             .unwrap_or_default();
         let mut looks = looks_of(&play, drawn, now);
+        self.graph_feed
+            .publish(revision, || graph_feed::GraphFrame {
+                shown: shown.clone(),
+                looks: looks.clone(),
+                vj: Arc::clone(vj),
+                time: flux_render::Time {
+                    seconds: clock.seconds,
+                    beats: clock.beats,
+                },
+                size,
+            });
         match scope {
             Some(Scope::Layer(id)) => {
                 shown.retain(|s| &s.layer.track == id);
