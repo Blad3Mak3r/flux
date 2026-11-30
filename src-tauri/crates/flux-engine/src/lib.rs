@@ -35,5 +35,6 @@ pub mod audio_routing;
 pub mod recording;
 
 pub mod show;
+pub mod streamed;
 
 mod show_events;

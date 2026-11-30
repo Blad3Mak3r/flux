@@ -21,6 +21,7 @@ use flux_audio::{Decoded, ENGINE_RATE};
 use flux_project::playhead::Course;
 
 use crate::mixer::MIX_CHUNK;
+use crate::streamed::{Cursor, Heading, StreamedSound};
 
 const SCALE: f32 = 1.0 / 32_768.0;
 
@@ -60,13 +61,56 @@ impl Ramp {
     }
 }
 
+/// Where a voice's sound is: all in memory, or read from its file as it plays.
+#[derive(Debug, Clone)]
+pub enum VoiceAudio {
+    Memory(Arc<Decoded>),
+    Streamed(Arc<StreamedSound>),
+}
+
+impl From<Arc<Decoded>> for VoiceAudio {
+    fn from(audio: Arc<Decoded>) -> Self {
+        Self::Memory(audio)
+    }
+}
+
+impl From<Arc<StreamedSound>> for VoiceAudio {
+    fn from(audio: Arc<StreamedSound>) -> Self {
+        Self::Streamed(audio)
+    }
+}
+
+impl VoiceAudio {
+    pub fn frames(&self) -> usize {
+        match self {
+            Self::Memory(audio) => audio.frames(),
+            Self::Streamed(audio) => audio.frames(),
+        }
+    }
+}
+
+/// Reads the samples of a [`VoiceAudio`]; a streamed one may lack a block, which is silence.
+enum Samples<'a> {
+    Memory(&'a [i16]),
+    Streamed(Cursor<'a>),
+}
+
+impl Samples<'_> {
+    fn get(&mut self, frame: usize, side: usize) -> f32 {
+        match self {
+            Self::Memory(samples) => f32::from(samples[frame * 2 + side]),
+            Self::Streamed(cursor) => f32::from(cursor.sample(frame, side).unwrap_or(0)),
+        }
+    }
+}
+
 /// The sound of one clip playing on the grid.
 #[derive(Debug, Clone)]
 pub struct GridVoice {
     /// Tells the voice apart across mixes (its layer, clip and launch), so a change of level can be
     /// smoothed from where it was.
     pub key: u64,
-    pub audio: Arc<Decoded>,
+    pub audio: VoiceAudio,
     /// Where the clip is in its video, and how it moves, on the grid's clock.
     pub course: Course,
     /// How long the clip's video lasts: sound and picture fold together.
@@ -119,7 +163,11 @@ impl GridVoice {
             return;
         }
         let base = now.as_secs_f64() - self.course.time.as_secs_f64();
-        let samples = &self.audio.samples;
+        let mut samples = match &self.audio {
+            VoiceAudio::Memory(audio) => Samples::Memory(&audio.samples),
+            VoiceAudio::Streamed(audio) => Samples::Streamed(audio.cursor()),
+        };
+        let mut reached = (None, 0.0);
         for out in 0..frames {
             let seconds = base + out as f64 / f64::from(ENGINE_RATE);
             let Some(frame) = self.frame_at(seconds) else {
@@ -128,10 +176,31 @@ impl GridVoice {
             // Linear interpolation between this frame and the next, which the last one lacks.
             let (first, mix) = (frame as usize, (frame - frame.floor()) as f32);
             let next = (first + 1).min(self.audio.frames() - 1);
-            let sample = |frame: usize, side: usize| f32::from(samples[frame * 2 + side]);
             let gain = SCALE * (from + (to - from) * (out as f32 / frames as f32));
-            left[out] += (sample(first, 0) + (sample(next, 0) - sample(first, 0)) * mix) * gain;
-            right[out] += (sample(first, 1) + (sample(next, 1) - sample(first, 1)) * mix) * gain;
+            for (side, buffer) in [(0, &mut left[out]), (1, &mut right[out])] {
+                let a = samples.get(first, side);
+                *buffer += (a + (samples.get(next, side) - a) * mix) * gain;
+            }
+            reached = (reached.0.or(Some(frame)), frame);
+        }
+        if let (VoiceAudio::Streamed(audio), (Some(first), last)) = (&self.audio, reached) {
+            audio.want(self.key, first as usize, self.heading(first, last, frames));
+        }
+    }
+
+    /// Which way the voice went across a chunk of `frames` that took it from frame `first` to
+    /// `last`: unknown when that is not how far it should have gone (a wrap, a bounce, a pause).
+    fn heading(&self, first: f64, last: f64, frames: usize) -> Heading {
+        let expected = self.course.rate.abs() * self.length.as_secs_f64() * frames as f64;
+        let travelled = last - first;
+        if (travelled.abs() - expected).abs() > expected * 0.5 + 2.0 {
+            Heading::Unknown
+        } else if travelled > 0.0 {
+            Heading::Forward
+        } else if travelled < 0.0 {
+            Heading::Backward
+        } else {
+            Heading::Unknown
         }
     }
 }
@@ -367,7 +436,8 @@ mod tests {
             audio: Arc::new(Decoded {
                 samples,
                 source_rate: ENGINE_RATE,
-            }),
+            })
+            .into(),
             course: head.course(Tick::default(), length, 120.0),
             length: Duration::from_secs_f64(length),
             gain: 1.0,
@@ -673,5 +743,66 @@ mod tests {
         player.chunk(&mut l, &mut r);
         assert!(player.tails.iter().all(Option::is_none), "one chunk");
         assert_eq!(player.applied[0].1, 1.0);
+    }
+
+    /// The ramp voice of `frames` frames as a streamed sound whose blocks `loaded` are in place.
+    fn streamed_like(memory: &GridVoice, loaded: &[usize]) -> GridVoice {
+        let VoiceAudio::Memory(audio) = &memory.audio else {
+            unreachable!()
+        };
+        let sound = Arc::new(StreamedSound::new(audio.frames()));
+        for &index in loaded {
+            let from = index * crate::streamed::BLOCK_FRAMES * 2;
+            let to = (from + crate::streamed::BLOCK_FRAMES * 2).min(audio.samples.len());
+            sound.insert(index, audio.samples[from..to].to_vec());
+        }
+        GridVoice {
+            audio: sound.into(),
+            ..memory.clone()
+        }
+    }
+
+    fn rendered(voice: &GridVoice, from: Duration) -> Vec<f32> {
+        let (mut left, mut right) = ([0.0f32; 256], [0.0f32; 256]);
+        voice.add(from, (1.0, 1.0), &mut left, &mut right);
+        left.to_vec()
+    }
+
+    #[test]
+    fn a_streamed_voice_should_sound_as_the_one_in_memory_when_its_blocks_are_in_place() {
+        use crate::streamed::BLOCK_FRAMES;
+        let frames = BLOCK_FRAMES * 2 + 1_000;
+        let memory = voice(frames, Playback::Loop, frames as u64);
+        let streamed = streamed_like(&memory, &[0, 1, 2]);
+        // Across the join of two blocks too.
+        for at in [0.0, 0.5, 0.99999, 1.5] {
+            let from = Duration::from_secs_f64(at);
+            assert_eq!(rendered(&memory, from), rendered(&streamed, from), "{at}");
+        }
+        let VoiceAudio::Streamed(sound) = &streamed.audio else {
+            unreachable!()
+        };
+        assert_eq!(sound.misses(), 0);
+        let reading = sound.take_wanted();
+        assert_eq!(reading.len(), 1);
+        assert_eq!(reading[0].heading, Heading::Forward);
+    }
+
+    #[test]
+    fn a_streamed_voice_should_be_silent_where_a_block_is_missing_and_count_it() {
+        use crate::streamed::BLOCK_FRAMES;
+        let frames = BLOCK_FRAMES * 2;
+        let memory = voice(frames, Playback::Loop, frames as u64);
+        let streamed = streamed_like(&memory, &[0]);
+        let loud = rendered(&streamed, Duration::from_millis(100));
+        assert!(loud.iter().any(|x| *x != 0.0));
+        let VoiceAudio::Streamed(sound) = &streamed.audio else {
+            unreachable!()
+        };
+        assert_eq!(sound.misses(), 0);
+        let silent = rendered(&streamed, Duration::from_millis(1_100));
+        assert!(silent.iter().all(|x| *x == 0.0));
+        assert_eq!(sound.misses(), 1);
+        assert_eq!(sound.take_wanted()[0].block, 1);
     }
 }
