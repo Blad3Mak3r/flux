@@ -72,6 +72,7 @@ fn generators() -> Vec<Generator> {
         "text",
         "liveInput",
         "outline",
+        "chaser",
     ]
     .iter()
     .map(|kind| serde_json::from_value(serde_json::json!({ "kind": kind })).unwrap())
