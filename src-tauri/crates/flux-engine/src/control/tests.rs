@@ -252,7 +252,7 @@ fn a_malformed_packet_should_give_nothing() {
         decode_osc(&huge).is_empty(),
         "element larger than the packet"
     );
-    let mut unknown = b"/xhape/play\0\0,h\0\0".to_vec();
+    let mut unknown = b"/xhape/play\0,h\0\0".to_vec();
     unknown.extend_from_slice(&[0; 8]);
     assert!(
         decode_osc(&unknown).is_empty(),
