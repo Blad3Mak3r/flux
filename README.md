@@ -177,13 +177,13 @@ docs/            Specs and guides
 
 | Crate | Holds |
 | --- | --- |
-| `flux-core` | Frame rates, timecode and the sample clock. |
-| `flux-project` | The `.flx` / `.fxtc` model, archive, migrations and the editing session. |
-| `flux-audio` | Decoding, waveform peaks and tempo detection. |
-| `flux-engine` | Transport, LTC and MTC, mixer, cues, outputs, device lookup and cue firing. |
-| `flux-voice` | Speech generation for operator tracks. |
-| `flux-video` | Video decoding through FFmpeg and the timecode-to-frame mapping. |
-| `flux-render` | GPU drawing (wgpu) of the video frames on the output window. |
+| `xhape-core` | Frame rates, timecode and the sample clock. |
+| `xhape-project` | The `.flx` / `.fxtc` model, archive, migrations and the editing session. |
+| `xhape-audio` | Decoding, waveform peaks and tempo detection. |
+| `xhape-engine` | Transport, LTC and MTC, mixer, cues, outputs, device lookup and cue firing. |
+| `xhape-voice` | Speech generation for operator tracks. |
+| `xhape-video` | Video decoding through FFmpeg and the timecode-to-frame mapping. |
+| `xhape-render` | GPU drawing (wgpu) of the video frames on the output window. |
 
 ## Documentation
 

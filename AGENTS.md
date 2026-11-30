@@ -1,4 +1,4 @@
-# FLUX
+# Xhape
 
 Desktop application to build timecode tracks from songs, events and cues. It is a hybrid: QLab's cue / show-control
 model with a REAPER-style timeline and track interface, in a modern look.
@@ -7,15 +7,15 @@ model with a REAPER-style timeline and track interface, in a modern look.
 
 - Supports both **MTC** (MIDI Timecode) and **LTC** (Linear/audio Timecode).
 - Devices are user-selectable: audio interfaces (LTC and project audio) and MIDI interfaces/ports (MTC).
-- Flux is the **master clock and only generates** timecode (LTC out through audio, MTC out through MIDI). Chasing an
-  external timecode (input) is out of scope for now. Flux can be **remote controlled** (MIDI controllers, OSC) to start,
+- Xhape is the **master clock and only generates** timecode (LTC out through audio, MTC out through MIDI). Chasing an
+  external timecode (input) is out of scope for now. Xhape can be **remote controlled** (MIDI controllers, OSC) to start,
   stop and move its own clock; that is not chasing. See [docs/remote-control.md](docs/remote-control.md).
 
 ## Views
 
 The timeline has two views, switched with the EDIT | LIVE control (Ctrl+1 / Ctrl+2): **Edit** is the editor, and
 **Live** runs the show on stage, read-only apart from going to a cue. The backend owns everything Live shows: it derives
-the cues from the project and computes their state and countdowns (`src-tauri/crates/flux-engine/src/cues.rs`), and the UI
+the cues from the project and computes their state and countdowns (`src-tauri/crates/xhape-engine/src/cues.rs`), and the UI
 (`src/live/`) only draws it. See [docs/timecode-signals.md](docs/timecode-signals.md).
 
 ## Project file format
@@ -27,16 +27,16 @@ New projects use the `.xhape` extension; legacy `.flx` and `.fxtc` projects rema
   preferences, OSC destinations). Tracks are audio, notes, **MIDI** (timed messages to a port) or **OSC** (timed
   messages to a destination). Only one timeline plays at a time. The backend owns the timeline operations (add, rename, remove,
   select the active one, set its timecode); the UI only shows the project it answers with.
-- Media (audio, video, images) is **linked by path**, not bundled: a video can be several GB. Each asset has an optional `link` (absolute path plus a path relative to the project file); missing media is *offline*, never an error. Projects from before format 16, and generated speech, keep their media embedded under `audio/` and `video/`. **File > Media…** lists, relinks, searches and collects it (`flux-project/src/media.rs`).
+- Media (audio, video, images) is **linked by path**, not bundled: a video can be several GB. Each asset has an optional `link` (absolute path plus a path relative to the project file); missing media is *offline*, never an error. Projects from before format 16, and generated speech, keep their media embedded under `audio/` and `video/`. **File > Media…** lists, relinks, searches and collects it (`xhape-project/src/media.rs`).
 
 The full spec (layout, fields, versioning, device-name hints) is in [docs/fxtc-format.md](docs/fxtc-format.md); the
-code is `src-tauri/crates/flux-project/`.
+code is `src-tauri/crates/xhape-project/`.
 
 ## Logging and diagnostics
 
 The backend writes a rotating `xhape.log` in the app's log folder and the Help menu opens that folder or exports a zip
 with the logs and a report of the system and devices. Use `log::info!`/`warn!`/`error!` for events, and **never log
-from an audio callback or `flux-audio`/`flux-ltc`/`flux-click`/`flux-mtc`/`flux-midi`/`flux-osc`/`flux-video`/`flux-render`/`flux-text`/`flux-capture`**: count in an atomic and let the `flux-log`
+from an audio callback or `xhape-audio`/`xhape-ltc`/`xhape-click`/`xhape-mtc`/`xhape-midi`/`xhape-osc`/`xhape-video`/`xhape-render`/`xhape-text`/`xhape-capture`**: count in an atomic and let the `xhape-log`
 lane write it. See [docs/diagnostics.md](docs/diagnostics.md).
 
 ## Stack
@@ -63,15 +63,18 @@ The logic lives in `src-tauri/crates/`, none of which depends on Tauri:
 
 | Crate | Holds |
 | --- | --- |
-| `flux-core` | `FrameRate`, `Timecode`, the sample `Clock`, `ENGINE_RATE`. |
-| `flux-project` | The `.flx` / legacy `.fxtc` model, archive, migrations, the editing `Session` and its operations. |
-| `flux-audio` | Decoding, waveform peaks, tempo detection. |
-| `flux-engine` | Transport, LTC/MTC, mixer, cues, outputs, device lookup, cue firing (MIDI/OSC). |
-| `flux-video` | Video files through FFmpeg: probing, frame-exact decoding on a thread, timecode-to-frame mapping. |
-| `flux-render` | The GPU (wgpu) drawing of video frames on the output window. |
-| `flux-text` | Fonts (`fontdb`, a bundled fallback) and the CPU rasterising of text blocks (`ab_glyph`), for the Text Block generator. |
-| `flux-link` | The Ableton Link session of the VJ beat clock (`rusty_link`, built with CMake and libclang), and the pure mapping of its tempo and phase. |
-| `flux-capture` | Live video inputs (cameras, capture cards) through FFmpeg's libavdevice: listing devices and a thread that keeps the newest picture, for the Live input generator. |
+| `xhape-core` | `FrameRate`, `Timecode`, the sample `Clock`, `ENGINE_RATE`. |
+| `xhape-project` | The `.flx` / legacy `.fxtc` model, archive, migrations, the editing `Session` and its operations. |
+| `xhape-audio` | Decoding, waveform peaks, tempo detection. |
+| `xhape-engine` | Transport, LTC/MTC, mixer, cues, outputs, device lookup, cue firing (MIDI/OSC). |
+| `xhape-video` | Video files through FFmpeg: probing, frame-exact decoding on a thread, timecode-to-frame mapping. |
+| `xhape-render` | The GPU (wgpu) drawing of video frames on the output window. |
+| `xhape-text` | Fonts (`fontdb`, a bundled fallback) and the CPU rasterising of text blocks (`ab_glyph`), for the Text Block generator. |
+| `xhape-link` | The Ableton Link session of the VJ beat clock (`rusty_link`, built with CMake and libclang), and the pure mapping of its tempo and phase. |
+| `xhape-capture` | Live video inputs (cameras, capture cards) through FFmpeg's libavdevice: listing devices and a thread that keeps the newest picture, for the Live input generator. |
+| `xhape-hardware` | Sampling of the computer load (CPU, memory, GPU) shown beside the VJ output; a counter a platform cannot report stays absent. |
+| `xhape-svg` | SVG files as pictures: parsed once and rasterised as vectors at whatever size they are drawn (`resvg`). |
+| `xhape-voice` | The blocking client of the speech provider that generates voices, called on a worker thread. |
 
 New heavy or native dependencies (e.g. video) go in a crate of their own. The app crate only wires commands to them.
 
@@ -128,7 +131,7 @@ Codex and ChatGPT Work; the Claude agent definitions continue to select their ow
 ## Conventions
 
 - English for code, comments, docs, commit messages and PR text.
-- Every VJ effect, generator and blend mode is documented in `docs/vj-*.md`, under a heading ending in its serde name in backticks; a test (`flux-project/tests/docs.rs`) enforces it.
+- Every VJ effect, generator and blend mode is documented in `docs/vj-*.md`, under a heading ending in its serde name in backticks; a test (`xhape-project/tests/docs.rs`) enforces it.
 - Commands (npm, run from the repo root unless noted):
   - `npm install` — install frontend dependencies.
   - `npm run tauri dev` — run the desktop app with hot reload.
@@ -150,7 +153,7 @@ Codex and ChatGPT Work; the Claude agent definitions continue to select their ow
 
 ## Testing the application
 
-The correct way to test FLUX is to run the real desktop app with `npm run tauri dev` and drive that window. The UI
+The correct way to test Xhape is to run the real desktop app with `npm run tauri dev` and drive that window. The UI
 depends on the Rust backend (cues, show state, transport, devices, project files), so it only behaves truthfully
 inside Tauri.
 

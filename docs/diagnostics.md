@@ -28,7 +28,7 @@ that renders faster than real time; the show ending; and fault counts.
 
 ### Faults and the audio threads
 
-Audio callbacks must not allocate or wait, so they never log. The stream error callbacks, `flux-mtc`, `flux-midi` and `flux-osc` count into
+Audio callbacks must not allocate or wait, so they never log. The stream error callbacks, `xhape-mtc`, `xhape-midi` and `xhape-osc` count into
 `SharedClock::faults`:
 
 | Counter | Counts |
@@ -36,16 +36,16 @@ Audio callbacks must not allocate or wait, so they never log. The stream error c
 | `xruns` | `cpal::ErrorKind::Xrun`: the device under- or overran its buffer, heard as a dropout. The device stays in use. |
 | `stream_errors` | Every other stream error. The device is marked lost. |
 | `mtc_errors` | MIDI messages that could not be sent. |
-| `cue_errors` | Messages of the MIDI and OSC cue tracks that could not be sent (`flux-midi`, `flux-osc`). |
+| `cue_errors` | Messages of the MIDI and OSC cue tracks that could not be sent (`xhape-midi`, `xhape-osc`). |
 
-The `flux-log` lane (`diagnostics/lane.rs`) compares them every ~33 ms and writes one line at most each second, e.g.
+The `xhape-log` lane (`diagnostics/lane.rs`) compares them every ~33 ms and writes one line at most each second, e.g.
 `3 audio dropouts, 1 MIDI messages not sent`. cpal has no counter for late callbacks beyond `Xrun`; the existing
 real-time pace check (`clock_unpaced`) covers a device that runs ahead of the clock.
 
 ### Streamed sound
 
-The sound of the VJ grid's clips is read from their files while it plays (`flux-sound` thread, `vj_stream.rs`). The audio
-callback only counts the reads that found their one-second block not loaded yet (and played silence for), and the `flux-log`
+The sound of the VJ grid's clips is read from their files while it plays (`xhape-sound` thread, `vj_stream.rs`). The audio
+callback only counts the reads that found their one-second block not loaded yet (and played silence for), and the `xhape-log`
 lane writes one line, at most each second, when that count grew or the memory of the blocks changed by 16 MiB or more:
 `VJ sound streaming: 3 blocks late (5 in total), 40 MiB of blocks in memory`. Blocks late on a fast scrub are expected; on
 steady playback they point at a slow disk or network drive.
