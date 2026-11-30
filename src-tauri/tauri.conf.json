@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "FLUX",
+  "productName": "Xhape",
   "version": "0.4.1",
-  "identifier": "com.fluxtimecode.app",
+  "identifier": "app.xhape.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -97,16 +97,23 @@
     },
     "fileAssociations": [
       {
-        "ext": ["flx"],
+        "ext": ["xhape"],
         "name": "Xhape project",
         "description": "Xhape project",
+        "mimeType": "application/x-xhape",
+        "role": "Editor"
+      },
+      {
+        "ext": ["flx"],
+        "name": "Xhape project",
+        "description": "Xhape project (legacy .flx)",
         "mimeType": "application/x-flx",
         "role": "Editor"
       },
       {
         "ext": ["fxtc"],
         "name": "Xhape project",
-        "description": "Xhape project",
+        "description": "Xhape project (legacy .fxtc)",
         "mimeType": "application/x-fxtc",
         "role": "Editor"
       }

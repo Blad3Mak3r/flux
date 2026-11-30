@@ -300,7 +300,7 @@ mod tests {
     #[test]
     #[ignore = "subprocess fixture for killed_process_should_leave_a_restorable_edit"]
     fn crash_worker_probe() {
-        let Ok(dir) = std::env::var("FLUX_RECOVERY_TEST_DIR") else {
+        let Ok(dir) = std::env::var("XHAPE_RECOVERY_TEST_DIR") else {
             return;
         };
         let store = Recoveries {
@@ -337,7 +337,7 @@ mod tests {
                 "recovery::tests::crash_worker_probe",
                 "--ignored",
             ])
-            .env("FLUX_RECOVERY_TEST_DIR", dir.path())
+            .env("XHAPE_RECOVERY_TEST_DIR", dir.path())
             .stdout(std::process::Stdio::null())
             .spawn()
             .unwrap();

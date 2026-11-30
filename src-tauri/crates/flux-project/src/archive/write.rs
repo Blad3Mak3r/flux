@@ -74,7 +74,7 @@ pub(crate) fn prepare_save(
     preview_from: Option<&Path>,
 ) -> Result<PreparedSave> {
     project.validate()?;
-    let temp = path.with_file_name(format!(".flux-{}.tmp", uuid::Uuid::new_v4()));
+    let temp = path.with_file_name(format!(".xhape-{}.tmp", uuid::Uuid::new_v4()));
     let file = File::create_new(&temp)?;
     let prepared = PreparedSave {
         target: path.to_path_buf(),
@@ -197,7 +197,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let project = sample_project();
 
-        for name in ["show.flx", "show.fxtc"] {
+        for name in ["show.xhape", "show.flx", "show.fxtc"] {
             let path = dir.path().join(name);
             save(&path, &project, &disk_sources(&dir), &HashMap::new()).unwrap();
             let (opened, mut archive) = open(&path).unwrap();

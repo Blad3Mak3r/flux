@@ -427,7 +427,7 @@ The **Mappings** tab of the inspector lists every mapping: its source, what it d
 | **Off / Clip / On** | MIDI note and control pads | The value the controller's pad is sent for each state, see [Pad feedback](#pad-feedback-leds). **Default** goes back to the grid's colours. |
 
 The **All / MIDI / OSC / DMX / Key** buttons above the list filter it by kind of source. **Import / Export** read and
-write the mappings as a `.flxmap` file for another show (see [Remote control](remote-control.md#mapping-files)); an
+write the mappings as a `.xhapemap` file for another show (see [Remote control](remote-control.md#mapping-files)); an
 import that would overwrite mappings asks, per mapping or for all at once.
 
 The trash button deletes a mapping. The mappings are part of the show and go through undo like any other edit. One
@@ -474,7 +474,7 @@ Any other controller starts with Clip = 32 (dim) and On = 127 (full), Off = 0, a
 The **Pad colours** row at the top of the Mappings tab sets the values for the whole show; each MIDI row can override
 them.
 
-A `.flxmap` file carries the colours of each mapping, and a file written before them imports with none. The
+A `.xhapemap` file carries the colours of each mapping, and a file written before them imports with none. The
 grid-wide **Pad colours** and a knob's modulation belong to the show, not to the file, so they are not exported.
 
 ### OSC feedback

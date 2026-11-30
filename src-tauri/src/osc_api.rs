@@ -92,7 +92,7 @@ impl OscServer {
                         || state.get("status") != subscription.last_status.get("status") || state.get("entryId") != subscription.last_status.get("entryId");
                     if now >= subscription.due || status_changed {
                         subscription.sequence += 1;
-                        let packet = reply("/flux/v1/state", &subscription.id, true, &json!({"sequence":subscription.sequence,"revision":revision,"state":state}));
+                        let packet = reply("/xhape/v1/state", &subscription.id, true, &json!({"sequence":subscription.sequence,"revision":revision,"state":state}));
                         if let Some(client) = clients.iter_mut().find(|c| c.peer == *peer) { client.queue(&packet); }
                         else { let _ = udp.send_to(&packet, subscription.target); }
                         subscription.due = now + Duration::from_micros(1_000_000 / u64::from(subscription.hz));
@@ -233,7 +233,7 @@ impl RequestCache {
             cached.response.clone()
         } else {
             reply(
-                "/flux/v1/reply",
+                "/xhape/v1/reply",
                 id,
                 false,
                 &json!({"error":"requestIdConflict"}),
@@ -262,7 +262,7 @@ impl Server {
         messages
             .into_iter()
             .filter_map(|message| {
-                if !message.address.starts_with("/flux/v1/") {
+                if !message.address.starts_with("/xhape/v1/") {
                     let _ = self.legacy.send(Input::Osc(message));
                     return None;
                 }
@@ -270,7 +270,7 @@ impl Server {
                     Some(OscArg::String(id)) if !id.is_empty() && id.len() <= 128 => id.clone(),
                     _ => {
                         return Some(reply(
-                            "/flux/v1/reply",
+                            "/xhape/v1/reply",
                             "",
                             false,
                             &json!({"error":"requestIdRequired"}),
@@ -283,8 +283,8 @@ impl Server {
                 }
                 let result = self.execute(peer, &id, &message, tcp);
                 let response = match result {
-                    Ok(data) => reply("/flux/v1/reply", &id, true, &data),
-                    Err(error) => reply("/flux/v1/reply", &id, false, &json!({"error":error})),
+                    Ok(data) => reply("/xhape/v1/reply", &id, true, &data),
+                    Err(error) => reply("/xhape/v1/reply", &id, false, &json!({"error":error})),
                 };
                 self.cache.remember(Cached {
                     peer,
@@ -322,17 +322,17 @@ impl Server {
         };
         let output = self.app.state::<SharedOutput>();
         match message.address.as_str() {
-            "/flux/v1/state/get" => {
+            "/xhape/v1/state/get" => {
                 return Ok(json!({"revision":self.revision,"state":self.snapshot()}));
             }
-            "/flux/v1/setlists/get" => return Ok(json!(self.project()?.setlists)),
-            "/flux/v1/outputs/get" => {
+            "/xhape/v1/setlists/get" => return Ok(json!(self.project()?.setlists)),
+            "/xhape/v1/outputs/get" => {
                 return Ok(
                     json!({"info":transport_commands::running_info(&output),"audio":transport_commands::show_reader(&output).map(|r|r.audio_routes()),"position":transport_commands::show_reader(&output).map(|r|r.position())}),
                 );
             }
-            "/flux/v1/tracks/get" => return Ok(self.track_snapshot()),
-            "/flux/v1/timelines/get" => {
+            "/xhape/v1/tracks/get" => return Ok(self.track_snapshot()),
+            "/xhape/v1/timelines/get" => {
                 return Ok(json!(
                     self.project()?
                         .timelines
@@ -341,17 +341,17 @@ impl Server {
                         .collect::<Vec<_>>()
                 ));
             }
-            "/flux/v1/timeline/select" => {
+            "/xhape/v1/timeline/select" => {
                 tauri::async_runtime::block_on(show_commands::prepare_timeline(
                     self.app.clone(),
                     &text(0)?,
                 ))?;
             }
-            "/flux/v1/cues/get" => {
+            "/xhape/v1/cues/get" => {
                 let (_, cues) = transport_commands::snapshot(&output).ok_or("outputNotRunning")?;
                 return Ok(json!(cues.cues()));
             }
-            "/flux/v1/cue/goto" => {
+            "/xhape/v1/cue/goto" => {
                 let (_, cues) = transport_commands::snapshot(&output).ok_or("outputNotRunning")?;
                 let cue_id = text(0)?;
                 let cue = cues
@@ -361,37 +361,37 @@ impl Server {
                     .ok_or("unknownCue")?;
                 self.transport(Command::Seek(cue.frame))?;
             }
-            "/flux/v1/setlist/select" => {
+            "/xhape/v1/setlist/select" => {
                 tauri::async_runtime::block_on(show_commands::prepare(self.app.clone(), text(0)?))?;
             }
-            "/flux/v1/entry/prepare" => show_commands::execute(
+            "/xhape/v1/entry/prepare" => show_commands::execute(
                 &self.app,
                 &output,
                 show_commands::Action::Prepare { entry_id: text(0)? },
             )
             .map_err(|e| e.to_string())?,
-            "/flux/v1/go" => show_commands::execute(&self.app, &output, show_commands::Action::Go)
+            "/xhape/v1/go" => show_commands::execute(&self.app, &output, show_commands::Action::Go)
                 .map_err(|e| e.to_string())?,
-            "/flux/v1/devamp" => {
+            "/xhape/v1/devamp" => {
                 show_commands::execute(&self.app, &output, show_commands::Action::Devamp)
                     .map_err(|e| e.to_string())?
             }
-            "/flux/v1/devamp/cancel" => {
+            "/xhape/v1/devamp/cancel" => {
                 show_commands::execute(&self.app, &output, show_commands::Action::CancelDevamp)
                     .map_err(|e| e.to_string())?
             }
-            "/flux/v1/transport/play" => self.transport(Command::Play)?,
-            "/flux/v1/transport/pause" => self.transport(Command::Pause)?,
-            "/flux/v1/transport/stop" => self.transport(Command::Stop)?,
-            "/flux/v1/panic" => {
+            "/xhape/v1/transport/play" => self.transport(Command::Play)?,
+            "/xhape/v1/transport/pause" => self.transport(Command::Pause)?,
+            "/xhape/v1/transport/stop" => self.transport(Command::Stop)?,
+            "/xhape/v1/panic" => {
                 // Stops like Stop does (no output running is fine), then silences the MIDI gear.
                 let _ = self.transport(Command::Stop);
                 return Ok(json!(crate::live_commands::panic_from_app(&self.app)?));
             }
-            "/flux/v1/transport/seek" => {
+            "/xhape/v1/transport/seek" => {
                 self.transport(Command::Seek(integer(args.first())? as u64))?
             }
-            "/flux/v1/track/gain" | "/flux/v1/track/mute" => {
+            "/xhape/v1/track/gain" | "/xhape/v1/track/mute" => {
                 let track_id = text(0)?;
                 let value = number(args.get(1))?;
                 crate::show_commands::track_level(
@@ -401,7 +401,7 @@ impl Server {
                     message.address.ends_with("mute"),
                 )?;
             }
-            "/flux/v1/subscribe" => {
+            "/xhape/v1/subscribe" => {
                 let hz = match args.first() {
                     None => 10,
                     arg => integer(arg)?,
@@ -435,7 +435,7 @@ impl Server {
                     },
                 );
             }
-            "/flux/v1/unsubscribe" => {
+            "/xhape/v1/unsubscribe" => {
                 self.subscriptions.remove(&peer);
             }
             _ => return Err("unknownAddress".into()),
@@ -517,7 +517,7 @@ fn reply(address: &str, id: &str, ok: bool, value: &Value) -> Vec<u8> {
     );
     if packet.len() > LIMIT {
         encode(
-            "/flux/v1/reply",
+            "/xhape/v1/reply",
             &[
                 OscArg::String(id.into()),
                 OscArg::Bool(false),
@@ -537,7 +537,7 @@ mod tests {
         let mut cache = RequestCache::default();
         let peer: SocketAddr = "127.0.0.1:9000".parse().unwrap();
         let message = OscMessage {
-            address: "/flux/v1/go".into(),
+            address: "/xhape/v1/go".into(),
             args: vec![OscArg::String("go-1".into())],
         };
         let now = Instant::now();
@@ -559,7 +559,7 @@ mod tests {
                 .is_none()
         );
         let changed = OscMessage {
-            address: "/flux/v1/devamp".into(),
+            address: "/xhape/v1/devamp".into(),
             ..message.clone()
         };
         let error = cache.lookup(peer, "go-1", &changed, now).unwrap();

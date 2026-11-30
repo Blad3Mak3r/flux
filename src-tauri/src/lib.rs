@@ -13,6 +13,7 @@ mod graphics;
 mod live_commands;
 mod media_commands;
 mod media_progress;
+mod migrate;
 mod modulation;
 mod osc_api;
 mod preferences;
@@ -57,6 +58,8 @@ fn prefer_x11_under_wsl() {
 pub fn run() {
     #[cfg(target_os = "linux")]
     prefer_x11_under_wsl();
+    // Before anything reads the settings, graphics included.
+    let migration = migrate::run();
     // Before the first window: the webview reads these once, when it starts.
     graphics::apply_early();
 
@@ -84,9 +87,10 @@ pub fn run() {
         .manage(timecode_in::SharedTimecodeIn::default())
         .manage(windows::PendingOpen::from_args(std::env::args_os().skip(1)))
         .manage(windows::GraphWindow::default())
-        .setup(|app| {
+        .setup(move |app| {
             recovery::start(app.handle())?;
             diagnostics::start(app.handle());
+            migration.log();
             log::info!("{}", graphics::describe());
             if let Err(err) = video_commands::video_cache(app.handle()) {
                 log::warn!("no video cache folder: {err}");

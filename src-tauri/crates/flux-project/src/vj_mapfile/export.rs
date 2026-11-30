@@ -59,7 +59,7 @@ pub fn export(vj: &Vj) -> Result<String> {
 pub fn parse(text: &str) -> Result<MapFile> {
     let file: MapFile = serde_json::from_str(text)
         .map_err(|err| ProjectError::Invalid(format!("not a mappings file: {err}")))?;
-    if file.format != FORMAT {
+    if file.format != FORMAT && file.format != LEGACY_FORMAT {
         return Err(ProjectError::Invalid("not a mappings file".into()));
     }
     if file.version > VERSION {
@@ -87,6 +87,18 @@ mod tests {
         assert!(parse(&other).is_err());
         assert!(parse("not json").is_err());
         assert!(parse(&text).is_ok());
+    }
+
+    #[test]
+    fn a_file_with_the_format_of_before_the_rename_should_still_read() {
+        let text = export(&mapped().vj).unwrap();
+        let old = text.replace(FORMAT, LEGACY_FORMAT);
+
+        assert!(old.contains("flux-vj-mappings"));
+        assert_eq!(
+            parse(&old).unwrap().mappings.len(),
+            parse(&text).unwrap().mappings.len()
+        );
     }
 
     #[test]

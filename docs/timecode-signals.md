@@ -112,7 +112,7 @@ user. After the last timeline nothing changes and the show stays where it ended.
 
 The Live view runs the timeline on stage, and the backend does all of its thinking; the UI only draws what it is
 sent. A **cue** is not stored in the project: every clip of an audio track and every note of a notes track is one,
-so the `.flx` format does not change. `CueList::build` derives the list, ordered by frame (cues at the same frame keep
+so the `.xhape` format does not change. `CueList::build` derives the list, ordered by frame (cues at the same frame keep
 the order of their tracks) and numbered from 1. A clip's length comes from its decoded audio, trimmed by its `offset` and `length`; a file that cannot be read
 gives a cue without length, never an error. `Cue.frame` is the absolute timecode frame, so the UI seeks to it as it is.
 
@@ -176,7 +176,7 @@ a port be opened once only, a request also raises a counter that the `flux-midi`
 that path. Each fire thread marks the port it holds (`midi_panic::Served`) while it lives, so a port the output holds is
 not opened a second time: it counts in `sent` and in `via_output`, and only a port that is neither held nor opens is in
 `failed` and named in the window. The command logs the `PanicReport`. The same panic runs from the remote control
-(`ControlAction::Panic`, `/flux/panic`), the OSC API (`/flux/v1/panic`) and Ctrl+Shift+P, each stopping the transport first.
+(`ControlAction::Panic`, `/xhape/panic`), the OSC API (`/xhape/v1/panic`) and Ctrl+Shift+P, each stopping the transport first.
 A setlist run keeps its own cue thread, which is not marked: its ports are opened for the burst like any other. The messages are pure (`midi_panic::messages`, `midi_panic::ports`) and tested with a recording port.
 
 ### LTC to WAV (`ltc_wav.rs`, `export_commands.rs`)
@@ -410,7 +410,7 @@ The music is decoded once and mixed in the same callback that renders LTC, on th
 - **Peaks** (`audio/peaks.rs`): the min and max of every 10 ms as signed bytes, which is what the timeline draws.
 - **Commands**: `audio_analyze(asset)` returns `{ durationSeconds, sourceRate, peaksPerSecond, peaks }`; the UI calls
   it on import and when a project opens, so clip lengths and waveforms are real. It first looks for the preview stored
-  in the `.flx` (`peaks/`, see [fxtc-format.md](fxtc-format.md)) and only decodes the asset (cached by asset id) when
+  in the `.xhape` (`peaks/`, see [fxtc-format.md](fxtc-format.md)) and only decodes the asset (cached by asset id) when
   there is none or it was made from other audio; the result is kept for the next save. Opening a project whose
   previews are stored decodes nothing. `output_set_clips(project)` sends the current clips to a running output.
   `output_start` decodes whatever has not been decoded yet.

@@ -280,7 +280,7 @@ The magnet pulls dragged clips, notes, handles, envelope points and the playhead
 
 ### Graphics preferences
 
-The Graphics page of Preferences holds a hardware-acceleration switch and, on Windows, a graphics API list (Automatic, Direct3D 11, Direct3D 12, OpenGL, Vulkan marked experimental). The webview reads them once when it starts, so a choice is saved at once and applied after a restart, which the page offers (asking first about unsaved work, and not while the output plays). `--safe-graphics` or `FLUX_SAFE_GRAPHICS=1` ignores the saved choice for one run.
+The Graphics page of Preferences holds a hardware-acceleration switch and, on Windows, a graphics API list (Automatic, Direct3D 11, Direct3D 12, OpenGL, Vulkan marked experimental). The webview reads them once when it starts, so a choice is saved at once and applied after a restart, which the page offers (asking first about unsaved work, and not while the output plays). `--safe-graphics` or `XHAPE_SAFE_GRAPHICS=1` (or the old `FLUX_SAFE_GRAPHICS`) ignores the saved choice for one run.
 
 ## Do's and Don'ts
 

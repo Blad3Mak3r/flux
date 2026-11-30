@@ -190,22 +190,31 @@ fn an_encoded_message_should_decode_back() {
         OscArg::Bool(false),
     ];
     assert_eq!(
-        decode_osc(&message("/flux/cue/goto", &args)),
+        decode_osc(&message("/xhape/cue/goto", &args)),
         vec![OscMessage {
-            address: "/flux/cue/goto".into(),
+            address: "/xhape/cue/goto".into(),
             args: args.to_vec()
         }]
     );
 }
 
 #[test]
+fn the_flux_prefix_should_be_read_as_xhape() {
+    let decoded = decode_osc(&message("/flux/cue/goto", &[OscArg::Int(2)]));
+    assert_eq!(decoded[0].address, "/xhape/cue/goto");
+    assert_eq!(osc_action(&decoded[0]), Some(ControlAction::GotoCue(2)));
+    let other = decode_osc(&message("/fluxx/play", &[]));
+    assert_eq!(other[0].address, "/fluxx/play");
+}
+
+#[test]
 fn a_message_without_type_tags_should_have_no_arguments() {
-    let mut packet = b"/flux/play\0\0".to_vec();
+    let mut packet = b"/xhape/play\0\0".to_vec();
     packet.truncate(12);
     assert_eq!(
         decode_osc(&packet),
         vec![OscMessage {
-            address: "/flux/play".into(),
+            address: "/xhape/play".into(),
             args: vec![]
         }]
     );
@@ -213,8 +222,8 @@ fn a_message_without_type_tags_should_have_no_arguments() {
 
 #[test]
 fn a_bundle_should_give_every_message_in_it() {
-    let first = message("/flux/play", &[]);
-    let second = message("/flux/cue/goto", &[OscArg::Int(2)]);
+    let first = message("/xhape/play", &[]);
+    let second = message("/xhape/cue/goto", &[OscArg::Int(2)]);
     let mut bundle = b"#bundle\0".to_vec();
     bundle.extend_from_slice(&[0, 0, 0, 0, 0, 0, 0, 1]);
     for element in [&first, &second] {
@@ -225,15 +234,15 @@ fn a_bundle_should_give_every_message_in_it() {
         .into_iter()
         .map(|message| message.address)
         .collect();
-    assert_eq!(addresses, ["/flux/play", "/flux/cue/goto"]);
+    assert_eq!(addresses, ["/xhape/play", "/xhape/cue/goto"]);
 }
 
 #[test]
 fn a_malformed_packet_should_give_nothing() {
     assert!(decode_osc(&[]).is_empty());
     assert!(decode_osc(b"flux\0\0\0\0").is_empty(), "no leading slash");
-    assert!(decode_osc(b"/flux/play").is_empty(), "no terminator");
-    let mut truncated = message("/flux/seek/frames", &[OscArg::Int(5)]);
+    assert!(decode_osc(b"/xhape/play").is_empty(), "no terminator");
+    let mut truncated = message("/xhape/seek/frames", &[OscArg::Int(5)]);
     truncated.truncate(truncated.len() - 2);
     assert!(decode_osc(&truncated).is_empty(), "argument cut short");
     let mut huge = b"#bundle\0".to_vec();
@@ -243,7 +252,7 @@ fn a_malformed_packet_should_give_nothing() {
         decode_osc(&huge).is_empty(),
         "element larger than the packet"
     );
-    let mut unknown = b"/flux/play\0\0,h\0\0".to_vec();
+    let mut unknown = b"/xhape/play\0,h\0\0".to_vec();
     unknown.extend_from_slice(&[0; 8]);
     assert!(
         decode_osc(&unknown).is_empty(),
@@ -261,19 +270,19 @@ fn action(address: &str, args: &[OscArg]) -> Option<ControlAction> {
 #[test]
 fn the_fixed_addresses_should_map_to_their_actions() {
     for (address, expected) in [
-        ("/flux/play", ControlAction::Play),
-        ("/flux/pause", ControlAction::Pause),
-        ("/flux/toggle", ControlAction::Toggle),
-        ("/flux/stop", ControlAction::Stop),
-        ("/flux/cue/next", ControlAction::NextCue),
-        ("/flux/cue/prev", ControlAction::PrevCue),
-        ("/flux/marker/next", ControlAction::NextMarker),
-        ("/flux/marker/prev", ControlAction::PrevMarker),
-        ("/flux/timeline/next", ControlAction::NextTimeline),
-        ("/flux/timeline/prev", ControlAction::PrevTimeline),
-        ("/flux/view/edit", ControlAction::ViewEdit),
-        ("/flux/view/live", ControlAction::ViewLive),
-        ("/flux/panic", ControlAction::Panic),
+        ("/xhape/play", ControlAction::Play),
+        ("/xhape/pause", ControlAction::Pause),
+        ("/xhape/toggle", ControlAction::Toggle),
+        ("/xhape/stop", ControlAction::Stop),
+        ("/xhape/cue/next", ControlAction::NextCue),
+        ("/xhape/cue/prev", ControlAction::PrevCue),
+        ("/xhape/marker/next", ControlAction::NextMarker),
+        ("/xhape/marker/prev", ControlAction::PrevMarker),
+        ("/xhape/timeline/next", ControlAction::NextTimeline),
+        ("/xhape/timeline/prev", ControlAction::PrevTimeline),
+        ("/xhape/view/edit", ControlAction::ViewEdit),
+        ("/xhape/view/live", ControlAction::ViewLive),
+        ("/xhape/panic", ControlAction::Panic),
     ] {
         assert_eq!(action(address, &[]), Some(expected), "{address}");
     }
@@ -282,11 +291,11 @@ fn the_fixed_addresses_should_map_to_their_actions() {
 #[test]
 fn a_button_argument_should_be_ignored_by_actions_without_parameters() {
     assert_eq!(
-        action("/flux/play", &[OscArg::Int(1)]),
+        action("/xhape/play", &[OscArg::Int(1)]),
         Some(ControlAction::Play)
     );
     assert_eq!(
-        action("/flux/stop", &[OscArg::Float(1.0)]),
+        action("/xhape/stop", &[OscArg::Float(1.0)]),
         Some(ControlAction::Stop)
     );
 }
@@ -294,50 +303,50 @@ fn a_button_argument_should_be_ignored_by_actions_without_parameters() {
 #[test]
 fn actions_with_a_number_should_take_an_integer_a_float_or_a_string() {
     assert_eq!(
-        action("/flux/cue/goto", &[OscArg::Int(4)]),
+        action("/xhape/cue/goto", &[OscArg::Int(4)]),
         Some(ControlAction::GotoCue(4))
     );
     assert_eq!(
-        action("/flux/cue/goto", &[OscArg::Float(3.0)]),
+        action("/xhape/cue/goto", &[OscArg::Float(3.0)]),
         Some(ControlAction::GotoCue(3))
     );
     assert_eq!(
-        action("/flux/timeline/select", &[OscArg::String(" 2 ".into())]),
+        action("/xhape/timeline/select", &[OscArg::String(" 2 ".into())]),
         Some(ControlAction::SelectTimeline(2))
     );
     assert_eq!(
-        action("/flux/seek/seconds", &[OscArg::Int(-10)]),
+        action("/xhape/seek/seconds", &[OscArg::Int(-10)]),
         Some(ControlAction::StepSeconds(-10))
     );
     assert_eq!(
-        action("/flux/seek/frames", &[OscArg::Float(1.6)]),
+        action("/xhape/seek/frames", &[OscArg::Float(1.6)]),
         Some(ControlAction::StepFrames(2))
     );
 }
 
 #[test]
 fn a_missing_or_invalid_number_should_ask_for_nothing() {
-    assert_eq!(action("/flux/cue/goto", &[]), None);
-    assert_eq!(action("/flux/cue/goto", &[OscArg::Int(0)]), None, "from 1");
-    assert_eq!(action("/flux/cue/goto", &[OscArg::Int(-1)]), None);
+    assert_eq!(action("/xhape/cue/goto", &[]), None);
+    assert_eq!(action("/xhape/cue/goto", &[OscArg::Int(0)]), None, "from 1");
+    assert_eq!(action("/xhape/cue/goto", &[OscArg::Int(-1)]), None);
     assert_eq!(
-        action("/flux/cue/goto", &[OscArg::String("one".into())]),
+        action("/xhape/cue/goto", &[OscArg::String("one".into())]),
         None
     );
-    assert_eq!(action("/flux/seek/frames", &[OscArg::Bool(true)]), None);
+    assert_eq!(action("/xhape/seek/frames", &[OscArg::Bool(true)]), None);
     assert_eq!(
-        action("/flux/seek/frames", &[OscArg::Float(f32::NAN)]),
+        action("/xhape/seek/frames", &[OscArg::Float(f32::NAN)]),
         None
     );
-    assert_eq!(action("/flux/seek/frames", &[OscArg::Float(1.0e12)]), None);
+    assert_eq!(action("/xhape/seek/frames", &[OscArg::Float(1.0e12)]), None);
 }
 
 #[test]
 fn other_addresses_should_ask_for_nothing() {
-    assert_eq!(action("/flux/dance", &[]), None);
-    assert_eq!(action("/flux/", &[]), None);
+    assert_eq!(action("/xhape/dance", &[]), None);
+    assert_eq!(action("/xhape/", &[]), None);
     assert_eq!(action("/play", &[]), None);
-    assert_eq!(action("/flux/Play", &[]), None, "case matters");
+    assert_eq!(action("/xhape/Play", &[]), None, "case matters");
 }
 
 /// Clips `c1` at 0, `c2` at 100 on a muted-able track and a note `m1` at 50 on another, in a

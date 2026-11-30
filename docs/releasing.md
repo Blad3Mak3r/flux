@@ -48,9 +48,9 @@ File names are the ones Tauri gives them, so the exact spelling can differ.
 
 | File | For |
 | --- | --- |
-| `FLUX_<version>_x64-setup.exe` | Windows installer (NSIS). |
-| `FLUX_<version>_amd64.deb`, `FLUX-<version>-1.x86_64.rpm` | Linux packages. |
-| `FLUX_<version>_amd64.AppImage` | Linux, portable. |
+| `Xhape_<version>_x64-setup.exe` | Windows installer (NSIS). |
+| `Xhape_<version>_amd64.deb`, `Xhape-<version>-1.x86_64.rpm` | Linux packages. |
+| `Xhape_<version>_amd64.AppImage` | Linux, portable. |
 | `*.sig` | Signatures of the files the updater downloads. |
 | `latest.json` | What the app reads: the newest version and, per platform, the file to download and its signature. |
 

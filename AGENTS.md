@@ -20,21 +20,21 @@ the cues from the project and computes their state and countdowns (`src-tauri/cr
 
 ## Project file format
 
-New projects use the `.flx` extension; legacy `.fxtc` projects remain supported. Both are the same **zip container** holding:
+New projects use the `.xhape` extension; legacy `.flx` and `.fxtc` projects remain supported (and open forever). All are the same **zip container** holding:
 
 - `project.json` — the full project description: one or more **timelines** (each with its own tracks, audio and notes,
   frame rate and start offset), the audio assets they share, and the output configuration (MTC/LTC settings, device
   preferences, OSC destinations). Tracks are audio, notes, **MIDI** (timed messages to a port) or **OSC** (timed
   messages to a destination). Only one timeline plays at a time. The backend owns the timeline operations (add, rename, remove,
   select the active one, set its timecode); the UI only shows the project it answers with.
-- Media (audio, video, images) is **linked by path**, not bundled: a video can be several GB. Each asset has an optional `link` (absolute path plus a path relative to the `.flx`); missing media is *offline*, never an error. Projects from before format 16, and generated speech, keep their media embedded under `audio/` and `video/`. **File > Media…** lists, relinks, searches and collects it (`flux-project/src/media.rs`).
+- Media (audio, video, images) is **linked by path**, not bundled: a video can be several GB. Each asset has an optional `link` (absolute path plus a path relative to the project file); missing media is *offline*, never an error. Projects from before format 16, and generated speech, keep their media embedded under `audio/` and `video/`. **File > Media…** lists, relinks, searches and collects it (`flux-project/src/media.rs`).
 
 The full spec (layout, fields, versioning, device-name hints) is in [docs/fxtc-format.md](docs/fxtc-format.md); the
 code is `src-tauri/crates/flux-project/`.
 
 ## Logging and diagnostics
 
-The backend writes a rotating `flux.log` in the app's log folder and the Help menu opens that folder or exports a zip
+The backend writes a rotating `xhape.log` in the app's log folder and the Help menu opens that folder or exports a zip
 with the logs and a report of the system and devices. Use `log::info!`/`warn!`/`error!` for events, and **never log
 from an audio callback or `flux-audio`/`flux-ltc`/`flux-click`/`flux-mtc`/`flux-midi`/`flux-osc`/`flux-video`/`flux-render`/`flux-text`/`flux-capture`**: count in an atomic and let the `flux-log`
 lane write it. See [docs/diagnostics.md](docs/diagnostics.md).

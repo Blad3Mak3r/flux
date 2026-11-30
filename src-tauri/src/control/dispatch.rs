@@ -56,7 +56,7 @@ impl Dispatcher {
     }
 
     /// A VJ show takes what its mappings are the source of; anything else goes to the cue
-    /// bindings and the fixed `/flux/...` addresses, as before.
+    /// bindings and the fixed `/xhape/...` addresses, as before.
     fn handle(&mut self, input: Input, commands: &mut Vec<(Target, VjCommand)>) {
         match input {
             Input::Midi(message) => {

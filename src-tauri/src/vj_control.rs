@@ -255,7 +255,7 @@ impl VjRunner {
     /// fixed addresses. `true` when it was taken.
     pub fn osc(&mut self, message: &OscMessage, commands: &mut Vec<(Target, Command)>) -> bool {
         // The cue addresses and the versioned API are not for mapping.
-        if message.address.starts_with("/flux/") {
+        if message.address.starts_with("/xhape/") {
             return false;
         }
         let level = osc_level(&message.args);

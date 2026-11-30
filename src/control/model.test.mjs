@@ -82,10 +82,10 @@ test("setBindingAction and removeBinding touch only the binding they are given",
 
 test("the OSC addresses are the fixed ones the backend answers to", () => {
   assert.equal(OSC_ADDRESSES.length, ACTION_TYPES.length);
-  assert.ok(OSC_ADDRESSES.every(({ address }) => address.startsWith("/flux/")));
+  assert.ok(OSC_ADDRESSES.every(({ address }) => address.startsWith("/xhape/")));
   assert.deepEqual(
     OSC_ADDRESSES.filter(({ numbered }) => numbered).map(({ address }) => address),
-    ["/flux/cue/goto", "/flux/seek/frames", "/flux/seek/seconds", "/flux/timeline/select"],
+    ["/xhape/cue/goto", "/xhape/seek/frames", "/xhape/seek/seconds", "/xhape/timeline/select"],
   );
 });
 

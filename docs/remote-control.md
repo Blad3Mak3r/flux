@@ -6,8 +6,8 @@ The one exception is the clock of a VJ show, which can show the LTC or MTC anoth
 **Preferences > Remote control > Timecode input** (see [Video](video.md)), and Xhape's own transport still does not chase it.
 
 It is set up in **Preferences > Remote control**. The choices belong to the machine (a pad layout follows the
-controller, not the show), so they are **not** in the `.flx`: they live in `control.json` in the app data folder
-(`com.fluxtimecode.app`). A missing or unreadable file means the defaults, and a controller that is unplugged is a state
+controller, not the show), so they are **not** in the `.xhape`: they live in `control.json` in the app data folder
+(`app.xhape.desktop`). A missing or unreadable file means the defaults, and a controller that is unplugged is a state
 the page shows ("Missing"), never an error.
 
 ## Actions
@@ -35,19 +35,19 @@ the same name are told apart by their place, as the MTC outputs do.
 
 ## OSC
 
-Enable it and pick a UDP port (default **9000**). The addresses are fixed:
+Enable it and pick a UDP port (default **9000**). The addresses are fixed (`/flux/...`, the prefix of earlier versions, is still accepted as an alias):
 
 | Address | Argument |
 | --- | --- |
-| `/flux/play`, `/flux/pause`, `/flux/toggle`, `/flux/stop` | none |
-| `/flux/marker/next`, `/flux/marker/prev` | none |
-| `/flux/cue/next`, `/flux/cue/prev` | none |
-| `/flux/cue/goto` | cue number, from 1 |
-| `/flux/seek/frames`, `/flux/seek/seconds` | number, negative goes back |
-| `/flux/timeline/next`, `/flux/timeline/prev` | none |
-| `/flux/timeline/select` | timeline number, from 1 |
-| `/flux/view/edit`, `/flux/view/live` | none |
-| `/flux/panic` | none: MIDI panic |
+| `/xhape/play`, `/xhape/pause`, `/xhape/toggle`, `/xhape/stop` | none |
+| `/xhape/marker/next`, `/xhape/marker/prev` | none |
+| `/xhape/cue/next`, `/xhape/cue/prev` | none |
+| `/xhape/cue/goto` | cue number, from 1 |
+| `/xhape/seek/frames`, `/xhape/seek/seconds` | number, negative goes back |
+| `/xhape/timeline/next`, `/xhape/timeline/prev` | none |
+| `/xhape/timeline/select` | timeline number, from 1 |
+| `/xhape/view/edit`, `/xhape/view/live` | none |
+| `/xhape/panic` | none: MIDI panic |
 
 Numbers can be sent as an integer, a float (rounded) or a string. Actions without a parameter ignore any argument, because
 a button usually sends a `1`. Bundles are accepted and their time tags ignored. In a Stream Deck, use an OSC / UDP plugin
@@ -57,9 +57,9 @@ pointed at this computer's address and the port, with one of the addresses above
 
 In a VJ show the same two inputs drive the grid. The mappings are **part of the show** (unlike the cue bindings above,
 which belong to the machine): they are learned in the [map mode](vj-mode.md#map-mode-midi-osc-dmx-and-keys) (Ctrl+Shift+M), listed in
-the Mappings tab and saved in the `.flx`. What is heard is checked against the mappings **first**; a message with no
-mapping falls through to the cue bindings and the `/flux/...` addresses, so a show without mappings behaves as before.
-The `/flux/v1/...` addresses are not mappable.
+the Mappings tab and saved in the `.xhape`. What is heard is checked against the mappings **first**; a message with no
+mapping falls through to the cue bindings and the `/xhape/...` addresses, so a show without mappings behaves as before.
+The `/xhape/v1/...` addresses are not mappable.
 
 **MIDI sources.** A note (press above velocity 0, release at 0), a control change (value 0 to 127) or **pitch bend**
 (14 bits, 0 to 16383, centre at 8192), on one channel. A source with a port is matched to that port by name; one without
@@ -159,7 +159,7 @@ backend runs the mapping; Hold uses the release, so a Piano clip stops when the 
 
 ## Mapping files
 
-A show's mappings and dashboard links can be written to a **`.flxmap`** file and read into another VJ show
+A show's mappings and dashboard links can be written to a **`.xhapemap`** file and read into another VJ show
 (**Mappings tab > Export / Import**, or **Composition > View**). The file names targets by **position** (layer 2, column 3,
 effect slot 1 of a layer) instead of id so it fits another project with a different layout, and also keeps the ids, which
 a file read back into its own show uses first. Sources stay as they are (MIDI port hint, OSC address, DMX universe and
@@ -170,7 +170,7 @@ When an incoming mapping would overwrite one the show has (the same source, or t
 conflict (source, what it drives now, what it would drive) with a choice for each, **Overwrite** or **Keep mine**, and
 four actions: **Overwrite all**, **Keep existing** (import only what does not clash), **Replace all mappings** (wipe the
 show's mappings and links, then import) and **Cancel**. Without conflicts it imports at once. The import is one undo
-step. The format is in [fxtc-format.md](fxtc-format.md#mappings-file-flxmap).
+step. The format is in [fxtc-format.md](fxtc-format.md#mappings-file-xhapemap).
 
 ## How it works
 
@@ -192,7 +192,7 @@ A controller that does not show state is easy to misread on stage, so Xhape can 
 that were learned. It is **off by default**: turn on **Light the pads with the state of the show** in Preferences >
 Remote control. Xhape then opens the **output port with the same name** as the input port you chose (a controller has
 both) and writes to it, so the port has to be free: another program holding it keeps the lights from working, and Xhape
-retries every two seconds and says so in `flux.log`.
+retries every two seconds and says so in `xhape.log`.
 
 Only learned pads are written, and only a pad whose state changed. When the lights start, every learned pad is written
 once, so the controller begins in step with the screen, and when they stop (feedback turned off, the controller changed,
@@ -238,13 +238,13 @@ and it is not in the audio path. A write that fails is counted, logged from that
 
 ## Not yet
 
-OSC replies for the legacy `/flux/...` addresses (the versioned API in [osc-api.md](osc-api.md) has state feedback).
+OSC replies for the legacy `/xhape/...` addresses (the versioned API in [osc-api.md](osc-api.md) has state feedback).
 
 
 ## Setlists and OSC v1
 
 GO, Devamp and Cancel devamp are available as MIDI-learn actions and the simple addresses
-`/flux/go`, `/flux/devamp`, `/flux/devamp/cancel`. They operate the prepared setlist rather
+`/xhape/go`, `/xhape/devamp`, `/xhape/devamp/cancel`. They operate the prepared setlist rather
 than jumping the ordinary timeline playhead.
 
 The same preferences now enable an OSC request/reply and feedback server over UDP and optional

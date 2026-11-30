@@ -41,7 +41,7 @@ Three tools sit in the Live view for the operator.
 - **MIDI panic** (press and hold, in the Live bar or Transport > MIDI panic). It stops the show and silences the MIDI gear
   of the project: All Sound Off, Reset All Controllers and All Notes Off on all 16 channels of every MIDI port the project's
   MIDI tracks and MTC outputs use. Ctrl+Shift+P does the same, and it can be learned as a remote-control action or sent as the OSC
-  address `/flux/panic`.
+  address `/xhape/panic`.
 
 To hand the timecode to a rig that does not play it from Xhape, File > Export > LTC to WAV… saves the active timeline's
 LTC as a mono WAV: from the timeline's start timecode (or, with a pre-roll, that many seconds earlier) to the end of its last

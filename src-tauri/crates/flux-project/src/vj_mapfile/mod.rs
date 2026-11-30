@@ -1,4 +1,4 @@
-//! The `.flxmap` file: the mappings and dashboard links of a VJ grid, to carry to another show.
+//! The `.xhapemap` file (legacy `.flxmap`): the mappings and dashboard links of a VJ grid, to carry to another show.
 //!
 //! A mapping names its target by **id** (the id of a layer, a clip), which means nothing in
 //! another project, so the file names it by **position** instead, 0-based, and import looks the
@@ -31,7 +31,9 @@ use serde::{Deserialize, Serialize};
 use crate::vj_mapping::{ButtonMode, Follow, Link, Source, Target};
 
 /// The `format` of the file.
-pub const FORMAT: &str = "flux-vj-mappings";
+pub const FORMAT: &str = "xhape-vj-mappings";
+/// The `format` files written before the rename carry, which still reads.
+pub const LEGACY_FORMAT: &str = "flux-vj-mappings";
 /// The version this build writes and the newest it reads.
 pub const VERSION: u32 = 1;
 
