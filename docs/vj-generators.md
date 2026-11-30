@@ -1,7 +1,7 @@
 # VJ generators
 
 A generator is a clip whose picture FLUX makes itself, with no video file: a solid colour, a strobe, a gradient, colour
-bars, noise, a block of text, a live camera or a graph. Generators fill the composition, take part in the grid like any clip (launch, layer
+bars, noise, a block of text, the outlines of the output's slices, a live camera or a graph. Generators fill the composition, take part in the grid like any clip (launch, layer
 blend, [effects](vj-effects.md), transport) and are stored with the project. See the [VJ mode guide](vj-mode.md) for the
 grid and [VJ blend modes](vj-blend-modes.md) for how layers mix.
 
@@ -17,6 +17,7 @@ backticks, `like this`.
 | [Color Bars](#color-bars-bars) | The bars of a video test card. |
 | [Noise](#noise-noise) | Random snow. |
 | [Text Block](#text-block-text) | Lines of text over a clear background. |
+| [Outline](#outline-outline) | The outline of the output's slices. |
 | [Live input](#live-input-liveinput) | A camera or capture card. |
 | [Graph](#graph-graph) | The picture made by a generator graph. |
 
@@ -154,6 +155,27 @@ With **Lines** on **One** a text block shows a single line of its text.
 
 A text block with no text (or only blanks) draws nothing.
 
+## Outline · `outline`
+
+The outline of the slices of the [Advanced Output](video-output.md), over a transparent background, as Resolume's Slice
+Outline and Slice Snake. It is drawn at each slice's **input**, the part of the composition the slice takes, so once
+the composition goes through the mapping the line lands on the edges of each slice at the output. Hidden slices and the
+slices of screens that are off are skipped, and with no slices nothing is drawn.
+
+| Setting | Range | Default | Does |
+| --- | --- | --- | --- |
+| Colour | `#rrggbb` | white | The colour of the line and the fill. |
+| Width | 1 to 200 | 4 | The width of the line, in pixels of the composition. |
+| Radius | 0 to 500 | 0 | How round the corners are, in pixels of the composition; 0 is sharp. It is kept to half the short side of each slice. |
+| Fill | 0 to 1 | 0 | How solid the inside of each slice is, in the same colour. |
+| Length | 0 to 1 | 1 | The fraction of each slice's perimeter drawn. Below 1 the line is a **snake**. |
+| Offset | 0 to 1 | 0 | Where along the perimeter the drawn part starts, clockwise from the top left corner; it wraps round. |
+| Position | Inside, Center, Outside | Inside | Where the line sits against the edge of the slice. |
+| Slices | the project's slices | all | The slices to outline, grouped by screen. None chosen draws all of them. |
+
+Modulate **Offset** with a sawtooth LFO to make the snake chase round each slice. Where slices overlap, the stronger of
+their pixels shows. A static outline is drawn once, not on every frame. Slices are made in the Advanced Output.
+
 ## Live input · `liveInput`
 
 The picture of a camera or a capture card, like a source in Resolume. The clip stores the device by **name**, so the
@@ -224,6 +246,7 @@ numbers that can be modulated:
 | Color Bars | none |
 | Noise | Rate |
 | Text Block | Size, Opacity, Position X, Position Y, Rotation, Spacing X, Spacing Y |
+| Outline | Width, Radius, Fill, Length, Offset |
 
 Colours, the text itself, the font, style, alignment, Lines, Line and Advance cannot be modulated. A modulated value
 stays within the range of its setting. Moving values are rounded to about a pixel, so a slow value costs nothing; very
