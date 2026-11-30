@@ -8,7 +8,7 @@
 .vj-lh.group .vj-num { color: var(--vj-group-ink); }
 .vj-lh.group.selected { outline: 1px solid var(--vj-group-ink); outline-offset: -1px; }
 .vj-lh.group.over, .vj-lh.picked { outline: 2px solid var(--phosphor); outline-offset: -2px; }
-.vj-row.in-group .vj-lh { margin-left: 8px; box-shadow: -8px 0 0 var(--vj-group), -8px 0 0 3px var(--vj-group-ink); }
+.vj-row.in-group .vj-lh { margin-left: 8px; left: 8px; box-shadow: -8px 0 0 var(--vj-group), -8px 0 0 3px var(--vj-group-ink); }
 .vj-gcell {
   display: grid;
   place-items: center;

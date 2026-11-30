@@ -7,6 +7,23 @@
   grid-template-columns: 26px 26px minmax(0, 1fr);
   gap: 4px;
   padding: 0 4px 0 6px;
+  /* Headers stay at the left while the clips scroll under them; opaque so nothing shows through. */
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--vj-well);
+}
+
+/* Covers the column gap right of a header, so clips do not show through it while scrolling. */
+.vj-master-bar::after, .vj-lh::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  width: 4px;
+  background: var(--vj-panel);
+  pointer-events: none;
 }
 
 .vj-master-bar .vj-blackout { font: 600 12px var(--font-measure); }
@@ -26,7 +43,17 @@
   min-height: 0;
   overflow: auto;
   padding-right: 6px;
+  /* The header column is a darker zone for the full height; a scroller's background stays put while its content scrolls. */
+  background: linear-gradient(to right, var(--vj-well) var(--vj-header), transparent 0) no-repeat;
+  /* Own scrollbar so the horizontal track can start after the header column (an inherited scrollbar-color would disable ::-webkit-scrollbar). */
+  scrollbar-color: auto;
 }
+
+.vj-grid::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
+.vj-grid::-webkit-scrollbar-track { background: var(--panel-lo); }
+.vj-grid::-webkit-scrollbar-track:horizontal { margin-left: var(--vj-header); }
+.vj-grid::-webkit-scrollbar-thumb { background: var(--grat-major); border: 3px solid var(--panel-lo); border-radius: 6px; }
+.vj-grid::-webkit-scrollbar-corner { background: transparent; }
 
 .vj-grid[data-size="small"] { --vj-clip-w: 88px; }
 .vj-grid[data-size="large"] { --vj-clip-w: 160px; }
@@ -42,7 +69,7 @@
   margin-top: 4px;
 }
 
-.vj-row.head { position: sticky; top: 0; z-index: 2; height: 24px; margin: 0; background: var(--vj-panel); }
+.vj-row.head { position: sticky; top: 0; z-index: 4; height: 24px; margin: 0; background: var(--vj-panel); }
 .vj-row.split { margin-top: 8px; position: relative; }
 .vj-row.split::before { content: ""; position: absolute; inset: -5px 0 auto; height: 1px; background: oklch(0.8 0.08 255 / 0.4); }
 
@@ -72,7 +99,9 @@
 /* Layer header: eject, bypass and solo over the blend, faders M A V, the clip on air, then T and
    its effect; the name and crossfader side underneath. */
 .vj-lh {
-  position: relative;
+  position: sticky;
+  left: 0;
+  z-index: 3;
   display: grid;
   grid-template-columns: 26px 58px 58px minmax(0, 1fr) 30px;
   grid-template-rows: minmax(0, 1fr) 20px;
