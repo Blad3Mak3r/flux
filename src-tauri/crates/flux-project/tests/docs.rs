@@ -89,6 +89,7 @@ fn generators() -> Vec<Generator> {
             | Generator::Noise { .. }
             | Generator::Text { .. }
             | Generator::Outline { .. }
+            | Generator::Chaser { .. }
             | Generator::LiveInput { .. } => {}
         }
     }

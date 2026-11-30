@@ -51,7 +51,7 @@ pub(crate) fn validate_map(
 }
 
 /// Each number of a generator with the value it starts at and where a new modulation of it starts.
-const GENERATOR_STARTS: [(&str, f32, (f32, f32)); 15] = [
+const GENERATOR_STARTS: [(&str, f32, (f32, f32)); 19] = [
     ("rate", 8.0, (1.0, 15.0)),
     ("width", 0.5, (0.1, 0.9)),
     ("angle", 0.0, (0.0, 360.0)),
@@ -67,6 +67,10 @@ const GENERATOR_STARTS: [(&str, f32, (f32, f32)); 15] = [
     ("fill", 0.0, (0.0, 1.0)),
     ("length", 1.0, (0.1, 1.0)),
     ("offset", 0.0, (0.0, 1.0)),
+    ("beats", 1.0, (0.25, 4.0)),
+    ("flash", 0.5, (0.1, 0.9)),
+    ("fade", 0.0, (0.0, 1.0)),
+    ("echoes", 0.0, (0.0, 4.0)),
 ];
 
 /// What the inspector draws its modulation controls from, as the effect catalogue is: the shapes,
@@ -139,6 +143,12 @@ mod tests {
             Some((1.0, 200.0))
         );
         assert_eq!(clip_field_range(&outlined, "generator.size"), None);
+        let mut chased = clip.clone();
+        chased.generator = Some(serde_json::from_str(r#"{"kind":"chaser"}"#).unwrap());
+        assert_eq!(
+            clip_field_range(&chased, "generator.echoes"),
+            Some((0.0, 8.0))
+        );
         assert_eq!(clip_field_range(clip, "scale"), Some((0.0, MAX_SCALE)));
         let video = &grid_with_clip().layers[0].clips[0];
         assert_eq!(

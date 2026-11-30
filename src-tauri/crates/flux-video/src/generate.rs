@@ -7,7 +7,9 @@ use std::f32::consts::PI;
 use std::hash::{Hash, Hasher};
 use std::time::Duration;
 
-use flux_project::generator::{Generator, OutlinePosition, TextAlign, rgb};
+use flux_project::generator::{
+    ChaserOrder, ChaserPattern, Generator, OutlinePosition, TextAlign, rgb,
+};
 use flux_project::mapping::Rect;
 
 use crate::decode::Frame;
@@ -72,6 +74,16 @@ pub fn index(generator: &Generator, moment: Moment<'_>) -> Option<u64> {
         format!("{:?}", chosen(slices, moment.outlines).collect::<Vec<_>>()).hash(&mut hash);
         moment.size.hash(&mut hash);
     }
+    if matches!(generator, Generator::Chaser { .. }) {
+        // The slices lit, how brightly, and the shape they are drawn to: a hard strobe is the
+        // same picture for the whole of a flash, a fade is a new one as it dims.
+        let lit = chase(generator, moment);
+        if lit.is_empty() {
+            return None;
+        }
+        format!("{lit:?}").hash(&mut hash);
+        moment.size.hash(&mut hash);
+    }
     if matches!(generator, Generator::Text { .. }) {
         // What it draws, and the shape it draws it to: the same picture for the same pair.
         generator.shown_text(moment.beats)?.hash(&mut hash);
@@ -88,6 +100,9 @@ pub fn picture(generator: &Generator, index: u64, moment: Moment<'_>) -> Frame {
     }
     if let Generator::Outline { .. } = generator {
         return outline(generator, index, moment);
+    }
+    if let Generator::Chaser { colour, .. } = generator {
+        return chaser(colour, &chase(generator, moment), index, moment);
     }
     let colour = |hex: &str| rgb(hex).unwrap_or([0, 0, 0]);
     let (width, height, rgb) = match generator {
@@ -113,7 +128,9 @@ pub fn picture(generator: &Generator, index: u64, moment: Moment<'_>) -> Frame {
         // The picture of no signal; the deck swaps in the device's own when it has one.
         Generator::LiveInput { .. } => (1, 1, vec![0, 0, 0]),
         Generator::Graph { .. } => unreachable!("drawn on the GPU"),
-        Generator::Text { .. } | Generator::Outline { .. } => unreachable!("drawn above"),
+        Generator::Text { .. } | Generator::Outline { .. } | Generator::Chaser { .. } => {
+            unreachable!("drawn above")
+        }
     };
     let rgba = rgb
         .as_chunks::<3>()
@@ -186,6 +203,160 @@ fn chosen<'a>(ids: &'a [String], all: &'a [(String, Rect)]) -> impl Iterator<Ite
         .map(|(_, rect)| rect)
 }
 
+/// The slices a chaser has lit at `moment` and how brightly (1 to 255), in the order it chases
+/// them; empty for another generator and when nothing is lit.
+fn chase(generator: &Generator, moment: Moment<'_>) -> Vec<(Rect, u8)> {
+    let Generator::Chaser {
+        beats,
+        flash,
+        fade,
+        echoes,
+        pattern,
+        order,
+        slices,
+        ..
+    } = generator
+    else {
+        return Vec::new();
+    };
+    let mut rects: Vec<Rect> = chosen(slices, moment.outlines).copied().collect();
+    let centre = |r: &Rect| (r.x + r.width / 2.0, r.y + r.height / 2.0);
+    match order {
+        ChaserOrder::List => {}
+        ChaserOrder::LeftToRight => rects.sort_by(|a, b| {
+            let (a, b) = (centre(a), centre(b));
+            a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1))
+        }),
+        ChaserOrder::TopToBottom => rects.sort_by(|a, b| {
+            let (a, b) = (centre(a), centre(b));
+            a.1.total_cmp(&b.1).then(a.0.total_cmp(&b.0))
+        }),
+    }
+    if rects.is_empty() || !moment.beats.is_finite() {
+        return Vec::new();
+    }
+    let at = moment.beats.max(0.0) / f64::from(*beats);
+    let step = at.floor() as u64;
+    let within = (at - at.floor()) as f32;
+    let mut level = vec![0.0f32; rects.len()];
+    for k in 0..=(*echoes as u64).min(step) {
+        let strength = if k == 0 {
+            if within < *flash {
+                1.0
+            } else if *fade > 0.0 {
+                (1.0 - (within - flash) / fade).max(0.0)
+            } else {
+                0.0
+            }
+        } else {
+            1.0 - k as f32 / (*echoes + 1.0)
+        };
+        for i in slices_at(*pattern, step - k, rects.len()) {
+            level[i] = level[i].max(strength);
+        }
+    }
+    rects
+        .into_iter()
+        .zip(level)
+        .filter_map(|(rect, l)| {
+            let l = (l * 255.0).round() as u8;
+            (l > 0).then_some((rect, l))
+        })
+        .collect()
+}
+
+/// A number from `0` to `n - 1` made from `a` and `b`, the same each time.
+fn scramble(a: u64, b: u64, n: usize) -> usize {
+    let mut hash = DefaultHasher::new();
+    (a, b).hash(&mut hash);
+    (hash.finish() % n as u64) as usize
+}
+
+/// The slices, of `n` numbered from 0, a chaser's `pattern` lights at `step`.
+fn slices_at(pattern: ChaserPattern, step: u64, n: usize) -> Vec<usize> {
+    let size = n as u64;
+    let one = match pattern {
+        ChaserPattern::Forward => (step % size) as usize,
+        ChaserPattern::Backward => n - 1 - (step % size) as usize,
+        ChaserPattern::PingPong if n < 2 => 0,
+        ChaserPattern::PingPong => {
+            let along = step % (2 * size - 2);
+            (if along < size {
+                along
+            } else {
+                2 * size - 2 - along
+            }) as usize
+        }
+        ChaserPattern::Random if n < 3 => (step % size) as usize,
+        ChaserPattern::Random => {
+            // Each round of `n` steps lights every slice once, in a shuffled order; a round that
+            // would start where the one before ended swaps its first two.
+            let round = |r: u64| {
+                let mut slices: Vec<usize> = (0..n).collect();
+                for i in (1..n).rev() {
+                    slices.swap(i, scramble(r, i as u64, i + 1));
+                }
+                slices
+            };
+            let (r, at) = (step / size, (step % size) as usize);
+            let mut now = round(r);
+            if r > 0 && round(r - 1)[n - 1] == now[0] {
+                now.swap(0, 1);
+            }
+            now[at]
+        }
+        ChaserPattern::OddEven => {
+            return (0..n).filter(|i| *i as u64 % 2 == step % 2).collect();
+        }
+        ChaserPattern::All => return (0..n).collect(),
+    };
+    vec![one]
+}
+
+/// A chaser's picture: the shape of the composition, with each lit slice's rectangle in `colour`
+/// at its brightness over a clear background. Where slices overlap, the brighter shows.
+fn chaser(colour: &str, lit: &[(Rect, u8)], index: u64, moment: Moment<'_>) -> Frame {
+    let (width, height) = picture_size(moment.size);
+    let mut alpha = vec![0u8; width as usize * height as usize];
+    // How much of the pixel from `at` to `at + 1` lies inside `from..to`.
+    let cover = |at: u32, from: f32, to: f32| {
+        ((at as f32 + 1.0).min(to) - (at as f32).max(from)).clamp(0.0, 1.0)
+    };
+    for (rect, level) in lit {
+        let (x0, y0) = (rect.x * width as f32, rect.y * height as f32);
+        let (x1, y1) = (
+            x0 + rect.width * width as f32,
+            y0 + rect.height * height as f32,
+        );
+        let to = |v: f32, max: u32| v.clamp(0.0, max as f32) as u32;
+        for y in to(y0.floor(), height)..to(y1.ceil(), height) {
+            let row = cover(y, y0, y1) * f32::from(*level);
+            for x in to(x0.floor(), width)..to(x1.ceil(), width) {
+                let at = &mut alpha[y as usize * width as usize + x as usize];
+                *at = (*at).max((row * cover(x, x0, x1)).round() as u8);
+            }
+        }
+    }
+    let [r, g, b] = rgb(colour).unwrap_or([255, 255, 255]);
+    Frame {
+        index,
+        width,
+        height,
+        rgba: alpha.iter().flat_map(|&a| [r, g, b, a]).collect(),
+        alpha: true,
+    }
+}
+
+/// The size of the picture of a generator that is drawn to the shape of the composition.
+fn picture_size((full_w, full_h): (u32, u32)) -> (u32, u32) {
+    let (full_w, full_h) = (full_w.max(1), full_h.max(1));
+    let width = full_w.min(TEXT_WIDTH);
+    (
+        width,
+        (u64::from(full_h) * u64::from(width) / u64::from(full_w)).max(1) as u32,
+    )
+}
+
 /// How an outline is drawn, in the pixels of its picture.
 struct Stroke {
     /// Where the line is, as distances from the edge of the slice, negative inside.
@@ -198,9 +369,8 @@ struct Stroke {
 
 /// An outline's picture: the shape of the composition, with the line over a clear background.
 fn outline(generator: &Generator, index: u64, moment: Moment<'_>) -> Frame {
-    let (full_w, full_h) = (moment.size.0.max(1), moment.size.1.max(1));
-    let width = full_w.min(TEXT_WIDTH);
-    let height = (u64::from(full_h) * u64::from(width) / u64::from(full_w)).max(1) as u32;
+    let full_w = moment.size.0.max(1);
+    let (width, height) = picture_size(moment.size);
     let Generator::Outline {
         colour,
         line_width,
@@ -673,5 +843,230 @@ mod tests {
         let thicker: Generator =
             serde_json::from_str(r#"{"kind":"outline","lineWidth":9}"#).unwrap();
         assert_ne!(index(&thicker, with(whole, 0)), Some(first));
+    }
+
+    /// `n` slices side by side, each a tenth of the picture wide, in the order given by `xs`.
+    fn row(xs: &[f32]) -> Vec<(String, Rect)> {
+        xs.iter()
+            .enumerate()
+            .map(|(i, &x)| {
+                let rect = Rect {
+                    x,
+                    y: 0.0,
+                    width: 0.1,
+                    height: 1.0,
+                };
+                (i.to_string(), rect)
+            })
+            .collect()
+    }
+
+    fn chased(json: serde_json::Value) -> Generator {
+        let mut full = serde_json::json!({ "kind": "chaser" });
+        full.as_object_mut()
+            .unwrap()
+            .extend(json.as_object().unwrap().clone());
+        serde_json::from_value(full).unwrap()
+    }
+
+    /// The slices (by id) a chaser lights `beats` in, with their brightness.
+    fn lit(generator: &Generator, slices: &[(String, Rect)], beats: f64) -> Vec<(String, u8)> {
+        let moment = Moment {
+            outlines: slices,
+            ..on_beat(beats)
+        };
+        let ids = |rect: &Rect| slices.iter().find(|(_, r)| r == rect).unwrap().0.clone();
+        chase(generator, moment)
+            .iter()
+            .map(|(rect, level)| (ids(rect), *level))
+            .collect()
+    }
+
+    fn only(generator: &Generator, slices: &[(String, Rect)], beats: f64) -> String {
+        let seen = lit(generator, slices, beats);
+        assert_eq!(seen.len(), 1, "{seen:?}");
+        seen[0].0.clone()
+    }
+
+    #[test]
+    fn a_chaser_should_step_its_slices_with_the_beats() {
+        let three = row(&[0.0, 0.3, 0.6]);
+        let every_two = chased(serde_json::json!({ "beats": 2.0, "flash": 1.0 }));
+        let seen: Vec<_> = [0.0, 1.9, 2.0, 4.0, 6.0]
+            .map(|b| only(&every_two, &three, b))
+            .into();
+        assert_eq!(seen, ["0", "0", "1", "2", "0"]);
+        let sequence = |pattern: &str| -> Vec<String> {
+            let g = chased(serde_json::json!({ "pattern": pattern, "flash": 1.0 }));
+            (0..8).map(|b| only(&g, &three, f64::from(b))).collect()
+        };
+        assert_eq!(
+            sequence("forward"),
+            ["0", "1", "2", "0", "1", "2", "0", "1"]
+        );
+        assert_eq!(
+            sequence("backward"),
+            ["2", "1", "0", "2", "1", "0", "2", "1"]
+        );
+        assert_eq!(
+            sequence("pingPong"),
+            ["0", "1", "2", "1", "0", "1", "2", "1"]
+        );
+    }
+
+    #[test]
+    fn a_random_chaser_should_never_repeat_a_slice_and_be_the_same_each_time() {
+        for n in 2..=6 {
+            let slices = row(&(0..n).map(|i| i as f32 * 0.15).collect::<Vec<_>>());
+            let g = chased(serde_json::json!({ "pattern": "random" }));
+            let seq: Vec<_> = (0..300).map(|b| only(&g, &slices, f64::from(b))).collect();
+            assert!(seq.windows(2).all(|w| w[0] != w[1]), "{n}: {seq:?}");
+            let again: Vec<_> = (0..300).map(|b| only(&g, &slices, f64::from(b))).collect();
+            assert_eq!(seq, again);
+            let distinct: std::collections::HashSet<_> = seq.iter().collect();
+            assert_eq!(distinct.len(), n, "every slice comes up");
+        }
+    }
+
+    #[test]
+    fn a_chaser_should_light_odd_and_even_slices_or_all_of_them() {
+        let four = row(&[0.0, 0.2, 0.4, 0.6]);
+        let ids = |g: &Generator, b: f64| -> Vec<String> {
+            lit(g, &four, b).into_iter().map(|(id, _)| id).collect()
+        };
+        let odd_even = chased(serde_json::json!({ "pattern": "oddEven" }));
+        assert_eq!(ids(&odd_even, 0.0), ["0", "2"]);
+        assert_eq!(ids(&odd_even, 1.0), ["1", "3"]);
+        assert_eq!(ids(&odd_even, 2.0), ["0", "2"]);
+        let all = chased(serde_json::json!({ "pattern": "all" }));
+        assert_eq!(ids(&all, 3.0), ["0", "1", "2", "3"]);
+    }
+
+    #[test]
+    fn a_chaser_should_flash_fade_and_echo() {
+        let three = row(&[0.0, 0.3, 0.6]);
+        let g = |json: serde_json::Value| chased(json);
+        let hard = g(serde_json::json!({ "flash": 0.25 }));
+        assert_eq!(lit(&hard, &three, 1.1), [("1".to_owned(), 255)]);
+        assert!(lit(&hard, &three, 1.3).is_empty(), "off after the flash");
+        let moment = Moment {
+            outlines: &three,
+            ..on_beat(1.3)
+        };
+        assert_eq!(index(&hard, moment), None);
+        let fading = g(serde_json::json!({ "flash": 0.5, "fade": 0.5 }));
+        assert_eq!(lit(&fading, &three, 1.25), [("1".to_owned(), 255)]);
+        assert_eq!(lit(&fading, &three, 1.75), [("1".to_owned(), 128)]);
+        assert!(lit(&fading, &three, 1.99)[0].1 < 10);
+        let echoing = g(serde_json::json!({ "echoes": 2.0, "pattern": "forward" }));
+        let seen = lit(&echoing, &three, 2.0);
+        assert_eq!(
+            seen,
+            [
+                ("0".to_owned(), 85),
+                ("1".to_owned(), 170),
+                ("2".to_owned(), 255)
+            ]
+        );
+        assert_eq!(
+            lit(&echoing, &three, 0.0),
+            [("0".to_owned(), 255)],
+            "none before the start"
+        );
+    }
+
+    #[test]
+    fn a_chaser_should_number_its_slices_by_position_on_request() {
+        let slices = vec![
+            (
+                "a".to_owned(),
+                Rect {
+                    x: 0.6,
+                    y: 0.0,
+                    width: 0.2,
+                    height: 0.2,
+                },
+            ),
+            (
+                "b".to_owned(),
+                Rect {
+                    x: 0.0,
+                    y: 0.6,
+                    width: 0.2,
+                    height: 0.2,
+                },
+            ),
+            (
+                "c".to_owned(),
+                Rect {
+                    x: 0.3,
+                    y: 0.3,
+                    width: 0.2,
+                    height: 0.2,
+                },
+            ),
+        ];
+        let seq = |order: &str| -> Vec<String> {
+            let g = chased(serde_json::json!({ "order": order }));
+            (0..3).map(|b| only(&g, &slices, f64::from(b))).collect()
+        };
+        assert_eq!(seq("list"), ["a", "b", "c"]);
+        assert_eq!(seq("leftToRight"), ["b", "c", "a"]);
+        assert_eq!(seq("topToBottom"), ["a", "c", "b"]);
+        let only_c = chased(serde_json::json!({ "slices": ["c"] }));
+        assert_eq!(only(&only_c, &slices, 2.0), "c");
+        assert!(lit(&chased(serde_json::json!({})), &[], 0.0).is_empty());
+    }
+
+    #[test]
+    fn a_chaser_should_draw_the_lit_slices_and_redraw_only_when_they_change() {
+        let slices = vec![
+            (
+                "a".to_owned(),
+                Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    width: 0.5,
+                    height: 1.0,
+                },
+            ),
+            (
+                "b".to_owned(),
+                Rect {
+                    x: 0.5,
+                    y: 0.0,
+                    width: 0.5,
+                    height: 1.0,
+                },
+            ),
+        ];
+        let g = chased(serde_json::json!({ "colour": "#ff8000", "flash": 1.0 }));
+        let at = |beats: f64| Moment {
+            outlines: &slices,
+            ..on_beat(beats)
+        };
+        let frame = picture(&g, index(&g, at(1.0)).unwrap(), at(1.0));
+        assert_eq!((frame.width, frame.height, frame.alpha), (160, 90, true));
+        assert_eq!(frame.rgba[..3], [255, 128, 0]);
+        assert_eq!(alpha_at(&frame, 120, 45), 255, "slice b");
+        assert_eq!(alpha_at(&frame, 40, 45), 0, "not slice a");
+        assert_eq!(index(&g, at(1.0)), index(&g, at(1.5)), "the same flash");
+        assert_ne!(index(&g, at(1.0)), index(&g, at(2.0)));
+        // A rectangle with a fractional edge is partly covered there.
+        let part = vec![(
+            "a".to_owned(),
+            Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 0.5 + 0.25 / 160.0,
+                height: 1.0,
+            },
+        )];
+        let m = Moment {
+            outlines: &part,
+            ..on_beat(0.0)
+        };
+        let edge = picture(&g, index(&g, m).unwrap(), m);
+        assert_eq!((alpha_at(&edge, 79, 5), alpha_at(&edge, 80, 5)), (255, 64));
     }
 }
