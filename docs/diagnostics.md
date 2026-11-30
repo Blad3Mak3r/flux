@@ -4,19 +4,19 @@ Code: `src-tauri/src/diagnostics/`. A bundled app has no console, so the backend
 
 ## Log file
 
-`flux.log` lives in the app's log folder (Tauri's `app_log_dir`, identifier `com.fluxtimecode.app`):
+`xhape.log` lives in the app's log folder (Tauri's `app_log_dir`, identifier `app.xhape.desktop`):
 
 | OS | Folder |
 | --- | --- |
-| Linux | `~/.local/share/com.fluxtimecode.app/logs/` |
-| macOS | `~/Library/Logs/com.fluxtimecode.app/` |
-| Windows | `%LOCALAPPDATA%\com.fluxtimecode.app\logs\` |
+| Linux | `~/.local/share/app.xhape.desktop/logs/` |
+| macOS | `~/Library/Logs/app.xhape.desktop/` |
+| Windows | `%LOCALAPPDATA%\app.xhape.desktop\logs\` |
 
 - One line per event, `2026-11-06T12:34:56.789Z INFO  message`, UTC, written and flushed at once so a crash loses nothing.
-- **Size limit**: at 1 MiB the file moves to `flux.1.log` (older ones to `flux.2.log` ... `flux.4.log`, the oldest is
+- **Size limit**: at 1 MiB the file moves to `xhape.1.log` (older ones to `xhape.2.log` ... `xhape.4.log`, the oldest is
   dropped), so the logs never take more than about 5 MiB.
 - **Age limit**: rotated files older than 14 days are deleted when the app starts.
-- Level `info`; `FLUX_LOG=debug` (or `warn`, ...) before starting the app changes it. Libraries only log warnings and errors.
+- Level `info`; `XHAPE_LOG=debug` (or `warn`, ...) before starting the app changes it (`FLUX_LOG` still works). Libraries only log warnings and errors.
 - If the folder cannot be used the app runs without a log and prints one line to stderr.
 
 ## What is logged

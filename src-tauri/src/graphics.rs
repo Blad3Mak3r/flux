@@ -5,7 +5,7 @@
 //! and it is fixed when the first window is created, so a change needs a restart. The choice is the
 //! app's, not the project's, and lives in `graphics.json` in the app data folder. A file that is
 //! missing or unreadable means the defaults, never an error: a show must not fail to start because
-//! of it. `--safe-graphics` (or `FLUX_SAFE_GRAPHICS=1`) ignores the file for one run, for a driver
+//! of it. `--safe-graphics` (or `XHAPE_SAFE_GRAPHICS=1`, or the old `FLUX_` name) ignores the file for one run, for a driver
 //! that leaves the window blank.
 
 use std::ffi::OsString;
@@ -203,7 +203,7 @@ pub fn apply_early() {
     let platform = Platform::current();
     let safe = safe_mode(
         std::env::args_os().skip(1),
-        std::env::var_os("FLUX_SAFE_GRAPHICS"),
+        crate::migrate::env("XHAPE_SAFE_GRAPHICS", "FLUX_SAFE_GRAPHICS"),
     );
     let saved = if safe {
         GraphicsPrefs::default()

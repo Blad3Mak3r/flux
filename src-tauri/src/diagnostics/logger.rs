@@ -1,4 +1,4 @@
-//! A small file logger: `flux.log` in the log folder, rotated by size and pruned by age.
+//! A small file logger: `xhape.log` in the log folder, rotated by size and pruned by age.
 //!
 //! Lines are written as they come, not buffered, because events are rare and a crash must not lose
 //! the last ones. Never call it from an audio callback: it takes a lock and writes to disk. The
@@ -12,16 +12,16 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use log::{LevelFilter, Log, Metadata, Record};
 
-const FILE: &str = "flux.log";
+const FILE: &str = "xhape.log";
 /// The size at which the log is rotated.
 const MAX_BYTES: u64 = 1 << 20;
-/// Rotated files kept next to the current one (`flux.1.log` is the newest).
+/// Rotated files kept next to the current one (`xhape.1.log` is the newest).
 const KEPT: u32 = 4;
 /// A rotated file older than this is deleted when the app starts.
 const MAX_AGE: Duration = Duration::from_secs(14 * 24 * 60 * 60);
 
 fn rotated(dir: &Path, n: u32) -> PathBuf {
-    dir.join(format!("flux.{n}.log"))
+    dir.join(format!("xhape.{n}.log"))
 }
 
 /// The current log file and the rotated ones, newest first, for those that exist.
@@ -34,7 +34,7 @@ pub fn files(dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// The open log file, which moves aside to `flux.1.log` once it would pass `max_bytes`.
+/// The open log file, which moves aside to `xhape.1.log` once it would pass `max_bytes`.
 struct Sink {
     dir: PathBuf,
     max_bytes: u64,
@@ -130,12 +130,12 @@ impl Log for Logger {
     fn flush(&self) {}
 }
 
-/// Starts logging to `dir`. `FLUX_LOG` (`debug`, `warn`, ...) sets the level, which is `info` otherwise.
+/// Starts logging to `dir`. `XHAPE_LOG` (`FLUX_LOG` still works; `debug`, `warn`, ...) sets the level, which is `info` otherwise.
 pub fn init(dir: &Path) -> io::Result<()> {
     prune(dir, MAX_AGE);
     let sink = Sink::open(dir, MAX_BYTES)?;
-    let level = std::env::var("FLUX_LOG")
-        .ok()
+    let level = crate::migrate::env("XHAPE_LOG", "FLUX_LOG")
+        .and_then(|value| value.into_string().ok())
         .and_then(|value| value.parse().ok())
         .unwrap_or(LevelFilter::Info);
     log::set_boxed_logger(Box::new(Logger {

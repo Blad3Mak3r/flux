@@ -128,7 +128,7 @@ export const setup = {
   "setup.graphics.restartNote": "The new settings apply after a restart. Unsaved work is asked about first.",
   "setup.graphics.restartPlaying": "Stop the output before restarting.",
   "setup.graphics.reset": "Reset to automatic",
-  "setup.graphics.safeHint": "If the window ever stays blank, start Xhape with --safe-graphics (or the variable FLUX_SAFE_GRAPHICS=1) to ignore these settings for that run.",
+  "setup.graphics.safeHint": "If the window ever stays blank, start Xhape with --safe-graphics (or the variable XHAPE_SAFE_GRAPHICS=1) to ignore these settings for that run.",
   "setup.general.refreshNote": "Plugged in a device since Xhape started? Refresh to reconnect.",
   "setup.status.off": "Output not connected",
   "setup.status.pending": "Changes to the audio device apply when playback stops.",

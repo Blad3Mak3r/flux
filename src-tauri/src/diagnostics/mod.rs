@@ -30,12 +30,12 @@ pub fn start(app: &AppHandle) {
         .and_then(|dir| logger::init(&dir).map_err(|err| err.to_string()));
     match started {
         Ok(()) => log::info!(
-            "flux {} started on {} {}",
+            "xhape {} started on {} {}",
             env!("CARGO_PKG_VERSION"),
             std::env::consts::OS,
             std::env::consts::ARCH
         ),
-        Err(err) => eprintln!("flux: no log file, {err}"),
+        Err(err) => eprintln!("xhape: no log file, {err}"),
     }
 }
 
@@ -171,7 +171,7 @@ fn write_zip(path: &Path, logs: &[PathBuf], report: &str) -> Result<(), Diagnost
         let name = log
             .file_name()
             .and_then(|name| name.to_str())
-            .unwrap_or("flux.log");
+            .unwrap_or("xhape.log");
         zip.start_file(name, options)?;
         io::copy(&mut File::open(log)?, &mut zip)?;
     }
@@ -191,7 +191,7 @@ mod tests {
     #[test]
     fn write_bundle_should_hold_the_report_and_every_log() {
         let dir = TempDir::new().unwrap();
-        let (one, two) = (dir.path().join("flux.log"), dir.path().join("flux.1.log"));
+        let (one, two) = (dir.path().join("xhape.log"), dir.path().join("xhape.1.log"));
         fs::write(&one, "new").unwrap();
         fs::write(&two, "old").unwrap();
         let out = dir.path().join("diagnostics.zip");
@@ -208,8 +208,8 @@ mod tests {
             text
         };
         assert_eq!(read("report.txt"), "the report");
-        assert_eq!(read("flux.log"), "new");
-        assert_eq!(read("flux.1.log"), "old");
+        assert_eq!(read("xhape.log"), "new");
+        assert_eq!(read("xhape.1.log"), "old");
         assert!(!dir.path().join("diagnostics.zip.tmp").exists());
     }
 
