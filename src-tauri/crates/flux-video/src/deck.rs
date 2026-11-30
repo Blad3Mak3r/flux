@@ -18,7 +18,7 @@ use crate::generate::{self, Moment};
 use crate::grid::GridPlay;
 use crate::layers::{Cue, Layer, layers, upcoming};
 use crate::mapping::Rate;
-use crate::player::VideoPlayer;
+use crate::player::{DecodeTiming, VideoPlayer};
 use crate::still::{SVG_RATE, open_svg};
 
 /// How far ahead a clip's file is opened and its first frame decoded: two seconds at 30 fps.
@@ -55,6 +55,13 @@ pub struct PlayerDecoding {
     pub width: u32,
     pub height: u32,
     pub decoding: crate::Decoding,
+}
+
+/// A clip's [`PlayerDecoding`] with how long its frames took to decode since the last read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlayerTiming {
+    pub player: PlayerDecoding,
+    pub timing: DecodeTiming,
 }
 
 /// Turns where the transport is into pictures: it keeps a decoding player for each clip that is
@@ -196,22 +203,41 @@ impl VideoDeck {
 
     /// Where each open clip is decoded, for the app to log; the deck itself never does.
     pub fn players_decoding(&self) -> Vec<PlayerDecoding> {
+        self.describe_players(|_| ())
+            .into_iter()
+            .map(|(player, ())| player)
+            .collect()
+    }
+
+    /// Each open clip with the decode timing since the last call (which resets it), for the app
+    /// to log; the deck itself never does.
+    pub fn take_decode_timings(&self) -> Vec<PlayerTiming> {
+        self.describe_players(|player| player.stats().take_timing())
+            .into_iter()
+            .map(|(player, timing)| PlayerTiming { player, timing })
+            .collect()
+    }
+
+    fn describe_players<T>(&self, extra: impl Fn(&VideoPlayer) -> T) -> Vec<(PlayerDecoding, T)> {
         let mut all: Vec<_> = self
             .players
             .iter()
-            .map(|(clip, player)| PlayerDecoding {
-                clip: clip.clone(),
-                file: (self.resolve)(player.asset())
-                    .and_then(|path| path.file_name().map(|n| n.to_string_lossy().into_owned()))
-                    .unwrap_or_else(|| player.asset().to_owned()),
-                codec: player.info().codec.clone(),
-                profile: player.info().profile.clone(),
-                width: player.info().width,
-                height: player.info().height,
-                decoding: player.decoding(),
+            .map(|(clip, player)| {
+                let described = PlayerDecoding {
+                    clip: clip.clone(),
+                    file: (self.resolve)(player.asset())
+                        .and_then(|path| path.file_name().map(|n| n.to_string_lossy().into_owned()))
+                        .unwrap_or_else(|| player.asset().to_owned()),
+                    codec: player.info().codec.clone(),
+                    profile: player.info().profile.clone(),
+                    width: player.info().width,
+                    height: player.info().height,
+                    decoding: player.decoding(),
+                };
+                (described, extra(player))
             })
             .collect();
-        all.sort_by(|a, b| a.clip.cmp(&b.clip));
+        all.sort_by(|a, b| a.0.clip.cmp(&b.0.clip));
         all
     }
 
