@@ -15,6 +15,7 @@ import { stop, toggle } from "../transport/playback";
 import { exitItems, helpMenu, saveItems, undoRedoItems } from "../components/menus";
 import { openMedia } from "../media/store";
 import { escapeMap, toggleMapMode, useMap } from "./mapping";
+import { clearClip, copyClip, columnOf, cutClip, pasteAt, useClipboard } from "./clipboard";
 import { acceleratorOf, shortcutOf } from "./shortcuts";
 import type { ShortcutAction } from "./shortcuts";
 import { exportMappings, importMappings } from "./mapFile";
@@ -117,9 +118,36 @@ export function launchSelected(): void {
 
 export function removeSelected(): void {
   const found = selectedClip();
-  if (!found) return;
-  useVj.setState({ clip: null });
-  void edit({ op: "removeClip", clip: found.clip.id });
+  if (found) clearClip(found.clip);
+}
+
+function copySelected(): void {
+  const found = selectedClip();
+  if (found) copyClip(found.clip);
+}
+
+function cutSelected(): void {
+  const found = selectedClip();
+  if (found) cutClip(found.clip);
+}
+
+function duplicateSelected(): void {
+  const found = selectedClip();
+  if (found) void edit({ op: "duplicateClip", clip: found.clip.id });
+}
+
+/** Pastes into the selected clip's cell, or the selected empty slot. */
+function pasteSelected(): void {
+  const { slot } = useVj.getState();
+  const found = selectedClip();
+  const vj = grid();
+  if (found && vj) {
+    const column = columnOf(vj, found.layer, found.clip);
+    if (column) pasteAt(found.layer.id, column);
+  } else if (slot) {
+    const [layer, column] = slot.split("/");
+    pasteAt(layer, column);
+  }
 }
 
 function toggleLayer(op: "layerBypass" | "layerSolo"): void {
@@ -166,12 +194,20 @@ function fileMenu(t: Translate): MenuItem[] {
   ];
 }
 
+/** Whether a paste has a clipboard and a cell to go to. */
+const canPaste = (clip: unknown): boolean => useClipboard.getState().clip !== null && (!!clip || useVj.getState().slot !== null);
+
 function editMenu(t: Translate): MenuItem[] {
   const clip = selectedClip();
   return [
     ...undoRedoItems(t, acceleratorOf),
     "-",
-    { label: t("vj.clip.remove"), disabled: !clip, run: removeSelected },
+    "-",
+    { label: t("vj.clip.cut"), shortcut: acceleratorOf("cutClip"), disabled: !clip, run: cutSelected },
+    { label: t("vj.clip.copy"), shortcut: acceleratorOf("copyClip"), disabled: !clip, run: copySelected },
+    { label: t("vj.clip.paste"), shortcut: acceleratorOf("pasteClip"), disabled: !canPaste(clip), run: pasteSelected },
+    { label: t("vj.clip.duplicate"), disabled: !clip, run: duplicateSelected },
+    { label: t("vj.clip.remove"), shortcut: acceleratorOf("clearClip"), disabled: !clip, run: removeSelected },
     { label: t("menu.deselect"), disabled: !clip, run: () => useVj.setState({ clip: null, slot: null }) },
   ];
 }
@@ -290,7 +326,8 @@ function clipMenu(t: Translate): MenuItem[] {
   const found = selectedClip();
   return [
     { label: t("vj.menu.launchClip"), disabled: !found, run: launchSelected },
-    { label: t("vj.clip.remove"), disabled: !found, run: removeSelected },
+    { label: t("vj.clip.duplicate"), disabled: !found, run: duplicateSelected },
+    { label: t("vj.clip.remove"), shortcut: acceleratorOf("clearClip"), disabled: !found, run: removeSelected },
   ];
 }
 
@@ -406,6 +443,10 @@ const KEYS: Record<ShortcutAction, (t: Translate) => void> = {
   newLayer: () => void edit({ op: "addLayer", global: false }),
   newGroup: groupSelected,
   newColumn: () => void edit({ op: "addColumn" }),
+  copyClip: copySelected,
+  cutClip: cutSelected,
+  pasteClip: pasteSelected,
+  clearClip: removeSelected,
   composition: () => showTab("composition"),
   mapKeys: toggleMapMode,
   mapMidi: toggleMapMode,

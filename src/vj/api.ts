@@ -18,6 +18,7 @@ import type {
   VjPlayback,
   VjRegion,
   VjTempo,
+  VjClip,
   VjAutopilot,
   VjSide,
   VjTrigger,
@@ -75,6 +76,8 @@ export type VjOp =
   /** One drop: the sources go on `layer` from where `at` says, to the right, in new columns where the deck has none. */
   | { op: "dropClips"; sources: DropSource[]; layer: string; at: DropAt }
   | { op: "removeClip"; clip: string }
+  /** A copy of the clip in the empty cell to its right, or in a new column after its own. */
+  | { op: "duplicateClip"; clip: string }
   | { op: "setBpm"; bpm: number }
   | { op: "nudgeBpm"; by: number }
   | { op: "scaleBpm"; factor: number }
@@ -126,8 +129,13 @@ export type VjOp =
   | { op: "dashboardUnlink"; scope?: DashScope; knob: number; target: VjTarget }
   | { op: "renameKnob"; scope?: DashScope; knob: number; name: string };
 
-/** What a drop puts in a cell: a new clip of a video or a generator, or a clip of the grid moved. */
-export type DropSource = { kind: "video"; asset: string } | { kind: "generator"; generator: VjGenerator } | { kind: "clip"; clip: string };
+/** What a drop puts in a cell: a new clip of a video or a generator, a copy of a clip, or a clip of the grid moved. */
+export type DropSource =
+  | { kind: "video"; asset: string }
+  | { kind: "generator"; generator: VjGenerator }
+  | { kind: "clip"; clip: string }
+  /** A new clip made from a copy of this one, given whole (the clipboard's): it gets new ids. */
+  | { kind: "copy"; clip: VjClip };
 
 /** Where a drop lands in the deck shown: on a cell (the rest to its right), in new columns before a column, or after the last one. */
 export type DropAt = { kind: "cell"; column: string } | { kind: "before"; column: string } | { kind: "end" };
