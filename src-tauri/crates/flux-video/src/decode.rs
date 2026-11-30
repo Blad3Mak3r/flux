@@ -185,10 +185,11 @@ impl VideoFile {
             .flatten();
         let (decoder, decoding) = match alpha_decoder {
             Some(alpha) => (
-                CodecContext::from_parameters(parameters)?
-                    .decoder()
-                    .open_as(alpha)?
-                    .video()?,
+                {
+                    let mut context = CodecContext::from_parameters(parameters)?;
+                    threaded(&mut context);
+                    context.decoder().open_as(alpha)?.video()?
+                },
                 Decoding::Software,
             ),
             None => open_decoder(parameters, accelerate)?,
@@ -433,6 +434,24 @@ impl VideoFile {
         };
         let (source_width, source_height) = (picture.width(), picture.height());
         let (width, height) = self.output.unwrap_or((source_width, source_height));
+        let row = width as usize * 4;
+        // Same-size RGBA through swscale costs several ms per 1080p frame, so skip it when it
+        // would only copy. `rgb0` (what HAP gives) has junk in the 4th byte: opaque it.
+        if (width, height) == (source_width, source_height)
+            && matches!(picture.format(), Pixel::RGBA | Pixel::RGBZ)
+        {
+            let mut rgba = pack_rows(picture.data(0), picture.stride(0), row, height as usize);
+            if picture.format() == Pixel::RGBZ {
+                rgba.iter_mut().skip(3).step_by(4).for_each(|a| *a = 255);
+            }
+            return Ok(Frame {
+                index,
+                width,
+                height,
+                rgba,
+                alpha: has_alpha(picture.format()),
+            });
+        }
         let scaler = match &mut self.scaler {
             Some(scaler)
                 if scaler.input().width == source_width
@@ -459,13 +478,7 @@ impl VideoFile {
         };
         let mut rgba = frame::Video::empty();
         scaler.run(picture, &mut rgba)?;
-        let row = width as usize * 4;
-        let stride = rgba.stride(0);
-        let data = rgba.data(0);
-        let mut packed = Vec::with_capacity(row * height as usize);
-        for y in 0..height as usize {
-            packed.extend_from_slice(&data[y * stride..y * stride + row]);
-        }
+        let packed = pack_rows(rgba.data(0), rgba.stride(0), row, height as usize);
         Ok(Frame {
             index,
             width,
@@ -483,6 +496,22 @@ fn has_alpha(format: Pixel) -> bool {
     descriptor.is_some_and(|d| d.flags & ffmpeg_next::ffi::AV_PIX_FMT_FLAG_ALPHA as u64 != 0)
 }
 
+/// Lets FFmpeg pick the decoder's thread count. The default is one thread, which leaves software
+/// decoding (DXV and HAP slices, H.264 frames, ProRes, PNG, libvpx) on a single core.
+fn threaded(context: &mut CodecContext) {
+    // SAFETY: the context is not open yet; `thread_count` is a plain field read when it opens.
+    unsafe { (*context.as_mut_ptr()).thread_count = 0 };
+}
+
+/// Packs `height` rows of `row` bytes out of a plane with `stride` bytes per line.
+fn pack_rows(data: &[u8], stride: usize, row: usize, height: usize) -> Vec<u8> {
+    let mut packed = Vec::with_capacity(row * height);
+    for y in 0..height {
+        packed.extend_from_slice(&data[y * stride..y * stride + row]);
+    }
+    packed
+}
+
 /// A decoder for a stream of `parameters`, on the GPU when `accelerate` and this computer has a
 /// GPU decoder for its codec, and on the CPU otherwise.
 fn open_decoder(
@@ -490,6 +519,7 @@ fn open_decoder(
     accelerate: bool,
 ) -> Result<(decoder::Video, Decoding), VideoError> {
     let mut context = CodecContext::from_parameters(parameters.clone())?;
+    threaded(&mut context);
     let device = accelerate.then(|| gpu_device(context.id())).flatten();
     let Some((device, name)) = device else {
         return Ok((context.decoder().video()?, Decoding::Software));
@@ -575,6 +605,12 @@ fn ticks_to_index(ticks: i64, time_base: Rational, rate: Rate) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pack_rows_should_drop_the_stride_padding() {
+        let data = [1, 2, 3, 9, 9, 4, 5, 6, 9, 9];
+        assert_eq!(pack_rows(&data, 5, 3, 2), [1, 2, 3, 4, 5, 6]);
+    }
 
     #[test]
     fn timestamps_and_indexes_should_round_trip_at_common_time_bases() {
