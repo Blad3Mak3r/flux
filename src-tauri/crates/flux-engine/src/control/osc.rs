@@ -49,15 +49,25 @@ pub(super) fn take_string(bytes: &[u8]) -> Option<(&str, &[u8])> {
     Some((text, rest))
 }
 
+/// The address with the `/flux/` prefix of before the rename written `/xhape/`, so that the rest of
+/// the app only matches `/xhape/...`.
+fn canonical(address: &str) -> std::borrow::Cow<'_, str> {
+    match address.strip_prefix("/flux/") {
+        Some(rest) => format!("/xhape/{rest}").into(),
+        None => address.into(),
+    }
+}
+
 pub(super) fn decode_message(packet: &[u8]) -> Option<OscMessage> {
     let (address, rest) = take_string(packet)?;
     if !address.starts_with('/') {
         return None;
     }
+    let address = canonical(address);
     // OSC 1.0 senders may leave the type tags out, which means no arguments.
     let Some((tags, mut data)) = take_string(rest).filter(|(tags, _)| tags.starts_with(',')) else {
         return Some(OscMessage {
-            address: address.to_owned(),
+            address: address.into_owned(),
             args: Vec::new(),
         });
     };
@@ -88,7 +98,7 @@ pub(super) fn decode_message(packet: &[u8]) -> Option<OscMessage> {
         }
     }
     Some(OscMessage {
-        address: address.to_owned(),
+        address: address.into_owned(),
         args,
     })
 }
@@ -110,14 +120,14 @@ pub(super) fn number(args: &[OscArg]) -> Option<i32> {
 ///
 /// | Address | Argument | Action |
 /// | --- | --- | --- |
-/// | `/flux/play`, `/flux/pause`, `/flux/toggle`, `/flux/stop` | none | transport |
-/// | `/flux/cue/next`, `/flux/cue/prev` | none | cue before or after the position |
-/// | `/flux/cue/goto` | number, from 1 | the cue with that number |
-/// | `/flux/marker/next`, `/flux/marker/prev` | none | marker after or before the position |
-/// | `/flux/seek/frames`, `/flux/seek/seconds` | number, negative goes back | move the position |
-/// | `/flux/timeline/next`, `/flux/timeline/prev` | none | neighbour timeline |
-/// | `/flux/timeline/select` | number, from 1 | the timeline in that place |
-/// | `/flux/view/edit`, `/flux/view/live` | none | switch view |
+/// | `/xhape/play`, `/xhape/pause`, `/xhape/toggle`, `/xhape/stop` | none | transport |
+/// | `/xhape/cue/next`, `/xhape/cue/prev` | none | cue before or after the position |
+/// | `/xhape/cue/goto` | number, from 1 | the cue with that number |
+/// | `/xhape/marker/next`, `/xhape/marker/prev` | none | marker after or before the position |
+/// | `/xhape/seek/frames`, `/xhape/seek/seconds` | number, negative goes back | move the position |
+/// | `/xhape/timeline/next`, `/xhape/timeline/prev` | none | neighbour timeline |
+/// | `/xhape/timeline/select` | number, from 1 | the timeline in that place |
+/// | `/xhape/view/edit`, `/xhape/view/live` | none | switch view |
 ///
 /// A button of a control surface sends an argument (usually `1`) with the actions that need
 /// none; it is ignored.
@@ -129,7 +139,7 @@ pub fn osc_action(message: &OscMessage) -> Option<ControlAction> {
             .filter(|&n| n >= 1)
             .map(make)
     };
-    match message.address.strip_prefix("/flux/")? {
+    match message.address.strip_prefix("/xhape/")? {
         "go" => Some(ControlAction::Go),
         "devamp" => Some(ControlAction::Devamp),
         "devamp/cancel" => Some(ControlAction::CancelDevamp),

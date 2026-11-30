@@ -280,7 +280,7 @@ mod tests {
 
         send_to(
             listener.port(),
-            &crate::osc::encode("/flux/play", &[OscArg::Int(1)]),
+            &crate::osc::encode("/xhape/play", &[OscArg::Int(1)]),
         );
         send_to(
             listener.port(),
@@ -289,11 +289,11 @@ mod tests {
 
         assert_eq!(
             rx.recv_timeout(WAIT),
-            Ok(osc("/flux/play", &[OscArg::Int(1)]))
+            Ok(osc("/xhape/play", &[OscArg::Int(1)]))
         );
         assert_eq!(
             rx.recv_timeout(WAIT),
-            Ok(osc("/flux/cue/goto", &[OscArg::Int(3)]))
+            Ok(osc("/xhape/cue/goto", &[OscArg::Int(3)]))
         );
     }
 
@@ -303,9 +303,9 @@ mod tests {
         let listener = OscListener::bind(0, tx).unwrap();
 
         send_to(listener.port(), b"not osc at all");
-        send_to(listener.port(), &crate::osc::encode("/flux/stop", &[]));
+        send_to(listener.port(), &crate::osc::encode("/xhape/stop", &[]));
 
-        assert_eq!(rx.recv_timeout(WAIT), Ok(osc("/flux/stop", &[])));
+        assert_eq!(rx.recv_timeout(WAIT), Ok(osc("/xhape/stop", &[])));
     }
 
     #[test]

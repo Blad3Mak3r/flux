@@ -224,7 +224,7 @@ fn the_tempo_deck_and_dashboard_addresses_should_resolve() {
         None
     );
     assert_eq!(
-        osc(&project, "/flux/play", &[]),
+        osc(&project, "/xhape/play", &[]),
         None,
         "not a composition address"
     );
