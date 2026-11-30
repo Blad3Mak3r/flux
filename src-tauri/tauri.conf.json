@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "FLUX",
+  "productName": "Xhape",
   "version": "0.4.1",
-  "identifier": "com.fluxtimecode.app",
+  "identifier": "app.xhape.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
