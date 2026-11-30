@@ -13,6 +13,7 @@ import {
   replaceVideo,
   videoSound,
   videoThumbnails,
+  vjPrepareSound,
 } from "../video/api";
 import type { ConvertProgress } from "../video/api";
 import { useMedia, withoutOffline } from "../media/store";
@@ -21,6 +22,9 @@ import { say, sayError } from "./ui";
 
 /** The videos the backend could not read, by id, with why: their clips show it. */
 export const useVideoErrors = create<Record<string, string>>(() => ({}));
+
+/** The videos of a VJ project whose sound is prepared (or has nothing to prepare), by id: their clips load until then. */
+export const useVideoSounds = create<Record<string, true>>(() => ({}));
 
 /**
  * Asks the backend about each video; one it cannot read is reported and drawn at the guessed length.
@@ -34,13 +38,22 @@ export async function probeVideos(all: VideoAsset[]): Promise<void> {
     assets.map((asset) =>
       probeVideo(asset)
         .then((info) => dispatch({ type: "video", id: asset.id, info }))
-        .then(() => Promise.all([loadThumbs(asset), vj ? undefined : loadSound(asset)]))
+        .then(() => Promise.all([loadThumbs(asset), vj ? prepareSound(asset) : loadSound(asset)]))
         .catch((err) => {
           useVideoErrors.setState({ [asset.id]: errorMessage(err) });
           sayError(`${asset.name}: ${errorMessage(err)}`);
         }),
     ),
   );
+}
+
+/** Has the backend decode a VJ clip's sound; a failure is only logged there, so the clip is not marked failed. */
+async function prepareSound(asset: VideoAsset): Promise<void> {
+  try {
+    await vjPrepareSound(asset);
+  } finally {
+    useVideoSounds.setState({ [asset.id]: true });
+  }
 }
 
 /** Fetches the thumbnails of a video once probed; without them its clip is drawn plain. */

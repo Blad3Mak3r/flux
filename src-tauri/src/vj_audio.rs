@@ -6,11 +6,12 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
 
 use crate::commands::SharedSession;
+use crate::media_progress::Stage;
 use crate::transport_commands::SharedOutput;
-use crate::video_commands::{audio_key, load_audio, probed, read_probe};
+use crate::video_commands::{audio_key, load_audio, probed, read_probe, video_cache};
 use crate::vj_commands::SharedGrid;
 use flux_audio::SharedAudio;
 use flux_engine::grid_audio::{GridMix, GridVoice, Ramp};
@@ -23,6 +24,9 @@ use crate::modulation::SharedModulation;
 
 /// The videos whose sound is being decoded now.
 static LOADING: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+/// Held while a video's sound is decoded, so only one is at a time.
+static DECODING: Mutex<()> = Mutex::new(());
 
 /// Rebuilds the grid's sound and gives it to the running output, if there is one. Never waits for
 /// a video: one not decoded yet is decoded on a thread of its own, which calls this again.
@@ -177,6 +181,13 @@ fn voice(
 
 /// Reads and decodes a video's sound on a thread of its own, once, and then refreshes.
 fn prepare(app: &AppHandle, session: &SharedSession, asset: &VideoAsset) {
+    let (app, session, asset) = (app.clone(), Arc::clone(session), asset.clone());
+    std::thread::spawn(move || prepare_now(&app, &session, &asset));
+}
+
+/// Reads and decodes a video's sound, waiting for its turn, unless it is being decoded already,
+/// and then refreshes. A still image has no sound to decode.
+fn prepare_now(app: &AppHandle, session: &SharedSession, asset: &VideoAsset) {
     let first = LOADING
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -185,31 +196,56 @@ fn prepare(app: &AppHandle, session: &SharedSession, asset: &VideoAsset) {
     if !first {
         return;
     }
-    let (app, session, asset) = (app.clone(), Arc::clone(session), asset.clone());
-    std::thread::spawn(move || {
-        let cache = app.state::<SharedAudio>();
-        let ready = if read_probe(&session, &asset).is_none() {
-            log::warn!("could not read video {} for its sound", asset.name);
-            false
-        } else {
-            match load_audio(&session, &cache, &asset) {
-                Ok(_) => true,
-                Err(err) => {
-                    log::warn!("could not read the sound of video {}: {err}", asset.name);
-                    false
+    let ready = {
+        // One decode at a time, so a project full of clips does not start dozens at once.
+        let _turn = DECODING.lock().unwrap_or_else(PoisonError::into_inner);
+        match read_probe(session, asset) {
+            None => {
+                log::warn!("could not read video {} for its sound", asset.name);
+                false
+            }
+            Some(probe) if probe.still => false,
+            Some(_) => {
+                let _stage = Stage::start(app, &asset.id, "sound");
+                match load_audio(session, &app.state::<SharedAudio>(), asset) {
+                    Ok(_) => true,
+                    Err(err) => {
+                        log::warn!("could not read the sound of video {}: {err}", asset.name);
+                        false
+                    }
                 }
             }
-        };
-        // A failure is tried again the next time a clip of the video plays.
-        if let Some(set) = LOADING
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_mut()
-        {
-            set.remove(&asset.id);
         }
-        if ready {
-            refresh(&app);
-        }
-    });
+    };
+    // A failure is tried again the next time a clip of the video plays.
+    if let Some(set) = LOADING
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .as_mut()
+    {
+        set.remove(&asset.id);
+    }
+    if ready {
+        refresh(app);
+    }
+}
+
+/// Decodes the sound of a video when it is added to the grid, so its clips play with it the first
+/// time they launch. Never fails: a video that cannot be read is reported by its probe.
+#[tauri::command]
+pub async fn vj_prepare_sound(
+    app: AppHandle,
+    session: State<'_, SharedSession>,
+    asset: VideoAsset,
+) -> Result<(), ()> {
+    if video_cache(&app).is_err() {
+        return Ok(());
+    }
+    let session = Arc::clone(&session);
+    if let Err(err) =
+        tauri::async_runtime::spawn_blocking(move || prepare_now(&app, &session, &asset)).await
+    {
+        log::warn!("the sound of a video could not be prepared: {err}");
+    }
+    Ok(())
 }

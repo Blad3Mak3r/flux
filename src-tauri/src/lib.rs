@@ -250,6 +250,7 @@ pub fn run() {
             video_commands::video_clip_edit,
             video_commands::video_thumbnails,
             video_commands::video_sound,
+            vj_audio::vj_prepare_sound,
             video_commands::video_mapping_edit,
             video_commands::video_mapping_preview,
             video_commands::video_mapping_transform,
