@@ -400,6 +400,8 @@ fn graph_effects_should_keep_their_patch_reference_after_serialization_and_remov
         kind: PatchKind::Effect,
         duration: DEFAULT_DURATION,
         output: "a".into(),
+        comments: Vec::new(),
+        exposed: Vec::new(),
         nodes: vec![Node {
             id: "a".into(),
             kind: NodeKind::InputA,

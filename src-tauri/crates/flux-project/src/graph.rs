@@ -5,12 +5,15 @@ use serde::{Deserialize, Serialize};
 use crate::vj::{DEFAULT_DURATION, MAX_DURATION, MIN_DURATION};
 use crate::{ProjectError, Result};
 
+mod edit;
 mod presets;
+pub use edit::{CanvasEdit, CanvasEditResult};
 pub use presets::generator_presets;
 
 const MAX_NODES: usize = 64;
 const MAX_PATCHES: usize = 64;
 const MAX_COORDINATE: f32 = 100_000.0;
+pub const MAX_EXPOSED_INPUTS: usize = 32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -80,10 +83,29 @@ pub struct Patch {
     pub nodes: Vec<Node>,
     pub edges: Vec<Edge>,
     pub output: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub comments: Vec<Comment>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exposed: Vec<ExposedInput>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub struct Comment {
+    pub id: String,
+    pub text: String,
+    pub x: f32,
+    pub y: f32,
 }
 
 fn default_duration() -> f32 {
     DEFAULT_DURATION
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub struct ExposedInput {
+    pub node: String,
+    pub input: String,
+    pub name: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -149,6 +171,10 @@ pub struct Input {
     pub ty: ValueType,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub default: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub step: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub range: Option<(f32, f32)>,
 }
 
 #[derive(Serialize)]
@@ -165,6 +191,29 @@ const fn scalar(name: &'static str, value: f32) -> Input {
         name,
         ty: ValueType::Scalar,
         default: Some(value),
+        step: Some(0.01),
+        range: None,
+    }
+}
+
+const fn discrete(name: &'static str, value: f32, step: f32) -> Input {
+    Input {
+        step: Some(step),
+        ..scalar(name, value)
+    }
+}
+
+const fn unit(name: &'static str, value: f32) -> Input {
+    Input {
+        range: Some((0.0, 1.0)),
+        ..scalar(name, value)
+    }
+}
+
+const fn count(name: &'static str, value: f32) -> Input {
+    Input {
+        range: Some((1.0, 32.0)),
+        ..discrete(name, value, 1.0)
     }
 }
 
@@ -173,6 +222,8 @@ const fn image(name: &'static str) -> Input {
         name,
         ty: ValueType::Image,
         default: None,
+        step: None,
+        range: None,
     }
 }
 
@@ -196,10 +247,10 @@ impl NodeKind {
                 Image,
                 const {
                     &[
-                        scalar("red", 0.52),
-                        scalar("green", 0.9),
-                        scalar("blue", 0.3),
-                        scalar("alpha", 1.0),
+                        unit("red", 0.52),
+                        unit("green", 0.9),
+                        unit("blue", 0.3),
+                        unit("alpha", 1.0),
                     ]
                 },
             ),
@@ -209,7 +260,7 @@ impl NodeKind {
                     &[
                         image("a"),
                         image("b"),
-                        scalar("angle", 0.0),
+                        discrete("angle", 0.0, 1.0),
                         scalar("offset", 0.0),
                     ]
                 },
@@ -227,7 +278,7 @@ impl NodeKind {
                         scalar("x", 0.0),
                         scalar("y", 0.0),
                         scalar("scale", 1.0),
-                        scalar("rotation", 0.0),
+                        discrete("rotation", 0.0, 1.0),
                     ]
                 },
             ),
@@ -236,21 +287,21 @@ impl NodeKind {
                 const {
                     &[
                         image("image"),
-                        scalar("red", 1.0),
-                        scalar("green", 1.0),
-                        scalar("blue", 1.0),
-                        scalar("alpha", 1.0),
+                        unit("red", 1.0),
+                        unit("green", 1.0),
+                        unit("blue", 1.0),
+                        unit("alpha", 1.0),
                     ]
                 },
             ),
             Over => (Image, const { &[image("a"), image("b")] }),
             Mix => (
                 Image,
-                const { &[image("a"), image("b"), scalar("amount", 0.5)] },
+                const { &[image("a"), image("b"), unit("amount", 0.5)] },
             ),
             Instances => (
                 Image,
-                const { &[image("image"), scalar("columns", 3.0), scalar("rows", 3.0)] },
+                const { &[image("image"), count("columns", 3.0), count("rows", 3.0)] },
             ),
             Rings | Checkerboard | Spiral | Tunnel => (
                 Image,
@@ -331,6 +382,26 @@ pub fn invalid(message: impl Into<String>) -> ProjectError {
 }
 
 impl Patch {
+    pub fn set_exposed_value(&mut self, node: &str, input: &str, value: f32) -> Result<()> {
+        if !value.is_finite() || value.abs() > 1_000_000.0 {
+            return Err(invalid("invalid graph parameter value"));
+        }
+        if !self
+            .exposed
+            .iter()
+            .any(|field| field.node == node && field.input == input)
+        {
+            return Err(invalid("the graph parameter is no longer exposed"));
+        }
+        let node = self
+            .nodes
+            .iter_mut()
+            .find(|item| item.id == node)
+            .ok_or_else(|| invalid("the graph parameter node is missing"))?;
+        node.values.insert(input.to_owned(), value);
+        Ok(())
+    }
+
     /// Validates all connections and returns dependencies before consumers.
     /// Detached nodes may have unwired inputs while an active branch must be complete.
     pub fn order(&self) -> Result<Vec<&Node>> {
@@ -338,6 +409,7 @@ impl Patch {
             || !valid_text(&self.name)
             || self.nodes.len() > MAX_NODES
             || self.edges.len() > MAX_NODES * 5
+            || self.exposed.len() > MAX_EXPOSED_INPUTS
         {
             return Err(invalid("invalid graph patch identity or size"));
         }
@@ -378,6 +450,7 @@ impl Patch {
                 )));
             }
         }
+        self.validate_comments(&nodes)?;
         let mut inputs = BTreeMap::new();
         for edge in &self.edges {
             let from = nodes.get(edge.from.as_str());
@@ -400,6 +473,19 @@ impl Patch {
                     "invalid or duplicate wire to {}.{}",
                     edge.to, edge.input
                 )));
+            }
+        }
+        let mut exposed = BTreeSet::new();
+        for field in &self.exposed {
+            let key = (field.node.as_str(), field.input.as_str());
+            if !valid_text(&field.name)
+                || !exposed.insert(key)
+                || inputs.contains_key(&key)
+                || !nodes
+                    .get(key.0)
+                    .is_some_and(|node| node.values.contains_key(key.1))
+            {
+                return Err(invalid("invalid or duplicate exposed graph input"));
             }
         }
         let output = nodes

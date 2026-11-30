@@ -77,6 +77,8 @@ fn cycling(
         nodes,
         edges,
         output: "output".into(),
+        comments: Vec::new(),
+        exposed: Vec::new(),
     }
 }
 
@@ -318,6 +320,8 @@ fn line_weave() -> Patch {
         kind: PatchKind::Generator,
         duration,
         output: "output".into(),
+        comments: Vec::new(),
+        exposed: Vec::new(),
         nodes: vec![
             node("time", Time, 48.0, 48.0, &[]),
             node("speed", Multiply, 256.0, 48.0, &[("b", TAU / duration)]),
@@ -377,6 +381,8 @@ fn chromatic_drift() -> Patch {
         kind: PatchKind::Generator,
         duration,
         output: "output".into(),
+        comments: Vec::new(),
+        exposed: Vec::new(),
         nodes: vec![
             node("time", Time, 48.0, 48.0, &[]),
             node(

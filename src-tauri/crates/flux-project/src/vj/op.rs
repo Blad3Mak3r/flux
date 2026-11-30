@@ -49,6 +49,12 @@ pub enum DropAt {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum VjOp {
+    SetGraphParameter {
+        patch: String,
+        node: String,
+        input: String,
+        value: f32,
+    },
     /// A new empty layer on top of the others, global or of the decks.
     AddLayer {
         #[serde(default)]
@@ -486,6 +492,7 @@ impl VjOp {
         matches!(
             self,
             Self::LayerMaster { .. }
+                | Self::SetGraphParameter { .. }
                 | Self::LayerOpacity { .. }
                 | Self::GroupMaster { .. }
                 | Self::GroupOpacity { .. }

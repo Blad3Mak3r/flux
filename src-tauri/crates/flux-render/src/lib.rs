@@ -808,7 +808,7 @@ impl Screen {
         if picture
             .graph
             .as_ref()
-            .is_some_and(|program| &program.patch != source.patch)
+            .is_some_and(|program| !graph::same_program(&program.patch, source.patch))
         {
             picture.graph = Some(graph::PictureProgram::new(
                 &self.device,
@@ -824,6 +824,7 @@ impl Screen {
                 size,
                 source.time,
                 post.graph_signals,
+                source.patch,
             )
         });
         self.pictures[slot] = Some(picture);

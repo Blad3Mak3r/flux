@@ -2,10 +2,57 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use flux_project::Result;
-use flux_project::graph::{Library, NodeKind, Patch, PatchKind, ValueType, invalid};
+use flux_project::graph::{
+    Library, MAX_EXPOSED_INPUTS, NodeKind, Patch, PatchKind, ValueType, invalid,
+};
 use flux_project::vj_modulation::Bands;
 
 use crate::Time;
+
+const SIGNAL_VALUES: usize = 16;
+pub(crate) const UNIFORM_VALUES: usize = SIGNAL_VALUES + 3 * MAX_EXPOSED_INPUTS;
+pub(crate) const UNIFORM_BYTES: u64 = (UNIFORM_VALUES * size_of::<f32>()) as u64;
+
+pub(crate) fn fill_controls(settings: &mut [f32], patch: &Patch, stage: usize) {
+    for (index, field) in patch.exposed.iter().enumerate().take(MAX_EXPOSED_INPUTS) {
+        settings[SIGNAL_VALUES + stage * MAX_EXPOSED_INPUTS + index] = patch
+            .nodes
+            .iter()
+            .find(|node| node.id == field.node)
+            .and_then(|node| node.values.get(&field.input))
+            .copied()
+            .unwrap_or_default();
+    }
+}
+
+pub(crate) fn same_controls(a: &Patch, b: &Patch) -> bool {
+    a.exposed
+        .iter()
+        .map(|field| (&field.node, &field.input))
+        .eq(b.exposed.iter().map(|field| (&field.node, &field.input)))
+}
+
+pub(crate) fn same_program(a: &Patch, b: &Patch) -> bool {
+    a.kind == b.kind
+        && a.edges == b.edges
+        && a.output == b.output
+        && same_controls(a, b)
+        && a.nodes.iter().zip(&b.nodes).all(|(a_node, b_node)| {
+            let literal = |name: &str| {
+                !a.exposed
+                    .iter()
+                    .any(|field| field.node == a_node.id && field.input == name)
+            };
+            a_node.id == b_node.id
+                && a_node.kind == b_node.kind
+                && a_node
+                    .values
+                    .iter()
+                    .filter(|(name, _)| literal(name))
+                    .eq(b_node.values.iter().filter(|(name, _)| literal(name)))
+        })
+        && a.nodes.len() == b.nodes.len()
+}
 
 pub(crate) struct PictureProgram {
     pub patch: Patch,
@@ -24,14 +71,14 @@ impl PictureProgram {
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
-                    min_binding_size: wgpu::BufferSize::new(64),
+                    min_binding_size: wgpu::BufferSize::new(UNIFORM_BYTES),
                 },
                 count: None,
             }],
         });
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("graph picture signals"),
-            size: 64,
+            size: UNIFORM_BYTES,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -59,13 +106,15 @@ impl PictureProgram {
         size: (u32, u32),
         time: Time,
         (bpm, bands): (f32, Bands),
+        patch: &Patch,
     ) -> bool {
         let Some(pipeline) = &self.pipeline else {
             return false;
         };
         let width = size.0 as f32;
         let height = size.1 as f32;
-        let settings = [
+        let mut settings = [0.0; UNIFORM_VALUES];
+        settings[..9].copy_from_slice(&[
             time.seconds as f32,
             time.beats as f32,
             bpm,
@@ -75,14 +124,8 @@ impl PictureProgram {
             bands.level,
             width / height,
             1.0 / height,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-        ];
+        ]);
+        fill_controls(&mut settings, patch, 0);
         queue.write_buffer(
             &self.uniform,
             0,
@@ -117,6 +160,42 @@ pub(crate) struct Programs {
 }
 
 impl Programs {
+    pub(crate) fn same_control_layout(&self, other: &Self) -> bool {
+        self.blend == other.blend && Self::same_patches(self, other, same_controls)
+    }
+
+    pub(crate) fn same_program(&self, other: &Self) -> bool {
+        self.blend == other.blend && Self::same_patches(self, other, same_program)
+    }
+
+    fn same_patches(&self, other: &Self, compare: impl Fn(&Patch, &Patch) -> bool) -> bool {
+        [&self.generator, &self.mixer, &self.effect]
+            .into_iter()
+            .zip([&other.generator, &other.mixer, &other.effect])
+            .all(|(a, b)| match (a, b) {
+                (Some(a), Some(b)) => compare(a, b),
+                (None, None) => true,
+                _ => false,
+            })
+    }
+
+    pub(crate) fn fill_controls(&self, settings: &mut [f32]) {
+        if self.blend {
+            if let Some(patch) = &self.mixer {
+                fill_controls(settings, patch, 0);
+            }
+        } else {
+            for (stage, patch) in [&self.generator, &self.mixer, &self.effect]
+                .into_iter()
+                .enumerate()
+            {
+                if let Some(patch) = patch {
+                    fill_controls(settings, patch, stage);
+                }
+            }
+        }
+    }
+
     fn active(library: &Library) -> Self {
         let find = |kind| {
             let id = library.active.get(&kind)?;
@@ -337,6 +416,14 @@ fn stage(
             if let Some(source) = connection(port) {
                 return format!("{source}(uv)");
             }
+            if let Some(index) = patch
+                .exposed
+                .iter()
+                .position(|field| field.node == node.id && field.input == port)
+            {
+                let offset = prefix * MAX_EXPOSED_INPUTS + index;
+                return format!("p.controls[{}][{}]", offset / 4, offset % 4);
+            }
             let default = spec
                 .inputs
                 .iter()
@@ -533,6 +620,8 @@ mod tests {
                 })
                 .collect(),
             output: (nodes.len() - 1).to_string(),
+            comments: Vec::new(),
+            exposed: Vec::new(),
         }
     }
 
@@ -601,6 +690,28 @@ mod tests {
         for preset in flux_project::graph::generator_presets() {
             validate_graph(preset).unwrap();
         }
+    }
+
+    #[test]
+    fn exposed_values_change_uniform_data_without_changing_the_shader() {
+        let mut before = patch(PatchKind::Generator, &[NodeKind::Color], &[]);
+        let node = before.nodes[0].id.clone();
+        before.nodes[0].values.insert("red".into(), 0.1);
+        before.exposed.push(flux_project::graph::ExposedInput {
+            node: node.clone(),
+            input: "red".into(),
+            name: "Red".into(),
+        });
+        let mut after = before.clone();
+        after.set_exposed_value(&node, "red", 0.75).unwrap();
+
+        let mut uniforms = [0.0; UNIFORM_VALUES];
+        fill_controls(&mut uniforms, &after, 2);
+        assert_eq!(uniforms[SIGNAL_VALUES + 2 * MAX_EXPOSED_INPUTS], 0.75);
+        assert!(same_program(&before, &after));
+        validate_graph(&after).unwrap();
+        after.nodes[0].values.insert("blue".into(), 0.2);
+        assert!(!same_program(&before, &after));
     }
 
     #[test]
@@ -771,12 +882,19 @@ mod tests {
         let Ok(mut screen) = crate::Screen::offscreen() else {
             return;
         };
-        let mixer = patch(
+        let mut mixer = patch(
             PatchKind::Mixer,
             &[InputA, InputB, Mix],
             &[(0, 2, "a"), (1, 2, "b")],
         );
-        let lib = Library {
+        let node = mixer.nodes[2].id.clone();
+        mixer.nodes[2].values.insert("amount".into(), 0.5);
+        mixer.exposed.push(flux_project::graph::ExposedInput {
+            node: node.clone(),
+            input: "amount".into(),
+            name: "Blend".into(),
+        });
+        let mut lib = Library {
             active: [(PatchKind::Mixer, mixer.id.clone())].into_iter().collect(),
             patches: vec![mixer],
         };
@@ -809,6 +927,18 @@ mod tests {
             pixel[0].abs_diff(137) <= 2 && pixel[2].abs_diff(188) <= 2,
             "{pixel:?}"
         );
+        lib.patches[0]
+            .set_exposed_value(&node, "amount", 1.0)
+            .unwrap();
+        let post = crate::Post::default().with_graph_mixer(
+            &lib,
+            crate::Time::default(),
+            120.0,
+            Bands::default(),
+        );
+        let _ = screen.capture(&layers, (32, 32), &post, 2);
+        let frames = screen.capture_finish();
+        assert_eq!(&frames.first().unwrap().rgba[..4], &[0, 0, 255, 255]);
     }
 
     #[test]

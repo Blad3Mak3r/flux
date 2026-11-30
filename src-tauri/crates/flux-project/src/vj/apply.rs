@@ -29,6 +29,18 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
     let prune = op.may_remove();
     let vj = &mut project.vj;
     match op {
+        VjOp::SetGraphParameter {
+            patch,
+            node,
+            input,
+            value,
+        } => vj
+            .graphs
+            .patches
+            .iter_mut()
+            .find(|item| item.id == patch)
+            .ok_or_else(|| crate::graph::invalid("the graph is no longer in the project"))?
+            .set_exposed_value(&node, &input, value)?,
         VjOp::AddLayer { global } => {
             if vj.layers.len() >= MAX_LAYERS {
                 return Err(ProjectError::Invalid(format!(

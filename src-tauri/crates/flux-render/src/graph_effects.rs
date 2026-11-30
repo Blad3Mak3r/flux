@@ -185,7 +185,8 @@ impl Renderer {
             );
         }
 
-        let settings: [f32; 16] = [
+        let mut settings = [0.0; crate::graph::UNIFORM_VALUES];
+        settings[..9].copy_from_slice(&[
             chain.time.seconds as f32,
             chain.time.beats as f32,
             bpm,
@@ -195,15 +196,7 @@ impl Renderer {
             bands.level,
             size.0 as f32 / size.1 as f32,
             1.0 / size.1 as f32,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-        ];
-        let signals = uniform(&self.device, settings.map(f32::to_le_bytes).as_flattened());
+        ]);
         let mut last = None;
         let mut begin = 0;
         for (at, effect) in chain.stack.iter().enumerate() {
@@ -222,14 +215,15 @@ impl Renderer {
                         patch,
                     ),
                 });
-            if &cached.patch != patch {
-                if let Some(pipeline) = crate::graph::effect_pipeline(
+            if !crate::graph::same_program(&cached.patch, patch) {
+                let pipeline = crate::graph::effect_pipeline(
                     &self.device,
                     &self.graph_layout,
                     self.format,
                     patch,
-                ) {
-                    cached.pipeline = Some(pipeline);
+                );
+                if pipeline.is_some() || !crate::graph::same_controls(&cached.patch, patch) {
+                    cached.pipeline = pipeline;
                 }
                 cached.patch = patch.clone();
             }
@@ -246,6 +240,8 @@ impl Renderer {
             );
             let input = last.map_or(input, |i: usize| &scratch.images[i]);
             let to = last.map_or(0, |i| 1 - i);
+            crate::graph::fill_controls(&mut settings, patch, 0);
+            let signals = uniform(&self.device, settings.map(f32::to_le_bytes).as_flattened());
             let bindings = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("effect graph"),
                 layout: &self.graph_layout,

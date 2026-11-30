@@ -57,9 +57,9 @@ fn the_passes_should_parse_and_validate() {
             "{entry}"
         );
     }
-    // The settings of a pass are four vectors, as many floats as the layout of its binding.
+    // Built-in passes use the first four vectors of the shared pass binding.
     assert!(SHADER.contains("struct Params"));
-    const { assert!(PARAMS == 16) };
+    const { assert!(PARAMS >= 16 && SLOT >= PARAMS as u64 * 4) };
 }
 
 /// A device with no window, when this machine has any adapter at all (a runner may have none).

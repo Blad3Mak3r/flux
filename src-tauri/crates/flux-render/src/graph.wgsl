@@ -3,6 +3,7 @@ struct Params {
     b: vec4f,
     c: vec4f,
     d: vec4f,
+    controls: array<vec4f, 24>,
 };
 
 @group(0) @binding(0) var composition: texture_2d<f32>;

@@ -31,11 +31,11 @@ mod tests;
 
 const SHADER: &str = include_str!("post.wgsl");
 /// What a pass's settings take in the uniform: the offsets of a dynamic binding are aligned to this.
-const SLOT: u64 = 256;
+const SLOT: u64 = crate::graph::UNIFORM_BYTES.div_ceil(256) * 256;
 /// Most passes with settings of one frame: the history effects and each bloom's passes.
 const SLOTS: u64 = 64;
 /// The numbers of one pass's settings.
-const PARAMS: usize = 16;
+const PARAMS: usize = crate::graph::UNIFORM_VALUES;
 
 impl Compose {
     pub(crate) fn new(
@@ -404,13 +404,17 @@ impl Compose {
         let size = work_size(composition, device.limits().max_texture_dimension_2d);
         let with_mixer = post.has_graph_mixer();
         if let Some(graph) = &post.graph {
-            if self.graph_programs.as_ref() != Some(&graph.programs) {
+            if self
+                .graph_programs
+                .as_ref()
+                .is_none_or(|old| !old.same_program(&graph.programs))
+            {
                 // A device can reject a valid WGSL module. Keep the previous accepted revision
                 // for the same pass, and retry only when the graph changes again.
                 let old_is_same_pass = self
                     .graph_programs
                     .as_ref()
-                    .is_some_and(|old| old.blend == graph.programs.blend);
+                    .is_some_and(|old| old.same_control_layout(&graph.programs));
                 let pipeline = graph
                     .programs
                     .pipeline(device, &self.post_layout, self.format);
@@ -451,7 +455,8 @@ impl Compose {
                 .zip(self.graph_pipeline.as_ref())
                 .map(|(graph, pipeline)| {
                     let [seconds, beats, bpm, bass, mid, treble, level] = graph.values;
-                    let offset = setting(&[
+                    let mut graph_settings = [0.0; PARAMS];
+                    graph_settings[..9].copy_from_slice(&[
                         seconds,
                         beats,
                         bpm,
@@ -462,6 +467,8 @@ impl Compose {
                         aspect,
                         1.0 / size.1 as f32,
                     ]);
+                    graph.programs.fill_controls(&mut graph_settings);
+                    let offset = setting(&graph_settings);
                     (pipeline, offset)
                 });
         let mixer = with_mixer

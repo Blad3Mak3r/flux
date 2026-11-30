@@ -111,6 +111,42 @@ fn graph_duration_is_copied_at_placement_and_round_trips_independently() {
 }
 
 #[test]
+fn exposed_graph_input_changes_the_shared_patch_and_round_trips() {
+    use crate::graph::{ExposedInput, generator_presets};
+
+    let (mut project, mut new_id) = vj_project();
+    let mut patch = generator_presets()[0].clone();
+    patch.id = "custom".into();
+    let node = patch
+        .nodes
+        .iter_mut()
+        .find(|node| node.kind == crate::graph::NodeKind::Color)
+        .unwrap();
+    node.values.insert("red".into(), 0.2);
+    let id = node.id.clone();
+    patch.exposed.push(ExposedInput {
+        node: id.clone(),
+        input: "red".into(),
+        name: "Red".into(),
+    });
+    project.vj.graphs.patches.push(patch);
+    let edit = |input: &str, value| VjOp::SetGraphParameter {
+        patch: "custom".into(),
+        node: id.clone(),
+        input: input.into(),
+        value,
+    };
+    assert!(apply(&mut project, edit("blue", 0.1), &mut new_id).is_err());
+    run(&mut project, edit("red", 0.7), &mut new_id);
+    let loaded: Project = serde_json::from_value(serde_json::to_value(project).unwrap()).unwrap();
+    assert!(loaded.validate().is_ok());
+    let patch = loaded.vj.graphs.generator("custom").unwrap();
+    assert_eq!(patch.exposed[0].name, "Red");
+    let node = patch.nodes.iter().find(|node| node.id == id).unwrap();
+    assert_eq!(node.values["red"], 0.7);
+}
+
+#[test]
 fn bundled_graph_clips_and_a_custom_copy_survive_reopening_the_show() {
     use crate::graph::generator_presets;
 
