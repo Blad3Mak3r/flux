@@ -29,7 +29,7 @@ import type {
   VjLights,
 } from "../project/types";
 
-// Mirrors `VjOp` in src-tauri/crates/flux-project/src/vj.rs and src-tauri/src/vj_commands.rs.
+// Mirrors `VjOp` in src-tauri/crates/xhape-project/src/vj.rs and src-tauri/src/vj_commands.rs.
 
 /** A fader a layer has; the one `layerLevelReset` brings back to its default. */
 export type VjLevel = "master" | "opacity" | "volume" | "transition";
@@ -235,7 +235,7 @@ export const vjFrameReady = (id: number) => invoke<void>("vj_frames_ready", { id
 export const vjStopFrames = (id: number) => invoke<void>("vj_frames_stop", { id });
 
 // ---- The dock layout ----
-// Mirrors `vj_layout` in src-tauri/crates/flux-project/src/vj_layout.rs. The backend owns every rule of it.
+// Mirrors `vj_layout` in src-tauri/crates/xhape-project/src/vj_layout.rs. The backend owns every rule of it.
 
 /** The most monitors the backend lets be open (`MAX_MONITORS`); it refuses more. */
 export const MAX_MONITORS = 8;
@@ -398,7 +398,7 @@ export const vjMappingsImportPreview = (project: Project, path: string) =>
 export const vjMappingsImport = (project: Project, path: string, choice: MapImportChoice) =>
   invoke<MapImported>("vj_mappings_import", { project, path, choice });
 
-// Presets and templates: mirrors src-tauri/crates/flux-project/src/vj_presets.rs and src-tauri/src/vj_presets_commands.rs.
+// Presets and templates: mirrors src-tauri/crates/xhape-project/src/vj_presets.rs and src-tauri/src/vj_presets_commands.rs.
 
 /** One effect of a preset: its settings as stored, `effect` naming the kind. */
 export interface VjPresetEffect {

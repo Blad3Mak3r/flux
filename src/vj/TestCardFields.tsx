@@ -1,6 +1,6 @@
 // The test card of a slice, as the Advanced Output's inspector edits it: the cabinet size of the LED wall behind the slice, the
 // colour the card's palette is made from, which layers show and what the label says. The backend keeps every value in range
-// and draws the card (flux-render/src/pattern.rs); this sends the whole settings back with the one change.
+// and draws the card (xhape-render/src/pattern.rs); this sends the whole settings back with the one change.
 
 import { fail } from "../state/fail";
 import { invoke } from "@tauri-apps/api/core";

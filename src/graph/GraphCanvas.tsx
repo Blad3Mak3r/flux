@@ -83,7 +83,7 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
   const [position, setPosition] = useState<Drag | null>(null);
   const board = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
-  const viewKey = `flux.graph.view.v1.${patch.id}`;
+  const viewKey = `xhape.graph.view.v1.${patch.id}`;
   const [view, setView] = useState(() => readView(viewKey));
   const lastView = useRef(view);
   const marquee = useRef<{ start: Point; pointerId: number } | null>(null);

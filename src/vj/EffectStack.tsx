@@ -36,12 +36,12 @@ import { applyPreset, managePresets, presetKind, presetMenu, usePresets } from "
 import { Select } from "../components/Select";
 
 /** What an effect dragged from the browser carries: the name of its kind. */
-export const DRAG_EFFECT = "application/x-flux-vj-effect";
-const DRAG_GRAPH_EFFECT = "application/x-flux-vj-graph-effect";
+export const DRAG_EFFECT = "application/x-xhape-vj-effect";
+const DRAG_GRAPH_EFFECT = "application/x-xhape-vj-graph-effect";
 /** Carried too by an effect that only works on the composition, so a drag over a clip can tell. */
-const DRAG_COMPOSITION = "application/x-flux-vj-effect-composition";
+const DRAG_COMPOSITION = "application/x-xhape-vj-effect-composition";
 /** What an effect row dragged within a stack carries: its id. */
-const DRAG_ROW = "application/x-flux-vj-fx";
+const DRAG_ROW = "application/x-xhape-vj-fx";
 
 /** What an effect is added to: a clip, a layer, a group or the composition. */
 export type EffectTarget = { clip: string } | { layer: string } | { group: string } | "composition";

@@ -1,5 +1,5 @@
 // Timecode display maths for the UI: frames to text, redrawn every frame, so it stays here instead of crossing the IPC.
-// Mirrors src-tauri/crates/flux-core/src/timecode.rs: keep the two in step. Typed text is parsed by the backend (`parse_timecode`).
+// Mirrors src-tauri/crates/xhape-core/src/timecode.rs: keep the two in step. Typed text is parsed by the backend (`parse_timecode`).
 // Erasable syntax only, so `node --test` can run it without a build step.
 
 import type { FrameRate } from "./project/types";

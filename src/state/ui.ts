@@ -124,7 +124,7 @@ interface UiState {
   removing: string | null;
 }
 
-const INSPECTOR_KEY = "flux.inspector.collapsed";
+const INSPECTOR_KEY = "xhape.inspector.collapsed";
 
 function readCollapsed(): boolean {
   try {
@@ -134,13 +134,13 @@ function readCollapsed(): boolean {
   }
 }
 
-const VIEW_KEY = "flux.view";
-const FOLLOW_KEY = "flux.follow";
-const RULER_KEY = "flux.ruler";
-const SNAP_KEY = "flux.snap";
-const SNAP_SOURCES_KEY = "flux.snap.sources";
-const GRID_STEP_KEY = "flux.snap.grid";
-const RIPPLE_KEY = "flux.ripple";
+const VIEW_KEY = "xhape.view";
+const FOLLOW_KEY = "xhape.follow";
+const RULER_KEY = "xhape.ruler";
+const SNAP_KEY = "xhape.snap";
+const SNAP_SOURCES_KEY = "xhape.snap.sources";
+const GRID_STEP_KEY = "xhape.snap.grid";
+const RIPPLE_KEY = "xhape.ripple";
 
 function readSnapSources(): SnapSources {
   const all = { grid: true, items: true, playhead: true, markers: true };

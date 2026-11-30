@@ -114,7 +114,7 @@ function Footer({ devices }: { devices: Devices }) {
   );
 }
 
-const COLLAPSED_KEY = "flux.setup.collapsed";
+const COLLAPSED_KEY = "xhape.setup.collapsed";
 
 /** The groups the user folded, remembered between sessions; failing soft to all open. */
 function readFolded(): SetupGroup[] {

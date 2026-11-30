@@ -7,10 +7,10 @@ export const NO_VIDEOS: VideoAsset[] = [];
 
 export const AUTOPILOTS: VjAutopilot[] = ["off", "next", "previous", "random"];
 
-export const DRAG = "application/x-flux-vj";
+export const DRAG = "application/x-xhape-vj";
 
 /** What a layer dragged by its name carries: its id, to drop in or out of a group or at another place. */
-export const DRAG_LAYER = "application/x-flux-vj-layer";
+export const DRAG_LAYER = "application/x-xhape-vj-layer";
 
 /** What a drag carries: a clip, the media assets of the panel (in its order), or a generator. */
 export type Dragged = { clip: string } | { assets: string[] } | { generator: VjGenerator };

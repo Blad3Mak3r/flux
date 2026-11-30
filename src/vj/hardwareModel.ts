@@ -1,5 +1,5 @@
 /** The per-computer choice of whether VJ hardware statistics are visible. */
-export const HARDWARE_STATS_KEY = "flux.vj.hardwareStats";
+export const HARDWARE_STATS_KEY = "xhape.vj.hardwareStats";
 
 type StorageReader = Pick<Storage, "getItem">;
 
