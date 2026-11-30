@@ -1,4 +1,4 @@
-//! The `.flx` project file (legacy `.fxtc`): a zip with `project.json` and the project's audio files.
+//! The `.xhape` project file (legacy `.flx` and `.fxtc`): a zip with `project.json` and the project's audio files.
 
 mod archive;
 mod bulk_ops;
@@ -78,10 +78,19 @@ pub use tempo_map::{BarBeat, BeatSegment, TempoMap};
 pub use video_clips::VideoClipOp;
 pub use vj::{DropAt, DropSource, ProjectMode, VjOp};
 
+/// The extension new projects are saved with.
+pub const PROJECT_EXTENSION: &str = "xhape";
+/// The extensions of projects that still open: the legacy `flx` and `fxtc` besides the current one.
+const LEGACY_EXTENSIONS: [&str; 2] = ["flx", "fxtc"];
+
 /// Whether a path has a supported project extension, including legacy projects.
 pub fn is_project_path(path: &std::path::Path) -> bool {
-    path.extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("flx") || ext.eq_ignore_ascii_case("fxtc"))
+    path.extension().is_some_and(|ext| {
+        ext.eq_ignore_ascii_case(PROJECT_EXTENSION)
+            || LEGACY_EXTENSIONS
+                .iter()
+                .any(|old| ext.eq_ignore_ascii_case(old))
+    })
 }
 
 #[cfg(test)]
@@ -91,14 +100,29 @@ mod tests {
 
     #[test]
     fn project_path_should_accept_both_extensions_case_insensitively() {
-        for name in ["show.flx", "show.FLX", "show.fxtc", "show.FXTC"] {
+        for name in [
+            "show.xhape",
+            "show.XHAPE",
+            "show.flx",
+            "show.FLX",
+            "show.fxtc",
+            "show.FXTC",
+        ] {
             assert!(is_project_path(Path::new(name)), "{name}");
         }
     }
 
     #[test]
     fn project_path_should_reject_other_extensions_and_missing_extensions() {
-        for name in ["show", "show.zip", "show.flx.tmp", "show.fxtc.bak", "flx"] {
+        for name in [
+            "show",
+            "show.zip",
+            "show.flx.tmp",
+            "show.xhape.bak",
+            "show.fxtc.bak",
+            "flx",
+            "xhape",
+        ] {
             assert!(!is_project_path(Path::new(name)), "{name}");
         }
     }

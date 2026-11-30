@@ -30,8 +30,8 @@ The [landing page](https://blad3mak3r.github.io/flux/) shows both modes. Downloa
 
 | Guide | Covers |
 | --- | --- |
-| [OSC operation API](/osc-api) | The `/flux/...` addresses, queries and feedback. |
-| [Project file format](/fxtc-format) | The `.flx` / `.fxtc` archive: layout, fields and versioning. |
+| [OSC operation API](/osc-api) | The `/xhape/...` addresses, queries and feedback. |
+| [Project file format](/fxtc-format) | The `.xhape` (and legacy `.flx` / `.fxtc`) archive: layout, fields and versioning. |
 | [Timecode signals](/timecode-signals) | How LTC and MTC are encoded and sent. |
 
 ## Contribute

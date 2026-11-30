@@ -24,7 +24,7 @@ export interface Doc {
   project: Project;
   /** Id of the timeline being edited and played. The backend chooses it; this only shows it. */
   active: string;
-  /** Path of the `.fxtc` on disk, or `null` for a project that was never saved. */
+  /** Path of the project file on disk, or `null` for a project that was never saved. */
   path: string | null;
   past: Project[];
   future: Project[];

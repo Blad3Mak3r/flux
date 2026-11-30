@@ -144,7 +144,7 @@ pub fn window_pending_path(pending: State<'_, PendingOpen>) -> Option<PathBuf> {
     pending.path()
 }
 
-/// The first argument that is an existing `.flx` or legacy `.fxtc` file.
+/// The first argument that is an existing `.xhape` or legacy `.flx` / `.fxtc` file.
 fn project_arg(args: impl IntoIterator<Item = OsString>) -> Option<PathBuf> {
     args.into_iter()
         .map(PathBuf::from)
@@ -387,7 +387,13 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().join("folder.flx");
         std::fs::create_dir(&folder).unwrap();
-        for name in ["Show.flx", "Show.FLX", "Show.fxtc", "Show.FXTC"] {
+        for name in [
+            "Show.xhape",
+            "Show.flx",
+            "Show.FLX",
+            "Show.fxtc",
+            "Show.FXTC",
+        ] {
             let show = dir.path().join(name);
             std::fs::write(&show, b"").unwrap();
             let args = [

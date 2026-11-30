@@ -1,4 +1,4 @@
-//! Tauri commands for creating, opening, importing audio into, saving and deleting `.fxtc` projects.
+//! Tauri commands for creating, opening, importing audio into, saving and deleting `.xhape` projects.
 //!
 //! The work is blocking file I/O on possibly large archives, so every command runs it on the
 //! blocking thread pool instead of the main thread.
@@ -599,7 +599,7 @@ pub struct MappingsImported {
     kept: usize,
 }
 
-/// Writes the mappings and dashboard links of the VJ grid to a `.flxmap` file.
+/// Writes the mappings and dashboard links of the VJ grid to a `.xhapemap` file.
 #[tauri::command]
 pub async fn vj_mappings_export(
     session: State<'_, SharedSession>,
@@ -616,7 +616,7 @@ pub async fn vj_mappings_export(
     .await
 }
 
-/// What reading a `.flxmap` file would do to the VJ grid: how much resolves and which mappings it
+/// What reading a `.xhapemap` file would do to the VJ grid: how much resolves and which mappings it
 /// would overwrite. Nothing is changed.
 #[tauri::command]
 pub async fn vj_mappings_import_preview(
@@ -632,7 +632,7 @@ pub async fn vj_mappings_import_preview(
     .await
 }
 
-/// Reads a `.flxmap` file into the VJ grid as the user decided about what it overwrites; the
+/// Reads a `.xhapemap` file into the VJ grid as the user decided about what it overwrites; the
 /// answer is the project to show (one undo step) and how many mappings were taken, skipped and
 /// kept.
 #[tauri::command]
@@ -799,10 +799,10 @@ pub async fn project_delete(app: AppHandle, path: PathBuf) -> Result<()> {
     Ok(())
 }
 
-/// Only a regular `.flx` or `.fxtc` file is removed, so a wrong path cannot take anything else.
+/// Only a regular `.xhape`, `.flx` or `.fxtc` file is removed, so a wrong path cannot take anything else.
 fn delete_show(path: &Path) -> Result<()> {
     if !flux_project::is_project_path(path) {
-        return Err(ProjectError::Invalid("not a .flx or .fxtc file".into()));
+        return Err(ProjectError::Invalid("not a project file".into()));
     }
     if !fs::metadata(path)?.is_file() {
         return Err(ProjectError::Invalid("not a file".into()));
@@ -824,7 +824,13 @@ mod tests {
     #[test]
     fn delete_show_should_remove_the_file() {
         let dir = TempDir::new().unwrap();
-        for name in ["show.flx", "show.FLX", "show.fxtc", "show.FXTC"] {
+        for name in [
+            "show.xhape",
+            "show.flx",
+            "show.FLX",
+            "show.fxtc",
+            "show.FXTC",
+        ] {
             let path = dir.path().join(name);
             fs::write(&path, b"x").unwrap();
 
