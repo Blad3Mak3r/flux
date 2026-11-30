@@ -227,6 +227,7 @@ fn record(
     let started = Instant::now();
     let (mut seen, mut vj, mut size) = ((u64::MAX, String::new()), None, (1, 1));
     let mut drawn = None;
+    let mut outlines = Vec::new();
     let mut bpm = 120.0;
     let mut detached = false;
     let (mut tick, mut last) = (0u64, started);
@@ -264,6 +265,7 @@ fn record(
         };
         if changed {
             size = video_output::composition_size(&session);
+            outlines = video_output::outlines(&session);
         }
         let now = Instant::now();
         let dt = now.duration_since(last).as_secs_f32();
@@ -280,6 +282,7 @@ fn record(
                     },
                     &mut drawn,
                     size,
+                    &outlines,
                     dt,
                 );
                 (frame.shown, frame.looks, frame.time, frame.post)

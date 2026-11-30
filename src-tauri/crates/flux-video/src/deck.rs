@@ -8,6 +8,7 @@ use flux_capture::{Capture, Request};
 use flux_project::playhead::Tick;
 
 use flux_project::generator::{Generator, LiveRate, LiveSize};
+use flux_project::mapping::Rect;
 use flux_project::vj::Vj;
 use flux_project::{Timeline, TrackKind, VideoFit};
 use flux_svg::Svg;
@@ -195,7 +196,7 @@ impl VideoDeck {
                 }
             }
         }
-        self.pictures(shown, (0, 0), &Default::default())
+        self.pictures(shown, (0, 0), &Default::default(), &[])
     }
 
     /// Asks each layer's player for its frame and pairs the layer with the newest one decoded.
@@ -205,6 +206,7 @@ impl VideoDeck {
         shown: Vec<Layer>,
         size: (u32, u32),
         graphs: &flux_project::graph::Library,
+        outlines: &[(String, Rect)],
     ) -> Vec<Shown> {
         self.generated
             .retain(|clip, _| shown.iter().any(|layer| &layer.clip == clip));
@@ -233,6 +235,7 @@ impl VideoDeck {
                             elapsed: Duration::from_millis(layer.frame),
                             beats: layer.beats,
                             size,
+                            outlines,
                         };
                         self.generate(&layer.clip, generator, moment)
                     }
@@ -270,6 +273,7 @@ impl VideoDeck {
                 elapsed: Duration::ZERO,
                 beats: 0.0,
                 size: (0, 0),
+                outlines: &[],
             };
             Some(Arc::new(generate::picture(&none, 0, moment)))
         };
@@ -305,7 +309,7 @@ impl VideoDeck {
         &mut self,
         clip: &str,
         generator: &Generator,
-        moment: Moment,
+        moment: Moment<'_>,
     ) -> Option<Arc<Frame>> {
         let index = generate::index(generator, moment)?;
         let made = self.generated.entry(clip.to_owned()).or_default();
@@ -321,20 +325,22 @@ impl VideoDeck {
     }
 
     /// The layers of the VJ grid to draw `now` on the grid's clock, topmost first, in a composition
-    /// of `size` pixels: it keeps a player for each clip playing and closes the rest.
+    /// of `size` pixels: it keeps a player for each clip playing and closes the rest. `outlines` are
+    /// the slices an outline generator draws, as [`flux_project::mapping::outline_inputs`] gives them.
     pub fn show_grid(
         &mut self,
         vj: &Vj,
         play: &GridPlay,
         now: Tick,
         size: (u32, u32),
+        outlines: &[(String, Rect)],
     ) -> Vec<Shown> {
         let playing = play.clips(vj, now.time);
         self.keep_players(&playing);
         let (players, svgs) = (&self.players, &self.svgs);
         let probe = |asset: &str| probe_of(players, svgs, asset);
         let shown = play.layers(vj, now, &probe);
-        self.pictures(shown, size, &vj.graphs)
+        self.pictures(shown, size, &vj.graphs, outlines)
     }
 
     /// Tries again the clips whose file failed to open: it may have been relinked.
@@ -479,7 +485,7 @@ mod tests {
         assert_eq!(shown.rgba, [0, 0, 0, 255]);
         assert_eq!(deck.lives.len(), 1);
         // No layer shows it any more.
-        deck.pictures(Vec::new(), (0, 0), &Default::default());
+        deck.pictures(Vec::new(), (0, 0), &Default::default(), &[]);
         assert!(deck.lives.is_empty());
     }
 }

@@ -20,6 +20,7 @@ import { GraphControls } from "./GraphControls";
 import { useEffectCatalog } from "./effects";
 import { GeneratorModPanel, GeneratorScrub, ModPanel, ModScrub, fieldRange, inspectorModulated } from "./Modulation";
 import { TextFields } from "./TextFields";
+import { OutlineFields } from "./OutlineFields";
 import { LiveInputFields } from "./LiveInputFields";
 import { Transport } from "./Transport";
 import { Select } from "../components/Select";
@@ -103,6 +104,8 @@ function GeneratorFields({ clip, generator, modulation }: { clip: string; genera
       );
     case "text":
       return <TextFields clip={clip} generator={generator} modulation={modulation} />;
+    case "outline":
+      return <OutlineFields clip={clip} generator={generator} modulation={modulation} />;
     case "liveInput":
       return <LiveInputFields clip={clip} generator={generator} />;
     case "bars":

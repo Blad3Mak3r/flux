@@ -250,7 +250,7 @@ impl VideoOutputs {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .as_mut()
-            .map(|deck| deck.show_grid(drawn, &play, now, size))
+            .map(|deck| deck.show_grid(drawn, &play, now, size, &outlines(&session)))
             .unwrap_or_default();
         let mut looks = looks_of(&play, drawn, now);
         self.graph_feed
@@ -383,7 +383,7 @@ impl VideoOutputs {
         let shown = preview
             .deck
             .as_mut()
-            .map(|deck| deck.show_grid(drawn, &preview.grid.play, tick, size))
+            .map(|deck| deck.show_grid(drawn, &preview.grid.play, tick, size, &outlines(&session)))
             .unwrap_or_default();
         Ok(monitor_picture(
             &shown,

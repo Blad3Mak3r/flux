@@ -30,6 +30,8 @@ pub(super) struct Render {
     /// copied at.
     pub(super) timeline: Option<Timeline>,
     pub(super) quads: Vec<Quad>,
+    /// The slices of every enabled screen an outline generator draws.
+    pub(super) outlines: Vec<(String, flux_project::mapping::Rect)>,
     pub(super) masks: Vec<Mask>,
     pub(super) seen: (u64, String),
     pub(super) reader: Option<PositionReader>,
@@ -100,6 +102,7 @@ impl Render {
                     },
                     &mut self.drawn,
                     self.card_size,
+                    &self.outlines,
                     dt,
                 );
                 self.graph_feed
@@ -303,6 +306,7 @@ impl Render {
         self.vj = session.grid_copy().map(Arc::new);
         self.drawn = None;
         let screens = session.video_screens();
+        self.outlines = flux_project::mapping::outline_inputs(&screens);
         let this = screens.iter().find(|screen| screen.id == self.screen_id);
         let slices = this.map_or(&[][..], |screen| &screen.slices);
         self.masks = this.map_or_else(Vec::new, |screen| masks_of(&screen.masks));

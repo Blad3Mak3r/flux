@@ -41,13 +41,15 @@ pub(super) fn tick_grid(
 
 /// Moves the grid's clock on and gathers what `vj` shows at `bpm` beats a minute, `dt` seconds after
 /// the frame before, in a composition of `size`. `drawn` is the grid with its modulated values,
-/// kept between frames and patched; it is reset when `vj` changes.
+/// kept between frames and patched; it is reset when `vj` changes. `outlines` are the slices an
+/// outline generator draws.
 pub(crate) fn grid_frame(
     vj: &flux_project::vj::Vj,
     bpm: f64,
     sources: &GridSources<'_>,
     drawn: &mut Option<flux_project::vj::Vj>,
     size: (u32, u32),
+    outlines: &[(String, flux_project::mapping::Rect)],
     dt: f32,
 ) -> GridFrame {
     let (play, now, clock) = tick_grid(sources.grid, vj, bpm);
@@ -59,7 +61,7 @@ pub(crate) fn grid_frame(
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .as_mut()
-        .map(|deck| deck.show_grid(drawn, &play, now, size))
+        .map(|deck| deck.show_grid(drawn, &play, now, size, outlines))
         .unwrap_or_default();
     let post = if play.blackout() {
         flux_render::Post::default()
@@ -122,6 +124,15 @@ pub(super) fn looks_of(
     let mut looks = play.group_looks(vj);
     looks.extend(play.transition_looks(vj, now));
     looks
+}
+
+/// The slices an outline generator draws: the visible ones of the enabled screens.
+pub(crate) fn outlines(session: &SharedSession) -> Vec<(String, flux_project::mapping::Rect)> {
+    let screens = session
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .video_screens();
+    flux_project::mapping::outline_inputs(&screens)
 }
 
 /// The composition: the size the clips are sized into, the slices cut and the card drawn.
