@@ -52,11 +52,11 @@ pub struct Preferences {
     /// screen not listed stays closed.
     #[serde(default)]
     pub video_displays: BTreeMap<String, String>,
-    /// The folder Output > Snapshot saves into; absent is `Pictures/Flux Snapshots`.
+    /// The folder Output > Snapshot saves into; absent is `Pictures/Xhape Snapshots`.
     pub snapshot_dir: Option<String>,
     /// A snapshot is also added to the project's media as an image clip.
     pub snapshot_media: bool,
-    /// The folder the VJ recording saves into; absent is `Videos/FLUX`.
+    /// The folder the VJ recording saves into; absent is `Videos/Xhape`.
     pub recordings_dir: Option<String>,
     /// The keys the user changed in a cue show; see `flux_project::keymap`.
     pub shortcuts: flux_project::keymap::Overrides,

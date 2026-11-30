@@ -3,7 +3,7 @@
 //! The release is read from the `latest.json` the release workflow uploads to GitHub Releases
 //! (the endpoint and the signing key are in `tauri.conf.json`). The window only shows what these
 //! commands answer: a check finds a release or not, an install downloads it, verifies its
-//! signature and restarts the app. FLUX drives timecode on stage, so an install is refused while
+//! signature and restarts the app. Xhape drives timecode on stage, so an install is refused while
 //! the transport plays.
 
 use std::sync::{Mutex, PoisonError};

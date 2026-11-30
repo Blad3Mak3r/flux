@@ -1,4 +1,4 @@
-//! The checks the launcher window runs before Flux opens: the audio hosts, the MIDI system and
+//! The checks the launcher window runs before Xhape opens: the audio hosts, the MIDI system and
 //! the LTC and MTC encoders.
 //!
 //! Nothing here is kept: devices are opened when an output starts, and the encoders are built per

@@ -1,6 +1,6 @@
 //! Hardware acceleration and graphics API preferences of the app's webview.
 //!
-//! Flux draws nothing with a graphics API of its own: the system's webview does (WebView2 on
+//! Xhape draws nothing with a graphics API of its own: the system's webview does (WebView2 on
 //! Windows, WebKitGTK on Linux, WKWebView on macOS). What can be chosen is how that engine starts,
 //! and it is fixed when the first window is created, so a change needs a restart. The choice is the
 //! app's, not the project's, and lives in `graphics.json` in the app data folder. A file that is

@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>FLUX records microphone audio for voice orders when you start a take.</string>
+  <string>Xhape records microphone audio for voice orders when you start a take.</string>
   <key>NSCameraUsageDescription</key>
-  <string>FLUX shows a camera or capture card as a live input clip when you add one.</string>
+  <string>Xhape shows a camera or capture card as a live input clip when you add one.</string>
 </dict></plist>

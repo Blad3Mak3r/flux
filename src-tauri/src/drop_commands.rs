@@ -1,5 +1,5 @@
 //! Tauri commands for files dragged in from the file explorer: they say what each file is and
-//! place the ones Flux takes (see [`flux_project::media_kind`]), counting the rest.
+//! place the ones Xhape takes (see [`flux_project::media_kind`]), counting the rest.
 
 use std::io;
 use std::path::PathBuf;

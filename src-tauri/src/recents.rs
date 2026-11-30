@@ -35,7 +35,7 @@ struct Recent {
 pub struct RecentShow {
     pub path: PathBuf,
     pub opened_at: u64,
-    /// `false` when the file was moved or deleted outside Flux.
+    /// `false` when the file was moved or deleted outside Xhape.
     pub exists: bool,
     /// `None` when the file is missing or is not a readable project.
     pub meta: Option<ProjectMeta>,
