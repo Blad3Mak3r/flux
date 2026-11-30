@@ -5,7 +5,8 @@ import { fail } from "../state/fail";
 import { create } from "zustand";
 import { vjEffectCatalog } from "./api";
 import type { VjEffectCatalog, VjEffectSpec } from "./api";
-import type { MessageKey } from "../i18n";
+import type { MessageKey, Translate } from "../i18n";
+import type { VjEffect, VjGrid } from "../project/types";
 
 export const useEffectCatalog = create<{ catalog: VjEffectCatalog | null }>(() => ({ catalog: null }));
 
@@ -28,6 +29,10 @@ export const specOf = (catalog: VjEffectCatalog | null, name: string): VjEffectS
 /** The words of an effect: its name, its short description or one of its settings. */
 export const effectKey = (name: string, part?: "hint") =>
   (part ? `vj.effect.${name}.${part}` : `vj.effect.${name}`) as MessageKey;
+export const effectName = (t: Translate, effect: VjEffect, graphs: VjGrid["graphs"]) =>
+  effect.effect === "graph"
+    ? graphs?.patches.find((patch) => patch.id === effect.patch && patch.kind === "effect")?.name ?? t("vj.effect.graphMissing")
+    : t(effectKey(effect.effect));
 export const categoryKey = (category: string) => `vj.effect.cat.${category}` as MessageKey;
 export const paramKey = (effect: string, key: string) => `vj.effect.${effect}.${key}` as MessageKey;
 export const genericParamKey = (key: string) => `vj.effect.param.${key}` as MessageKey;

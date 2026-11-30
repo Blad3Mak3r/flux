@@ -1,0 +1,227 @@
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use flux_project::Result;
+use flux_project::graph::{Library, Patch, PatchKind, invalid};
+use flux_render::{Blend, Effects, Item, Picture, Post, Screen, Time};
+use tauri::{AppHandle, Manager, ipc::Response};
+
+use crate::commands::SharedSession;
+use crate::video_output::{self, SharedVideoOutput};
+
+#[derive(Default)]
+pub struct Preview(Mutex<Renderer>);
+
+#[derive(Default)]
+struct Renderer {
+    screen: Option<Screen>,
+    patch: Option<Patch>,
+    draft: Library,
+    source: Option<(bool, u64)>,
+    origin: Option<Instant>,
+    progress: Option<Instant>,
+    tag: u64,
+    first_tag: u64,
+}
+
+const WIDTH: u32 = 384;
+
+pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Result<Response> {
+    let kind = patch.kind;
+    let show_input = show_input && kind != PatchKind::Generator;
+    let (bpm, revision) = {
+        let session = app.state::<SharedSession>();
+        let session = session.lock().unwrap_or_else(PoisonError::into_inner);
+        (session.tempo_bpm(), session.revision().0)
+    };
+    let show = show_input
+        .then(|| app.state::<SharedVideoOutput>().graph_feed.sample(revision))
+        .flatten()
+        .filter(|frame| {
+            frame
+                .shown
+                .iter()
+                .any(|layer| layer.frame.is_some() || layer.graph.is_some())
+        });
+    let bands = app.state::<crate::modulation::SharedModulation>().bands();
+    let preview = app.state::<Preview>();
+    let mut renderer = preview.0.lock().unwrap_or_else(PoisonError::into_inner);
+    let switched = renderer
+        .patch
+        .as_ref()
+        .is_none_or(|before| before.id != patch.id);
+    let changed = renderer.patch.as_ref() != Some(&patch);
+    if changed {
+        flux_render::validate_graph(&patch)?;
+        renderer.patch = Some(patch.clone());
+        // A show layer and the preview can reference two versions of the same graph.
+        patch.id = renderer.draft.patches.first().map_or_else(
+            || uuid::Uuid::new_v4().to_string(),
+            |draft| draft.id.clone(),
+        );
+        let mut draft = Library {
+            active: [(kind, patch.id.clone())].into_iter().collect(),
+            patches: vec![patch],
+        };
+        if kind == PatchKind::Mixer {
+            let sample = renderer.draft.patches.get(1).cloned().unwrap_or_else(|| {
+                let mut sample = super::graph_template(PatchKind::Generator);
+                sample.nodes[0].values = [
+                    ("red".into(), 0.95),
+                    ("green".into(), 0.25),
+                    ("blue".into(), 0.05),
+                ]
+                .into();
+                sample
+            });
+            draft.active.insert(sample.kind, sample.id.clone());
+            draft.patches.push(sample);
+        }
+        renderer.draft = draft;
+    }
+    let source = (show_input, if show_input { revision } else { 0 });
+    if switched || renderer.source != Some(source) || (show_input && show.is_none()) {
+        renderer.first_tag = renderer.tag + 1;
+        renderer.progress = None;
+        renderer.source = Some(source);
+    }
+    if switched {
+        renderer.origin = None;
+    }
+    if show_input && show.is_none() {
+        return Ok(Response::new(vec![0]));
+    }
+
+    let seconds = renderer
+        .origin
+        .get_or_insert_with(Instant::now)
+        .elapsed()
+        .as_secs_f64();
+    let time = show.as_ref().map_or(
+        Time {
+            seconds,
+            beats: seconds * bpm / 60.0,
+        },
+        |frame| frame.time,
+    );
+    let draft = &renderer.draft;
+    let mut post = Post::default().with_graph_signals(bpm, bands);
+    match kind {
+        PatchKind::Mixer if show_input => post = post.with_graph_mixer(draft, time, bpm, bands),
+        PatchKind::Generator | PatchKind::Mixer => post = post.with_graph(draft, time, bpm, bands),
+        PatchKind::Effect => {
+            if let Some(frame) = &show {
+                post = post.with_graph_mixer(frame.graphs(), time, bpm, bands);
+            }
+            let effect = flux_project::vj_effects::Effect {
+                id: String::new(),
+                bypass: false,
+                modulation: Default::default(),
+                kind: flux_project::vj_effects::EffectKind::Graph {
+                    patch: draft.patches[0].id.clone(),
+                },
+            };
+            post = post.with_effect_graphs(&[effect], draft, time);
+        }
+    }
+
+    let samples = [sample()];
+    let items;
+    let (pictures, size) = if let Some(frame) = &show {
+        items = video_output::items(
+            &frame.shown,
+            &frame.looks,
+            Some(frame.graphs()),
+            frame.size,
+            time,
+            post.has_graph_mixer(),
+        );
+        let height = (WIDTH * frame.size.1 / frame.size.0.max(1)).max(1);
+        (&items[..], (WIDTH, height))
+    } else {
+        let samples = if kind == PatchKind::Generator {
+            &[][..]
+        } else {
+            &samples[..]
+        };
+        (samples, (WIDTH, 216))
+    };
+    renderer.capture(pictures, size, &post)
+}
+
+impl Renderer {
+    fn capture(
+        &mut self,
+        pictures: &[Item<'_>],
+        size: (u32, u32),
+        post: &Post,
+    ) -> Result<Response> {
+        if self.screen.is_none() {
+            self.screen = Some(Screen::offscreen().map_err(|err| invalid(err.to_string()))?);
+        }
+        let screen = self
+            .screen
+            .as_mut()
+            .ok_or_else(|| invalid("graph preview GPU unavailable"))?;
+        self.tag += 1;
+        let frame = screen
+            .capture(pictures, size, post, self.tag)
+            .into_iter()
+            .rev()
+            .find(|frame| frame.tag >= self.first_tag);
+        let error = screen
+            .errors()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(error) = error {
+            self.screen = None;
+            return Err(invalid(error));
+        }
+        if let Some(frame) = frame {
+            self.progress = Some(Instant::now());
+            let mut rgba = Vec::with_capacity(4 + frame.rgba.len());
+            rgba.extend_from_slice(&(frame.width as u16).to_le_bytes());
+            rgba.extend_from_slice(&(frame.height as u16).to_le_bytes());
+            rgba.extend_from_slice(&frame.rgba);
+            Ok(Response::new(rgba))
+        } else if self.progress.get_or_insert_with(Instant::now).elapsed() >= Duration::from_secs(2)
+        {
+            self.screen = None;
+            self.progress = None;
+            Err(invalid("graph preview GPU readback timed out"))
+        } else {
+            Ok(Response::new(Vec::new()))
+        }
+    }
+}
+
+fn sample() -> Item<'static> {
+    static MAIN: std::sync::LazyLock<Vec<u8>> = std::sync::LazyLock::new(|| {
+        (0..9)
+            .flat_map(|y| {
+                (0..16).flat_map(move |x| {
+                    [
+                        20 + x * 13,
+                        60 + y * 20,
+                        if (x + y) % 2 == 0 { 40 } else { 95 },
+                        255,
+                    ]
+                })
+            })
+            .collect()
+    });
+    Item::Picture(Picture {
+        id: 1,
+        width: 16,
+        height: 9,
+        rgba: &MAIN,
+        place: [0.0, 0.0, 1.0, 1.0],
+        opacity: 1.0,
+        blend: Blend::Alpha,
+        effects: Effects::default(),
+        graph: None,
+        graph_effects: None,
+        nearest: true,
+    })
+}

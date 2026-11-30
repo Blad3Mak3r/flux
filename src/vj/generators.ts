@@ -1,8 +1,37 @@
 import type { CSSProperties } from "react";
 import type { VjGenerator, VjGeneratorKind } from "../project/types";
+import type { MessageKey, Translate } from "../i18n";
+import type { GraphLibrary } from "../graph/api";
 
 /** The generators the browser offers, in its order. */
-export const GENERATORS: VjGeneratorKind[] = ["solid", "strobe", "gradient", "bars", "noise", "text", "liveInput"];
+export const GENERATORS: Exclude<VjGeneratorKind, "graph">[] = ["solid", "strobe", "gradient", "bars", "noise", "text", "liveInput"];
+
+const GRAPH_PRESET_LABELS = new Map<string, MessageKey>([
+  ["builtin/line-weave", "vj.generator.lineWeave"],
+  ["builtin/chromatic-drift", "vj.generator.chromaticDrift"],
+  ["builtin/radial-rings", "vj.generator.radialRings"],
+  ["builtin/tilted-checkerboard", "vj.generator.tiltedCheckerboard"],
+  ["builtin/line-landscape", "vj.generator.lineLandscape"],
+  ["builtin/crossing-waves", "vj.generator.crossingWaves"],
+  ["builtin/spiral-bloom", "vj.generator.spiralBloom"],
+  ["builtin/pulse-tunnel", "vj.generator.pulseTunnel"],
+  ["builtin/geometric-tiles", "vj.generator.geometricTiles"],
+]);
+
+export function graphPresetLabel(t: Translate, id: string): string | undefined {
+  const key = GRAPH_PRESET_LABELS.get(id);
+  return key ? t(key) : undefined;
+}
+
+export function graphName(t: Translate, id: string, library?: GraphLibrary): string | undefined {
+  return graphPresetLabel(t, id)
+    ?? library?.patches.find((patch) => patch.id === id && patch.kind === "generator")?.name;
+}
+
+export function generatorName(t: Translate, generator: VjGenerator, library?: GraphLibrary): string {
+  if (generator.kind !== "graph") return t(`vj.generator.${generator.kind}`);
+  return graphName(t, generator.patch, library) ?? t("vj.generator.graphMissing");
+}
 
 /** The colours of the bars, left to right, as the backend draws them. */
 const BARS = ["#ffffff", "#ffff00", "#00ffff", "#00ff00", "#ff00ff", "#ff0000", "#0000ff"];
@@ -44,6 +73,29 @@ export function swatch(generator: VjGenerator): CSSProperties {
       const stops = BARS.map((c, i) => `${c} ${(i / BARS.length) * 100}% ${((i + 1) / BARS.length) * 100}%`);
       return { background: `linear-gradient(90deg, ${stops.join(", ")})` };
     }
+    case "graph":
+      switch (generator.patch) {
+        case "builtin/line-weave":
+          return { background: "repeating-linear-gradient(112deg, transparent 0 11px, #050b16 11px 16px), linear-gradient(125deg, #6df3f3, #ee6aad)" };
+        case "builtin/chromatic-drift":
+          return { background: "linear-gradient(125deg, #292052, #717fb1 56%, #f39488)" };
+        case "builtin/radial-rings":
+          return { background: "repeating-radial-gradient(circle, transparent 0 3px, #060211 4px 8px), linear-gradient(125deg, #ff7d18, #ef218a)" };
+        case "builtin/tilted-checkerboard":
+          return { background: "repeating-conic-gradient(from 26deg, #470a21 0deg 90deg, #ffad66 90deg 180deg) center / 28px 23px" };
+        case "builtin/line-landscape":
+          return { background: "repeating-radial-gradient(ellipse 120% 76% at 45% 130%, #3bcfc2 0 1px, transparent 2px 6px) bottom / 100% 53% no-repeat, linear-gradient(#040b1f, #381447)" };
+        case "builtin/crossing-waves":
+          return { background: "repeating-radial-gradient(ellipse at 92% -60%, #c288fc 0 1px, transparent 2px 6px), repeating-radial-gradient(ellipse at 14% 145%, #6be8ff 0 1px, #0f0942 2px 6px)" };
+        case "builtin/spiral-bloom":
+          return { background: "repeating-radial-gradient(ellipse at 46% 56%, transparent 0 3px, #1b0426 5px 7px, transparent 10px 12px), conic-gradient(from -50deg, #1b0426, #f2247a, #a88cff, #1b0426, #f2247a, #1b0426)" };
+        case "builtin/pulse-tunnel":
+          return { background: "radial-gradient(circle at center, #020a08 0 8%, transparent 55%), repeating-radial-gradient(circle at center, #020a08 0 4%, #048a66 6%, #9ef038 9%, #020a08 10% 12%)" };
+        case "builtin/geometric-tiles":
+          return { background: "radial-gradient(circle at center, #70ebad 0 2px, transparent 2.5px) center / 16px 14px, conic-gradient(from 45deg, #090a0e 0 25%, #ef752b 25% 50%, #090a0e 50% 75%, #ef752b 75%) center / 16px 14px" };
+        default:
+          return { background: "repeating-linear-gradient(135deg, #222638 0 10px, #2f3b52 10px 11px, #222638 11px 17px)" };
+      }
     case "text":
       return { backgroundColor: "#050607", backgroundImage: sketch(generator.colour ?? "#ffffff"), backgroundSize: "cover" };
     case "liveInput":

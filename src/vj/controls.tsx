@@ -11,7 +11,7 @@ import { mappable } from "./mapTarget";
  * double click on the label puts it back to `reset`. `value` and what it sends are in the backend's units, shown times
  * `shown` (e.g. 100 for a percent).
  */
-export function Scrub({ label, name, value, shown, reset, unit = "%", decimals = 0, perPixel, step, marker, trailing, map, onMove, onSet }: {
+export function Scrub({ label, name, value, shown, reset, unit = "%", decimals = 0, perPixel, step, marker, trailing, map, onMove, onSet, onCancel }: {
   /** The handle's short tag. */
   label: string;
   /** What the number is, for a screen reader. */
@@ -35,6 +35,7 @@ export function Scrub({ label, name, value, shown, reset, unit = "%", decimals =
   map?: VjTarget;
   onMove: (value: number) => void;
   onSet: (value: number) => void;
+  onCancel?: () => void;
 }) {
   const t = useT();
   const [held, setHeld] = useState<{ x: number; from: number; v: number; moved: boolean } | null>(null);
@@ -70,7 +71,10 @@ export function Scrub({ label, name, value, shown, reset, unit = "%", decimals =
           // Even back where it started: the previews moved the output, and this puts it back.
           if (held.moved) onSet(v);
         }}
-        onPointerCancel={() => setHeld(null)}
+        onPointerCancel={() => {
+          setHeld(null);
+          if (held?.moved) onCancel?.();
+        }}
         onDoubleClick={() => onSet(reset)}
       >{label}</span>
       <input className="vj-input vj-mono" inputMode="decimal" aria-label={name} value={text ?? display}

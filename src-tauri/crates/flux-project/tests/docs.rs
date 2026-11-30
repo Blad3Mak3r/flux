@@ -52,14 +52,18 @@ fn every_effect_should_be_documented_in_vj_effects() {
     assert_documented(
         "vj-effects.md",
         "effect(s)",
-        EffectKind::names().map(str::to_owned),
+        EffectKind::names()
+            .map(str::to_owned)
+            .chain([serde_name(&EffectKind::Graph {
+                patch: "example".into(),
+            })]),
     );
 }
 
 /// One of each generator. The match has no wildcard, so a new generator stops this from compiling
 /// until it is listed here (and then documented).
 fn generators() -> Vec<Generator> {
-    let all: Vec<Generator> = [
+    let mut all: Vec<Generator> = [
         "solid",
         "strobe",
         "gradient",
@@ -71,12 +75,16 @@ fn generators() -> Vec<Generator> {
     .iter()
     .map(|kind| serde_json::from_value(serde_json::json!({ "kind": kind })).unwrap())
     .collect();
+    all.push(Generator::Graph {
+        patch: "builtin/line-weave".into(),
+    });
     for generator in &all {
         match generator {
             Generator::Solid { .. }
             | Generator::Strobe { .. }
             | Generator::Gradient { .. }
             | Generator::Bars
+            | Generator::Graph { .. }
             | Generator::Noise { .. }
             | Generator::Text { .. }
             | Generator::LiveInput { .. } => {}

@@ -1,0 +1,241 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { usePreferences } from "../preferences/store";
+import { answer, calls } from "../test/tauri";
+import GraphWindow from "./GraphEditor";
+import type { GraphPatch } from "./api";
+
+const generator: GraphPatch = {
+  id: "generator", name: "Shapes", kind: "generator", duration: 10,
+  nodes: [
+    { id: "color", kind: "color", values: {}, x: 48, y: 60 },
+    { id: "circle", kind: "circle", values: {}, x: 250, y: 100 },
+  ],
+  edges: [],
+  output: "color",
+};
+const other: GraphPatch = { ...generator, id: "other", name: "Other graph" };
+const preset: GraphPatch = { ...generator, id: "builtin/line-weave", name: "Line Weave" };
+
+beforeEach(() => {
+  usePreferences.setState({ ready: true, saved: { ...usePreferences.getState().saved, locale: "en" } });
+  answer("graph_project", "project");
+  answer("graph_patches", [generator, other]);
+  answer("graph_active", {});
+  answer("graph_catalog", { presets: [preset], nodes: [
+    { kind: "color", output: "image", inputs: [{ name: "red", type: "scalar", default: 0.52 }] },
+    { kind: "circle", output: "image", inputs: [{ name: "image", type: "image" }, { name: "radius", type: "scalar", default: 0.25 }] },
+  ] });
+  answer("graph_save", (args: Record<string, unknown>) => args.patch);
+});
+
+it("opens a built-in preset as a fresh draft and applies it as a separate project graph", async () => {
+  const user = userEvent.setup();
+  answer("graph_copy_preset", { ...preset, id: "preset-copy" });
+  render(<GraphWindow />);
+  const presets = await screen.findByRole("combobox", { name: "Built-in presets" });
+  await user.selectOptions(presets, preset.id);
+  await user.click(screen.getByRole("button", { name: "Edit a copy" }));
+  const name = screen.getByRole("textbox", { name: "Graph name" });
+  expect(name).toHaveProperty("value", "Line Weave (copy)");
+  expect(calls("graph_copy_preset")).toEqual([{ id: preset.id }]);
+  expect(calls("graph_save")).toHaveLength(0);
+  await user.type(name, " with changes");
+  await user.click(screen.getByRole("button", { name: "Apply graph" }));
+  expect(calls("graph_save")).toMatchObject([{
+    expected: null,
+    projectId: "project",
+    patch: { id: "preset-copy", name: "Line Weave (copy) with changes", nodes: preset.nodes },
+  }]);
+  expect(screen.getByRole("option", { name: preset.name })).toHaveProperty("value", preset.id);
+});
+
+it("keeps an unsaved draft when opening a preset copy is canceled", async () => {
+  const user = userEvent.setup();
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const name = screen.getByRole("textbox", { name: "Graph name" });
+  await user.type(name, " draft");
+  await user.selectOptions(screen.getByRole("combobox", { name: "Built-in presets" }), preset.id);
+  await user.click(screen.getByRole("button", { name: "Edit a copy" }));
+  await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+  expect(name).toHaveProperty("value", "Shapes draft");
+  expect(calls("graph_copy_preset")).toHaveLength(0);
+});
+
+it("applies a typed connection only when the draft is explicitly saved", async () => {
+  render(<GraphWindow />);
+  await userEvent.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const color = within(screen.getByRole("article", { name: "Solid color" }));
+  const circle = within(screen.getByRole("article", { name: "Circle" }));
+  await userEvent.click(color.getByRole("button", { name: "Graph output · Image" }));
+  const number = circle.getByRole("button", { name: "Radius · Number" });
+  expect(number.getAttribute("aria-disabled")).toBe("true");
+  await userEvent.click(circle.getByRole("button", { name: "Image · Image" }));
+  expect(calls("graph_save")).toHaveLength(0);
+  await userEvent.click(screen.getByRole("button", { name: "Apply graph" }));
+  expect(calls("graph_save")).toMatchObject([{
+    projectId: "project",
+    expected: generator,
+    patch: { edges: [{ from: "color", to: "circle", input: "image" }] },
+  }]);
+});
+
+it("drags a wire to a compatible input and cancels incompatible drops or Escape", async () => {
+  render(<GraphWindow />);
+  await userEvent.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const color = within(screen.getByRole("article", { name: "Solid color" }));
+  const circle = within(screen.getByRole("article", { name: "Circle" }));
+  const output = color.getByRole("button", { name: "Graph output · Image" });
+  const image = circle.getByRole("button", { name: "Image · Image" });
+  const radius = circle.getByRole("button", { name: "Radius · Number" });
+  const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Apply graph" });
+  const canvas = screen.getByRole("group", { name: "Graph canvas" });
+  fireEvent.keyDown(canvas, { key: "+" });
+  fireEvent.keyDown(canvas, { key: "ArrowRight" });
+  const hit = vi.fn();
+  Object.defineProperty(document, "elementFromPoint", { configurable: true, value: hit });
+  const start = { pointerId: 1, isPrimary: true, clientX: 10, clientY: 15 };
+  const end = { ...start, clientX: 200, clientY: 90 };
+  const dragTo = (input: HTMLElement) => {
+    hit.mockReturnValue(input);
+    fireEvent.pointerDown(output, start);
+    fireEvent.pointerMove(output, end);
+  };
+  try {
+    dragTo(radius);
+    expect(radius.dataset.dropTarget).toBe("false");
+    fireEvent.pointerUp(output, end);
+    fireEvent.click(output, { detail: 1 });
+    expect(output.getAttribute("aria-pressed")).toBe("false");
+    expect(apply.disabled).toBe(true);
+
+    dragTo(image);
+    expect(image.dataset.dropTarget).toBe("true");
+    fireEvent.keyDown(output, { key: "Escape" });
+    fireEvent.pointerUp(output, end);
+    expect(image.dataset.dropTarget).toBe("false");
+    expect(apply.disabled).toBe(true);
+
+    dragTo(image);
+    fireEvent.pointerUp(output, end);
+    fireEvent.click(output, { detail: 1 });
+    expect(output.getAttribute("aria-pressed")).toBe("false");
+    expect(image.dataset.linked).toBe("true");
+    expect(calls("graph_save")).toHaveLength(0);
+    await userEvent.click(apply);
+    expect(calls("graph_save")).toMatchObject([{ patch: { edges: [{ from: "color", to: "circle", input: "image" }] } }]);
+  } finally {
+    Reflect.deleteProperty(document, "elementFromPoint");
+  }
+});
+
+it("anchors wheel zoom to the pointer and navigates without editing the draft", async () => {
+  render(<GraphWindow />);
+  await userEvent.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const canvas = screen.getByRole("group", { name: "Graph canvas" });
+  const plane = canvas.querySelector<HTMLElement>(".graph-plane");
+  Object.defineProperties(canvas, { clientWidth: { value: 400 }, clientHeight: { value: 300 } });
+
+  fireEvent.wheel(canvas, { ctrlKey: true, deltaY: -Math.log(2) / 0.002, clientX: 100, clientY: 50 });
+  expect(plane?.style.transform).toBe("translate(-100px, -50px) scale(2)");
+  fireEvent.wheel(canvas, { deltaX: 20, deltaY: 30 });
+  expect(plane?.style.transform).toBe("translate(-120px, -80px) scale(2)");
+  fireEvent.keyDown(canvas, { key: "ArrowUp" });
+  expect(plane?.style.transform).toBe("translate(-120px, -40px) scale(2)");
+  await userEvent.click(screen.getByRole("button", { name: "Fit graph to view" }));
+  expect(screen.getByRole("button", { name: "Reset view (current zoom 83.6%)" })).toBeDefined();
+  fireEvent.keyDown(canvas, { key: "0" });
+  expect(plane?.style.transform).toMatch(/^translate\(0px(?:, 0px)?\) scale\(1\)$/);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Apply graph" }).disabled).toBe(true);
+});
+
+it("keeps the draft if a graph switch is canceled", async () => {
+  render(<GraphWindow />);
+  await userEvent.click(await screen.findByRole("button", { name: /Shapes/ }));
+  await userEvent.type(screen.getByRole("textbox", { name: "Graph name" }), " draft");
+  await userEvent.click(screen.getByRole("button", { name: /Other graph/ }));
+  const dialog = within(screen.getByRole("dialog"));
+  await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("textbox", { name: "Graph name" })).toHaveProperty("value", "Shapes draft");
+  await userEvent.click(screen.getByRole("button", { name: /Other graph/ }));
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Don't save" }));
+  expect(screen.getByRole("textbox", { name: "Graph name" })).toHaveProperty("value", "Other graph");
+  expect(calls("graph_save")).toHaveLength(0);
+});
+
+it("duplicates a selected group as one undoable canvas edit", async () => {
+  const user = userEvent.setup();
+  const copies = generator.nodes.map((node) => ({ ...node, id: `${node.id}-copy`, x: node.x + 32, y: node.y + 32 }));
+  answer("graph_canvas_edit", {
+    patch: { ...generator, nodes: [...generator.nodes, ...copies] },
+    selected: copies.map(({ id }) => id),
+    clipboard: null,
+  });
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const color = screen.getByRole("button", { name: "Solid color", pressed: true });
+  await user.click(color);
+  await user.keyboard("{Shift>}");
+  await user.click(screen.getByRole("button", { name: "Circle", pressed: false }));
+  await user.keyboard("{/Shift}");
+  await user.keyboard("{Control>}d{/Control}");
+  expect(await screen.findByRole("button", { name: "Solid color", pressed: true })).toBeDefined();
+  expect(screen.getAllByRole("article")).toHaveLength(4);
+  expect(calls("graph_canvas_edit")).toMatchObject([{
+    selected: ["color", "circle"],
+    edit: { type: "duplicate" },
+  }]);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+});
+
+it("restores the canvas view when returning to a graph", async () => {
+  const user = userEvent.setup();
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const canvas = screen.getByRole("group", { name: "Graph canvas" });
+  fireEvent.wheel(canvas, { ctrlKey: true, deltaY: -Math.log(2) / 0.002, clientX: 100, clientY: 50 });
+  try {
+    await user.click(screen.getByRole("button", { name: /Other graph/ }));
+    expect(screen.getByRole("group", { name: "Graph canvas" }).querySelector<HTMLElement>(".graph-plane")
+      ?.style.transform).toMatch(/^translate\(0px(?:, 0px)?\) scale\(1\)$/);
+    await user.click(screen.getByRole("button", { name: /Shapes/ }));
+    expect(screen.getByRole("group", { name: "Graph canvas" }).querySelector<HTMLElement>(".graph-plane")
+      ?.style.transform).toBe("translate(-100px, -50px) scale(2)");
+  } finally {
+    fireEvent.keyDown(screen.getByRole("group", { name: "Graph canvas" }), { key: "0" });
+  }
+});
+
+it("applies the generator's new clip duration with the graph draft", async () => {
+  const user = userEvent.setup();
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const duration = screen.getByRole("spinbutton", { name: "New clip duration (s)" });
+  expect(duration).toHaveProperty("value", "10");
+  await user.clear(duration);
+  await user.type(duration, "24");
+  expect(calls("graph_save")).toHaveLength(0);
+  await user.click(screen.getByRole("button", { name: "Apply graph" }));
+  expect(calls("graph_save")).toMatchObject([{ patch: { duration: 24 } }]);
+});
+
+it("keeps the draft history after applying and never applies undo or redo itself", async () => {
+  const user = userEvent.setup();
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const name = screen.getByRole("textbox", { name: "Graph name" });
+  await user.type(name, "!");
+  const apply = screen.getByRole("button", { name: "Apply graph" }) as HTMLButtonElement;
+  await user.click(apply);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(name).toHaveProperty("value", "Shapes");
+  expect(apply.disabled).toBe(false);
+  await user.click(name);
+  await user.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+  expect(name).toHaveProperty("value", "Shapes!");
+  expect(apply.disabled).toBe(true);
+  expect(calls("graph_save")).toHaveLength(1);
+});

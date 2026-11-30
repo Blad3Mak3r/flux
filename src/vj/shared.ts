@@ -1,6 +1,6 @@
 // What the grid, the inspector and the media browser share: the empty list a store selector answers, and the drag payloads.
 
-import type { VideoAsset, VjGeneratorKind, VjAutopilot } from "../project/types";
+import type { VideoAsset, VjGenerator, VjAutopilot } from "../project/types";
 
 /** One empty list for a project without videos, so a store selector answers the same value each time. */
 export const NO_VIDEOS: VideoAsset[] = [];
@@ -13,4 +13,4 @@ export const DRAG = "application/x-flux-vj";
 export const DRAG_LAYER = "application/x-flux-vj-layer";
 
 /** What a drag carries: a clip, the media assets of the panel (in its order), or a generator. */
-export type Dragged = { clip: string } | { assets: string[] } | { generator: VjGeneratorKind };
+export type Dragged = { clip: string } | { assets: string[] } | { generator: VjGenerator };

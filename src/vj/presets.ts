@@ -21,7 +21,6 @@ import {
   vjTemplatesList,
 } from "./api";
 import type { VjPreset, VjPresetSource, VjTemplate } from "./api";
-import { effectKey } from "./effects";
 
 /** What the name question is for: which list it names an entry of, and what the answer does. */
 export interface NameAsk {
@@ -173,6 +172,3 @@ export const presetLabel = (t: Translate, preset: VjPreset): string => {
   const kind = presetKind(preset);
   return kind ? preset.name : `${preset.name} (${t("vj.preset.stackOf", { n: preset.effects.length })})`;
 };
-
-/** The default name of a preset of the effect `kind`. */
-export const suggestionFor = (t: Translate, kind: string) => t(effectKey(kind));

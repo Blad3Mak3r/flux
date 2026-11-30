@@ -1,6 +1,6 @@
 # VJ effects
 
-An effect changes the picture of a clip, a layer or the whole composition. FLUX has 39 effects in seven categories,
+An effect changes the picture of a clip, a layer, a group or the whole composition. FLUX has 39 built-in effects in seven categories,
 listed here as the **Effects** tab of the media browser groups them. For the rest of VJ mode see the
 [VJ mode guide](vj-mode.md); for the pictures FLUX makes itself see [VJ generators](vj-generators.md).
 
@@ -65,6 +65,17 @@ wave, a step of a glitch).
 | Cycle (beats) | 1/4, 1/2, 1, 2, 4, 8 or 16 beats | Length of one cycle when Sync is Beats. |
 
 Every animated effect below starts on Free. Its starting Rate and Cycle are given in its entry.
+
+### Graph · `graph`
+
+Save an Effect patch in Graph, then add it to a clip, layer, group or composition stack. Its **Input A** node reads
+the picture at that point in the stack, and the selected output becomes the input to the next effect. Built-in effects
+on each side of a Graph keep their usual processing stages. Feedback and Trails still run before the composition's
+stateless effects, and Bloom runs after them.
+
+Edit the patch in Graph to update every stack that uses it. A row can be reordered, duplicated, bypassed or removed.
+If its patch is missing, FLUX keeps the reference and skips the row. An effect preset stores the patch ID, so the patch
+must also be available in any project that uses that preset.
 
 ## Colour
 

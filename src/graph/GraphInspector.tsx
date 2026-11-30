@@ -1,0 +1,97 @@
+import { useT } from "../i18n";
+import type { GraphEdge, GraphNode, GraphNodeType, GraphPatch } from "./api";
+import { inputLabel, nodeLabel } from "./GraphCanvas";
+
+const RGB = ["red", "green", "blue"] as const;
+
+export function GraphInspector({ patch, node, definition, setValue, setColour, setExposure, disconnect, makeOutput, removeNode }: {
+  patch: GraphPatch;
+  node: GraphNode | undefined;
+  definition: GraphNodeType | undefined;
+  setValue: (port: string, value: number | undefined) => void;
+  setColour: (values: Record<string, number>) => void;
+  setExposure: (port: string, name: string | undefined) => void;
+  disconnect: (edge: GraphEdge) => void;
+  makeOutput: () => void;
+  removeNode: () => void;
+}) {
+  const t = useT();
+  const colour = node && definition && (node.kind === "color" || node.kind === "tint")
+    && !patch.edges.some((edge) => edge.to === node.id && RGB.some((input) => edge.input === input))
+    ? "#" + RGB.map((input) => {
+      const value = node.values[input] ?? definition.inputs.find((item) => item.name === input)?.default ?? 1;
+      return Math.round(Math.max(0, Math.min(1, value)) * 255).toString(16).padStart(2, "0");
+    }).join("")
+    : undefined;
+  return (
+    <section aria-labelledby="graph-inspector-title">
+      <h2 id="graph-inspector-title">{t("graph.inspector")}</h2>
+      {node && definition ? (
+        <div className="graph-inspector-body">
+          <h3>{nodeLabel(t, node.kind)}</h3>
+          {patch.output === node.id && <p className="graph-output-label">{t("graph.patchOutput")}</p>}
+          {colour && (
+            <label className="graph-field">
+              <span>{t("graph.colour")}</span>
+              <input type="color" value={colour} onChange={(event) => {
+                const hex = event.currentTarget.value;
+                setColour(Object.fromEntries(RGB.map((input, i) => [input, parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255])));
+              }} />
+            </label>
+          )}
+          {definition.inputs.map((input) => {
+            const edge = patch.edges.find((item) => item.to === node.id && item.input === input.name);
+            const from = edge ? patch.nodes.find((item) => item.id === edge.from) : undefined;
+            const label = inputLabel(t, input.name);
+            if (edge && from) return (
+              <div key={input.name} className="graph-connected">
+                <span>{label}</span>
+                <span>{t("graph.connected", { node: nodeLabel(t, from.kind) })}</span>
+                <button type="button" className="button" onClick={() => disconnect(edge)}>{t("graph.removeEdge")}</button>
+              </div>
+            );
+            if (input.type === "image") return <p key={input.name}>{label} · {t("graph.imagePort")}</p>;
+            const exposed = patch.exposed?.find((field) => field.node === node.id && field.input === input.name);
+            return (
+              <div key={input.name} className="graph-parameter">
+                <label className="graph-field">
+                  <span>{label}</span>
+                  <input type="number" step={input.step ?? "any"} value={node.values[input.name] ?? ""}
+                    placeholder={input.default == null ? undefined : String(input.default)}
+                    onChange={(event) => {
+                      const value = event.currentTarget.valueAsNumber;
+                      if (Number.isFinite(value) || !event.currentTarget.validity.badInput) {
+                        setValue(input.name, Number.isFinite(value) ? value : undefined);
+                      }
+                    }} />
+                </label>
+                {input.range && (
+                  <input className="graph-parameter-range" type="range" aria-label={label}
+                    min={input.range[0]} max={input.range[1]} step={input.step}
+                    value={node.values[input.name] ?? input.default ?? input.range[0]}
+                    onChange={(event) => setValue(input.name, event.currentTarget.valueAsNumber)} />
+                )}
+                <label className="graph-expose">
+                  <input type="checkbox" checked={!!exposed} aria-label={t("graph.exposePort", { port: label })}
+                    onChange={(event) => setExposure(input.name, event.currentTarget.checked ? label : undefined)} />
+                  {t("graph.expose")}
+                </label>
+                {exposed && (
+                  <label className="graph-field">
+                    <span>{t("graph.parameterName")}</span>
+                    <input value={exposed.name} maxLength={128} onChange={(event) => setExposure(input.name, event.currentTarget.value)} />
+                  </label>
+                )}
+              </div>
+            );
+          })}
+          <div className="graph-inspector-actions">
+            {definition.output === "image" && patch.output !== node.id &&
+              <button type="button" className="button" onClick={makeOutput}>{t("graph.makeOutput")}</button>}
+            <button type="button" className="button danger" onClick={removeNode}>{t("graph.removeNode")}</button>
+          </div>
+        </div>
+      ) : <p>{t("graph.selectNode")}</p>}
+    </section>
+  );
+}

@@ -38,7 +38,7 @@ describe("Spanish", () => {
     await renderApp("es");
     await userEvent.keyboard("{Control>}2{/Control}");
     await settle();
-    expect(screen.getByRole("region", { name: es["live.legend"] })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: es["live.legend"] })).toBeTruthy();
     expect(leaks(shown())).toEqual([]);
   });
 

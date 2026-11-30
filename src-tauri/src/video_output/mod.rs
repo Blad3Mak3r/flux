@@ -29,6 +29,7 @@ use std::time::{Duration, Instant, SystemTime};
 use tauri::{AppHandle, Manager, Monitor, State, Window, WindowEvent};
 
 pub(crate) mod card;
+pub(crate) mod graph_feed;
 mod grid;
 pub(crate) mod menu;
 mod monitor_gpu;
@@ -132,6 +133,7 @@ pub(crate) type SharedDeck = Arc<Mutex<Option<VideoDeck>>>;
 /// The windows of every screen, by screen id.
 #[derive(Default)]
 pub struct VideoOutputs {
+    pub(crate) graph_feed: Arc<graph_feed::GraphFeed>,
     outputs: Mutex<BTreeMap<String, Arc<VideoOutput>>>,
     /// A test pattern is shown where there is no picture, to line the slices up with.
     pattern: Arc<AtomicBool>,
@@ -156,7 +158,7 @@ struct MonitorFrames {
     history: flux_render::History,
     last: Option<Instant>,
     /// The grid copied from the session, the revision it was copied at, and its modulated copy.
-    grid: Option<(u64, String, Option<flux_project::vj::Vj>)>,
+    grid: Option<(u64, String, Option<Arc<flux_project::vj::Vj>>)>,
     drawn: Option<flux_project::vj::Vj>,
     /// The last picture drawn per scope (see [`scope_key`]): when, from which revision, and it.
     pictures: HashMap<String, (Instant, u64, Vec<u8>)>,

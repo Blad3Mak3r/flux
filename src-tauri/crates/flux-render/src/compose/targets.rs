@@ -65,6 +65,7 @@ pub(super) fn image(
 /// The textures and what reads them, made for one size.
 pub(super) struct Targets {
     pub(super) size: (u32, u32),
+    pub(super) mixer: Option<MixerTargets>,
     /// The two textures the passes draw from one to the other.
     pub(super) work: [Image; 2],
     pub(super) history: Image,
@@ -86,6 +87,13 @@ pub(super) struct Targets {
     pub(super) level_alone: Vec<wgpu::BindGroup>,
 }
 
+pub(super) struct MixerTargets {
+    pub(super) clear: Image,
+    pub(super) layer: Image,
+    pub(super) clear_picture: wgpu::BindGroup,
+    pub(super) with_layer: [wgpu::BindGroup; 2],
+}
+
 /// What a draw of a frame with effects needs from the screen.
 pub(crate) struct Inputs<'a> {
     pub device: &'a wgpu::Device,
@@ -103,8 +111,12 @@ pub(crate) struct Inputs<'a> {
 /// What one step of the first pass draws: a picture (its texture's group and the vertices that
 /// draw it), or a group of pictures (the same for each) with the vertices that draw their mix.
 pub(crate) enum Drawn<'a> {
-    Picture(&'a wgpu::BindGroup, Range<u32>),
-    Group(Vec<(&'a wgpu::BindGroup, Range<u32>)>, Range<u32>),
+    Picture(wgpu::BindGroup, Range<u32>),
+    Group(
+        Vec<(wgpu::BindGroup, Range<u32>)>,
+        Range<u32>,
+        Option<crate::GraphEffects<'a>>,
+    ),
 }
 
 /// The textures a picture is drawn between: it is drawn into `to` over a copy of `from`, which the
@@ -116,6 +128,8 @@ pub(super) struct Pair<'a> {
 }
 
 pub(crate) struct Compose {
+    pub(super) graph_programs: Option<crate::graph::Programs>,
+    pub(super) graph_pipeline: Option<wgpu::RenderPipeline>,
     pub(super) format: wgpu::TextureFormat,
     pub(super) post_layout: wgpu::BindGroupLayout,
     pub(super) feedback: wgpu::RenderPipeline,

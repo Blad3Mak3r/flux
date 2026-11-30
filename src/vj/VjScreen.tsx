@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import type { ReactNode } from "react";
-import { useT } from "../i18n";
 import type { VjGrid } from "../project/types";
 import { useDoc } from "../state/store";
 import { bindPlayState, loadLayout, useVj } from "./store";
@@ -28,7 +27,7 @@ function panelOf(grid: VjGrid, id: string, monitors: { id: string; kind: Monitor
     case "clip": case "layer": case "group": case "composition": case "dashboard": case "mappings":
       return <Inspector grid={grid} tab={id} />;
     case "files": return <FilesPanel grid={grid} />;
-    case "generators": return <GeneratorsPanel />;
+    case "generators": return <GeneratorsPanel grid={grid} />;
     case "effects": return <EffectsPanel grid={grid} />;
     default: {
       const monitor = monitors.find((m) => m.id === id);
@@ -36,7 +35,6 @@ function panelOf(grid: VjGrid, id: string, monitors: { id: string; kind: Monitor
     }
   }
 }
-
 /** The screen of a VJ project: the deck, fixed, and the panels docked around it where the layout puts them. */
 export function VjScreen() {
   const grid = useDoc((doc) => doc.project.vj);
@@ -60,10 +58,4 @@ export function VjScreen() {
       <LibraryDialog />
     </div>
   );
-}
-
-/** The VJ screen's one short tip, at the right of the status bar; the bar shows it only when it has no message of its own, and the stylesheet hides it on narrow windows. */
-export function VjTip() {
-  const t = useT();
-  return <span className="vj-tips">{t("vj.tip")}</span>;
 }

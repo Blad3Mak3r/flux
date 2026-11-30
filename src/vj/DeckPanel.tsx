@@ -262,7 +262,7 @@ export function DeckPanel({ grid }: { grid: VjGrid }) {
               <div key={layer.id} className={`vj-row${layer.global ? " global" : ""}${layer.collapsed ? " folded" : ""}${group ? " in-group" : ""}${i > 0 && layers[i - 1].global && !layer.global ? " split" : ""}`}>
                 <LayerHeader grid={grid} layer={layer} />
                 {deck.columns.map((column, at) => (
-                  <Cell key={column.id} layer={layer} column={column} at={at} next={deck.columns[at + 1]} />
+                  <Cell key={column.id} layer={layer} column={column} at={at} next={deck.columns[at + 1]} graphs={grid.graphs} />
                 ))}
                 <EndZone layer={layer} />
               </div>,

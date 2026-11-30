@@ -9,6 +9,7 @@ mod dropped;
 mod error;
 mod events;
 pub mod generator;
+pub mod graph;
 mod item_ops;
 pub mod keymap;
 mod marks;

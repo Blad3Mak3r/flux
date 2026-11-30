@@ -1,7 +1,9 @@
 // Keeps the backend's copy of the document current, so that reloading the window does not lose it.
 
+import { listen } from "@tauri-apps/api/event";
+import { hasNativeWindow } from "../components/WindowControls";
 import { syncProject } from "../project/api";
-import type { Project } from "../project/types";
+import type { Project, ProjectState } from "../project/types";
 import { dispatch, useDoc } from "./store";
 
 /**
@@ -28,6 +30,18 @@ function send(project: Project): void {
 /** Drain queued edits before saving, replacing or closing the document. */
 export async function flushDocumentSync(): Promise<void> {
   while (running) await running;
+}
+
+export function bindGraphProject(): () => void {
+  if (!hasNativeWindow()) return () => {};
+  const listening = listen<ProjectState>("graph-project-changed", ({ payload: { project } }) => {
+    dispatch({ type: "graphs", projectId: project.meta.id, graphs: project.vj?.graphs });
+  });
+  return () => void listening.then((off) => off()).catch(() => undefined);
+}
+
+export function changeHistory(type: "undo" | "redo"): void {
+  dispatch({ type });
 }
 
 /** Sends every new state of the project to the backend. Call once from the root; call the result to stop. */

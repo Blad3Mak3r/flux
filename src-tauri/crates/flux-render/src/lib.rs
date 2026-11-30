@@ -19,8 +19,12 @@ pub mod post;
 pub use capture::Captured;
 pub use composite::{composite, composite_items, composite_post};
 pub use effects::{Effects, Time};
+pub use graph::{validate_graph, validate_graph_library};
 pub use mapped::map_screen;
 pub use post::{History, Post};
+mod graph;
+mod graph_effects;
+pub use graph_effects::GraphEffects;
 
 mod geometry;
 mod pipelines;
@@ -113,20 +117,15 @@ struct Uploaded {
     height: u32,
     nearest: bool,
     texture: wgpu::Texture,
+    view: wgpu::TextureView,
     bind_group: wgpu::BindGroup,
-}
-
-/// What the first pass draws: a picture by the slot of its texture, or a group of them and the
-/// vertices of their mix.
-enum Step {
-    Picture(usize, std::ops::Range<u32>),
-    Group(Vec<(usize, std::ops::Range<u32>)>, std::ops::Range<u32>),
+    graph: Option<graph::PictureProgram>,
 }
 
 /// What [`Screen::stage`] leaves for the passes: the first pass's steps and the vertices of the
 /// program's picture and of the composition on the target.
-struct Staged {
-    steps: Vec<Step>,
+struct Staged<'a> {
+    steps: Vec<compose::Drawn<'a>>,
     program: std::ops::Range<u32>,
     result: std::ops::Range<u32>,
 }
@@ -155,6 +154,7 @@ pub struct Screen {
     nearest: wgpu::Sampler,
     /// The texture of each layer, from the bottom.
     pictures: Vec<Option<Uploaded>>,
+    ordered_effects: Option<graph_effects::Renderer>,
     errors: Errors,
     shader: wgpu::ShaderModule,
     pipeline_layouts: [wgpu::PipelineLayout; 2],
@@ -327,6 +327,7 @@ impl Screen {
             sampler,
             nearest,
             pictures: (0..MAX_LAYERS).map(|_| None).collect(),
+            ordered_effects: None,
             errors,
             shader,
             pipeline_layouts,
@@ -383,7 +384,6 @@ impl Screen {
         if self.surface.is_none() {
             return Ok(false);
         }
-        let staged = self.stage(items, composition, quads, masks, post);
         let Some(surface) = &self.surface else {
             return Ok(false);
         };
@@ -401,6 +401,7 @@ impl Screen {
         };
         let view = frame.texture.create_view(&Default::default());
         let mut encoder = self.device.create_command_encoder(&Default::default());
+        let staged = self.stage(items, composition, quads, masks, post, &mut encoder);
         self.draw_composition(
             &mut encoder,
             &staged.steps,
@@ -416,14 +417,15 @@ impl Screen {
 
     /// Uploads the pictures and writes the vertices, masks and effects of a frame: what the
     /// passes of [`Self::draw_composition`] and [`Self::present_pass`] read.
-    fn stage(
+    fn stage<'a>(
         &mut self,
-        items: &[Item<'_>],
+        items: &[Item<'a>],
         composition: (u32, u32),
         quads: &[Quad],
         masks: &[Mask],
         post: &Post,
-    ) -> Staged {
+        encoder: &mut wgpu::CommandEncoder,
+    ) -> Staged<'a> {
         self.queue.write_buffer(
             &self.masks,
             0,
@@ -450,7 +452,28 @@ impl Screen {
         let into = &whole[..];
         // Each picture's vertices, and the range of them it draws.
         let mut data: Vec<Vertex> = Vec::new();
-        let mut steps: Vec<Step> = Vec::new();
+        let mut steps = Vec::new();
+        let mut uses_scratch = [false; MAX_LAYERS + 2];
+        uses_scratch[MAX_LAYERS + 1] = post.graph_effects.is_some();
+        let has_ordered_effects = uses_scratch[MAX_LAYERS + 1]
+            || items.iter().any(|item| match item {
+                Item::Picture(picture) => picture.graph_effects.is_some(),
+                Item::Group(group) => {
+                    group.graph_effects.is_some()
+                        || group
+                            .pictures
+                            .iter()
+                            .any(|picture| picture.graph_effects.is_some())
+                }
+            });
+        if has_ordered_effects && self.ordered_effects.is_none() {
+            self.ordered_effects = Some(graph_effects::Renderer::new(
+                &self.device,
+                &self.sampler,
+                &self.layout,
+                self.composition_format,
+            ));
+        }
         let mut effects = [Effects::default().pack(); MAX_LAYERS];
         // The textures are per picture, from the bottom; the pictures of the bottom are the ones
         // left out when there are too many.
@@ -471,7 +494,33 @@ impl Screen {
                     skip -= 1;
                     continue;
                 }
-                if slot < MAX_LAYERS && picture.opacity > 0.0 && self.upload(slot, *picture) {
+                let ready = slot < MAX_LAYERS
+                    && picture.opacity > 0.0
+                    && match picture.graph {
+                        Some(source) => {
+                            self.draw_graph_picture(slot, source, composition, post, encoder)
+                        }
+                        None => self.upload(slot, *picture),
+                    };
+                if ready && let Some(uploaded) = &self.pictures[slot] {
+                    let source = graph_effects::Source {
+                        view: uploaded.view.clone(),
+                        picture: uploaded.bind_group.clone(),
+                    };
+                    let processed = picture
+                        .graph_effects
+                        .zip(self.ordered_effects.as_mut())
+                        .and_then(|(chain, renderer)| {
+                            uses_scratch[slot] = true;
+                            renderer.run(
+                                encoder,
+                                (slot, (uploaded.width, uploaded.height)),
+                                &source,
+                                chain,
+                                post.graph_signals,
+                            )
+                        });
+                    let binding = processed.map_or(source.picture, |image| image.picture.clone());
                     let first = data.len() as u32;
                     data.extend(into.iter().flat_map(vertices).map(|vertex| Vertex {
                         place: picture.place,
@@ -480,13 +529,19 @@ impl Screen {
                         fx: slot as f32,
                         ..vertex
                     }));
-                    effects[slot] = picture.effects.pack();
-                    staged.push((slot, first..data.len() as u32));
+                    if processed.is_none() {
+                        effects[slot] = picture.effects.pack();
+                    }
+                    staged.push((binding, first..data.len() as u32));
                 }
                 slot += 1;
             }
             match group {
-                None => steps.extend(staged.pop().map(|(slot, range)| Step::Picture(slot, range))),
+                None => steps.extend(
+                    staged
+                        .pop()
+                        .map(|(binding, range)| compose::Drawn::Picture(binding, range)),
+                ),
                 Some(group) if !staged.is_empty() && slot < MAX_LAYERS && group.opacity > 0.0 => {
                     // The group's mix is drawn whole, with its own effects in the slot after its
                     // pictures'.
@@ -500,8 +555,16 @@ impl Screen {
                         fx: at as f32,
                         ..vertex
                     }));
-                    effects[at] = group.effects.pack();
-                    steps.push(Step::Group(staged, first..data.len() as u32));
+                    if group.graph_effects.is_none() {
+                        effects[at] = group.effects.pack();
+                    } else {
+                        uses_scratch[MAX_LAYERS] = true;
+                    }
+                    steps.push(compose::Drawn::Group(
+                        staged,
+                        first..data.len() as u32,
+                        group.graph_effects,
+                    ));
                 }
                 Some(_) => {}
             }
@@ -519,6 +582,9 @@ impl Screen {
         if !data.is_empty() {
             self.queue
                 .write_buffer(&self.vertices, 0, &vertex_bytes(&data));
+        }
+        if let Some(renderer) = &mut self.ordered_effects {
+            renderer.forget_inactive(&uses_scratch);
         }
         Staged {
             steps,
@@ -563,7 +629,7 @@ impl Screen {
     fn draw_composition(
         &mut self,
         encoder: &mut wgpu::CommandEncoder,
-        steps: &[Step],
+        steps: &[compose::Drawn<'_>],
         program: std::ops::Range<u32>,
         post: &Post,
         composition: (u32, u32),
@@ -585,36 +651,20 @@ impl Screen {
         let Some(compose) = self.compose.as_mut() else {
             return;
         };
-        let textures = &self.pictures;
-        let texture = |slot: &usize| Some(&textures[*slot].as_ref()?.bind_group);
-        let groups: Vec<_> = steps
-            .iter()
-            .filter_map(|step| match step {
-                Step::Picture(slot, range) => {
-                    Some(compose::Drawn::Picture(texture(slot)?, range.clone()))
-                }
-                Step::Group(pictures, range) => Some(compose::Drawn::Group(
-                    pictures
-                        .iter()
-                        .filter_map(|(slot, range)| Some((texture(slot)?, range.clone())))
-                        .collect(),
-                    range.clone(),
-                )),
-            })
-            .collect();
         compose.run(
             compose::Inputs {
                 device: &self.device,
                 queue: &self.queue,
                 encoder,
                 vertices: &self.vertices,
-                layers: &groups,
+                layers: steps,
                 program,
                 post,
                 composition,
             },
             &self.sampler,
             &self.layout,
+            self.ordered_effects.as_mut(),
         );
     }
 
@@ -626,7 +676,7 @@ impl Screen {
         }
         if self.pictures[slot]
             .as_ref()
-            .is_some_and(|p| p.id == picture.id)
+            .is_some_and(|p| p.graph.is_none() && p.id == picture.id)
         {
             return true;
         }
@@ -636,47 +686,11 @@ impl Screen {
             depth_or_array_layers: 1,
         };
         let reuse = self.pictures[slot].take().filter(|p| {
-            (p.width, p.height, p.nearest) == (picture.width, picture.height, picture.nearest)
+            p.graph.is_none()
+                && (p.width, p.height, p.nearest)
+                    == (picture.width, picture.height, picture.nearest)
         });
-        let uploaded = reuse.unwrap_or_else(|| {
-            let texture = self.device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("picture"),
-                size,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba8UnormSrgb,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                view_formats: &[],
-            });
-            let view = texture.create_view(&Default::default());
-            let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("picture"),
-                layout: &self.layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::Sampler(if picture.nearest {
-                            &self.nearest
-                        } else {
-                            &self.sampler
-                        }),
-                    },
-                ],
-            });
-            Uploaded {
-                id: picture.id,
-                width: picture.width,
-                height: picture.height,
-                nearest: picture.nearest,
-                texture,
-                bind_group,
-            }
-        });
+        let uploaded = reuse.unwrap_or_else(|| self.picture_texture(size, picture.nearest, None));
         self.queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &uploaded.texture,
@@ -697,5 +711,122 @@ impl Screen {
             ..uploaded
         });
         true
+    }
+
+    fn picture_texture(
+        &self,
+        size: wgpu::Extent3d,
+        nearest: bool,
+        graph: Option<graph::PictureProgram>,
+    ) -> Uploaded {
+        use wgpu::TextureUsages as U;
+        let (format, usage) = if graph.is_some() {
+            (
+                self.composition_format,
+                U::TEXTURE_BINDING | U::RENDER_ATTACHMENT,
+            )
+        } else {
+            (
+                wgpu::TextureFormat::Rgba8UnormSrgb,
+                U::TEXTURE_BINDING | U::COPY_DST,
+            )
+        };
+        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("picture"),
+            size,
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&Default::default());
+        let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("picture"),
+            layout: &self.layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(if nearest {
+                        &self.nearest
+                    } else {
+                        &self.sampler
+                    }),
+                },
+            ],
+        });
+        Uploaded {
+            id: 0,
+            width: size.width,
+            height: size.height,
+            nearest,
+            texture,
+            view,
+            bind_group,
+            graph,
+        }
+    }
+
+    fn draw_graph_picture(
+        &mut self,
+        slot: usize,
+        source: GraphSource<'_>,
+        size: (u32, u32),
+        post: &Post,
+        encoder: &mut wgpu::CommandEncoder,
+    ) -> bool {
+        let size = compose::work_size(size, self.device.limits().max_texture_dimension_2d);
+        let previous = self.pictures[slot].take();
+        let picture = match previous {
+            Some(picture) if (picture.width, picture.height) == size && picture.graph.is_some() => {
+                picture
+            }
+            previous => {
+                let graph = previous
+                    .and_then(|picture| picture.graph)
+                    .unwrap_or_else(|| {
+                        graph::PictureProgram::new(
+                            &self.device,
+                            self.composition_format,
+                            source.patch,
+                        )
+                    });
+                let extent = wgpu::Extent3d {
+                    width: size.0,
+                    height: size.1,
+                    depth_or_array_layers: 1,
+                };
+                self.picture_texture(extent, false, Some(graph))
+            }
+        };
+        let mut picture = picture;
+        if picture
+            .graph
+            .as_ref()
+            .is_some_and(|program| !graph::same_program(&program.patch, source.patch))
+        {
+            picture.graph = Some(graph::PictureProgram::new(
+                &self.device,
+                self.composition_format,
+                source.patch,
+            ));
+        }
+        let drawn = picture.graph.as_ref().is_some_and(|program| {
+            program.draw(
+                &self.queue,
+                encoder,
+                &picture.view,
+                size,
+                source,
+                post.graph_signals,
+            )
+        });
+        self.pictures[slot] = Some(picture);
+        drawn
     }
 }

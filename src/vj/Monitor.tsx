@@ -151,7 +151,7 @@ export function Monitor({ grid, id, kind }: { grid: VjGrid; id: string; kind: Mo
   const px = `${size.width}×${size.height}`;
   const label =
     kind.type === "composition" ? `${t("vj.composition")} · ${px}`
-    : kind.type === "preview" ? (clip ? `${t("vj.preview")} · ${clipName(t, clip.clip, videos)}` : t("vj.preview"))
+    : kind.type === "preview" ? (clip ? `${t("vj.preview")} · ${clipName(t, clip.clip, videos, grid.graphs)}` : t("vj.preview"))
     : kind.type === "layer" ? (layer ? `${layerName(t, grid, layer)} · ${px}` : t("vj.inspector.layer"))
     : kind.type === "screen" ? t("vj.monitor.screen")
     : group ? `${groupName(t, grid, group)} · ${px}` : t("vj.inspector.group");

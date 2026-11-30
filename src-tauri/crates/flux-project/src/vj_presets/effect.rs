@@ -43,7 +43,13 @@ impl PresetEffect {
 
     /// A new effect with the preset's settings over the ones the kind starts with.
     fn effect(&self, id: String) -> Result<Effect> {
-        let kind = EffectKind::default_of(self.name())?.with_settings(&self.settings)?;
+        let kind = if self.name() == "graph" {
+            serde_json::from_value::<EffectKind>(Value::Object(self.settings.clone()))
+                .map_err(|err| crate::graph::invalid(err.to_string()))?
+                .tidy()?
+        } else {
+            EffectKind::default_of(self.name())?.with_settings(&self.settings)?
+        };
         Ok(Effect {
             id,
             bypass: self.bypass,
@@ -163,7 +169,11 @@ pub(crate) fn apply_to_effect(vj: &mut Vj, effect: &str, preset: &EffectPreset) 
             target.kind.name()
         )));
     }
-    target.kind = target.kind.with_settings(&source.settings)?;
+    target.kind = if source.name() == "graph" {
+        source.effect(target.id.clone())?.kind
+    } else {
+        target.kind.with_settings(&source.settings)?
+    };
     target.modulation = source.modulation_for(&target.kind);
     Ok(())
 }

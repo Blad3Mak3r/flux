@@ -8,12 +8,16 @@ export function UnsavedDialog({
   onSave,
   onDiscard,
   onCancel,
+  saveDisabled,
+  saveLabel,
 }: {
   name: string;
   open: boolean;
   onSave: () => void;
   onDiscard: () => void;
   onCancel: () => void;
+  saveDisabled?: boolean;
+  saveLabel?: string;
 }) {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
@@ -30,13 +34,13 @@ export function UnsavedDialog({
       <h2 id="unsaved-title">{t("dialog.unsaved.title", { name })}</h2>
       <p>{t("dialog.unsaved.body")}</p>
       <div className="button-row">
-        <button type="button" className="button primary" onClick={onSave} autoFocus>
-          {t("dialog.save")}
+        <button type="button" className="button primary" onClick={onSave} disabled={saveDisabled} autoFocus={!saveDisabled}>
+          {saveLabel ?? t("dialog.save")}
         </button>
         <button type="button" className="button" onClick={onDiscard}>
           {t("dialog.discard")}
         </button>
-        <button type="button" className="button" onClick={onCancel}>
+        <button type="button" className="button" onClick={onCancel} autoFocus={saveDisabled}>
           {t("dialog.cancel")}
         </button>
       </div>

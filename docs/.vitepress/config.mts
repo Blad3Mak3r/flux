@@ -44,6 +44,8 @@ export default defineConfig({
         text: "VJ mode",
         items: [
           { text: "VJ mode guide", link: "/vj-mode" },
+          { text: "Graph editor", link: "/vj-graph-editor" },
+          { text: "Editor de grafos (español)", link: "/vj-graph-editor-es" },
           { text: "Effects", link: "/vj-effects" },
           { text: "Generators", link: "/vj-generators" },
           { text: "Blend modes", link: "/vj-blend-modes" },

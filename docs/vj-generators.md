@@ -1,7 +1,7 @@
 # VJ generators
 
 A generator is a clip whose picture FLUX makes itself, with no video file: a solid colour, a strobe, a gradient, colour
-bars, noise, a block of text or a live camera. Generators fill the composition, take part in the grid like any clip (launch, layer
+bars, noise, a block of text, a live camera or a graph. Generators fill the composition, take part in the grid like any clip (launch, layer
 blend, [effects](vj-effects.md), transport) and are stored with the project. See the [VJ mode guide](vj-mode.md) for the
 grid and [VJ blend modes](vj-blend-modes.md) for how layers mix.
 
@@ -18,8 +18,39 @@ backticks, `like this`.
 | [Noise](#noise-noise) | Random snow. |
 | [Text Block](#text-block-text) | Lines of text over a clear background. |
 | [Live input](#live-input-liveinput) | A camera or capture card. |
+| [Graph](#graph-graph) | The picture made by a generator graph. |
 
 All colours are `#rrggbb`.
+
+## Graph · `graph`
+
+The **Graph generators** section of the Generators tab includes bundled presets and generator graphs saved in the
+current project. Drag one into the grid, then launch the clip to run it through the same layer controls, effects and
+blends as other sources.
+
+| Preset | Picture | Default loop |
+| --- | --- | --- |
+| Line Weave | Fine, rotating cyan and pink lines on a transparent background | 16.5 s |
+| Chromatic Drift | A field of two shifting gradients | 24 s |
+| Radial Rings | Gold and rose rings flowing out from the centre | 8 s |
+| Tilted Checkerboard | Peach and claret checks sliding diagonally | 12 s |
+| Line Landscape | Teal contour lines drifting below a dusk horizon | 20 s |
+| Crossing Waves | Intersecting blue and violet waves | 10 s |
+| Spiral Bloom | Pink and lavender arms winding around a dark centre | 14 s |
+| Pulse Tunnel | Jade ribs passing through a dark green tunnel | 9 s |
+| Geometric Tiles | Repeating amber shapes rotating around mint centres | 16 s |
+
+In the graph editor, **New clip duration (s)** sets the starting duration of each clip you place from that generator
+graph. New custom graphs and older graphs without a duration use 10 seconds. After placement, edit the clip's own
+duration in the clip inspector. Changing the graph's default affects future placements.
+The bundled graphs complete their animation at the default duration with a full clip region. To retime a copy's
+animation, adjust the multipliers connected to Time in the graph and match the clip duration to the new cycle.
+
+The Time node follows the clip's playback position, so a loop runs the animation from the start. Beat, Tempo and audio
+nodes read the show clock and audio modulation. Graph pictures are rendered on the GPU. A clip whose project graph was
+removed stays in its cell and is marked offline. Its picture returns when that graph is restored.
+
+See the [Graph editor guide](vj-graph-editor.md) to copy presets, edit nodes and preview a graph.
 
 ## Solid Color · `solid`
 

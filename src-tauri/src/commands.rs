@@ -8,7 +8,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::live_commands::samples_of;
 use crate::recents;
@@ -572,9 +572,16 @@ pub async fn vj_edit(
     project: Project,
     op: flux_project::VjOp,
 ) -> Result<ProjectState> {
+    let graph_app =
+        matches!(&op, flux_project::VjOp::SetGraphParameter { .. }).then(|| app.clone());
     let state = run(&session, move |s| {
         s.update(project);
-        s.edit_vj(op)
+        let state = s.edit_vj(op)?;
+        if let Some(app) = graph_app {
+            let _ = app.emit("graph-patches-changed", &state.project.vj.graphs.patches);
+            let _ = app.emit("graph-project-changed", &state);
+        }
+        Ok(state)
     })
     .await?;
     // A level, a side, a bypass or a solo changes how loud the playing clips are.

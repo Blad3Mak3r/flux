@@ -39,6 +39,8 @@ pub struct Shown {
     /// The newest frame its player decoded. Right after a seek or a jump it can still be an
     /// earlier one, or `None` before the first; `frame.index == layer.frame` once it has caught up.
     pub frame: Option<Arc<Frame>>,
+    /// The graph that produces the layer on the GPU, if it is available.
+    pub graph: Option<flux_project::graph::Patch>,
 }
 
 /// Turns where the transport is into pictures: it keeps a decoding player for each clip that is
@@ -193,12 +195,17 @@ impl VideoDeck {
                 }
             }
         }
-        self.pictures(shown, (0, 0))
+        self.pictures(shown, (0, 0), &Default::default())
     }
 
     /// Asks each layer's player for its frame and pairs the layer with the newest one decoded.
     /// A generator's layer gets the picture it makes at its time, for a composition of `size`.
-    fn pictures(&mut self, shown: Vec<Layer>, size: (u32, u32)) -> Vec<Shown> {
+    fn pictures(
+        &mut self,
+        shown: Vec<Layer>,
+        size: (u32, u32),
+        graphs: &flux_project::graph::Library,
+    ) -> Vec<Shown> {
         self.generated
             .retain(|clip, _| shown.iter().any(|layer| &layer.clip == clip));
         self.lives.retain(|device, live| {
@@ -215,6 +222,7 @@ impl VideoDeck {
             .into_iter()
             .map(|layer| {
                 let frame = match &layer.generator {
+                    Some(Generator::Graph { .. }) => None,
                     Some(Generator::LiveInput {
                         device,
                         size: asked,
@@ -236,7 +244,15 @@ impl VideoDeck {
                         }),
                     },
                 };
-                Shown { layer, frame }
+                let graph = match &layer.generator {
+                    Some(Generator::Graph { patch }) => graphs.generator(patch).cloned(),
+                    _ => None,
+                };
+                Shown {
+                    layer,
+                    frame,
+                    graph,
+                }
             })
             .collect()
     }
@@ -318,7 +334,7 @@ impl VideoDeck {
         let (players, svgs) = (&self.players, &self.svgs);
         let probe = |asset: &str| probe_of(players, svgs, asset);
         let shown = play.layers(vj, now, &probe);
-        self.pictures(shown, size)
+        self.pictures(shown, size, &vj.graphs)
     }
 
     /// Tries again the clips whose file failed to open: it may have been relinked.
@@ -463,7 +479,7 @@ mod tests {
         assert_eq!(shown.rgba, [0, 0, 0, 255]);
         assert_eq!(deck.lives.len(), 1);
         // No layer shows it any more.
-        deck.pictures(Vec::new(), (0, 0));
+        deck.pictures(Vec::new(), (0, 0), &Default::default());
         assert!(deck.lives.is_empty());
     }
 }

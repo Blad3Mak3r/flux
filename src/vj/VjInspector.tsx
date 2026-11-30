@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Marquee } from "../components/Marquee";
 import { useT } from "../i18n";
 import { MediaFile } from "../media/MediaFile";
+import { generatorName } from "./generators";
 import type { VideoFit, VjBlend, VjClip, VjGenerator, VjEffect, VjGrid, VjPlayback, VjTrigger } from "../project/types";
 import { useDoc } from "../state/store";
 import { edit, bindModulation, preview, useVj } from "./store";
@@ -15,6 +16,7 @@ import { mappable } from "./mapModel";
 import { MappingsPanel } from "./Mappings";
 import { ColourField, Scrub, Segments } from "./controls";
 import { EffectStack } from "./EffectStack";
+import { GraphControls } from "./GraphControls";
 import { useEffectCatalog } from "./effects";
 import { GeneratorModPanel, GeneratorScrub, ModPanel, ModScrub, fieldRange, inspectorModulated } from "./Modulation";
 import { TextFields } from "./TextFields";
@@ -104,6 +106,7 @@ function GeneratorFields({ clip, generator, modulation }: { clip: string; genera
     case "liveInput":
       return <LiveInputFields clip={clip} generator={generator} />;
     case "bars":
+    case "graph":
       return null;
   }
 }
@@ -158,12 +161,12 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
       return range && <ModPanel key={field} target={{ clip: clip.id, field }} modulation={clip.modulation?.[field]} range={range} />;
     };
     body = (
-      <div className="vj-insp">
+      <div className="vj-insp vj-clip-inspector">
         {!endless && <Transport clip={clip} layer={found.layer.id} strip={stripOf(thumbs, clip)} still={probe?.still} />}
         <Thumb className="vj-ithumb" strip={stripOf(thumbs, clip)} generator={generator} />
         <div className="vj-fields">
           <label className="vj-f"><span>{t("vj.clip.name")}</span>
-            <NameField value={clip.name ?? ""} placeholder={generator ? t(`vj.generator.${generator.kind}`) : video?.name ?? ""} label={t("vj.clip.name")}
+            <NameField value={clip.name ?? ""} placeholder={generator ? generatorName(t, generator, grid.graphs) : video?.name ?? ""} label={t("vj.clip.name")}
               onCommit={(name) => edit({ op: "renameClip", clip: clip.id, name })} />
           </label>
           <div className="vj-f"><span>{t("vj.clip.trigger")}</span>
@@ -196,11 +199,13 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
           </div>
           {(["positionX", "positionY"] as const).map((field) => modPanel(field))}
         </div>
+        {generator?.kind === "graph" &&
+          <GraphControls patch={grid.graphs?.patches.find((patch) => patch.id === generator.patch && patch.kind === "generator")} />}
         <EffectStack target={{ clip: clip.id }} effects={clip.effects ?? NO_EFFECTS} />
         <Dashboard key={clip.id} grid={grid} scope={{ kind: "clip", clip: clip.id }} />
         <dl className="vj-meta">
           {generator ? (
-            <div><dt>{t("vj.gen.kind")}</dt><dd>{t(`vj.generator.${generator.kind}`)}</dd></div>
+            <div><dt>{t(generator.kind === "graph" ? "vj.generator.graph" : "vj.gen.kind")}</dt><dd>{generatorName(t, generator, grid.graphs)}</dd></div>
           ) : (
             <>
               <div><dt>{t("vj.clip.file")}</dt><dd><Marquee>{video?.name ?? ""}</Marquee></dd></div>
@@ -298,9 +303,16 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
       </div>
     );
   } else if (tab === "composition") {
+    const mixer = grid.graphs?.patches.find((patch) => patch.id === grid.graphs?.active.mixer);
     body = (
       <div className="vj-insp single">
         <p className="vj-dim vj-fx-empty">{t("vj.composition.note")}</p>
+        {mixer?.exposed?.length ? (
+          <section aria-label={t("graph.parameters")}>
+            <h3>{mixer.name}</h3>
+            <GraphControls patch={mixer} />
+          </section>
+        ) : null}
         <EffectStack target="composition" effects={grid.compositionEffects ?? NO_EFFECTS} />
       </div>
     );
@@ -313,7 +325,7 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
   } else if (tab === "mappings") {
     body = <MappingsPanel grid={grid} />;
   }
-  return <div className="vj-pb">{body}</div>;
+  return <div className="vj-pb vj-inspector-body">{body}</div>;
 }
 
 /** Asks for the modulated values while anything on the screen is modulated: the selection, a layer's faders or a knob. */

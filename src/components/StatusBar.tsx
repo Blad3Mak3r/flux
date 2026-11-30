@@ -6,7 +6,6 @@ import { useDoc } from "../state/store";
 import { useUi } from "../state/ui";
 import { formatFrames } from "../timecode";
 import { selectSpan, useReadout } from "../timeline/layout";
-import { VjTip } from "../vj/VjScreen";
 import { VjHardwareReadout, useHardwareStats } from "../vj/hardware";
 
 export function StatusBar() {
@@ -32,7 +31,7 @@ export function StatusBar() {
         )}
         {vj && (hardwareShown
           ? <VjHardwareReadout />
-          : "key" in message && message.key === "status.ready" && <VjTip />)}
+          : "key" in message && message.key === "status.ready" && <span className="vj-tips">{t("vj.tip")}</span>)}
         {span !== null && span > 0 && (
           <span>
             {t("status.span")} <b>{formatFrames(span, rate)}</b> ({t("status.frames", { count: span })})

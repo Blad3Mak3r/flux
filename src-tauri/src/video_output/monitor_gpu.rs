@@ -2,6 +2,7 @@ use super::*;
 use flux_render::{Captured, Item, Post};
 
 /// The editor submits a small render and uses the latest completed readback without waiting.
+/// A snapshot waits for its own full-resolution readback.
 /// A GPU that never completes a copy falls back to the CPU for the rest of this monitor session.
 #[derive(Default)]
 pub(super) struct MonitorGpu {
@@ -33,6 +34,7 @@ impl MonitorGpu {
         items: &[Item<'_>],
         size: (u32, u32),
         post: &Post,
+        wait: bool,
     ) -> Option<Vec<u8>> {
         if self.unavailable {
             return None;
@@ -49,7 +51,11 @@ impl MonitorGpu {
         let screen = self.screen.as_mut()?;
         self.tag += 1;
         self.pending.push((self.tag, key.to_owned()));
-        for frame in screen.capture(items, size, post, self.tag) {
+        let mut frames = screen.capture(items, size, post, self.tag);
+        if wait {
+            frames.extend(screen.capture_finish());
+        }
+        for frame in frames {
             if let Some((_, scope)) = self.pending.iter().find(|(tag, _)| *tag == frame.tag)
                 && self
                     .ready
@@ -76,7 +82,8 @@ impl MonitorGpu {
             return None;
         }
         let frame = self.ready.get(key)?;
-        ((frame.width, frame.height) == size).then(|| pack_picture(size, &frame.rgba))
+        ((frame.width, frame.height) == size && (!wait || frame.tag == self.tag))
+            .then(|| pack_picture(size, &frame.rgba))
     }
 
     fn fallback(&mut self, error: impl std::fmt::Display) {

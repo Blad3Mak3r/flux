@@ -64,7 +64,15 @@ pub(crate) fn grid_frame(
     let post = if play.blackout() {
         flux_render::Post::default()
     } else {
-        composition_post(drawn, clock, dt)
+        composition_post(drawn, clock, dt).with_graph_mixer(
+            &drawn.graphs,
+            flux_render::Time {
+                seconds: clock.seconds,
+                beats,
+            },
+            bpm,
+            sources.modulation.bands(),
+        )
     };
     let mut looks = play.group_looks(drawn);
     looks.extend(play.transition_looks(drawn, now));
@@ -132,14 +140,22 @@ pub(crate) fn composition_size(session: &SharedSession) -> (u32, u32) {
 /// bypassed or left out by the solos) shows nothing.
 pub(crate) fn items<'a>(
     shown: &'a [flux_video::Shown],
-    looks: &[flux_video::GroupLook],
+    looks: &'a [flux_video::GroupLook],
+    library: Option<&'a flux_project::graph::Library>,
     composition: (u32, u32),
     time: flux_render::Time,
+    keep_underlay: bool,
 ) -> Vec<flux_render::Item<'a>> {
     use flux_render::{Group, Item};
     let mut items = Vec::new();
     for run in shown.chunk_by(|a, b| a.layer.group == b.layer.group) {
-        let (inner, mut hides) = run_pictures(run, composition, time.beats);
+        let (inner, mut hides) = run_pictures(
+            run,
+            composition,
+            library,
+            time.beats,
+            keep_underlay && run[0].layer.group.is_none(),
+        );
         match &run[0].layer.group {
             None => items.extend(inner.into_iter().rev().map(Item::Picture)),
             Some(id) => {
@@ -150,18 +166,21 @@ pub(crate) fn items<'a>(
                     continue;
                 }
                 let effects = flux_render::Effects::new(&look.effects, time);
-                hides &= look.blend == flux_project::vj::Blend::Alpha
+                let graph_effects = flux_render::GraphEffects::new(&look.effects, library, time);
+                hides &= graph_effects.is_none()
+                    && look.blend == flux_project::vj::Blend::Alpha
                     && look.opacity >= 1.0
                     && effects.is_identity();
                 items.push(Item::Group(Group {
                     pictures: inner,
+                    graph_effects,
                     opacity: look.opacity,
                     blend: blend(look.blend),
                     effects,
                 }));
             }
         }
-        if hides {
+        if hides && !keep_underlay {
             break;
         }
     }
@@ -176,23 +195,42 @@ pub(super) fn pictures(
     composition: (u32, u32),
     beats: f64,
 ) -> Vec<Picture<'_>> {
-    run_pictures(shown, composition, beats).0
+    run_pictures(shown, composition, None, beats, false).0
 }
 
-fn run_pictures(
-    shown: &[flux_video::Shown],
+fn run_pictures<'a>(
+    shown: &'a [flux_video::Shown],
     composition: (u32, u32),
+    library: Option<&'a flux_project::graph::Library>,
     beats: f64,
-) -> (Vec<Picture<'_>>, bool) {
+    keep_underlay: bool,
+) -> (Vec<Picture<'a>>, bool) {
     let mut pictures = Vec::new();
     let mut hides = false;
     for shown in shown {
-        let Some(frame) = &shown.frame else { continue };
         let layer = &shown.layer;
+        let graph = shown.graph.as_ref().map(|patch| flux_render::GraphSource {
+            patch,
+            time: flux_render::Time {
+                seconds: layer.frame as f64 / 1000.0,
+                beats,
+            },
+        });
+        let (index, width, height, rgba, alpha) = match (&shown.frame, graph) {
+            (Some(frame), _) => (
+                frame.index,
+                frame.width,
+                frame.height,
+                &frame.rgba[..],
+                frame.alpha,
+            ),
+            (None, Some(_)) => (0, composition.0, composition.1, &[][..], true),
+            (None, None) => continue,
+        };
         let mut hash = DefaultHasher::new();
-        (&layer.clip, frame.index).hash(&mut hash);
+        (&layer.clip, index).hash(&mut hash);
         let place = flux_render::transformed(
-            flux_render::placement(sizing(layer.fit), (frame.width, frame.height), composition),
+            flux_render::placement(sizing(layer.fit), (width, height), composition),
             layer.scale,
             layer.position,
         );
@@ -201,21 +239,31 @@ fn run_pictures(
             beats,
         };
         let effects = flux_render::Effects::new(&layer.effects, time);
+        let graph_effects = flux_render::GraphEffects::new(&layer.effects, library, time);
         pictures.push(Picture {
             id: hash.finish(),
-            width: frame.width,
-            height: frame.height,
-            rgba: &frame.rgba,
+            width,
+            height,
+            rgba,
+            graph,
+            graph_effects,
             place,
             opacity: layer.opacity,
             blend: blend(layer.blend),
             effects,
             nearest: false,
         });
-        let alpha = layer.blend == flux_project::vj::Blend::Alpha;
+        let alpha_blend = layer.blend == flux_project::vj::Blend::Alpha;
         // Effects can leave parts of the picture clear (a zoom out, a blur's soft edge), so a
         // picture with any hides nothing below it.
-        if alpha && layer.opacity >= 1.0 && !frame.alpha && covers(place) && effects.is_identity() {
+        if !keep_underlay
+            && alpha_blend
+            && layer.opacity >= 1.0
+            && !alpha
+            && covers(place)
+            && effects.is_identity()
+            && graph_effects.is_none()
+        {
             hides = true;
             break;
         }
@@ -238,5 +286,9 @@ pub(super) fn composition_post(
         seconds: clock.seconds,
         beats: clock.beats,
     };
-    flux_render::Post::new(&vj.composition_effects, time, dt)
+    flux_render::Post::new(&vj.composition_effects, time, dt).with_effect_graphs(
+        &vj.composition_effects,
+        &vj.graphs,
+        time,
+    )
 }

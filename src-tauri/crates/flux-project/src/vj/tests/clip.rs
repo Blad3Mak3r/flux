@@ -68,6 +68,138 @@ fn clip_generator_should_refuse_a_video_clip() {
 }
 
 #[test]
+fn graph_duration_is_copied_at_placement_and_round_trips_independently() {
+    use crate::graph::{Patch, generator_presets};
+
+    let (mut project, mut new_id) = vj_project();
+    let preset = &generator_presets()[0];
+    let mut legacy_graph = serde_json::to_value(preset).unwrap();
+    legacy_graph.as_object_mut().unwrap().remove("duration");
+    let mut graph: Patch = serde_json::from_value(legacy_graph).unwrap();
+    assert_eq!(graph.duration, DEFAULT_DURATION);
+    graph.id = "custom".into();
+    graph.duration = 12.5;
+    project.vj.graphs.patches.push(graph);
+
+    let place = |patch: &str, column: &str| VjOp::PlaceGenerator {
+        generator: Generator::Graph {
+            patch: patch.into(),
+        },
+        layer: "g1".into(),
+        column: column.into(),
+    };
+    run(&mut project, place("custom", "g5"), &mut new_id);
+    assert_eq!(transport(&project).duration, 12.5);
+    run(
+        &mut project,
+        VjOp::ClipDuration {
+            clip: "g13".into(),
+            value: 8.0,
+        },
+        &mut new_id,
+    );
+    project.vj.graphs.patches[0].duration = 20.0;
+    run(&mut project, place(&preset.id, "g6"), &mut new_id);
+    let loaded: Project = serde_json::from_value(serde_json::to_value(project).unwrap()).unwrap();
+    assert_eq!(transport(&loaded).duration, 8.0);
+    assert_eq!(loaded.vj.layers[0].clips[1].duration, preset.duration);
+    assert_eq!(loaded.vj.graphs.patches[0].duration, 20.0);
+    assert!(loaded.validate().is_ok());
+    let mut invalid = loaded;
+    invalid.vj.graphs.patches[0].duration = 0.0;
+    assert!(invalid.validate().is_err());
+}
+
+#[test]
+fn exposed_graph_input_changes_the_shared_patch_and_round_trips() {
+    use crate::graph::{ExposedInput, generator_presets};
+
+    let (mut project, mut new_id) = vj_project();
+    let mut patch = generator_presets()[0].clone();
+    patch.id = "custom".into();
+    let node = patch
+        .nodes
+        .iter_mut()
+        .find(|node| node.kind == crate::graph::NodeKind::Color)
+        .unwrap();
+    node.values.insert("red".into(), 0.2);
+    let id = node.id.clone();
+    patch.exposed.push(ExposedInput {
+        node: id.clone(),
+        input: "red".into(),
+        name: "Red".into(),
+    });
+    project.vj.graphs.patches.push(patch);
+    let edit = |input: &str, value| VjOp::SetGraphParameter {
+        patch: "custom".into(),
+        node: id.clone(),
+        input: input.into(),
+        value,
+    };
+    assert!(apply(&mut project, edit("blue", 0.1), &mut new_id).is_err());
+    run(&mut project, edit("red", 0.7), &mut new_id);
+    let loaded: Project = serde_json::from_value(serde_json::to_value(project).unwrap()).unwrap();
+    assert!(loaded.validate().is_ok());
+    let patch = loaded.vj.graphs.generator("custom").unwrap();
+    assert_eq!(patch.exposed[0].name, "Red");
+    let node = patch.nodes.iter().find(|node| node.id == id).unwrap();
+    assert_eq!(node.values["red"], 0.7);
+}
+
+#[test]
+fn bundled_graph_clips_and_a_custom_copy_survive_reopening_the_show() {
+    use crate::graph::generator_presets;
+
+    let (mut project, mut new_id) = vj_project();
+    project.videos.clear();
+    let presets = generator_presets();
+    assert_eq!(presets.len(), 9);
+    for (index, preset) in presets.iter().enumerate() {
+        run(
+            &mut project,
+            VjOp::PlaceGenerator {
+                generator: Generator::Graph {
+                    patch: preset.id.clone(),
+                },
+                layer: format!("g{}", index / 3 + 1),
+                column: format!("g{}", index % 3 + 5),
+            },
+            &mut new_id,
+        );
+    }
+    let mut custom = presets[2].clone();
+    custom.id = "custom-rings".into();
+    project.vj.graphs.patches.push(custom.clone());
+    run(
+        &mut project,
+        VjOp::PlaceGenerator {
+            generator: Generator::Graph {
+                patch: custom.id.clone(),
+            },
+            layer: "g3".into(),
+            column: "g8".into(),
+        },
+        &mut new_id,
+    );
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("presets.flx");
+    crate::save(&path, &project, &Default::default(), &Default::default()).unwrap();
+    let (reopened, _) = crate::open(&path).unwrap();
+    assert_eq!(reopened.vj.graphs.patches, std::slice::from_ref(&custom));
+    let mut clips = reopened.vj.layers.iter().flat_map(|layer| &layer.clips);
+    for preset in presets.iter().chain([&custom]) {
+        let clip = clips.next().unwrap();
+        assert_eq!(clip.duration, preset.duration);
+        let Some(Generator::Graph { patch }) = &clip.generator else {
+            panic!("expected a graph clip");
+        };
+        assert_eq!(reopened.vj.graphs.generator(patch), Some(preset));
+    }
+    assert!(clips.next().is_none());
+}
+
+#[test]
 fn text_line_should_step_a_text_block_and_refuse_anything_else() {
     let (mut project, mut new_id) = vj_project();
     let text: Generator = serde_json::from_value(

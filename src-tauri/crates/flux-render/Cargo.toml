@@ -12,6 +12,4 @@ pollster = "0.4"
 flux-text = { path = "../flux-text" }
 flux-project = { path = "../flux-project" }
 
-[dev-dependencies]
-# Checks the shader without a GPU.
 naga = { version = "30", features = ["wgsl-in"] }

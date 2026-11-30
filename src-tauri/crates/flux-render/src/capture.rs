@@ -172,8 +172,8 @@ impl Screen {
     ) {
         let size = capture.size;
         (self.config.width, self.config.height) = size;
-        let staged = self.stage(items, composition, &[], &[], post);
         let mut encoder = self.device.create_command_encoder(&Default::default());
+        let staged = self.stage(items, composition, &[], &[], post, &mut encoder);
         self.draw_composition(
             &mut encoder,
             &staged.steps,
@@ -286,6 +286,8 @@ mod tests {
             opacity: 1.0,
             blend: crate::Blend::Alpha,
             effects: Default::default(),
+            graph: None,
+            graph_effects: None,
             nearest: false,
         };
         let items = [Item::Picture(picture)];
@@ -306,6 +308,7 @@ mod tests {
             ..picture
         };
         let items = [Item::Group(crate::Group {
+            graph_effects: None,
             pictures: vec![picture],
             opacity: 1.0,
             blend: crate::Blend::Alpha,

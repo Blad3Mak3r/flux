@@ -49,9 +49,10 @@ pub(super) struct Render {
     /// What the VJ grid plays, and the grid copied from the session for a VJ project, which
     /// shows its grid instead of a timeline.
     pub(super) grid: crate::vj_commands::SharedGrid,
+    pub(super) graph_feed: Arc<graph_feed::GraphFeed>,
     /// Puts the modulated values in the grid it draws.
     pub(super) modulation: crate::modulation::SharedModulation,
-    pub(super) vj: Option<flux_project::vj::Vj>,
+    pub(super) vj: Option<Arc<flux_project::vj::Vj>>,
     /// The grid with its modulated values, kept between frames and patched; reset with `vj`.
     pub(super) drawn: Option<flux_project::vj::Vj>,
     /// When the last frame was drawn, to tell the effects with a history how long it has been.
@@ -86,7 +87,8 @@ impl Render {
             .last_frame
             .replace(at)
             .map_or(1.0 / 60.0, |last| at.duration_since(last).as_secs_f32());
-        let (shown, looks, time, post) = match &self.vj {
+        let vj = self.vj.clone();
+        let (shown, looks, time, post) = match &vj {
             Some(vj) => {
                 let frame = grid_frame(
                     vj,
@@ -100,6 +102,14 @@ impl Render {
                     self.card_size,
                     dt,
                 );
+                self.graph_feed
+                    .publish(self.seen.0, || graph_feed::GraphFrame {
+                        shown: frame.shown.clone(),
+                        looks: frame.looks.clone(),
+                        vj: Arc::clone(vj),
+                        time: frame.time,
+                        size: self.card_size,
+                    });
                 (frame.shown, frame.looks, frame.time, frame.post)
             }
             None => (
@@ -117,7 +127,14 @@ impl Render {
         let mut pictures = if disabled || forced {
             Vec::new()
         } else {
-            items(&shown, &looks, self.card_size, time)
+            items(
+                &shown,
+                &looks,
+                vj.as_deref().map(|vj| &vj.graphs),
+                self.card_size,
+                time,
+                post.has_graph_mixer(),
+            )
         };
         // The whole card replaces the picture; a slice that asks for its own is laid over it.
         let everywhere = forced || (pictures.is_empty() && self.pattern.load(Ordering::Relaxed));
@@ -150,6 +167,8 @@ impl Render {
                 opacity: 1.0,
                 blend: flux_render::Blend::Alpha,
                 effects: Default::default(),
+                graph: None,
+                graph_effects: None,
                 nearest: true,
             }));
         }
@@ -281,7 +300,7 @@ impl Render {
         }
         self.seen = (revision, active.to_owned());
         self.timeline = session.active_timeline_copy();
-        self.vj = session.grid_copy();
+        self.vj = session.grid_copy().map(Arc::new);
         self.drawn = None;
         let screens = session.video_screens();
         let this = screens.iter().find(|screen| screen.id == self.screen_id);

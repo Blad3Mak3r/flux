@@ -1,7 +1,8 @@
 /* Inspector */
+.vj-inspector-body { container: vj-inspector / inline-size; }
 .vj-insp { display: grid; grid-template-columns: 200px minmax(0, 1fr); align-content: start; gap: 14px 18px; height: 100%; padding: 14px 24px 14px 14px; overflow: auto; }
 .vj-insp.single { grid-template-columns: minmax(0, 1fr); }
-.vj-ithumb { width: 200px; aspect-ratio: 16 / 9; border-radius: 1px; box-shadow: 0 0 0 2px var(--phosphor); }
+.vj-ithumb { width: min(200px, 100%); aspect-ratio: 16 / 9; border-radius: 1px; box-shadow: 0 0 0 2px var(--phosphor); }
 .vj-fields { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .vj-f { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 10px; }
 .vj-f > span:first-child { color: var(--ink-faint); font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
@@ -51,6 +52,11 @@
 .vj-fx-count { font: 10.5px var(--font-measure); }
 .vj-select.vj-fx-add { width: 168px; }
 .vj-fx-empty { margin: 0; font-size: 12px; }
+.vj-graph-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 6px; }
+.vj-clip-inspector > .vj-graph-controls { grid-column: 1 / -1; padding: 8px 0 0; border-top: 1px solid var(--vj-line); }
+.vj-graph-controls .vj-f { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.vj-graph-controls .vj-scrub-u:empty { padding: 0 4px 0 0; }
+.vj-graph-controls p { margin: 0; font-size: 11px; }
 .vj-fx-list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .vj-fx-item { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 6px 0 10px; border-bottom: 1px solid oklch(0.29 0.014 250 / 0.6); }
 .vj-fx-item.folded { padding-bottom: 6px; }
@@ -116,3 +122,7 @@
 .vj-meta dd { min-width: 0; margin: 0; color: var(--ink-dim); text-align: right; }
 .vj-meta dd .marquee, .vj-m figcaption .marquee, .vj-dim.marquee { display: block; }
 .vj-meta > .media-file { grid-column: 1 / -1; margin-bottom: 0; }
+
+@container vj-inspector (width < 500px) {
+  .vj-clip-inspector, .vj-clip-inspector .vj-meta { grid-template-columns: minmax(0, 1fr); }
+}

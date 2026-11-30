@@ -70,6 +70,9 @@ pub struct Bloom {
 /// What the composition's effects come to for one frame.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Post {
+    pub(crate) graph: Option<crate::graph::Graph>,
+    pub(crate) graph_effects: Option<(Vec<Effect>, flux_project::graph::Library, Time)>,
+    pub(crate) graph_signals: (f32, flux_project::vj_modulation::Bands),
     /// The effects that need no history, as a program on the whole composition.
     pub program: Effects,
     pub stages: Vec<Stage>,
@@ -123,6 +126,9 @@ impl Post {
             }
         }
         Self {
+            graph: None,
+            graph_effects: None,
+            graph_signals: Default::default(),
             program: Effects::new(&program, time),
             stages,
             blooms,
@@ -134,10 +140,70 @@ impl Post {
         }
     }
 
+    /// Retains the stateless stack in Graph-delimited passes when it has a live Graph.
+    pub fn with_effect_graphs(
+        mut self,
+        chain: &[Effect],
+        library: &flux_project::graph::Library,
+        time: Time,
+    ) -> Self {
+        if crate::GraphEffects::new(chain, Some(library), time).is_some() {
+            let stack = chain
+                .iter()
+                .filter(|effect| !effect.kind.composition_only())
+                .cloned()
+                .collect();
+            self.graph_effects = Some((stack, library.clone(), time));
+        }
+        self
+    }
+
+    pub fn with_graph(
+        mut self,
+        library: &flux_project::graph::Library,
+        time: Time,
+        bpm: f64,
+        bands: flux_project::vj_modulation::Bands,
+    ) -> Self {
+        self.graph = crate::graph::Graph::new(library, time, bpm, bands, false);
+        self
+    }
+
+    /// Applies the project's custom blend at each top-level layer boundary.
+    pub fn with_graph_mixer(
+        mut self,
+        library: &flux_project::graph::Library,
+        time: Time,
+        bpm: f64,
+        bands: flux_project::vj_modulation::Bands,
+    ) -> Self {
+        self.graph = crate::graph::Graph::new(library, time, bpm, bands, true);
+        self.with_graph_signals(bpm, bands)
+    }
+
+    pub fn with_graph_signals(
+        mut self,
+        bpm: f64,
+        bands: flux_project::vj_modulation::Bands,
+    ) -> Self {
+        self.graph_signals = (bpm as f32, bands);
+        self
+    }
+
+    pub fn has_graph_mixer(&self) -> bool {
+        self.graph
+            .as_ref()
+            .is_some_and(|graph| graph.programs.blend)
+    }
+
     /// Whether drawing with it is the same as drawing without: the composition goes straight to
     /// the screen then.
     pub fn is_empty(&self) -> bool {
-        self.program.is_identity() && self.stages.is_empty() && self.blooms.is_empty()
+        self.graph.is_none()
+            && self.graph_effects.is_none()
+            && self.program.is_identity()
+            && self.stages.is_empty()
+            && self.blooms.is_empty()
     }
 }
 

@@ -158,6 +158,7 @@ impl VideoOutput {
         let (width, height) = unpack(size.load(Ordering::Relaxed));
         let transport = Arc::clone(&app.state::<SharedOutput>());
         let grid = Arc::clone(&app.state::<crate::vj_commands::SharedGrid>());
+        let graph_feed = Arc::clone(&app.state::<SharedVideoOutput>().graph_feed);
         let modulation = Arc::clone(&app.state::<crate::modulation::SharedModulation>());
         let render_stop = Arc::clone(&stop);
         let frames = Arc::new(AtomicU64::new(0));
@@ -192,6 +193,7 @@ impl VideoOutput {
             card_seq: 0,
             decoding: None,
             grid,
+            graph_feed,
             modulation,
             vj: None,
             drawn: None,

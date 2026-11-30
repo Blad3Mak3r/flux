@@ -1,31 +1,26 @@
 import { fail } from "./state/fail";
+import { protectGraphWork } from "./graph/protect";
 import { bindShow } from "./show/api";
-import { SetlistEditor } from "./show/SetlistEditor";
-import { ControlEditor } from "./show/ControlEditor";
 import { ShowCheckDialog } from "./voice/ShowCheckDialog";
 import { LtcDialog } from "./export/LtcDialog";
 import { AboutDialog } from "./components/AboutDialog";
 import { ErrorDialog } from "./components/ErrorDialog";
 import { bindVoice, protectVoiceWork } from "./voice/store";
 import { useOutputView } from "./preferences/outputs";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { projectClose } from "./project/api";
 import { Faceplate } from "./components/Faceplate";
 import { MenuHost } from "./components/Menu";
 import { textMenu } from "./components/menus";
-import { Inspector } from "./components/Inspector";
 import { MenuBar } from "./components/MenuBar";
 import { StatusBar } from "./components/StatusBar";
-import { Timeline } from "./components/Timeline";
-import { Live } from "./live/Live";
 import type { Action } from "./keymap/actions";
 import { actionOf } from "./keymap/keys";
 import { vjKeyDown } from "./vj/menus";
 import { forwardKeyDown, forwardKeyUp, releaseKeys } from "./vj/keys";
 import { useVj } from "./vj/store";
-import { VjScreen } from "./vj/VjScreen";
 import { bindRemoteControl } from "./control/bind";
 import { MediaDialog } from "./media/MediaDialog";
 import { bindMedia, useMedia } from "./media/store";
@@ -43,8 +38,8 @@ import { splitAtPlayhead } from "./state/clips";
 import { activeTimeline, isDirty } from "./state/doc";
 import { watchMediaProgress } from "./media/progress";
 import { watchFileDrops } from "./state/fileDrop";
-import { bindDocumentSync, flushDocumentSync } from "./state/persist";
-import { dispatch, useDoc } from "./state/store";
+import { bindDocumentSync, bindGraphProject, changeHistory, flushDocumentSync } from "./state/persist";
+import { useDoc } from "./state/store";
 import { ask, closeAbout, closeMenu, cycleRipple, openMenu, openSetup, say, select, sayError, setView, toggleInspector, toggleSnap, useUi, zoomBy } from "./state/ui";
 import { loadShowLock } from "./live/lock";
 import { panic } from "./live/panic";
@@ -70,6 +65,8 @@ import { addMarkerAtPlayhead, addRegionFromSelection, deleteSelectedMark, select
 import { currentFrame, useTransport } from "./transport/store";
 
 const ZOOM_STEP = 1.25;
+const CueSurface = lazy(() => import("./CueSurface"));
+const VjScreen = lazy(() => import("./vj/VjScreen").then(({ VjScreen }) => ({ default: VjScreen })));
 
 function isTyping(target: EventTarget | null): boolean {
   return (
@@ -91,7 +88,6 @@ function Shell({ devices }: { devices: Devices }) {
   const docKey = useUi((ui) => ui.docKey);
   const collapsed = useUi((ui) => ui.collapsed);
   const editSurface = useUi((ui) => ui.editSurface);
-  const controlEditor = useUi((ui) => ui.controlEditor);
   const view = useUi((ui) => ui.view);
   const asking = useUi((ui) => ui.pending !== null);
   const about = useUi((ui) => ui.about);
@@ -175,8 +171,8 @@ function Shell({ devices }: { devices: Devices }) {
         close: closeDocument,
         setup: () => openSetup(),
         importAudio: () => void importAudioFiles(),
-        undo: () => dispatch({ type: "undo" }),
-        redo: () => dispatch({ type: "redo" }),
+        undo: () => changeHistory("undo"),
+        redo: () => changeHistory("redo"),
         selectAll: selectAll,
         delete: () => {
           if (!deleteSelectedMark()) deleteSelection();
@@ -226,18 +222,9 @@ function Shell({ devices }: { devices: Devices }) {
       <MenuBar />
       {vj ? null : <Faceplate devices={devices} />}
       <main className="work" data-view={vj ? "vj" : view} data-edit-surface={editSurface} data-inspector-collapsed={collapsed}>
-        {vj ? (
-          <VjScreen key={docKey} />
-        ) : view === "live" ? (
-          <Live />
-        ) : editSurface === "setlists" ? (
-          <SetlistEditor key={docKey} />
-        ) : (
-          <>
-            <Timeline key={docKey} />
-            {controlEditor !== null ? <ControlEditor /> : <Inspector />}
-          </>
-        )}
+        <Suspense fallback={null}>
+          {vj ? <VjScreen key={docKey} /> : <CueSurface />}
+        </Suspense>
       </main>
       <StatusBar />
       <SetupDialog devices={devices} />
@@ -287,6 +274,7 @@ function Editor() {
   useEffect(bindTempoMap, []);
   useEffect(bindVoice, []);
   useEffect(bindDocumentSync, []);
+  useEffect(bindGraphProject, []);
   useEffect(() => {
     if (!native) return;
     const listening = listen("recovery-error", () => sayError(t("autosave.failed")));
@@ -321,7 +309,10 @@ function Editor() {
           await appWindow.destroy();
         } catch (err) { fail(err); }
       };
-      void protectVoiceWork().then((safe) => { if (!safe) return; if (isDirty(useDoc.getState())) ask(close); else void close(); });
+      void (async () => {
+        if (!await protectVoiceWork() || !await protectGraphWork()) return;
+        if (isDirty(useDoc.getState())) ask(close); else await close();
+      })();
     }).catch(() => undefined);
     return () => void listening.then((off) => off?.());
   }, [native]);

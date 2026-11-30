@@ -32,6 +32,36 @@ test("undo and redo step a change the backend answered", () => {
   assert.equal(doc.project.timelines[0].tracks[0].gainDb, -12);
 });
 
+test("graph changes keep the main redo stack and are preserved through both history directions", () => {
+  const baseline = { ...project(), vj: {} };
+  const changed = withGain(baseline, -12);
+  let doc = docReducer(initialDoc(baseline), { type: "apply", project: changed, active: TL });
+  doc = docReducer(doc, { type: "undo" });
+  const future = doc.future;
+  const graphs = { patches: [{ id: "mixer" }], active: {} };
+  doc = docReducer(doc, { type: "graphs", projectId: baseline.meta.id, graphs });
+  assert.equal(doc.past.length, 0);
+  assert.equal(doc.future, future);
+  assert.equal(isDirty(doc), true);
+  doc = docReducer(doc, { type: "redo" });
+  assert.equal(doc.project.vj.graphs, graphs);
+  assert.equal(doc.project.timelines[0].tracks[0].gainDb, -12);
+  doc = docReducer(doc, { type: "undo" });
+  assert.equal(doc.project.vj.graphs, graphs);
+  assert.equal(doc.project.timelines[0].tracks[0].gainDb, undefined);
+});
+
+test("the saved baseline uses the graph library written by the backend", () => {
+  const snapshot = { ...project(), vj: {} };
+  const graphs = { patches: [{ id: "mixer" }], active: {} };
+  let doc = docReducer(initialDoc(snapshot), {
+    type: "saved", path: "/show.flx", meta: snapshot.meta, snapshot, graphs,
+  });
+  assert.equal(doc.saved.vj.graphs, graphs);
+  doc = docReducer(doc, { type: "graphs", projectId: snapshot.meta.id, graphs: structuredClone(graphs) });
+  assert.equal(isDirty(doc), false);
+});
+
 test("saving keeps the project and takes the metadata the backend wrote", () => {
   const meta = { ...project().meta, modifiedAt: "2030-01-01T00:00:00Z", savedWith: "9.9.9" };
   let doc = docReducer(initialDoc(project()), { type: "apply", project: withGain(project(), -6), active: TL });

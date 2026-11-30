@@ -95,6 +95,8 @@ pub enum EdgeMode {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "effect", rename_all = "camelCase")]
 pub enum EffectKind {
+    /// A patch from the project's Graph library, used as an image effect.
+    Graph { patch: String },
     /// Adds `amount` to every colour, -1 to 1; 0 is none.
     Brightness { amount: f32 },
     /// Pushes the colours away from (above 1) or towards (below 1) mid grey, 0 to 4; 1 is none.
@@ -364,6 +366,12 @@ impl EffectKind {
     /// The kind with its settings brought into range; a setting that is not a number or a colour
     /// that is not `#rrggbb` is refused.
     pub fn tidy(self) -> Result<Self> {
+        if let Self::Graph { patch } = &self {
+            if patch.is_empty() {
+                return Err(crate::graph::invalid("an effect graph needs a patch ID"));
+            }
+            return Ok(self);
+        }
         Self::from_tidy_map(self.to_map())
     }
 

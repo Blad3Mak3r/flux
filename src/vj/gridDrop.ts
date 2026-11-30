@@ -42,7 +42,7 @@ export function dropAtPoint(x: number, y: number): GridDrop | null {
 export function dropDragged(dragged: Dragged, layer: string, at: DropAt): Promise<boolean> {
   const sources: DropSource[] =
     "clip" in dragged ? [{ kind: "clip", clip: dragged.clip }]
-    : "generator" in dragged ? [{ kind: "generator", generator: { kind: dragged.generator } }]
+    : "generator" in dragged ? [{ kind: "generator", generator: dragged.generator }]
     : dragged.assets.map((asset) => ({ kind: "video", asset }));
   return edit({ op: "dropClips", sources, layer, at });
 }

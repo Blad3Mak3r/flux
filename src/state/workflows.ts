@@ -1,6 +1,10 @@
 // What the File menu and the keyboard do to the open document. They read the latest state when
 // they run, so none of them closes over a project that has since changed.
 
+import { emitTo } from "@tauri-apps/api/event";
+import { hasNativeWindow } from "../components/WindowControls";
+import { closeGraphWindow } from "../graph/api";
+import { protectGraphWork } from "../graph/protect";
 import { fail } from "./fail";
 import { protectVoiceWork } from "../voice/store";
 import type { Translate } from "../i18n/messages";
@@ -28,20 +32,31 @@ import { activeTimeline, isDirty } from "./doc";
 import { editItem } from "./items";
 import { dispatch, useDoc } from "./store";
 import { ask, resetView, say, select } from "./ui";
+import { showProjectRoute } from "../routes";
 
 const basename = (path: string) => path.split(/[\\/]/).pop() ?? path;
 let documentEpoch = 0;
 
 /** Replace the document, asking first when there is work to lose. */
 const replaceDoc = async (action: () => Promise<void> | void) => {
-  if (!await protectVoiceWork()) return;
+  if (!await protectVoiceWork() || !await protectGraphWork()) return;
   if (isDirty(useDoc.getState())) ask(action); else await action();
 };
+
+function showDocument(project: Project): void {
+  showProjectRoute(project.mode ?? "timeline");
+  if (hasNativeWindow()) {
+    void emitTo("graph", "graph-project-loaded", project.mode === "vj" ? project.meta.id : null)
+      .catch(() => undefined);
+  }
+}
 
 function load({ project, active }: ProjectState, path: string | null): void {
   documentEpoch++;
   forgetAnalyses();
   dispatch({ type: "load", project, path, active });
+  if (hasNativeWindow()) void closeGraphWindow().catch(fail);
+  showDocument(project);
   resetView();
   seek(activeTimeline(useDoc.getState()).timecode.start);
 }
@@ -53,6 +68,7 @@ function restore({ project, path, baseline, active }: BackendDocument): Project 
   documentEpoch++;
   forgetAnalyses();
   dispatch({ type: "restore", project, path, active, saved: sameProject(project, baseline) ? project : baseline });
+  showDocument(project);
   resetView();
   say("status.restored", { name: project.name });
   return project;
@@ -87,7 +103,7 @@ export function startDocument(t: Translate, phase: (value: EditorPhase) => void)
       const path = query.get("open");
       if (path) project = await openAt(path);
       else {
-        const mode = query.get("new") === "vj" ? "vj" : "timeline";
+        const mode = window.location.pathname === "/vj" ? "vj" : "timeline";
         const template = query.get("template");
         const fresh = template
           ? await vjTemplateNew(template, t("project.untitled"))
@@ -184,7 +200,8 @@ async function saveCurrentDocument(asNew: boolean, epoch: number): Promise<boole
     const { project } = useDoc.getState();
     const saved = await saveProject(project, path);
     if (epoch !== documentEpoch) return false;
-    dispatch({ type: "saved", path, meta: saved.meta, links: saved.links, snapshot: project });
+    dispatch({ type: "saved", path, meta: saved.meta, links: { assets: saved.assets, videos: saved.videos },
+      graphs: saved.vj?.graphs ?? null, snapshot: project });
     say("status.saved", { name: basename(path) });
     return !isDirty(useDoc.getState());
   } catch (err) {

@@ -1,18 +1,20 @@
 // The media, generators and effects browsers.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import { fail } from "../state/fail";
 import { Marquee } from "../components/Marquee";
 import { ImportIcon } from "../components/icons";
 import { useT } from "../i18n";
 import { pickMediaPaths } from "../project/api";
-import type { VjGrid, VjLayer } from "../project/types";
+import type { VjGenerator, VjGrid, VjLayer } from "../project/types";
+import { graphCatalog } from "../graph/api";
+import type { GraphPatch } from "../graph/api";
 import { useDoc } from "../state/store";
 import { startDrag } from "../state/pointerDrag";
 import { addMedia, showMedia, useVj } from "./store";
 import type { MediaKind } from "./store";
-import { GENERATORS } from "./generators";
+import { GENERATORS, graphPresetLabel } from "./generators";
 import { Segments } from "./controls";
 import { EffectBrowser } from "./EffectStack";
 import type { EffectTarget } from "./EffectStack";
@@ -22,7 +24,7 @@ import type { Dragged } from "./shared";
 
 const MEDIA_KINDS: MediaKind[] = ["all", "video", "image"];
 
-/** The layer a double click or an import goes to: the selected one, else the first of the deck. */
+/** The fallback effect target: the selected layer, else the first of the deck. */
 function useBrowserLayer(grid: VjGrid): VjLayer {
   const layerId = useVj((vj) => vj.layer);
   return grid.layers.find((l) => l.id === layerId) ?? grid.layers.find((l) => !l.global) ?? grid.layers[0];
@@ -115,19 +117,41 @@ export function FilesPanel({ grid }: { grid: VjGrid }) {
   );
 }
 
-export function GeneratorsPanel() {
+function GeneratorTile({ generator, name }: { generator: VjGenerator; name: string }) {
   const t = useT();
+  return (
+    <figure className="vj-m" title={t("vj.generators.note")}
+      onPointerDown={(event) => startDrag(event, { [DRAG]: JSON.stringify({ generator } satisfies Dragged) }, name)}>
+      <Thumb strip={undefined} generator={generator} />
+      <figcaption><Marquee>{name}</Marquee></figcaption>
+    </figure>
+  );
+}
+
+export function GeneratorsPanel({ grid }: { grid: VjGrid }) {
+  const t = useT();
+  const [presets, setPresets] = useState<GraphPatch[]>([]);
+  useEffect(() => {
+    let live = true;
+    void graphCatalog().then(
+      ({ presets }) => { if (live && presets) setPresets(presets); },
+      (error) => { if (live) fail(error); },
+    );
+    return () => { live = false; };
+  }, []);
+  const saved = grid.graphs?.patches.filter((patch) => patch.kind === "generator") ?? [];
   return (
     <>
       <header className="vj-ph"><span className="vj-dim">{t("vj.generators.note")}</span></header>
       <div className="vj-pb">
         <div className="vj-mg">
+          <h3 className="vj-generator-heading">{t("vj.generators.standard")}</h3>
           {GENERATORS.map((kind) => (
-            <figure key={kind} className="vj-m" title={t("vj.generators.note")}
-              onPointerDown={(event) => startDrag(event, { [DRAG]: JSON.stringify({ generator: kind } satisfies Dragged) }, t(`vj.generator.${kind}`))}>
-              <Thumb strip={undefined} generator={{ kind }} />
-              <figcaption><Marquee>{t(`vj.generator.${kind}`)}</Marquee></figcaption>
-            </figure>
+            <GeneratorTile key={kind} generator={{ kind }} name={t(`vj.generator.${kind}`)} />
+          ))}
+          <h3 className="vj-generator-heading">{t("vj.generators.graphs")}</h3>
+          {[...presets, ...saved].map(({ id, name }) => (
+            <GeneratorTile key={id} generator={{ kind: "graph", patch: id }} name={graphPresetLabel(t, id) ?? name} />
           ))}
         </div>
       </div>
@@ -139,17 +163,20 @@ export function EffectsPanel({ grid }: { grid: VjGrid }) {
   const t = useT();
   const target = useBrowserLayer(grid);
   const selectedClip = useVj((vj) => vj.clip);
+  const selectedGroup = useVj((vj) => vj.group);
   const tab = useVj((vj) => vj.tab);
-  // What a double click on an effect adds it to: the composition while its tab is shown, else the clip selected, or else the layer.
-  const effectTarget: EffectTarget = tab === "composition"
-    ? "composition"
-    : grid.layers.some((l) => l.clips?.some((c) => c.id === selectedClip))
-      ? { clip: selectedClip as string }
-      : { layer: target.id };
+  let effectTarget: EffectTarget = { layer: target.id };
+  if (tab === "composition") {
+    effectTarget = "composition";
+  } else if (tab === "group" && selectedGroup && grid.groups?.some((group) => group.id === selectedGroup)) {
+    effectTarget = { group: selectedGroup };
+  } else if (tab !== "layer" && selectedClip && grid.layers.some((layer) => layer.clips?.some((clip) => clip.id === selectedClip))) {
+    effectTarget = { clip: selectedClip };
+  }
   return (
     <>
       <header className="vj-ph"><span className="vj-dim">{t("vj.effects.note")}</span></header>
-      <div className="vj-pb"><EffectBrowser target={effectTarget} /></div>
+      <div className="vj-pb"><EffectBrowser target={effectTarget} graphs={grid.graphs} /></div>
     </>
   );
 }

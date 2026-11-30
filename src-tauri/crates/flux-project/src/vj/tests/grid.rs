@@ -401,6 +401,43 @@ fn dropping_a_generator_should_place_a_new_generator_clip() {
 }
 
 #[test]
+fn dropping_a_graph_in_a_gap_copies_its_duration() {
+    let (mut project, mut new_id) = vj_project();
+    let mut patch = crate::graph::generator_presets()[0].clone();
+    patch.id = "custom-generator".into();
+    patch.duration = 12.5;
+    let generator = Generator::Graph {
+        patch: patch.id.clone(),
+    };
+    project.vj.graphs.patches.push(patch);
+    let source = DropSource::Generator {
+        generator: generator.clone(),
+    };
+    let at = DropAt::Before {
+        column: "g5".into(),
+    };
+    run(&mut project, drop_op(vec![source], "g1", at), &mut new_id);
+    let clip = &project.vj.layers[0].clips[0];
+    assert_eq!(clip.generator.as_ref(), Some(&generator));
+    assert_eq!(clip.duration, 12.5);
+    assert_eq!(column_ids(&project).len(), DEFAULT_COLUMNS + 1);
+}
+
+#[test]
+fn dropping_a_missing_graph_does_not_insert_a_column() {
+    let (mut project, mut new_id) = vj_project();
+    let source = DropSource::Generator {
+        generator: Generator::Graph {
+            patch: "missing".into(),
+        },
+    };
+    let op = drop_op(vec![source], "g1", DropAt::End);
+    assert!(apply(&mut project, op, &mut new_id).is_err());
+    assert_eq!(column_ids(&project).len(), DEFAULT_COLUMNS);
+    assert!(project.vj.layers[0].clips.is_empty());
+}
+
+#[test]
 fn a_drop_should_read_from_json() {
     let op: VjOp = serde_json::from_str(
         r#"{"op":"dropClips","layer":"l","at":{"kind":"before","column":"c"},
