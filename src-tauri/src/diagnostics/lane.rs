@@ -104,6 +104,40 @@ impl LogLane {
     }
 }
 
+/// The VJ grid's streamed sound: reads that found their block missing, and the memory its blocks
+/// take. It writes one line when blocks were missed since the last, or the memory moved by a lot,
+/// and never more often than the faults.
+#[derive(Default)]
+pub struct StreamLane {
+    misses: u64,
+    megabytes: usize,
+    last_line: Option<Instant>,
+}
+
+/// How much the memory of the blocks must change for a line of its own, in MiB.
+const MEMORY_STEP: usize = 16;
+
+impl StreamLane {
+    pub fn next(&mut self, misses: u64, bytes: usize, now: Instant) -> Option<(Level, String)> {
+        let megabytes = bytes >> 20;
+        let missed = misses.saturating_sub(self.misses);
+        let moved = megabytes.abs_diff(self.megabytes) >= MEMORY_STEP;
+        let due = self
+            .last_line
+            .is_none_or(|last| now.duration_since(last) >= FAULT_INTERVAL);
+        if !due || (missed == 0 && !moved) {
+            return None;
+        }
+        self.misses = misses;
+        self.megabytes = megabytes;
+        self.last_line = Some(now);
+        let line = format!(
+            "VJ sound streaming: {missed} blocks late ({misses} in total), {megabytes} MiB of blocks in memory"
+        );
+        Some((if missed > 0 { Level::Warn } else { Level::Info }, line))
+    }
+}
+
 /// A line for each output (1-based, as the user counts them) that became lost between `before`
 /// and `now`, and one for each that came back.
 fn lost_lines(what: &str, before: u32, now: u32) -> impl Iterator<Item = (Level, String)> + '_ {
@@ -229,5 +263,22 @@ mod tests {
         );
         let lines = lane.next(position, faults(5), start + FAULT_INTERVAL);
         assert_eq!(lines, [(Level::Warn, "3 audio dropouts".into())]);
+    }
+
+    #[test]
+    fn stream_lane_should_log_misses_and_big_memory_moves_and_nothing_else() {
+        let mut lane = StreamLane::default();
+        let start = Instant::now();
+        assert!(lane.next(0, 3 << 20, start).is_none());
+        let (level, line) = lane.next(4, 3 << 20, start).unwrap();
+        assert_eq!(level, Level::Warn);
+        assert!(line.contains("4 blocks late (4 in total)"), "{line}");
+        // The same counts again, and a miss inside the interval, say nothing.
+        let later = start + FAULT_INTERVAL;
+        assert!(lane.next(4, 3 << 20, later).is_none());
+        assert!(lane.next(9, 3 << 20, start).is_none());
+        let (level, line) = lane.next(4, 40 << 20, later).unwrap();
+        assert_eq!(level, Level::Info);
+        assert!(line.contains("40 MiB"), "{line}");
     }
 }

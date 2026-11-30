@@ -125,9 +125,14 @@ impl Running {
 
         let reader = running.output.reader();
         let mut log = LogLane::default();
+        let mut streaming = StreamLane::default();
         let mut previous_routes: Vec<flux_engine::audio_routing::AudioRouteState> = Vec::new();
         running.spawn_lane("flux-log", move || {
             for (level, line) in log.next(reader.position(), reader.faults(), Instant::now()) {
+                log::log!(level, "{line}");
+            }
+            let stats = crate::vj_stream::stats();
+            if let Some((level, line)) = streaming.next(stats.misses, stats.bytes, Instant::now()) {
                 log::log!(level, "{line}");
             }
             let routes = reader.audio_routes();
