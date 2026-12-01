@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -9,7 +9,7 @@ import { UnsavedDialog } from "../components/UnsavedDialog";
 import { WindowControls, hasNativeWindow } from "../components/WindowControls";
 import { I18nProvider, useT } from "../i18n";
 import { graphPresetLabel } from "../vj/generators";
-import { GraphCanvas, nodeLabel } from "./GraphCanvas";
+import { GraphCanvas, categoryLabel, nodeLabel } from "./GraphCanvas";
 import type { GraphCanvasHandle } from "./GraphCanvas";
 import { GraphInspector } from "./GraphInspector";
 import { GraphPreview } from "./GraphPreview";
@@ -340,11 +340,14 @@ export function GraphEditor() {
               <input type="search" aria-label={t("graph.search")} placeholder={t("graph.search")} value={query}
                 onChange={(event) => setQuery(event.currentTarget.value)} />
               {catalog.length ? <ul className="graph-catalog">
-                {catalog.map(({ kind }) => <li key={kind}>
-                  <button type="button" className="button" disabled={busy} onClick={() => addNode(kind)}>
-                    {nodeLabel(t, kind)}
-                  </button>
-                </li>)}
+                {catalog.map(({ kind, category }, index) => <Fragment key={kind}>
+                  {category !== catalog[index - 1]?.category && <li role="presentation" className="graph-catalog-group">{categoryLabel(t, category)}</li>}
+                  <li>
+                    <button type="button" className="button" disabled={busy} onClick={() => addNode(kind)}>
+                      {nodeLabel(t, kind)}
+                    </button>
+                  </li>
+                </Fragment>)}
               </ul> : <p>{t("graph.noNodes")}</p>}
             </section>
           )}

@@ -76,6 +76,8 @@
 .graph-library-actions, .graph-catalog { margin-top: 8px; }
 .graph-library [type="search"], .graph-catalog button { width: 100%; }
 .graph-catalog button { justify-content: start; text-align: left; }
+.graph-catalog-group { margin-top: 6px; color: var(--ink-dim); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.graph-catalog-group:first-child { margin-top: 0; }
 .graph-library .button, .graph-inspector .button { white-space: normal; }
 
 .graph-patches button {
@@ -236,6 +238,7 @@
 .graph-empty { align-self: center; margin: auto 14px; color: var(--ink-dim); text-align: center; }
 
 .graph-field { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 8px; align-items: center; }
+.graph-field-stacked { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .graph-field input { width: 100%; font-family: var(--font-measure); }
 .graph-parameter { display: grid; gap: 4px; }
 .graph-parameter-range { width: 100%; accent-color: var(--phosphor); }
