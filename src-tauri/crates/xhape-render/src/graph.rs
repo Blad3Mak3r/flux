@@ -7,10 +7,11 @@ use xhape_project::graph::{
 };
 use xhape_project::vj_modulation::Bands;
 
+use crate::graph_passes::{self as passes, Frame, Program, Role, State, has_filters};
 use crate::{GraphSource, Time};
 
 /// The graph helpers and the layer blend functions they share with the picture shader.
-const PRELUDE: &str = concat!(include_str!("graph.wgsl"), include_str!("blend.wgsl"));
+pub(crate) const PRELUDE: &str = concat!(include_str!("graph.wgsl"), include_str!("blend.wgsl"));
 const SIGNAL_VALUES: usize = 16;
 pub(crate) const UNIFORM_VALUES: usize = SIGNAL_VALUES + 3 * MAX_EXPOSED_INPUTS;
 pub(crate) const UNIFORM_BYTES: u64 = (UNIFORM_VALUES * size_of::<f32>()) as u64;
@@ -70,6 +71,9 @@ pub(crate) struct PictureProgram {
     pub pipeline: Option<wgpu::RenderPipeline>,
     pub uniform: wgpu::Buffer,
     pub bindings: wgpu::BindGroup,
+    /// A graph with filters: its passes, and what it keeps between frames (`None` while it is not
+    /// drawn).
+    filters: Option<(Option<Program>, Option<State>)>,
 }
 
 impl PictureProgram {
@@ -101,27 +105,67 @@ impl PictureProgram {
                 resource: uniform.as_entire_binding(),
             }],
         });
+        let filters = has_filters(patch);
         Self {
             patch: patch.clone(),
-            pipeline: generator_pipeline(device, &layout, format, patch),
+            pipeline: if filters {
+                None
+            } else {
+                generator_pipeline(device, &layout, format, patch)
+            },
             uniform,
             bindings,
+            filters: filters.then(|| (Program::new(device, format, patch, Role::Generator), None)),
         }
     }
 
+    /// Lets go of what a graph with filters keeps: it is not drawn now.
+    pub fn release(&mut self) {
+        if let Some((_, state)) = &mut self.filters {
+            *state = None;
+        }
+    }
+
+    /// Draws `clip`'s frame into `view`; `false` when the graph cannot be drawn.
     pub fn draw(
-        &self,
-        queue: &wgpu::Queue,
+        &mut self,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
-        size: (u32, u32),
-        GraphSource {
+        (size, clip): ((u32, u32), u64),
+        source: GraphSource<'_>,
+        signals: (f32, Bands),
+    ) -> bool {
+        if let Some((program, state)) = &mut self.filters {
+            let Some(program) = program else {
+                return false;
+            };
+            if !state
+                .as_ref()
+                .is_some_and(|state| state.fits(program, size))
+            {
+                *state = Some(State::new((device, queue), program, size, clip));
+            }
+            return state.as_mut().is_some_and(|state| {
+                state.draw(
+                    program,
+                    encoder,
+                    (view, None),
+                    Frame {
+                        source,
+                        size,
+                        signals,
+                        clip,
+                    },
+                )
+            });
+        }
+        let GraphSource {
             patch,
             values,
             time,
-        }: GraphSource<'_>,
-        (bpm, bands): (f32, Bands),
-    ) -> bool {
+        } = source;
+        let (bpm, bands) = signals;
         let Some(pipeline) = &self.pipeline else {
             return false;
         };
@@ -325,7 +369,7 @@ fn picture_pipeline(
     pipeline(device, bind, format, shader)
 }
 
-fn pipeline(
+pub(crate) fn pipeline(
     device: &wgpu::Device,
     bind: &wgpu::BindGroupLayout,
     format: wgpu::TextureFormat,
@@ -406,27 +450,52 @@ fn stage(
     b: &str,
 ) -> Result<(String, u32)> {
     let order = patch.order()?;
-    let mut names = BTreeMap::new();
-    let mut costs = BTreeMap::new();
+    let (mut names, costs) = emit(shader, patch, prefix, (a, b), &order, BTreeMap::new(), None)?;
+    Ok((
+        names
+            .remove(patch.output.as_str())
+            .ok_or_else(|| invalid("missing graph output"))?,
+        costs[patch.output.as_str()],
+    ))
+}
+
+/// What the nodes of a graph become in a shader: the name of the function of each node, and how
+/// many samples of the image it repeats. `ready` has the nodes whose picture an earlier pass drew,
+/// already as functions that read it; `filter` is the one filter node (and the step of its passes)
+/// that this pass is for, which is the only filter a shader can hold.
+pub(crate) type Emitted<'a> = (BTreeMap<&'a str, String>, BTreeMap<&'a str, u32>);
+
+pub(crate) fn emit<'a>(
+    shader: &mut String,
+    patch: &'a Patch,
+    prefix: usize,
+    (a, b): (&str, &str),
+    order: &[&'a xhape_project::graph::Node],
+    ready: BTreeMap<&'a str, String>,
+    filter: Option<(&str, u8)>,
+) -> Result<Emitted<'a>> {
+    let mut costs: BTreeMap<&str, u32> = ready.keys().map(|&id| (id, 1)).collect();
+    let mut names = ready;
     let edges: BTreeMap<_, _> = patch
         .edges
         .iter()
         .map(|e| ((e.to.as_str(), e.input.as_str()), e.from.as_str()))
         .collect();
-    for (index, node) in order.into_iter().enumerate() {
+    for (index, &node) in order.iter().enumerate() {
         let name = format!("graph_{prefix}_{index}");
         let spec = node.kind.spec();
         let mut cost = 1;
         for port in spec.inputs {
             if let Some(source) = edges.get(&(node.id.as_str(), port.name)) {
-                cost += costs[source];
+                // A filter's own picture is drawn by another pass.
+                cost += costs.get(source).copied().unwrap_or(0);
             }
         }
         if cost > 128 {
             return Err(invalid("the graph output uses too many repeated samples"));
         }
         let connection = |port| edges.get(&(node.id.as_str(), port)).map(|id| &names[id]);
-        let scalar = |port| {
+        let scalar = |port: &'static str| {
             if let Some(source) = connection(port) {
                 return format!("{source}(uv)");
             }
@@ -743,6 +812,12 @@ fn stage(
                 image("b", "uv"),
                 scalar("amount"),
             ),
+            Blur | Bloom | Edges | Sharpen | Feedback | Trails => match filter {
+                Some((id, step)) if id == node.id => {
+                    crate::graph_passes::filter_body(node.kind, step, &scalar)
+                }
+                _ => return Err(invalid("filters are not available in mixer graphs yet")),
+            },
         };
         let ty = match spec.output {
             ValueType::Image => "vec4f",
@@ -752,18 +827,16 @@ fn stage(
         names.insert(node.id.as_str(), name);
         costs.insert(node.id.as_str(), cost);
     }
-    Ok((
-        names
-            .remove(patch.output.as_str())
-            .ok_or_else(|| invalid("missing graph output"))?,
-        costs[patch.output.as_str()],
-    ))
+    Ok((names, costs))
 }
 
 fn validate(programs: &Programs) -> Result<()> {
-    let source = programs.source()?;
-    let module = naga::front::wgsl::parse_str(&source)
-        .map_err(|err| invalid(err.emit_to_string(&source)))?;
+    check_wgsl(&programs.source()?)
+}
+
+pub(crate) fn check_wgsl(source: &str) -> Result<()> {
+    let module =
+        naga::front::wgsl::parse_str(source).map_err(|err| invalid(err.emit_to_string(source)))?;
     naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
         naga::valid::Capabilities::empty(),
@@ -774,6 +847,14 @@ fn validate(programs: &Programs) -> Result<()> {
 }
 
 pub fn validate_graph(patch: &Patch) -> Result<()> {
+    let role = match patch.kind {
+        PatchKind::Generator => Some(Role::Generator),
+        PatchKind::Effect => Some(Role::Effect),
+        PatchKind::Mixer => None,
+    };
+    if let Some(role) = role.filter(|_| has_filters(patch)) {
+        return passes::validate(patch, role);
+    }
     let mut programs = Programs::default();
     *match patch.kind {
         PatchKind::Generator => &mut programs.generator,
@@ -1042,8 +1123,10 @@ mod tests {
             let during = draw(&mut screen, preset, f64::from(preset.duration) * 0.23);
             assert_ne!(first, during, "{} should animate", preset.name);
             let end = draw(&mut screen, preset, f64::from(preset.duration));
+            // What a graph keeps from frame to frame has a start that is not the end.
+            let remembers = preset.nodes.iter().any(|node| node.kind.keeps_history());
             assert!(
-                first.iter().zip(&end).all(|(a, b)| a.abs_diff(*b) <= 1),
+                remembers || first.iter().zip(&end).all(|(a, b)| a.abs_diff(*b) <= 1),
                 "{} should close its loop",
                 preset.name
             );
@@ -1424,6 +1507,302 @@ mod tests {
             pixel[0] <= 2 && pixel[1] >= 253 && pixel[2] <= 2,
             "red turned 120 degrees is green, not {pixel:?}"
         );
+    }
+
+    /// A solid white rectangle in the middle half of the picture, through `filter` if any.
+    fn white_bar(filter: Option<NodeKind>) -> Patch {
+        use NodeKind::*;
+        let mut nodes = vec![Color, Rectangle];
+        let mut edges = vec![(0, 1, "image")];
+        if let Some(kind) = filter {
+            nodes.push(kind);
+            edges.push((1, 2, "image"));
+        }
+        let mut graph = patch(PatchKind::Generator, &nodes, &edges);
+        colour_node(&mut graph, 0, [1.0, 1.0, 1.0]);
+        graph.nodes[1].values = [("width".into(), 0.5), ("height".into(), 2.0)].into();
+        graph
+    }
+
+    /// What picture `id` of a generator graph draws at `seconds`, 64 pixels square.
+    fn filter_frame(
+        screen: &mut crate::Screen,
+        patch: &Patch,
+        values: &BTreeMap<String, f32>,
+        (id, seconds): (u64, f64),
+    ) -> Vec<u8> {
+        use crate::{Blend, Effects, GraphSource, Item, Picture, Post};
+        let picture = Picture {
+            id,
+            width: 64,
+            height: 64,
+            pixels: Pixels::Rgba(&[]),
+            graph: Some(GraphSource {
+                patch,
+                values,
+                time: Time {
+                    seconds,
+                    beats: 0.0,
+                },
+            }),
+            graph_effects: None,
+            place: [0.0, 0.0, 1.0, 1.0],
+            opacity: 1.0,
+            blend: Blend::Alpha,
+            effects: Effects::default(),
+            nearest: false,
+        };
+        let _ = screen.capture(&[Item::Picture(picture)], (64, 64), &Post::default(), 1);
+        screen.capture_finish().pop().unwrap().rgba
+    }
+
+    fn pixel(frame: &[u8], x: usize, y: usize) -> [u8; 4] {
+        frame[(y * 64 + x) * 4..][..4].try_into().unwrap()
+    }
+
+    #[test]
+    fn a_graph_without_filters_is_one_pass_with_no_textures() {
+        let plain = white_bar(None);
+        assert!(!has_filters(&plain));
+        let plan = passes::compile(&plain, Role::Generator).unwrap();
+        assert_eq!(plan.steps.len(), 1);
+        assert!(plan.textures.is_empty() && plan.histories == 0);
+    }
+
+    #[test]
+    fn each_filter_adds_its_passes_and_textures_are_shared() {
+        use passes::Step;
+        let draws = |plan: &passes::Plan| {
+            plan.steps
+                .iter()
+                .filter(|step| matches!(step, Step::Draw { .. }))
+                .count()
+        };
+        // The branch before the blur, the blur, and the last pass.
+        let blurred = passes::compile(&white_bar(Some(NodeKind::Blur)), Role::Generator).unwrap();
+        assert_eq!(draws(&blurred), 3);
+        assert_eq!(
+            blurred
+                .steps
+                .iter()
+                .filter(|step| matches!(step, Step::Mips(_)))
+                .count(),
+            1
+        );
+        // A bloom is a bright pass and a final pass; a feedback keeps its picture.
+        for (kind, passes) in [
+            (NodeKind::Bloom, 4),
+            (NodeKind::Feedback, 3),
+            (NodeKind::Edges, 3),
+        ] {
+            let plan = passes::compile(&white_bar(Some(kind)), Role::Generator).unwrap();
+            assert_eq!(draws(&plan), passes, "{kind:?}");
+            assert_eq!(plan.histories, usize::from(kind.keeps_history()));
+        }
+        // N filters in a row: the branch once, two passes for a bloom, one for the others, and
+        // the last; a filter reads the one before it, so there is no pass to draw it again.
+        let mut chain = white_bar(Some(NodeKind::Blur));
+        for at in 3..8 {
+            chain.nodes.push(Node {
+                id: at.to_string(),
+                kind: NodeKind::Sharpen,
+                x: 0.0,
+                y: 0.0,
+                values: Default::default(),
+            });
+            chain.edges.push(Edge {
+                from: (at - 1).to_string(),
+                to: at.to_string(),
+                input: "image".into(),
+            });
+            chain.output = at.to_string();
+        }
+        let plan = passes::compile(&chain, Role::Generator).unwrap();
+        assert_eq!(draws(&plan), 3 + 5);
+        assert!(plan.textures.len() <= 3, "{} textures", plan.textures.len());
+    }
+
+    #[test]
+    fn the_shaders_of_graphs_with_filters_validate_and_mixers_refuse_filters() {
+        use NodeKind::*;
+        for kind in [Blur, Bloom, Edges, Sharpen, Feedback, Trails] {
+            validate_graph(&white_bar(Some(kind))).unwrap_or_else(|err| panic!("{kind:?}: {err}"));
+            let mut effect = patch(PatchKind::Effect, &[InputA, kind], &[(0, 1, "image")]);
+            effect.id = "effect".into();
+            validate_graph(&effect).unwrap_or_else(|err| panic!("{kind:?}: {err}"));
+            let mixer = patch(PatchKind::Mixer, &[InputA, kind], &[(0, 1, "image")]);
+            let error = validate_graph(&mixer).unwrap_err().to_string();
+            assert!(
+                error.contains("not available in mixer graphs yet"),
+                "{error}"
+            );
+        }
+        let mut too_many = white_bar(Some(Blur));
+        for at in 3..12 {
+            too_many.nodes.push(Node {
+                id: at.to_string(),
+                kind: Blur,
+                x: 0.0,
+                y: 0.0,
+                values: Default::default(),
+            });
+            too_many.edges.push(Edge {
+                from: (at - 1).to_string(),
+                to: at.to_string(),
+                input: "image".into(),
+            });
+            too_many.output = at.to_string();
+        }
+        assert!(validate_graph(&too_many).is_err());
+    }
+
+    #[test]
+    fn gpu_blur_spreads_a_hard_edge_across_its_neighbours() {
+        let Ok(mut screen) = crate::Screen::offscreen() else {
+            return;
+        };
+        let none = BTreeMap::new();
+        let sharp = filter_frame(&mut screen, &white_bar(None), &none, (1, 0.0));
+        // The bar's left edge is at pixel 16: a pixel just outside is black, one inside white.
+        assert_eq!(pixel(&sharp, 13, 32)[..3], [0, 0, 0]);
+        assert_eq!(pixel(&sharp, 19, 32)[..3], [255, 255, 255]);
+        let mut blur = white_bar(Some(NodeKind::Blur));
+        blur.nodes[2].values.insert("radius".into(), 10.0);
+        let soft = filter_frame(&mut screen, &blur, &none, (1, 0.0));
+        assert!(pixel(&soft, 13, 32)[0] > 4, "{:?}", pixel(&soft, 13, 32));
+        assert!(pixel(&soft, 19, 32)[0] < 250, "{:?}", pixel(&soft, 19, 32));
+        assert!(pixel(&soft, 32, 32)[0] > 250, "the middle stays white");
+        assert!(pixel(&soft, 2, 32)[0] < 2, "far from the bar stays black");
+        assert!(
+            pixel(&soft, 16, 32)[0] < pixel(&soft, 18, 32)[0],
+            "a smooth ramp"
+        );
+    }
+
+    #[test]
+    fn gpu_filters_that_change_nothing_leave_the_picture_as_it_was() {
+        let Ok(mut screen) = crate::Screen::offscreen() else {
+            return;
+        };
+        let none = BTreeMap::new();
+        let plain = white_bar(None);
+        let mut sharpened = white_bar(Some(NodeKind::Sharpen));
+        sharpened.nodes[2].values.insert("amount".into(), 0.0);
+        let before = filter_frame(&mut screen, &plain, &none, (1, 0.0));
+        let after = filter_frame(&mut screen, &sharpened, &none, (2, 0.0));
+        assert!(
+            before.iter().zip(&after).all(|(a, b)| a.abs_diff(*b) <= 2),
+            "the passes between textures keep the picture"
+        );
+        let mut edges = white_bar(Some(NodeKind::Edges));
+        edges.nodes[2].values.insert("strength".into(), 4.0);
+        let lines = filter_frame(&mut screen, &edges, &none, (3, 0.0));
+        assert!(pixel(&lines, 16, 32)[0] > 100 || pixel(&lines, 15, 32)[0] > 100);
+        assert_eq!(
+            pixel(&lines, 32, 32)[..3],
+            [0, 0, 0],
+            "no edge inside the bar"
+        );
+    }
+
+    #[test]
+    fn gpu_feedback_and_trails_keep_the_last_frame_until_the_clip_starts_again() {
+        use NodeKind::*;
+        let Ok(mut screen) = crate::Screen::offscreen() else {
+            return;
+        };
+        for (kind, keep) in [(Feedback, "amount"), (Trails, "decay")] {
+            let mut graph = patch(PatchKind::Generator, &[Color, kind], &[(0, 1, "image")]);
+            colour_node(&mut graph, 0, [1.0, 0.0, 0.0]);
+            graph.nodes[0].values.insert("alpha".into(), 1.0);
+            graph.exposed.push(xhape_project::graph::ExposedInput {
+                node: "0".into(),
+                input: "alpha".into(),
+                name: "Alpha".into(),
+                control: Control::Number { min: 0.0, max: 1.0 },
+            });
+            graph.nodes[1].values.insert(keep.into(), 0.9);
+            if kind == Feedback {
+                graph.nodes[1].values.insert("zoom".into(), 1.0);
+            }
+            let shown = |alpha: f32| BTreeMap::from([("0.alpha".to_owned(), alpha)]);
+            let step = 1.0 / 60.0;
+            let first = filter_frame(&mut screen, &graph, &shown(1.0), (7, 0.0));
+            assert_eq!(pixel(&first, 32, 32)[..3], [255, 0, 0], "{kind:?}");
+            // The input is gone: what is left is the old frame, faded by `keep` in one step.
+            let trace = filter_frame(&mut screen, &graph, &shown(0.0), (7, step));
+            let red = pixel(&trace, 32, 32)[0];
+            assert!((200..250).contains(&red), "{kind:?}: {red}");
+            // Time running backwards is the clip starting again: the history is cleared.
+            let again = filter_frame(&mut screen, &graph, &shown(0.0), (7, 0.0));
+            assert_eq!(pixel(&again, 32, 32)[..3], [0, 0, 0], "{kind:?}");
+            // Another clip in the same place starts from nothing too.
+            let _ = filter_frame(&mut screen, &graph, &shown(1.0), (7, 0.0));
+            let other = filter_frame(&mut screen, &graph, &shown(0.0), (8, step));
+            assert_eq!(pixel(&other, 32, 32)[..3], [0, 0, 0], "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn gpu_an_effect_graph_with_a_filter_processes_the_picture_before_it() {
+        use crate::{Blend, Effects, GraphEffects, Item, Picture, Post};
+        use xhape_project::vj_effects::{Effect, EffectKind};
+        let Ok(mut screen) = crate::Screen::offscreen() else {
+            return;
+        };
+        let mut blur = patch(
+            PatchKind::Effect,
+            &[NodeKind::InputA, NodeKind::Blur],
+            &[(0, 1, "image")],
+        );
+        blur.nodes[1].values.insert("radius".into(), 10.0);
+        let effect = Effect {
+            id: "blur".into(),
+            bypass: false,
+            modulation: Default::default(),
+            kind: EffectKind::Graph {
+                patch: blur.id.clone(),
+                values: BTreeMap::new(),
+            },
+        };
+        let library = Library {
+            patches: vec![blur],
+            ..Library::default()
+        };
+        // White on the left half, black on the right.
+        let pixels: Vec<u8> = (0..64 * 64)
+            .flat_map(|at| {
+                if at % 64 < 32 {
+                    [255; 4]
+                } else {
+                    [0, 0, 0, 255]
+                }
+            })
+            .collect();
+        let stack = [effect];
+        let chain = GraphEffects::new(&stack, Some(&library), Time::default());
+        let picture = Picture {
+            id: 1,
+            width: 64,
+            height: 64,
+            pixels: Pixels::Rgba(&pixels),
+            graph: None,
+            graph_effects: chain,
+            place: [0.0, 0.0, 1.0, 1.0],
+            opacity: 1.0,
+            blend: Blend::Alpha,
+            effects: Effects::default(),
+            nearest: true,
+        };
+        let _ = screen.capture(&[Item::Picture(picture)], (64, 64), &Post::default(), 1);
+        let frame = screen.capture_finish().pop().unwrap().rgba;
+        assert!(
+            pixel(&frame, 30, 32)[0] < 250,
+            "{:?}",
+            pixel(&frame, 30, 32)
+        );
+        assert!(pixel(&frame, 33, 32)[0] > 4, "{:?}", pixel(&frame, 33, 32));
+        assert!(pixel(&frame, 8, 32)[0] > 250 && pixel(&frame, 56, 32)[0] < 2);
     }
 
     #[test]
