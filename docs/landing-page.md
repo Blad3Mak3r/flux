@@ -32,7 +32,7 @@ launching clips and mixing visuals on the fly. Each section links to its corresp
 | `site/src/pages/index.astro` | The page and English strings, including the mode sections, download links and the inline signal path diagram. |
 | `site/src/styles/site.css` | The landing layout, dark palette, grid background and screenshot frames. |
 | `site/src/scripts/site.js` | Spanish translations, the EN/ES selector, the CUE/VJ image comparison and the demo clock. |
-| `site/public/img/` | Xhape screenshots and the F symbol. The video guide uses copies of some screenshots in `docs/screenshots/`. |
+| `site/public/img/` | Xhape screenshots and the Xhape symbol. The video guide uses copies of some screenshots in `docs/screenshots/`. |
 | `site/public/fonts/` | Archivo (variable, latin), self-hosted, with its OFL licence. |
 
 The three version labels read the root package.json at build time. scripts/set-version.mjs updates that source
