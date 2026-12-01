@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 use super::{Edge, Node, NodeKind, Patch, PatchKind};
 
 pub fn generator_presets() -> &'static [Patch] {
-    static PRESETS: LazyLock<[Patch; 9]> = LazyLock::new(|| {
+    static PRESETS: LazyLock<[Patch; 12]> = LazyLock::new(|| {
         [
             line_weave(),
             chromatic_drift(),
@@ -15,6 +15,9 @@ pub fn generator_presets() -> &'static [Patch] {
             spiral_bloom(),
             pulse_tunnel(),
             geometric_tiles(),
+            noise_field(),
+            voronoi_cells(),
+            kaleido_bloom(),
         ]
     });
     &*PRESETS
@@ -307,6 +310,178 @@ fn geometric_tiles() -> Patch {
             edge("stamp", "tiles", "image"),
             edge("tiles", "output", "a"),
             edge("charcoal", "output", "b"),
+        ],
+    )
+}
+
+fn noise_field() -> Patch {
+    use NodeKind::*;
+    cycling(
+        "builtin/noise-field",
+        "Noise Field",
+        20.0,
+        vec![
+            color("navy", 250.0, [0.013, 0.014, 0.12]),
+            color("teal", 445.0, [0.012, 0.41, 0.38]),
+            color("orchid", 640.0, [0.58, 0.04, 0.74]),
+            color("coral", 835.0, [0.95, 0.23, 0.11]),
+            node("depths", Gradient, 256.0, 350.0, &[("angle", 35.0)]),
+            node("glow", Gradient, 256.0, 740.0, &[("angle", -50.0)]),
+            node(
+                "clouds",
+                Fbm,
+                464.0,
+                540.0,
+                &[("density", 2.6), ("octaves", 5.0)],
+            ),
+            node(
+                "turn",
+                Multiply,
+                464.0,
+                48.0,
+                &[("b", std::f32::consts::TAU)],
+            ),
+            node("circle", Sine, 672.0, 48.0, &[]),
+            node("sway", Multiply, 880.0, 48.0, &[("b", 40.0)]),
+            node("breath", Lfo, 464.0, 150.0, &[("beats", 8.0)]),
+            node("swell", Multiply, 672.0, 150.0, &[("b", 0.2)]),
+            node("lift", Add, 880.0, 150.0, &[("b", 0.9)]),
+            node("output", Hsv, 1088.0, 540.0, &[("saturation", 1.15)]),
+        ],
+        vec![
+            edge("navy", "depths", "a"),
+            edge("teal", "depths", "b"),
+            edge("orchid", "glow", "a"),
+            edge("coral", "glow", "b"),
+            edge("depths", "clouds", "a"),
+            edge("glow", "clouds", "b"),
+            edge("cycle", "clouds", "phase"),
+            edge("cycle", "turn", "a"),
+            edge("turn", "circle", "value"),
+            edge("circle", "sway", "a"),
+            edge("breath", "swell", "a"),
+            edge("swell", "lift", "a"),
+            edge("clouds", "output", "image"),
+            edge("sway", "output", "hue"),
+            edge("lift", "output", "value"),
+        ],
+    )
+}
+
+fn voronoi_cells() -> Patch {
+    use NodeKind::*;
+    cycling(
+        "builtin/voronoi-cells",
+        "Voronoi Cells",
+        12.0,
+        vec![
+            color("black", 250.0, [0.0, 0.0, 0.0]),
+            color("white", 445.0, [1.0, 1.0, 1.0]),
+            color("indigo", 640.0, [0.02, 0.01, 0.12]),
+            color("violet", 835.0, [0.25, 0.06, 0.62]),
+            color("rose", 1030.0, [0.94, 0.13, 0.54]),
+            color("gold", 1225.0, [1.0, 0.72, 0.2]),
+            node("shade", Gradient, 256.0, 740.0, &[("angle", 70.0)]),
+            node("light", Gradient, 256.0, 1130.0, &[("angle", -35.0)]),
+            node(
+                "cells",
+                Voronoi,
+                464.0,
+                350.0,
+                &[("density", 4.0), ("edges", 0.5)],
+            ),
+            node("output", GradientMap, 672.0, 540.0, &[]),
+        ],
+        vec![
+            edge("black", "cells", "a"),
+            edge("white", "cells", "b"),
+            edge("cycle", "cells", "phase"),
+            edge("indigo", "shade", "a"),
+            edge("violet", "shade", "b"),
+            edge("rose", "light", "a"),
+            edge("gold", "light", "b"),
+            edge("cells", "output", "image"),
+            edge("shade", "output", "a"),
+            edge("light", "output", "b"),
+        ],
+    )
+}
+
+fn kaleido_bloom() -> Patch {
+    use NodeKind::*;
+    cycling(
+        "builtin/kaleido-bloom",
+        "Kaleido Bloom",
+        15.0,
+        vec![
+            color("navy", 250.0, [0.01, 0.008, 0.1]),
+            color("violet", 445.0, [0.2, 0.05, 0.6]),
+            color("coral", 640.0, [0.98, 0.36, 0.28]),
+            color("mint", 835.0, [0.44, 0.92, 0.68]),
+            node("turn", Multiply, 464.0, 48.0, &[("b", 360.0)]),
+            node(
+                "breath",
+                Lfo,
+                464.0,
+                150.0,
+                &[("shape", 1.0), ("beats", 16.0)],
+            ),
+            node("swing", Multiply, 672.0, 150.0, &[("b", 24.0)]),
+            node("backdrop", Gradient, 256.0, 440.0, &[("offset", -0.5)]),
+            node(
+                "star",
+                Star,
+                256.0,
+                640.0,
+                &[("points", 5.0), ("outer", 0.11), ("inner", 0.045)],
+            ),
+            node(
+                "gem",
+                Polygon,
+                256.0,
+                1030.0,
+                &[("sides", 6.0), ("radius", 0.04)],
+            ),
+            node(
+                "halo",
+                Ring,
+                256.0,
+                1225.0,
+                &[("radius", 0.42), ("width", 0.012)],
+            ),
+            node("bloom", Transform, 672.0, 640.0, &[("x", 0.3), ("y", 0.07)]),
+            node(
+                "seed",
+                Transform,
+                672.0,
+                1030.0,
+                &[("x", 0.15), ("y", 0.04)],
+            ),
+            node("petals", Over, 880.0, 640.0, &[]),
+            node("flower", Over, 1088.0, 640.0, &[]),
+            node("scene", Over, 1296.0, 640.0, &[]),
+            node("output", Kaleidoscope, 1504.0, 640.0, &[("segments", 8.0)]),
+        ],
+        vec![
+            edge("navy", "backdrop", "a"),
+            edge("violet", "backdrop", "b"),
+            edge("coral", "star", "image"),
+            edge("mint", "gem", "image"),
+            edge("mint", "halo", "image"),
+            edge("cycle", "turn", "a"),
+            edge("turn", "star", "rotation"),
+            edge("turn", "gem", "rotation"),
+            edge("star", "bloom", "image"),
+            edge("gem", "seed", "image"),
+            edge("bloom", "petals", "a"),
+            edge("seed", "petals", "b"),
+            edge("petals", "flower", "a"),
+            edge("halo", "flower", "b"),
+            edge("flower", "scene", "a"),
+            edge("backdrop", "scene", "b"),
+            edge("breath", "swing", "a"),
+            edge("swing", "output", "rotation"),
+            edge("scene", "output", "image"),
         ],
     )
 }
