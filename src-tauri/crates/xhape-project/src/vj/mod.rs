@@ -45,7 +45,7 @@ pub use self::clip::{
 };
 use self::grid::*;
 pub use self::grid::{ClockSource, Column, Deck, Vj, tapped_bpm};
-pub use self::layer::{Autopilot, Blend, Layer, Side, Trigger};
+pub use self::layer::{Autopilot, Blend, Layer, LayerMixer, Side, Trigger};
 pub use self::op::{DropAt, DropSource, Level, VjOp};
 pub(crate) use self::validate::{check_name, validate};
 

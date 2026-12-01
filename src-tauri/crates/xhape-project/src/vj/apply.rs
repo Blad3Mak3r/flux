@@ -76,7 +76,28 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
                 Level::Transition => layer.transition = new.transition,
             }
         }
-        VjOp::LayerBlend { layer, blend } => vj.layer_mut(&layer)?.blend = blend,
+        VjOp::LayerBlend { layer, blend } => {
+            // A blend is picked in place of the mixer graph.
+            let layer = vj.layer_mut(&layer)?;
+            layer.blend = blend;
+            layer.mixer = None;
+        }
+        VjOp::LayerMixer { layer, mixer } => {
+            let mixer = crate::vj_graph::checked_mixer(&vj.graphs, mixer)?;
+            vj.layer_mut(&layer)?.mixer = mixer;
+        }
+        VjOp::LayerTransitionMixer { layer, mixer } => {
+            if let Some(id) = &mixer
+                && vj.graphs.mixer(id).is_none()
+            {
+                return Err(crate::graph::invalid(
+                    "the mixer graph is not in the project",
+                ));
+            }
+            let layer = vj.layer_mut(&layer)?;
+            layer.transition_random = layer.transition_random && mixer.is_none();
+            layer.transition_mixer = mixer;
+        }
         VjOp::LayerTransition { layer, value } => {
             vj.layer_mut(&layer)?.transition = level(value / MAX_TRANSITION)? * MAX_TRANSITION;
         }
@@ -88,6 +109,7 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
             let layer = vj.layer_mut(&layer)?;
             layer.transition_effect = effect;
             layer.transition_random = random;
+            layer.transition_mixer = None;
         }
         VjOp::LayerCrossfade { layer, side } => vj.layer_mut(&layer)?.crossfade = side,
         VjOp::LayerAutopilot { layer, mode } => vj.layer_mut(&layer)?.autopilot = mode,
@@ -111,7 +133,15 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
                 _ => return Err(ProjectError::Invalid("a group has no such fader".into())),
             }
         }
-        VjOp::GroupBlend { group, blend } => vj.group_mut(&group)?.blend = blend,
+        VjOp::GroupBlend { group, blend } => {
+            let group = vj.group_mut(&group)?;
+            group.blend = blend;
+            group.mixer = None;
+        }
+        VjOp::GroupMixer { group, mixer } => {
+            let mixer = crate::vj_graph::checked_mixer(&vj.graphs, mixer)?;
+            vj.group_mut(&group)?.mixer = mixer;
+        }
         VjOp::GroupBypass { group, on } => vj.group_mut(&group)?.bypass = on,
         VjOp::GroupSolo { group, on } => vj.group_mut(&group)?.solo = on,
         VjOp::GroupCollapse { group, on } => vj.group_mut(&group)?.collapsed = on,
@@ -710,8 +740,21 @@ fn set_modulation(vj: &mut Vj, target: ModTarget, modulation: Option<Modulation>
             (&mut stack[at].modulation, param, range)
         }
         ModTarget::Layer { layer, field } => {
-            let range = crate::vj_modulation::layer_range(&field)
-                .ok_or_else(|| ProjectError::Invalid(format!("{field} cannot be modulated")))?;
+            let graph = field
+                .strip_prefix(crate::vj_modulation::MIXER_FIELD)
+                .map(|name| {
+                    let patch = vj
+                        .layers
+                        .iter()
+                        .find(|l| l.id == layer)
+                        .and_then(|l| l.mixer.as_ref())?;
+                    crate::vj_modulation::graph_range(vj.graphs.control(&patch.patch, name))
+                });
+            let range = match graph {
+                Some(range) => range,
+                None => crate::vj_modulation::layer_range(&field),
+            }
+            .ok_or_else(|| ProjectError::Invalid(format!("{field} cannot be modulated")))?;
             (&mut vj.layer_mut(&layer)?.modulation, field, range)
         }
         ModTarget::Clip { clip, field } => {

@@ -67,6 +67,7 @@ fn layer_has(layer: &Layer, target: &Target) -> bool {
         | Target::LayerVolume { layer: id }
         | Target::LayerOpacity { layer: id }
         | Target::LayerTransition { layer: id } => *id == layer.id,
+        Target::LayerMixer { layer: id, .. } => *id == layer.id,
         Target::ClipSpeed { clip } | Target::GeneratorNumber { clip, .. } => {
             layer.clips.iter().any(|c| c.id == *clip)
         }

@@ -184,7 +184,13 @@ pub fn modulate_into(
                 "master" => out.master = value.clamp(0.0, 1.0),
                 "opacity" => out.opacity = value.clamp(0.0, 1.0),
                 "volume" => out.volume = value.clamp(0.0, 1.0),
-                _ => {}
+                other => {
+                    if let (Some(name), Some(mixer)) =
+                        (other.strip_prefix(MIXER_FIELD), &mut out.mixer)
+                    {
+                        mixer.values.insert(name.to_owned(), value);
+                    }
+                }
             }
         }
         modulate_stack(&layer.effects, &mut out.effects, modulator, clock, bands);

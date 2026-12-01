@@ -97,6 +97,12 @@ pub enum VjOp {
         layer: String,
         blend: Blend,
     },
+    /// Mixes the layer with a mixer graph in place of its blend, with the graph's own values; `None`
+    /// goes back to the blend.
+    LayerMixer {
+        layer: String,
+        mixer: Option<LayerMixer>,
+    },
     /// In seconds.
     LayerTransition {
         layer: String,
@@ -109,6 +115,12 @@ pub enum VjOp {
         effect: Blend,
         #[serde(default)]
         random: bool,
+    },
+    /// Mixes the clips of a transition with a mixer graph (by id) in place of the transition's
+    /// blend; `None` goes back to the blend.
+    LayerTransitionMixer {
+        layer: String,
+        mixer: Option<String>,
     },
     LayerCrossfade {
         layer: String,
@@ -168,6 +180,11 @@ pub enum VjOp {
     GroupBlend {
         group: String,
         blend: Blend,
+    },
+    /// As [`Self::LayerMixer`], for a group.
+    GroupMixer {
+        group: String,
+        mixer: Option<LayerMixer>,
     },
     GroupBypass {
         group: String,
@@ -506,6 +523,8 @@ impl VjOp {
                 | Self::GroupOpacity { .. }
                 | Self::LayerVolume { .. }
                 | Self::LayerTransition { .. }
+                | Self::LayerMixer { .. }
+                | Self::GroupMixer { .. }
                 | Self::ClipScale { .. }
                 | Self::ClipPosition { .. }
                 | Self::ClipSpeed { .. }
@@ -534,6 +553,10 @@ impl VjOp {
                 | Self::MoveClip { .. }
                 | Self::DropClips { .. }
                 | Self::ClipGenerator { .. }
+                | Self::LayerMixer { .. }
+                | Self::GroupMixer { .. }
+                | Self::LayerBlend { .. }
+                | Self::GroupBlend { .. }
         )
     }
 }

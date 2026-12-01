@@ -312,6 +312,20 @@ pub(crate) fn drive(vj: &mut Vj, target: &Target, value: f32) {
                 generator.set_modulated(name, value);
             }
         }
+        Target::LayerMixer { layer, name } => {
+            if let Ok(l) = vj.layer_mut(layer)
+                && let Some(mixer) = &mut l.mixer
+            {
+                mixer.values.insert(name.clone(), value);
+            }
+        }
+        Target::GroupMixer { group, name } => {
+            if let Ok(g) = vj.group_mut(group)
+                && let Some(mixer) = &mut g.mixer
+            {
+                mixer.values.insert(name.clone(), value);
+            }
+        }
         // The tempo is the session's, not the grid's: a modulated knob cannot move it.
         _ => {}
     }
