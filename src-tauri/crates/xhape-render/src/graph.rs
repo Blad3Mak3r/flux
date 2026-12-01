@@ -2505,17 +2505,17 @@ mod tests {
 
     /// Prints the time, to compare a graph with a known one; run with `--nocapture`.
     #[test]
-    fn gpu_a_loop_that_never_ends_times_far_above_a_plain_graph() {
+    fn gpu_a_loop_that_never_ends_is_timed_and_returns() {
+        // Only that timing an endless loop finishes: how much slower it is depends on the GPU
+        // (a fast or folding driver can time both near zero), so the ratio is not asserted here.
         let plasma = xhape_project::graph::generator_presets().last().unwrap();
-        let Some(plasma_time) = time_generator(plasma, (384, 216)) else {
+        if time_generator(plasma, (384, 216)).is_none() {
             return;
-        };
+        }
         let mut endless = patch(PatchKind::Generator, &[NodeKind::Shader], &[]);
         endless.nodes[0].code = Some(format!(
             "{SHADE}var x = uv.x;\nloop {{ x = fract(sin(x * 12.9898 + time) * 43758.5453); }}\nreturn vec4f(x);\n}}"
         ));
-        let endless_time = time_generator(&endless, (384, 216)).unwrap();
-        println!("plasma {plasma_time:?}, endless loop {endless_time:?}");
-        assert!(endless_time > plasma_time * 3);
+        assert!(time_generator(&endless, (384, 216)).is_some());
     }
 }
