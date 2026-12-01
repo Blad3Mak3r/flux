@@ -18,7 +18,7 @@ Decide qué imagen debe producir el grafo y dónde la vas a usar.
 | --- | --- | --- |
 | **Generador** | **Color uniforme** ya está configurado como salida. | En **Generadores → Generadores de grafo**, arrastra el grafo aplicado a una celda para crear un clip. |
 | **Efecto** | **Entrada A** deja pasar la imagen entrante. | En **Efectos → Efectos de grafo**, añade el grafo aplicado a la pila de efectos de un clip, una capa, un grupo o la composición. |
-| **Mezclador** | **Entrada A** recibe la imagen acumulada hasta ese punto. **Entrada B** recibe la imagen de la capa que se va a mezclar. | Aplica el grafo y pulsa **Usar para mezclar capas** en el editor. Pulsa **Restaurar mezcla estándar** para desactivar el mezclador personalizado. |
+| **Mezclador** | **Entrada A** recibe la imagen acumulada hasta ese punto. **Entrada B** recibe la imagen de la capa que se va a mezclar. | Aplica el grafo y pulsa **Usar para mezclar capas** en el editor (un mezclador para todo el show), o elígelo para una capa, un grupo o la transición de una capa (consulta [Mezclar una capa, un grupo o una transición](#mezclar-una-capa-un-grupo-o-una-transicion)). Pulsa **Restaurar mezcla estándar** para desactivar el mezclador del show. |
 
 ## Construye el grafo y revisa la imagen
 
@@ -43,7 +43,26 @@ Cada clip o efecto que usa el grafo guarda su propio valor de cada control, así
 
 Un control del grafo se comporta como un ajuste integrado. Un número tiene el botón **~** para la [modulación](./vj-mode.md#modulation) sobre el rango del control, y en el modo de asignación puede asignarse a un control MIDI o a una dirección OSC y enlazarse a un mando del panel. Un interruptor también puede asignarse y enlazarse, como un número de 0 a 1 que se enciende a partir de la mitad, pero no puede modularse.
 
-El mezclador es uno para todo el show, así que sus controles cambian el propio grafo y los comparten todos sus usos. Guarda el proyecto VJ para conservar los valores en disco. Si conectas un cable a una entrada expuesta, su control desaparece.
+El mezclador que activas con **Usar para mezclar capas** es uno para todo el show, así que sus controles cambian el propio grafo y los comparten todos sus usos. Un mezclador elegido para una capa o un grupo guarda su propio valor de cada control, como un clip. Guarda el proyecto VJ para conservar los valores en disco. Si conectas un cable a una entrada expuesta, su control desaparece.
+
+### Mezclar una capa, un grupo o una transición
+
+Un grafo de mezclador puede mezclar una capa, un grupo o los clips de la transición de una capa, en lugar de un modo de fusión.
+
+- **Una capa o un grupo.** En el menú de fusión de la tira de la capa, en el inspector de Capa o en la fila del grupo, elige el grafo en **Mezcladores de grafo**. Lista los tres [mezcladores incluidos](#mezcladores-incluidos) y todos los grafos de mezclador del proyecto. La capa se mezcla con lo que muestran las capas inferiores mediante el grafo: **Entrada A** es lo de abajo y **Entrada B** es la imagen de la capa, dibujada con su opacidad. El inspector de Capa o de Grupo muestra los controles del grafo, con sus propios valores para esa capa o grupo. En una capa funcionan como los controles de grafo de un clip: un botón **~** para la [modulación](./vj-mode.md#modulation), el modo de asignación para MIDI, OSC y teclas, y enlaces desde el panel de la capa. En un grupo pueden asignarse pero no modularse. Si eliges una fusión normal, el grafo se quita, y la fusión anterior no se recuerda: solo se usa de nuevo cuando el grafo se quita o falta en el proyecto. Una capa dentro de un grupo se mezcla con su propio grafo antes de dibujar la mezcla del grupo.
+- **Una transición.** En el menú de transición bajo el fader **T** (o en el inspector de Capa), elige el grafo en **Mezcladores de grafo**. Al lanzar un clip en la capa, **Entrada A** es el clip que sale (vacía si la capa entra desde la nada), **Entrada B** es el clip que entra, y el nodo **Transición** da cuánto ha avanzado la transición, de 0 a 1. El grafo funciona durante toda la transición, con el tiempo de transición de la capa; en 1 muestra el clip nuevo. El resultado se dibuja sobre las capas inferiores con la fusión o el mezclador propios de la capa. Una transición con grafo usa los valores por defecto de sus controles, fijados en el editor de grafos. **Aleatorio** y el grafo se excluyen: elegir uno quita el otro. Una transición no ejecuta un grafo en una capa dentro de un grupo (el clip nuevo se funde entonces sobre el viejo sin más, como con cualquier modo de transición).
+
+Fuera de una transición, un mezclador que lee el nodo **Transición** ve 1, así que un grafo hecho para transiciones muestra la capa completa cuando se usa como mezclador de capa. Si el grafo se borra del proyecto, la capa vuelve a su fusión y el menú muestra **Grafo ausente**. Los mezcladores siguen rechazando nodos de filtro y de medios, y un mezclador de grafo solo se dibuja en la GPU: la vista previa por CPU de un monitor sin GPU dibuja la fusión.
+
+### Mezcladores incluidos
+
+Cada mezclador incluido muestra la imagen que entra sobre la que sale mediante una máscara que el nodo **Transición** hace crecer de nada a todo. Copia uno con **Presets incluidos → Editar una copia** para cambiarlo. Aquí se nombran por su nombre de archivo.
+
+| Preset | Nombre en archivo | Controles | Qué hace |
+| --- | --- | --- | --- |
+| **Barrido** | `builtin/wipe` | Ángulo, Suavidad | Un borde recto cruza la imagen con el Ángulo (0° desde la izquierda, 90° desde arriba), con un borde suave tan ancho como la Suavidad. |
+| **Disolución con ruido** | `builtin/noise-dissolve` | Escala, Suavidad | La imagen se disuelve en manchas de ruido suave; una Escala mayor da manchas más pequeñas. |
+| **Revelado circular** | `builtin/circle-reveal` | Suavidad, Centro X, Centro Y | Un círculo se abre desde el Centro y crece hasta cubrir la imagen. |
 
 Para crear patrones, añade **Anillos**, **Damero**, **Ondas**, **Espiral** o **Túnel**. Conecta imágenes a **A** y **B**, y ajusta los controles numéricos del nodo para dar forma al patrón.
 
@@ -128,6 +147,7 @@ Todos los nodos por categoría. Las entradas de cada nodo van en el orden del In
 | **Medios** | `mid` | – | El nivel analizado de las frecuencias medias. |
 | **Agudos** | `treble` | – | El nivel analizado de las frecuencias agudas. |
 | **Nivel de audio** | `level` | – | El nivel global analizado. |
+| **Transición** | `transition` | – | Solo en grafos de mezclador. Cuánto ha avanzado una transición, de 0 a 1; 1 fuera de una transición. Consulta [Mezclar una capa, un grupo o una transición](#mezclar-una-capa-un-grupo-o-una-transicion). |
 | **LFO** | `lfo` | Forma, Pulsos, Fase | Una onda de 0 a 1 que se repite cada Pulsos pulsos, así que sigue al BPM. Forma es seno, triángulo, sierra ascendente, sierra descendente o cuadrada; Fase la desplaza una fracción del ciclo. |
 | **Aleatorio** | `random` | Pulsos, Semilla | Un número de 0 a 1 que cambia en cada paso de Pulsos pulsos y se mantiene entre pasos. Otra Semilla da otra secuencia. |
 
