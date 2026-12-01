@@ -309,3 +309,37 @@ it("edits the code of a shader node, starting from the default the backend gives
   await user.click(screen.getByRole("button", { name: "Apply graph" }));
   expect(calls("graph_save")).toMatchObject([{ patch: { nodes: [{ id: "shader", code: "fn shade() {} // mine" }] } }]);
 });
+
+it("picks the file of a media node from the project's media and keeps one that is gone", async () => {
+  const user = userEvent.setup();
+  const media: GraphPatch = {
+    ...generator,
+    nodes: [{ id: "file", kind: "media", values: {}, x: 48, y: 60, media: { type: "asset", asset: "gone" } }],
+    output: "file",
+  };
+  answer("graph_patches", [media]);
+  answer("graph_media_assets", [{ id: "v1", name: "Intro.mp4" }]);
+  answer("graph_catalog", { presets: [], nodes: [
+    { kind: "media", category: "inputs", output: "image", patchKinds: ["generator"], inputs: [
+      { name: "speed", type: "scalar", default: 1 },
+      { name: "opacity", type: "scalar", default: 1, range: [0, 1] },
+    ] },
+  ] });
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  expect(await screen.findByText("Not in this project. The node shows nothing.")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Video or image" }));
+  await user.click(await screen.findByText("Intro.mp4"));
+  await user.click(screen.getByRole("button", { name: "Apply graph" }));
+  expect(calls("graph_save")).toMatchObject([{ patch: { nodes: [{ id: "file", media: { type: "asset", asset: "v1" } }] } }]);
+});
+
+it("words a refused slow shader in the user's language with the numbers the backend gives", async () => {
+  const user = userEvent.setup();
+  answer("graph_save", () => { throw "invalid project: shader too slow (63 ms a frame at 1920x1080, limit 40 ms)"; });
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  await user.type(screen.getByRole("textbox", { name: "Graph name" }), "!");
+  await user.click(screen.getByRole("button", { name: "Apply graph" }));
+  expect(await screen.findByText(/too slow: about 63 ms a frame at 1920x1080, and the limit is 40 ms/)).toBeTruthy();
+});

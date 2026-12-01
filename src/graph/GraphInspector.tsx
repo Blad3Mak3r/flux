@@ -1,17 +1,20 @@
 import { Select } from "../components/Select";
 import { useT } from "../i18n";
-import type { GraphControl, GraphEdge, GraphNode, GraphNodeType, GraphPatch } from "./api";
+import type { GraphControl, GraphEdge, GraphNode, GraphNodeMedia, GraphNodeType, GraphPatch } from "./api";
+import { GraphMediaFields } from "./GraphMediaFields";
 import { inputLabel, nodeLabel, optionLabel } from "./GraphCanvas";
 
 const RGB = ["red", "green", "blue"] as const;
 
-export function GraphInspector({ patch, node, definition, defaultShader, setCode, setValue, setColour, setExposure, setControl, disconnect, makeOutput, removeNode }: {
+export function GraphInspector({ patch, node, definition, defaultShader, setCode, setMedia, setValue, setColour, setExposure, setControl, disconnect, makeOutput, removeNode }: {
   patch: GraphPatch;
   node: GraphNode | undefined;
   definition: GraphNodeType | undefined;
   /** What a Shader node runs until it has code of its own. */
   defaultShader: string;
   setCode: (code: string | undefined) => void;
+  /** What a media node shows; `undefined` leaves it showing nothing. */
+  setMedia: (media: GraphNodeMedia | undefined) => void;
   setValue: (port: string, value: number | undefined) => void;
   setColour: (values: Record<string, number>) => void;
   setExposure: (port: string, name: string | undefined) => void;
@@ -58,6 +61,7 @@ export function GraphInspector({ patch, node, definition, defaultShader, setCode
               <small id="graph-code-hint">{t("graph.shaderCodeHint")}</small>
             </label>
           )}
+          <GraphMediaFields node={node} setMedia={setMedia} />
           {definition.inputs.map((input) => {
             const edge = patch.edges.find((item) => item.to === node.id && item.input === input.name);
             const from = edge ? patch.nodes.find((item) => item.id === edge.from) : undefined;

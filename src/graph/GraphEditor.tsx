@@ -5,12 +5,14 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import symbol from "../assets/xhape-symbol.svg";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { MenuHost } from "../components/Menu";
 import { UnsavedDialog } from "../components/UnsavedDialog";
 import { WindowControls, hasNativeWindow } from "../components/WindowControls";
 import { I18nProvider, useT } from "../i18n";
 import { graphPresetLabel } from "../vj/generators";
 import { GraphCanvas, categoryLabel, nodeLabel } from "./GraphCanvas";
 import type { GraphCanvasHandle } from "./GraphCanvas";
+import { DEFAULT_TEXT } from "./GraphMediaFields";
 import { GraphInspector } from "./GraphInspector";
 import { GraphPreview } from "./GraphPreview";
 import {
@@ -139,7 +141,9 @@ export function GraphEditor() {
     try {
       await action();
     } catch (err) {
-      setError(String(err));
+      // A shader the GPU would not keep up with: the backend gives the numbers, the words are ours.
+      const slow = /shader too slow \((\d+) ms a frame at (\d+x\d+), limit (\d+) ms\)/.exec(String(err));
+      setError(slow ? t("graph.tooSlow", { ms: slow[1], size: slow[2], limit: slow[3] }) : String(err));
     } finally {
       working.current = false;
       setBusy(false);
@@ -221,7 +225,7 @@ export function GraphEditor() {
     const { x, y } = canvas.current?.insertionPoint() ?? { x: 42, y: 42 };
     const offset = patch.nodes.filter((item) => Math.abs(item.x - x) < 85 && Math.abs(item.y - y) < 100).length * 36;
     const id = crypto.randomUUID();
-    update({ nodes: [...patch.nodes, { id, kind, x: x + offset, y: y + offset, values: {} }] });
+    update({ nodes: [...patch.nodes, { id, kind, x: x + offset, y: y + offset, values: {}, ...(kind === "text" && { media: DEFAULT_TEXT }) }] });
     setSelected([id]);
   }
 
@@ -426,6 +430,10 @@ export function GraphEditor() {
               </label>
             ) : selected.length > 1 ? <p role="status">{t("graph.selectionCount", { count: selected.length })}</p> : (
             <GraphInspector patch={patch} node={node} definition={node && types.get(node.kind)} defaultShader={defaultShader}
+              setMedia={(media) => {
+                if (!node || working.current) return;
+                update({ nodes: patch.nodes.map((item) => item.id === node.id ? { ...item, media } : item) });
+              }}
               setCode={(code) => {
                 if (!node || working.current) return;
                 update({ nodes: patch.nodes.map((item) => item.id === node.id ? { ...item, code } : item) });
@@ -493,6 +501,7 @@ export function GraphEditor() {
           const { base } = current;
           void run(async () => { await graphRemove(base.id, base, library.id!); openDraft(null); });
         }} />
+      <MenuHost />
     </main>
   );
 }
