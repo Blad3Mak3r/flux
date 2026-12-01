@@ -35,11 +35,15 @@ El selector **Color** cambia los valores rojo, verde y azul de un nodo **Color u
 
 ### Controla un grafo desde la ventana VJ
 
-Selecciona un nodo y marca **Mostrar en VJ** junto a una entrada numérica sin conectar. Dale un nombre al control y aplica el grafo. El control aparece en el inspector del clip para un generador, en la fila del efecto para un efecto o en el inspector de Composición para el mezclador activo. Escribe un valor o arrástralo para cambiar la imagen en directo.
+Selecciona un nodo y marca **Mostrar en VJ** junto a una entrada numérica sin conectar. Dale un nombre al control y elige su **Tipo de control**: un **Número** con **Mínimo** y **Máximo**, o un **Interruptor** apagado o encendido. Un número nuevo toma el rango propio de la entrada, o de 0 a 1, ampliado al doble del valor si este es mayor. Aplica el grafo. El control aparece en el inspector del clip para un generador, en la fila del efecto para un efecto o en el inspector de Composición para el mezclador activo. Escribe un valor o arrástralo para cambiar la imagen en directo.
 
 ![Un nodo Solid color seleccionado en el editor de grafos: el inspector muestra su color y las entradas Red, Green, Blue y Alpha, con la opción de mostrar en VJ marcada para Blue y el control llamado Blue](./screenshots/graph-editor-expose.jpg)
 
-Todos los clips o efectos que usan ese grafo comparten el valor. Guarda el proyecto VJ para conservarlo en disco. Si conectas un cable a una entrada expuesta, su control desaparece.
+Cada clip o efecto que usa el grafo guarda su propio valor de cada control, así que dos clips del mismo grafo pueden diferir. El valor del grafo es el valor por defecto del control: un clip o efecto que no se ha tocado lo muestra, y **Restablecer** en un efecto vuelve a él. Un valor se mantiene dentro del rango del control y un interruptor está exactamente apagado o encendido. Si cambias el tipo o el rango en el editor de grafos, todos los valores se ajustan a él, y si quitas un control desaparecen los valores, asignaciones y enlaces que lo usaban.
+
+Un control del grafo se comporta como un ajuste integrado. Un número tiene el botón **~** para la [modulación](./vj-mode.md#modulation) sobre el rango del control, y en el modo de asignación puede asignarse a un control MIDI o a una dirección OSC y enlazarse a un mando del panel. Un interruptor también puede asignarse y enlazarse, como un número de 0 a 1 que se enciende a partir de la mitad, pero no puede modularse.
+
+El mezclador es uno para todo el show, así que sus controles cambian el propio grafo y los comparten todos sus usos. Guarda el proyecto VJ para conservar los valores en disco. Si conectas un cable a una entrada expuesta, su control desaparece.
 
 Para crear patrones, añade **Anillos**, **Damero**, **Ondas**, **Espiral** o **Túnel**. Conecta imágenes a **A** y **B**, y ajusta los controles numéricos del nodo para dar forma al patrón.
 
