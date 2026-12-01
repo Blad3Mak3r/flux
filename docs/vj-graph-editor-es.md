@@ -85,11 +85,32 @@ fn shade(uv: vec2f, size: vec2f, time: f32,
 
 Xhape renombra, para cada nodo Shader, todos los nombres de nivel superior que declara tu código y `source`, de modo que dos nodos pueden usar los mismos nombres auxiliares, en el mismo grafo, en un generador, un mezclador o un efecto. Se rechazan los atributos `@` (`@group`, `@fragment`…) y `override`, igual que declarar `source`, y el código está limitado a 32 KB. Un error aparece en la vista previa y al aplicar, con el nodo y la línea de su código, por ejemplo `shader node 3d5e (line 12): no definition in scope for identifier: 'colr'`. Un nodo Shader cuenta como 8 muestras para el límite de muestras repetidas.
 
-::: warning Un bucle que nunca termina cuelga la GPU
-Xhape no puede detener un shader que no termina. Mantén cada `loop`, `while` y `for` acotado por un contador, y el trabajo de un píxel pequeño: la salida se dibuja a la velocidad del vídeo.
-:::
+#### Seguridad del shader
+
+Un shader no puede tumbar el show, de tres maneras:
+
+- **Los bucles están acotados.** Xhape añade un contador a cada `loop`, `while` y `for` de un nodo Shader (y de un archivo ISF importado). Todos los bucles de un nodo lo comparten, también los anidados, y un bucle que ha dado 1024 vueltas en total para un píxel se detiene. Un bucle que nunca termina termina, con lo que llevara calculado; un bucle normal, con `break`, `continue` y `continuing`, no cambia. WGSL no tiene recursión, así que los bucles son la única forma de tardar mucho. Escribe tu propio contador si necesitas más de 1024 pasos.
+- **Un shader lento se rechaza al aplicar.** Al aplicar un grafo con un nodo Shader, se dibuja en pequeño (384 píxeles de ancho), ocho veces seguidas y otra vez con un color liso, y se toma la diferencia, así que solo cuenta el coste del shader. El tiempo de un dibujo se escala al tamaño de la composición: si pasa de 40 ms por fotograma, o de 20 ms solo la imagen pequeña, el grafo no se aplica y el mensaje da el tiempo estimado y el tamaño. Los clips siguen dibujando el grafo que tenían. Simplifica el shader y aplica de nuevo. La comprobación se omite si el equipo no tiene adaptador gráfico, y cubre los grafos generadores.
+- **Una GPU perdida se sustituye.** Si el controlador gráfico se reinicia o pierde el dispositivo, las salidas, monitores y vistas previas crean uno nuevo y siguen, en lugar de quedarse en negro. Cada sustitución se anota en el registro.
+
+Aun así, mantén el trabajo de un píxel pequeño: la salida se dibuja a la velocidad del vídeo.
 
 Prueba **Plasma de shader**, un generador que es un único nodo Shader con dos controles expuestos.
+
+### Medios en grafos
+
+Un grafo generador puede traer una imagen de fuera con tres nodos y tratarla como cualquier otra (teñirla, desenfocarla, hacerle una clave, pasarla por **Desplazar**):
+
+- **Medio** reproduce un vídeo, o muestra una imagen o un SVG, de los medios del proyecto (**Archivo → Medios…** los lista). Elígelo en el Inspector. **Velocidad** (1 es normal) y **Desfase** (segundos) fijan dónde está el vídeo en el tiempo del clip: reproduce el fotograma `(tiempo × velocidad + desfase)` y vuelve a empezar al terminar. Son números que fijas o expones como controles; no se pueden conectar.
+- **Entrada en vivo** muestra la imagen más reciente de una cámara o capturadora, elegida en el Inspector. Se abre en el formato predeterminado del dispositivo, y un dispositivo que usan varios nodos o clips se abre una sola vez.
+- **Texto** dibuja un bloque de texto: el texto, su tamaño (una fracción de la altura de la imagen), color, alineación y fuente. Es el mismo bloque que el generador **Texto**, en el centro de la imagen y en negrita.
+
+Cada uno tiene una entrada **Opacidad**, que puedes conectar, y la imagen se ajusta a la salida conservando su proporción, sin nada alrededor. Un archivo sin conexión, un medio que el proyecto ya no tiene o un dispositivo desconectado no muestran nada (una imagen transparente) y nunca dan error. El grafo guarda solo el id del medio o el nombre del dispositivo, así que un archivo `.xhapegraph` los conserva tal cual y no muestra nada en un proyecto que no tenga ese medio.
+
+- Los nodos de medios solo funcionan en grafos **generadores**. Xhape los rechaza en grafos de efecto y de mezclador con "media nodes are only available in generator graphs".
+- Un grafo puede usar hasta 4 nodos de medios que lleguen a su salida.
+- Un grafo con un nodo de medios se dibuja por pasadas, como uno con filtros, y cada nodo guarda en la GPU una imagen del tamaño de su origen.
+- La [vista previa](#construye-el-grafo-y-revisa-la-imagen) del editor dibuja el grafo por sí solo, así que nada se reproduce: un nodo **Texto** se dibuja, un nodo **Medio** muestra su imagen (un vídeo en su **Desfase**) y una **Entrada en vivo** muestra su imagen solo mientras un clip ya tiene abierto ese dispositivo. Un archivo sin conexión o un dispositivo no abierto no muestran nada.
 
 ## Referencia de nodos
 
@@ -219,6 +240,9 @@ Estos dos recuerdan lo que dibujaron en el fotograma anterior. Consulta [Filtros
 | --- | --- | --- | --- |
 | **Entrada A** | `inputA` | – | En un efecto, la imagen entrante; en un mezclador, lo que muestran las capas inferiores. |
 | **Entrada B** | `inputB` | – | En un mezclador, la capa que se fusiona. |
+| **Medio** | `media` | Velocidad, Desfase, Opacidad | Un vídeo, imagen o SVG del proyecto, ajustado a la salida. Solo en grafos generadores. Ver [Medios en grafos](#medios-en-grafos). |
+| **Entrada en vivo** | `liveInput` | Opacidad | La imagen más reciente de una cámara o capturadora. Solo en grafos generadores. |
+| **Texto** | `text` | Opacidad | Un bloque de texto. Solo en grafos generadores. |
 
 ## Crea un generador de círculos
 
@@ -251,7 +275,7 @@ Prueba **Deriva cromática** para experimentar con el color. Sus cuatro nodos de
 
 `TIME`, `RENDERSIZE`, `isf_FragNormCoord`, `gl_FragCoord` y `IMG_PIXEL`, `IMG_NORM_PIXEL`, `IMG_THIS_PIXEL`, `IMG_THIS_NORM_PIXEL` e `IMG_SIZE` funcionan como en ISF, con el origen abajo a la izquierda. `TIMEDELTA` vale 0 y `FRAMEINDEX` cuenta 60 por segundo.
 
-Xhape rechaza, con un mensaje que explica el motivo: más de un paso en `PASSES`, buffers `PERSISTENT`, entradas `audio` y `audioFFT`, más de una entrada de imagen, cualquier otro tipo de entrada, entradas que necesiten más de 8 números en total (un `color` usa 4 y un `point2D` 2) y GLSL que no compila. Un archivo está limitado a 256 KB. El código importado es código Shader normal, así que puedes editarlo; sigue valiendo el aviso sobre bucles que nunca terminan.
+Xhape rechaza, con un mensaje que explica el motivo: más de un paso en `PASSES`, buffers `PERSISTENT`, entradas `audio` y `audioFFT`, más de una entrada de imagen, cualquier otro tipo de entrada, entradas que necesiten más de 8 números en total (un `color` usa 4 y un `point2D` 2) y GLSL que no compila. Un archivo está limitado a 256 KB. El código importado es código Shader normal, así que puedes editarlo; sus bucles están acotados como los de cualquier nodo Shader (ver [Seguridad del shader](#seguridad-del-shader)).
 
 ## Deshaz, guarda y comparte
 
