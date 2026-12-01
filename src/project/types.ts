@@ -270,7 +270,8 @@ export type VjGenerator =
   /** `angle` in degrees: 0 is left to right, 90 top to bottom. */
   | { kind: "gradient"; from?: string; to?: string; angle?: number }
   | { kind: "bars" }
-  | { kind: "graph"; patch: string }
+  /** `values` are this clip's own values of the graph's exposed inputs, by key; one it lacks is the graph's default. */
+  | { kind: "graph"; patch: string; values?: Record<string, number> }
   /** A camera or capture card, by the name the system gives it; black while there is none or it is not connected. */
   | { kind: "liveInput"; device?: string; size?: LiveSize; rate?: LiveRate }
   /** New snow `rate` times a second. */

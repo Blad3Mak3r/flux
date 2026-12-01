@@ -1,16 +1,18 @@
+import { Select } from "../components/Select";
 import { useT } from "../i18n";
-import type { GraphEdge, GraphNode, GraphNodeType, GraphPatch } from "./api";
+import type { GraphControl, GraphEdge, GraphNode, GraphNodeType, GraphPatch } from "./api";
 import { inputLabel, nodeLabel } from "./GraphCanvas";
 
 const RGB = ["red", "green", "blue"] as const;
 
-export function GraphInspector({ patch, node, definition, setValue, setColour, setExposure, disconnect, makeOutput, removeNode }: {
+export function GraphInspector({ patch, node, definition, setValue, setColour, setExposure, setControl, disconnect, makeOutput, removeNode }: {
   patch: GraphPatch;
   node: GraphNode | undefined;
   definition: GraphNodeType | undefined;
   setValue: (port: string, value: number | undefined) => void;
   setColour: (values: Record<string, number>) => void;
   setExposure: (port: string, name: string | undefined) => void;
+  setControl: (port: string, control: GraphControl) => void;
   disconnect: (edge: GraphEdge) => void;
   makeOutput: () => void;
   removeNode: () => void;
@@ -52,8 +54,20 @@ export function GraphInspector({ patch, node, definition, setValue, setColour, s
             );
             if (input.type === "image") return <p key={input.name}>{label} · {t("graph.imagePort")}</p>;
             const exposed = patch.exposed?.find((field) => field.node === node.id && field.input === input.name);
+            const control = exposed?.control;
             return (
               <div key={input.name} className="graph-parameter">
+                {control?.type === "toggle" ? (
+                  <div className="graph-field">
+                    <span>{label}</span>
+                    <button type="button" role="switch" aria-checked={(node.values[input.name] ?? input.default ?? 0) >= 0.5}
+                      className={`vj-sw${(node.values[input.name] ?? input.default ?? 0) >= 0.5 ? " on" : ""}`} aria-label={label}
+                      onClick={() => setValue(input.name, (node.values[input.name] ?? input.default ?? 0) >= 0.5 ? 0 : 1)}>
+                      <i />
+                    </button>
+                  </div>
+                ) : (
+                  <>
                 <label className="graph-field">
                   <span>{label}</span>
                   <input type="number" step={input.step ?? "any"} value={node.values[input.name] ?? ""}
@@ -71,6 +85,8 @@ export function GraphInspector({ patch, node, definition, setValue, setColour, s
                     value={node.values[input.name] ?? input.default ?? input.range[0]}
                     onChange={(event) => setValue(input.name, event.currentTarget.valueAsNumber)} />
                 )}
+                  </>
+                )}
                 <label className="graph-expose">
                   <input type="checkbox" checked={!!exposed} aria-label={t("graph.exposePort", { port: label })}
                     onChange={(event) => setExposure(input.name, event.currentTarget.checked ? label : undefined)} />
@@ -81,6 +97,30 @@ export function GraphInspector({ patch, node, definition, setValue, setColour, s
                     <span>{t("graph.parameterName")}</span>
                     <input value={exposed.name} maxLength={128} onChange={(event) => setExposure(input.name, event.currentTarget.value)} />
                   </label>
+                )}
+                {control && (
+                  <>
+                    <label className="graph-field">
+                      <span>{t("graph.controlType")}</span>
+                      <Select className="graph-select" value={control.type}
+                        onChange={(value) => setControl(input.name, value === "toggle" ? { type: "toggle" } : { type: "number", min: 0, max: 1 })}>
+                        <option value="number">{t("graph.controlNumber")}</option>
+                        <option value="toggle">{t("graph.controlToggle")}</option>
+                      </Select>
+                    </label>
+                    {control.type === "number" && (["min", "max"] as const).map((bound) => (
+                      <label key={bound} className="graph-field">
+                        <span>{t(bound === "min" ? "graph.controlMin" : "graph.controlMax")}</span>
+                        <input type="number" step="any" defaultValue={control[bound]} key={control[bound]}
+                          onBlur={(event) => {
+                            const value = event.currentTarget.valueAsNumber;
+                            if (Number.isFinite(value) && value !== control[bound]) setControl(input.name, { ...control, [bound]: value });
+                            else event.currentTarget.value = String(control[bound]);
+                          }}
+                          onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
+                      </label>
+                    ))}
+                  </>
                 )}
               </div>
             );

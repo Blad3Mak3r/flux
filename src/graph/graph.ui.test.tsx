@@ -191,6 +191,26 @@ it("duplicates a selected group as one undoable canvas edit", async () => {
   expect(screen.getAllByRole("article")).toHaveLength(2);
 });
 
+it("sends the type and range of an exposed control to the backend instead of deciding them", async () => {
+  const user = userEvent.setup();
+  const exposed: GraphPatch = {
+    ...generator,
+    nodes: [{ ...generator.nodes[0], values: { red: 0.5 } }, generator.nodes[1]],
+    exposed: [{ node: "color", input: "red", name: "Red", control: { type: "number", min: 0, max: 2 } }],
+  };
+  answer("graph_patches", [exposed]);
+  answer("graph_canvas_edit", { patch: exposed, selected: ["color"], clipboard: null });
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const max = screen.getByRole("spinbutton", { name: "Maximum" });
+  await user.clear(max);
+  await user.type(max, "4");
+  await user.tab();
+  expect(calls("graph_canvas_edit")[0]).toMatchObject({
+    edit: { type: "setControl", node: "color", input: "red", control: { type: "number", min: 0, max: 4 } },
+  });
+});
+
 it("restores the canvas view when returning to a graph", async () => {
   const user = userEvent.setup();
   render(<GraphWindow />);
