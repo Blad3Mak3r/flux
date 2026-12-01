@@ -58,6 +58,7 @@ export const vjEffects = {
   "vj.generator.kaleidoBloom": "Kaleido Bloom",
   "vj.generator.glowRings": "Glow Rings",
   "vj.generator.feedbackTunnel": "Feedback Tunnel",
+  "vj.generator.shaderPlasma": "Shader Plasma",
   "vj.generator.liveInput": "Live input",
   "vj.gen.device": "Device",
   "vj.gen.deviceDefault": "Default camera",

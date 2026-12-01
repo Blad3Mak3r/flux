@@ -21,6 +21,7 @@ const GRAPH_PRESET_LABELS = new Map<string, MessageKey>([
   ["builtin/kaleido-bloom", "vj.generator.kaleidoBloom"],
   ["builtin/glow-rings", "vj.generator.glowRings"],
   ["builtin/feedback-tunnel", "vj.generator.feedbackTunnel"],
+  ["builtin/shader-plasma", "vj.generator.shaderPlasma"],
 ]);
 
 export function graphPresetLabel(t: Translate, id: string): string | undefined {
@@ -122,6 +123,8 @@ export function swatch(generator: VjGenerator): CSSProperties {
           return { background: "repeating-radial-gradient(circle at center, #01030d 0 5%, #66e0ff 7%, #ff4fb8 10%, #01030d 12% 14%)" };
         case "builtin/feedback-tunnel":
           return { background: "radial-gradient(circle at center, #8ae4ff 0 5%, transparent 6%), repeating-radial-gradient(circle at center, #1a0d3a 0 6%, #8a3a9a 9%, #1a0d3a 14%)" };
+        case "builtin/shader-plasma":
+          return { background: "radial-gradient(ellipse at 24% 34%, #ff4fd8 0 16%, transparent 30%), radial-gradient(ellipse at 70% 66%, #5fe8ff 0 14%, transparent 30%), radial-gradient(ellipse at 76% 22%, #ffe14f 0 10%, transparent 24%), linear-gradient(120deg, #c05cff, #ff8ad8 50%, #7ad0ff)" };
         default:
           return { background: "repeating-linear-gradient(135deg, #222638 0 10px, #2f3b52 10px 11px, #222638 11px 17px)" };
       }
