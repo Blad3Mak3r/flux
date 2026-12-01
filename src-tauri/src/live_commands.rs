@@ -1,6 +1,6 @@
 //! Tauri commands of the Live view: the cues of the open project and where the show stands.
 //!
-//! The cue list is derived from the project (see [`flux_engine::cues`]) and the length of each
+//! The cue list is derived from the project (see [`xhape_engine::cues`]) and the length of each
 //! clip comes from its decoded audio, so these commands run on the blocking pool, where decoding
 //! belongs. While an output runs, the same state streams from its live lane
 //! (`transport_commands`); these commands serve the time before the first Play, when the playhead
@@ -14,10 +14,10 @@ use tauri::State;
 
 use crate::audio_commands::load;
 use crate::commands::SharedSession;
-use flux_audio::{AudioError, ENGINE_RATE, SharedAudio};
-use flux_engine::cues::{Cue, CueList, LiveState};
-use flux_engine::midi_panic::{self, PanicReport};
-use flux_project::{AudioAsset, Project, ProjectError, Timeline};
+use xhape_audio::{AudioError, ENGINE_RATE, SharedAudio};
+use xhape_engine::cues::{Cue, CueList, LiveState};
+use xhape_engine::midi_panic::{self, PanicReport};
+use xhape_project::{AudioAsset, Project, ProjectError, Timeline};
 
 /// The samples (at the engine rate) of an asset's audio, found the cheapest way: the audio already
 /// decoded, else the length stored with its waveform, and only then by decoding it, which for a song
@@ -129,7 +129,7 @@ pub async fn live_search(
     blocking(move || {
         let timeline = active_timeline(&session, &project)?;
         let list = cue_list(&project, timeline, &session, &audio);
-        Ok(flux_engine::cue_search::search(list.cues(), &query))
+        Ok(xhape_engine::cue_search::search(list.cues(), &query))
     })
     .await?
 }

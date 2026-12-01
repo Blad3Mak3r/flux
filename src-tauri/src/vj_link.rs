@@ -4,15 +4,15 @@
 //! The beat phase is the grid's (see `Grid::count` in `vj_commands/`); what this thread does is
 //! join and leave the session as `vj.link` says, and carry the tempo across: the operator's tempo
 //! goes to the session, a peer's comes into the show as a change of the project that the window
-//! is told of, like a controller's. Which way a tempo goes is decided by [`flux_link::sync_tempo`].
+//! is told of, like a controller's. Which way a tempo goes is decided by [`xhape_link::sync_tempo`].
 
 use std::sync::{Arc, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use flux_link::{Link, Tempo, sync_tempo};
-use flux_project::VjOp;
 use tauri::{AppHandle, Manager};
+use xhape_link::{Link, Tempo, sync_tempo};
+use xhape_project::VjOp;
 
 use crate::commands::SharedSession;
 use crate::vj_commands::SharedGrid;
@@ -37,7 +37,7 @@ struct Joined {
 pub fn start(app: &AppHandle) {
     let app = app.clone();
     let _ = thread::Builder::new()
-        .name("flux-link".into())
+        .name("xhape-link".into())
         .spawn(move || run(&app));
 }
 
@@ -120,7 +120,7 @@ fn follow(app: &AppHandle, session: &mut Joined, bpm: f64) {
         }
         Tempo::Same => {
             // The show has the session's tempo to the two decimals it keeps.
-            if (session.link.tempo() - bpm).abs() <= flux_link::TEMPO_EPSILON {
+            if (session.link.tempo() - bpm).abs() <= xhape_link::TEMPO_EPSILON {
                 session.known = bpm;
             }
         }

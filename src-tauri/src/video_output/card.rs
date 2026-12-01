@@ -1,7 +1,7 @@
 use super::*;
 
 /// How a slice is marked on the test card.
-pub(super) fn card_slice(slice: &flux_project::mapping::Slice) -> CardSlice {
+pub(super) fn card_slice(slice: &xhape_project::mapping::Slice) -> CardSlice {
     let r = slice.input;
     CardSlice {
         name: slice.name.clone(),
@@ -39,7 +39,7 @@ fn logo_for(session: &SharedSession, cache: &Path, id: &str) -> Option<Logo> {
         .video_file(id, cache)
         .ok();
     let logo = path.and_then(|path| {
-        let frame = flux_video::first_frame(&path, LOGO_LONGEST).ok()?;
+        let frame = xhape_video::first_frame(&path, LOGO_LONGEST).ok()?;
         Some(Logo {
             id: id.to_owned(),
             width: frame.width,
@@ -115,14 +115,14 @@ impl CardPreview {
                 everywhere,
                 slices,
             } = &input;
-            let shown: Vec<_> = flux_render::pattern::layout(slices, *size, caption)
+            let shown: Vec<_> = xhape_render::pattern::layout(slices, *size, caption)
                 .into_iter()
                 .zip(slices)
                 .filter_map(|(card, slice)| (*everywhere || slice.card.show).then_some(card))
                 .collect();
             // Match the output stage's detail while bounding portrait and landscape allocations.
             let width = 1280 * size.0 / size.0.max(size.1);
-            let (width, height, rgba) = flux_render::pattern::preview(&shown, *size, width);
+            let (width, height, rgba) = xhape_render::pattern::preview(&shown, *size, width);
             self.revision = self.revision.wrapping_add(1).max(1);
             self.bytes = Vec::with_capacity(rgba.len() + 8);
             self.bytes.extend_from_slice(&self.revision.to_le_bytes());
@@ -190,7 +190,7 @@ impl VideoOutputs {
 /// The colour (`#rrggbb`) the test card of the slice at `index` takes when it names none.
 #[tauri::command]
 pub fn video_card_base(index: usize) -> String {
-    let [r, g, b] = flux_render::palette::default_base(index);
+    let [r, g, b] = xhape_render::palette::default_base(index);
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 

@@ -5,15 +5,15 @@
 use crate::commands::SharedSession;
 use crate::video_commands::known_probe;
 use crate::watch::Watches;
-use flux_project::playhead::{Playhead, Tick};
-use flux_project::vj::{CUES, Playback, Region, Vj};
-use flux_project::{ProjectError, Result};
-use flux_video::{GridPlay, Rate, video_seconds};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
+use xhape_project::playhead::{Playhead, Tick};
+use xhape_project::vj::{CUES, Playback, Region, Vj};
+use xhape_project::{ProjectError, Result};
+use xhape_video::{GridPlay, Rate, video_seconds};
 
 pub(crate) mod beat;
 pub(crate) mod frames;
@@ -37,7 +37,7 @@ pub struct Grid {
     /// An autopilot launched a clip since [`Self::take_advanced`]: the sound has to follow.
     advanced: bool,
     /// The Link session the show is in: the beat count keeps its phase while it runs.
-    link: Option<Arc<flux_link::Link>>,
+    link: Option<Arc<xhape_link::Link>>,
 }
 
 /// How far a nudge moves the pace of the beats, as a fraction of the tempo.
@@ -88,7 +88,7 @@ impl Grid {
 
     /// Joins the Link session `link` (or leaves the one the show is in), counting the beats up to
     /// now at the tempo they had.
-    pub fn set_link(&mut self, link: Option<Arc<flux_link::Link>>, bpm: f64) {
+    pub fn set_link(&mut self, link: Option<Arc<xhape_link::Link>>, bpm: f64) {
         self.beats(bpm);
         self.link = link;
     }
@@ -125,7 +125,7 @@ impl Grid {
         if let Some(link) = &self.link
             && self.rate() == 1.0
         {
-            counted = flux_link::align(counted, link.beat(), flux_link::QUANTUM);
+            counted = xhape_link::align(counted, link.beat(), xhape_link::QUANTUM);
         }
         self.beat = (now.max(at), counted);
         self.beat.1

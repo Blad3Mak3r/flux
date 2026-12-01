@@ -8,13 +8,13 @@ use crate::{
     preferences,
     transport_commands::{SharedOutput, is_playing},
 };
-use flux_project::{GeneratedVoice, OperatorOp, Project, ProjectState, TrackKind, VoiceView};
 use serde::Serialize;
 use std::sync::{
     Arc, Mutex, PoisonError,
     atomic::{AtomicBool, AtomicU64, Ordering},
 };
 use tauri::{AppHandle, Manager, State};
+use xhape_project::{GeneratedVoice, OperatorOp, Project, ProjectState, TrackKind, VoiceView};
 
 pub(crate) mod activity;
 pub(crate) mod jobs;
@@ -45,7 +45,7 @@ pub enum Error {
     Limit,
     MissingRoute,
     Output,
-    Provider { error: flux_voice::Error },
+    Provider { error: xhape_voice::Error },
 }
 
 type Result<T> = std::result::Result<T, Error>;
@@ -57,7 +57,7 @@ pub struct VoiceState {
     session_only: Mutex<bool>,
     pending: Mutex<Option<Pending>>,
     serial: AtomicU64,
-    preview: Mutex<Option<flux_engine::output::Output>>,
+    preview: Mutex<Option<xhape_engine::output::Output>>,
     control: Mutex<()>,
     preview_epoch: AtomicU64,
     voices: Mutex<std::collections::HashMap<String, String>>,
@@ -71,7 +71,7 @@ struct Pending {
 }
 
 struct Unsaved {
-    origin: flux_project::operator::RecordingOrigin,
+    origin: xhape_project::operator::RecordingOrigin,
     extension: String,
     voice_name: Option<String>,
     snapshot: Snapshot,
@@ -117,7 +117,7 @@ impl VoiceState {
         Ok(token)
     }
 
-    pub fn begin_transition(&self) -> flux_project::Result<VoiceTransition<'_>> {
+    pub fn begin_transition(&self) -> xhape_project::Result<VoiceTransition<'_>> {
         let _gate = self.control.lock().unwrap_or_else(PoisonError::into_inner);
         if self
             .pending
@@ -126,7 +126,7 @@ impl VoiceState {
             .is_some()
             || self.transitioning.swap(true, Ordering::AcqRel)
         {
-            return Err(flux_project::ProjectError::Invalid(
+            return Err(xhape_project::ProjectError::Invalid(
                 "voice work must finish and be saved before closing".into(),
             ));
         }
@@ -143,11 +143,11 @@ impl Drop for VoiceTransition<'_> {
     }
 }
 
-const MAX_VOICE_FRAMES: u64 = flux_core::ENGINE_RATE as u64 * 3600;
+const MAX_VOICE_FRAMES: u64 = xhape_core::ENGINE_RATE as u64 * 3600;
 
-fn decode_recording(bytes: Vec<u8>, extension: &str) -> Result<flux_audio::Decoded> {
-    flux_audio::decode_limited(bytes, Some(extension), MAX_VOICE_FRAMES).map_err(|error| {
-        if matches!(error, flux_audio::AudioError::Limit) {
+fn decode_recording(bytes: Vec<u8>, extension: &str) -> Result<xhape_audio::Decoded> {
+    xhape_audio::decode_limited(bytes, Some(extension), MAX_VOICE_FRAMES).map_err(|error| {
+        if matches!(error, xhape_audio::AudioError::Limit) {
             Error::Limit
         } else {
             Error::Audio
@@ -161,7 +161,7 @@ fn snapshot(project: &Project, id: &str, local: Option<&str>) -> Result<Snapshot
             if let TrackKind::Operator { orders, .. } = &track.kind
                 && let Some(order) = orders.iter().find(|o| o.id == id)
             {
-                let voice = flux_project::operator::effective_voice(project, track, local)
+                let voice = xhape_project::operator::effective_voice(project, track, local)
                     .0
                     .ok_or(Error::MissingVoice)?;
                 if order.dialogue.trim().is_empty() && local != Some("recorded") {

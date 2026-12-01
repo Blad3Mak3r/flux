@@ -133,12 +133,12 @@ subprocess helper exercised by its parent recovery test). Socket tests required 
 outside the restricted sandbox. The revised setlist workspace, control inspector and Live layout
 were visually reviewed in a browser using actual components with synthetic show data, in English
 and Spanish at desktop widths down to 960px. The control-creation addition passes all 238
-`flux-project` tests. No real interface, LTC/MTC receiver or external-controller acceptance
+`xhape-project` tests. No real interface, LTC/MTC receiver or external-controller acceptance
 run was performed. No dependency was added.
 
 The follow-up workflow pass adds backend coverage for repeated/aliased/omitted entry summaries,
 exact delays, control counts, movement positions and current/next/completed running-order state.
-`cargo test -p flux-project -p flux-engine --quiet` passes 239 project tests and 327 engine tests;
+`cargo test -p xhape-project -p xhape-engine --quiet` passes 239 project tests and 327 engine tests;
 UDP tests required loopback access outside the restricted sandbox. Frontend typecheck/tests/build,
 workspace Clippy and Rust formatting also pass. Actual components were visually checked with
 synthetic data and simulated IPC at 960x760, 1280x900 and 1440x1080, including Move down, Move to

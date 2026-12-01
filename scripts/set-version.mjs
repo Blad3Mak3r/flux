@@ -15,7 +15,7 @@ const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 /** `1.2.3` as `[1, 2, 3]`. */
 export function parseVersion(text) {
   const match = SEMVER.exec(text);
-  if (!match) throw new Error(`"${text}" is not a version Flux can release. Use X.Y.Z.`);
+  if (!match) throw new Error(`"${text}" is not a version Xhape can release. Use X.Y.Z.`);
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
@@ -56,22 +56,22 @@ export const TARGETS = {
   "package.json": [place(jsonVersion)],
   // The top of the lockfile, then the root package under "packages".
   "package-lock.json": [
-    place(/(^\{\r?\n  "name": "flux-timecode",\r?\n  "version": ")([^"]+)(")/),
-    place(/(\r?\n    "": \{\r?\n      "name": "flux-timecode",\r?\n      "version": ")([^"]+)(")/),
+    place(/(^\{\r?\n  "name": "xhape",\r?\n  "version": ")([^"]+)(")/),
+    place(/(\r?\n    "": \{\r?\n      "name": "xhape",\r?\n      "version": ")([^"]+)(")/),
   ],
   "src-tauri/tauri.conf.json": [place(jsonVersion)],
   "src-tauri/Cargo.toml": [place(crateVersion)],
-  "src-tauri/crates/flux-audio/Cargo.toml": [place(crateVersion)],
-  "src-tauri/crates/flux-core/Cargo.toml": [place(crateVersion)],
-  "src-tauri/crates/flux-engine/Cargo.toml": [place(crateVersion)],
-  "src-tauri/crates/flux-project/Cargo.toml": [place(crateVersion)],
-  "src-tauri/crates/flux-voice/Cargo.toml": [place(crateVersion)],
-  "src-tauri/crates/flux-video/Cargo.toml": [place(crateVersion)],
-  "src-tauri/crates/flux-render/Cargo.toml": [place(crateVersion)],
-  "src-tauri/crates/flux-text/Cargo.toml": [place(crateVersion)],
+  "src-tauri/crates/xhape-audio/Cargo.toml": [place(crateVersion)],
+  "src-tauri/crates/xhape-core/Cargo.toml": [place(crateVersion)],
+  "src-tauri/crates/xhape-engine/Cargo.toml": [place(crateVersion)],
+  "src-tauri/crates/xhape-project/Cargo.toml": [place(crateVersion)],
+  "src-tauri/crates/xhape-voice/Cargo.toml": [place(crateVersion)],
+  "src-tauri/crates/xhape-video/Cargo.toml": [place(crateVersion)],
+  "src-tauri/crates/xhape-render/Cargo.toml": [place(crateVersion)],
+  "src-tauri/crates/xhape-text/Cargo.toml": [place(crateVersion)],
   // The app and its eight crates.
   "src-tauri/Cargo.lock": [
-    place(/(name = "flux-(?:timecode|core|project|audio|engine|voice|video|render|text)"\r?\nversion = ")([^"]+)(")/, 9),
+    place(/(name = "(?:xhape|xhape-core|xhape-project|xhape-audio|xhape-engine|xhape-voice|xhape-video|xhape-render|xhape-text)"\r?\nversion = ")([^"]+)(")/, 9),
   ],
   "README.md": [
     place(/(<img alt="Version )([^"]+)(")/),

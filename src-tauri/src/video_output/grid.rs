@@ -10,29 +10,29 @@ pub(crate) struct GridSources<'a> {
 /// The grid at one frame: the pictures the deck shows, how the groups look, the clock and the
 /// composition's effects. The output windows and the recorder both draw from it.
 pub(crate) struct GridFrame {
-    pub shown: Vec<flux_video::Shown>,
-    pub looks: Vec<flux_video::GroupLook>,
-    pub time: flux_render::Time,
-    pub post: flux_render::Post,
+    pub shown: Vec<xhape_video::Shown>,
+    pub looks: Vec<xhape_video::GroupLook>,
+    pub time: xhape_render::Time,
+    pub post: xhape_render::Post,
 }
 
 /// Moves the grid's clock on to now: what is playing, the instant, and the clock the modulation
 /// runs on.
 pub(super) fn tick_grid(
     grid: &crate::vj_commands::SharedGrid,
-    vj: &flux_project::vj::Vj,
+    vj: &xhape_project::vj::Vj,
     bpm: f64,
 ) -> (
-    flux_video::GridPlay,
-    flux_project::playhead::Tick,
-    flux_project::vj_modulation::Clock,
+    xhape_video::GridPlay,
+    xhape_project::playhead::Tick,
+    xhape_project::vj_modulation::Clock,
 ) {
     let (play, now) = {
         let mut grid = grid.lock().unwrap_or_else(PoisonError::into_inner);
         let now = grid.tick(vj, bpm);
         (grid.play.clone(), now)
     };
-    let clock = flux_project::vj_modulation::Clock {
+    let clock = xhape_project::vj_modulation::Clock {
         seconds: now.time.as_secs_f64(),
         beats: now.beats,
     };
@@ -44,12 +44,12 @@ pub(super) fn tick_grid(
 /// kept between frames and patched; it is reset when `vj` changes. `outlines` are the slices an
 /// outline generator draws.
 pub(crate) fn grid_frame(
-    vj: &flux_project::vj::Vj,
+    vj: &xhape_project::vj::Vj,
     bpm: f64,
     sources: &GridSources<'_>,
-    drawn: &mut Option<flux_project::vj::Vj>,
+    drawn: &mut Option<xhape_project::vj::Vj>,
     size: (u32, u32),
-    outlines: &[(String, flux_project::mapping::Rect)],
+    outlines: &[(String, xhape_project::mapping::Rect)],
     dt: f32,
 ) -> GridFrame {
     let (play, now, clock) = tick_grid(sources.grid, vj, bpm);
@@ -64,11 +64,11 @@ pub(crate) fn grid_frame(
         .map(|deck| deck.show_grid(drawn, &play, now, size, outlines))
         .unwrap_or_default();
     let post = if play.blackout() {
-        flux_render::Post::default()
+        xhape_render::Post::default()
     } else {
         composition_post(drawn, clock, dt).with_graph_mixer(
             &drawn.graphs,
-            flux_render::Time {
+            xhape_render::Time {
                 seconds: clock.seconds,
                 beats,
             },
@@ -81,7 +81,7 @@ pub(crate) fn grid_frame(
     GridFrame {
         shown,
         looks,
-        time: flux_render::Time {
+        time: xhape_render::Time {
             seconds: clock.seconds,
             beats,
         },
@@ -89,7 +89,7 @@ pub(crate) fn grid_frame(
     }
 }
 
-pub(super) fn masks_of(masks: &[flux_project::mapping::Mask]) -> Vec<Mask> {
+pub(super) fn masks_of(masks: &[xhape_project::mapping::Mask]) -> Vec<Mask> {
     masks
         .iter()
         .filter(|mask| !mask.hidden)
@@ -100,7 +100,7 @@ pub(super) fn masks_of(masks: &[flux_project::mapping::Mask]) -> Vec<Mask> {
         .collect()
 }
 
-pub(super) fn quad_of(slice: &flux_project::mapping::Slice) -> Quad {
+pub(super) fn quad_of(slice: &xhape_project::mapping::Slice) -> Quad {
     let r = &slice.input;
     Quad {
         input: [r.x, r.y, r.width, r.height],
@@ -117,29 +117,29 @@ pub(super) fn quad_of(slice: &flux_project::mapping::Slice) -> Quad {
 
 /// How the groups and the layers mixing a transition are drawn `now`.
 pub(super) fn looks_of(
-    play: &flux_video::GridPlay,
-    vj: &flux_project::vj::Vj,
-    now: flux_project::playhead::Tick,
-) -> Vec<flux_video::GroupLook> {
+    play: &xhape_video::GridPlay,
+    vj: &xhape_project::vj::Vj,
+    now: xhape_project::playhead::Tick,
+) -> Vec<xhape_video::GroupLook> {
     let mut looks = play.group_looks(vj);
     looks.extend(play.transition_looks(vj, now));
     looks
 }
 
 /// The slices an outline generator draws: the visible ones of the enabled screens.
-pub(crate) fn outlines(session: &SharedSession) -> Vec<(String, flux_project::mapping::Rect)> {
+pub(crate) fn outlines(session: &SharedSession) -> Vec<(String, xhape_project::mapping::Rect)> {
     let screens = session
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .video_screens();
-    flux_project::mapping::outline_inputs(&screens)
+    xhape_project::mapping::outline_inputs(&screens)
 }
 
 /// The composition: the size the clips are sized into, the slices cut and the card drawn.
 pub(crate) fn composition_size(session: &SharedSession) -> (u32, u32) {
     crate::video_commands::picture_size(session)
         .filter(|&(w, h)| {
-            let sides = flux_project::mapping::COMPOSITION_SIDES;
+            let sides = xhape_project::mapping::COMPOSITION_SIDES;
             sides.contains(&w) && sides.contains(&h)
         })
         .unwrap_or(CARD_SIZE)
@@ -150,14 +150,14 @@ pub(crate) fn composition_size(session: &SharedSession) -> (u32, u32) {
 /// a group are drawn as one item, with the group's look in `looks`; a group that has none (it is
 /// bypassed or left out by the solos) shows nothing.
 pub(crate) fn items<'a>(
-    shown: &'a [flux_video::Shown],
-    looks: &'a [flux_video::GroupLook],
-    library: Option<&'a flux_project::graph::Library>,
+    shown: &'a [xhape_video::Shown],
+    looks: &'a [xhape_video::GroupLook],
+    library: Option<&'a xhape_project::graph::Library>,
     composition: (u32, u32),
-    time: flux_render::Time,
+    time: xhape_render::Time,
     keep_underlay: bool,
-) -> Vec<flux_render::Item<'a>> {
-    use flux_render::{Group, Item};
+) -> Vec<xhape_render::Item<'a>> {
+    use xhape_render::{Group, Item};
     let mut items = Vec::new();
     for run in shown.chunk_by(|a, b| a.layer.group == b.layer.group) {
         let (inner, mut hides) = run_pictures(
@@ -176,10 +176,10 @@ pub(crate) fn items<'a>(
                 if inner.is_empty() {
                     continue;
                 }
-                let effects = flux_render::Effects::new(&look.effects, time);
-                let graph_effects = flux_render::GraphEffects::new(&look.effects, library, time);
+                let effects = xhape_render::Effects::new(&look.effects, time);
+                let graph_effects = xhape_render::GraphEffects::new(&look.effects, library, time);
                 hides &= graph_effects.is_none()
-                    && look.blend == flux_project::vj::Blend::Alpha
+                    && look.blend == xhape_project::vj::Blend::Alpha
                     && look.opacity >= 1.0
                     && effects.is_identity();
                 items.push(Item::Group(Group {
@@ -202,7 +202,7 @@ pub(crate) fn items<'a>(
 /// The pictures of `shown` (topmost first) without groups, the bottom first.
 #[cfg(test)]
 pub(super) fn pictures(
-    shown: &[flux_video::Shown],
+    shown: &[xhape_video::Shown],
     composition: (u32, u32),
     beats: f64,
 ) -> Vec<Picture<'_>> {
@@ -210,9 +210,9 @@ pub(super) fn pictures(
 }
 
 fn run_pictures<'a>(
-    shown: &'a [flux_video::Shown],
+    shown: &'a [xhape_video::Shown],
     composition: (u32, u32),
-    library: Option<&'a flux_project::graph::Library>,
+    library: Option<&'a xhape_project::graph::Library>,
     beats: f64,
     keep_underlay: bool,
 ) -> (Vec<Picture<'a>>, bool) {
@@ -220,9 +220,9 @@ fn run_pictures<'a>(
     let mut hides = false;
     for shown in shown {
         let layer = &shown.layer;
-        let graph = shown.graph.as_ref().map(|patch| flux_render::GraphSource {
+        let graph = shown.graph.as_ref().map(|patch| xhape_render::GraphSource {
             patch,
-            time: flux_render::Time {
+            time: xhape_render::Time {
                 seconds: layer.frame as f64 / 1000.0,
                 beats,
             },
@@ -233,9 +233,9 @@ fn run_pictures<'a>(
                 frame.width,
                 frame.height,
                 match &frame.texture {
-                    Some((flux_video::Texture::Bc1, blocks)) => Pixels::Bc1(blocks),
-                    Some((flux_video::Texture::Bc3, blocks)) => Pixels::Bc3(blocks),
-                    Some((flux_video::Texture::Yuv(format), planes)) => {
+                    Some((xhape_video::Texture::Bc1, blocks)) => Pixels::Bc1(blocks),
+                    Some((xhape_video::Texture::Bc3, blocks)) => Pixels::Bc3(blocks),
+                    Some((xhape_video::Texture::Yuv(format), planes)) => {
                         Pixels::Yuv(planes, *format)
                     }
                     None => Pixels::Rgba(&frame.rgba),
@@ -247,17 +247,17 @@ fn run_pictures<'a>(
         };
         let mut hash = DefaultHasher::new();
         (&layer.clip, index).hash(&mut hash);
-        let place = flux_render::transformed(
-            flux_render::placement(sizing(layer.fit), (width, height), composition),
+        let place = xhape_render::transformed(
+            xhape_render::placement(sizing(layer.fit), (width, height), composition),
             layer.scale,
             layer.position,
         );
-        let time = flux_render::Time {
+        let time = xhape_render::Time {
             seconds: layer.elapsed.as_secs_f64(),
             beats,
         };
-        let effects = flux_render::Effects::new(&layer.effects, time);
-        let graph_effects = flux_render::GraphEffects::new(&layer.effects, library, time);
+        let effects = xhape_render::Effects::new(&layer.effects, time);
+        let graph_effects = xhape_render::GraphEffects::new(&layer.effects, library, time);
         pictures.push(Picture {
             id: hash.finish(),
             width,
@@ -271,7 +271,7 @@ fn run_pictures<'a>(
             effects,
             nearest: false,
         });
-        let alpha_blend = layer.blend == flux_project::vj::Blend::Alpha;
+        let alpha_blend = layer.blend == xhape_project::vj::Blend::Alpha;
         // Effects can leave parts of the picture clear (a zoom out, a blur's soft edge), so a
         // picture with any hides nothing below it.
         if !keep_underlay
@@ -293,18 +293,18 @@ fn run_pictures<'a>(
 /// What the composition's effects of `vj` come to at `clock`, `dt` seconds after the last frame;
 /// none while they are bypassed.
 pub(super) fn composition_post(
-    vj: &flux_project::vj::Vj,
-    clock: flux_project::vj_modulation::Clock,
+    vj: &xhape_project::vj::Vj,
+    clock: xhape_project::vj_modulation::Clock,
     dt: f32,
-) -> flux_render::Post {
+) -> xhape_render::Post {
     if vj.composition_bypass {
-        return flux_render::Post::default();
+        return xhape_render::Post::default();
     }
-    let time = flux_render::Time {
+    let time = xhape_render::Time {
         seconds: clock.seconds,
         beats: clock.beats,
     };
-    flux_render::Post::new(&vj.composition_effects, time, dt).with_effect_graphs(
+    xhape_render::Post::new(&vj.composition_effects, time, dt).with_effect_graphs(
         &vj.composition_effects,
         &vj.graphs,
         time,

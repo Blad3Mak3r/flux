@@ -1,8 +1,8 @@
 //! Running the mappings of a VJ show: what a MIDI controller or an OSC message does to the grid.
 //!
 //! The decoding, the mappings, the scaling and the plan of each command are pure and live in
-//! `flux_project::vj_mapping` (tested without hardware); what is here carries them out on the
-//! `flux-control` thread, through the same backend paths as the window: an edit of the project
+//! `xhape_project::vj_mapping` (tested without hardware); what is here carries them out on the
+//! `xhape-control` thread, through the same backend paths as the window: an edit of the project
 //! goes through the session as `vj_edit` does, a launch or a stop through [`crate::vj_commands`].
 //!
 //! **Undo.** A discrete edit (a bypass, a deck, a tempo button, a learned mapping) is sent to the
@@ -25,12 +25,12 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::commands::SharedSession;
 use crate::vj_commands::{BeatOp, SharedGrid, beat, play};
-use flux_engine::artnet::{self, DmxFrame, DmxLearn, DmxState};
-use flux_engine::control::{KeyMsg, MidiMsg, OscMessage};
-use flux_project::vj_mapping::{
+use xhape_engine::artnet::{self, DmxFrame, DmxLearn, DmxState};
+use xhape_engine::control::{KeyMsg, MidiMsg, OscMessage};
+use xhape_project::vj_mapping::{
     Command, Heard, Plan, PlayAction, Source, Target, coalesce, osc_command, osc_level, plan, react,
 };
-use flux_project::{Project, ProjectError, VjOp};
+use xhape_project::{Project, ProjectError, VjOp};
 
 /// The event with the project after a mapping changed it.
 pub const VJ_CONTROL: &str = "vj-control";
@@ -148,7 +148,7 @@ impl Gesture {
     }
 }
 
-/// What the `flux-control` thread keeps to run the mappings.
+/// What the `xhape-control` thread keeps to run the mappings.
 pub struct VjRunner {
     app: AppHandle,
     learn: SharedLearn,
@@ -352,7 +352,7 @@ impl VjRunner {
         let released_button = matches!(
             heard.source,
             Source::Midi {
-                kind: flux_project::vj_mapping::MidiKind::Note,
+                kind: xhape_project::vj_mapping::MidiKind::Note,
                 ..
             } | Source::Key { .. }
         ) && !heard.down;

@@ -12,7 +12,7 @@ With Edit preview configured, assigned tracks audition there, even if their Live
 
 ## Prepared routing and real-time mixing
 
-`flux-project::routing` owns portable assignments, validation, choices and edits. Installation preferences resolve physical routes for the active timeline. `flux-engine::audio_routing` prepares track membership and zero-based channels before starting any callback.
+`xhape-project::routing` owns portable assignments, validation, choices and edits. Installation preferences resolve physical routes for the active timeline. `xhape-engine::audio_routing` prepares track membership and zero-based channels before starting any callback.
 
 The existing Programme interface remains the master clock even when all audible tracks are routed elsewhere. The output planner groups named routes, LTC and the metronome by canonical device, including aliases, and opens one playback stream per physical interface. Each callback mixes the selected track IDs into prepared stereo lanes, sums contributions on each hardware channel and clamps once. Mono receives the average of the stereo pair. Track mute, gains, envelopes, fades, trims and peak meters remain in the shared mixer; decoded assets are shared.
 

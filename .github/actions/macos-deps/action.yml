@@ -1,5 +1,5 @@
 name: macOS system dependencies
-description: FFmpeg for flux-video.
+description: FFmpeg for xhape-video.
 
 runs:
   using: composite

@@ -2,7 +2,7 @@
 // the backend's file (`vj_shortcuts.json`): it refuses to learn exactly these keys, and the keys and the menus here read
 // the same entries. Nothing else is bound; plain and Shift keys belong to the user's keyboard mapping.
 
-import list from "../../src-tauri/crates/flux-project/src/vj_shortcuts.json";
+import list from "../../src-tauri/crates/xhape-project/src/vj_shortcuts.json";
 import { MOD_KEY } from "../components/menus";
 
 export type ShortcutAction = (typeof list)[number]["action"];

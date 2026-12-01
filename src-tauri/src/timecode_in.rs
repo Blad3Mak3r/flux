@@ -5,10 +5,10 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use flux_engine::chase::{Latest, LtcReader, MtcReader, Reading};
-use flux_engine::control_in::ListenError;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
+use xhape_engine::chase::{Latest, LtcReader, MtcReader, Reading};
+use xhape_engine::control_in::ListenError;
 
 use crate::preferences::{self, Microphone};
 
@@ -150,7 +150,7 @@ pub fn timecode_in_close(inputs: State<'_, SharedTimecodeIn>) {
 /// The MIDI inputs MTC can come in on.
 #[tauri::command]
 pub fn timecode_midi_inputs() -> Result<Vec<String>, String> {
-    flux_engine::devices::list_midi_inputs()
+    xhape_engine::devices::list_midi_inputs()
         .map(|ports| ports.into_iter().map(|port| port.name).collect())
         .map_err(|error| error.to_string())
 }

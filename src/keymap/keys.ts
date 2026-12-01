@@ -1,6 +1,6 @@
 // The window's side of the keyboard: it writes a key press as the backend's text for it, looks that up in the
 // keys the backend sent, and spells a combination for a menu or the shortcuts page. Which keys do what is the
-// backend's table (flux-project/src/keymap.rs); nothing here decides it.
+// backend's table (xhape-project/src/keymap.rs); nothing here decides it.
 
 import { usePreferences } from "../preferences/store";
 import type { Action } from "./actions";

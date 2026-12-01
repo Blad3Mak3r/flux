@@ -24,12 +24,12 @@ pub(crate) fn snapshot(state: &SharedOutput) -> Option<(Position, Arc<CueList>)>
 /// device stops the transport and takes GO away.
 pub(crate) fn light_snapshot(
     state: &SharedOutput,
-) -> Option<(Position, Arc<CueList>, Option<flux_engine::show::ShowTick>)> {
+) -> Option<(Position, Arc<CueList>, Option<xhape_engine::show::ShowTick>)> {
     lock(state).as_ref().map(|running| {
         let reader = running.output.reader();
         if let Some((plan, mut tick, mut position)) = reader.show_snapshot() {
             if position.device_lost {
-                tick.go = flux_engine::show::GoAction::None;
+                tick.go = xhape_engine::show::GoAction::None;
                 position.state = TransportState::Stopped;
             }
             (

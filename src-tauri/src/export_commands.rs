@@ -1,7 +1,7 @@
 //! Tauri commands that write the project out as files for other people: the cue sheet and the LTC
 //! of a timeline as a WAV file.
 //!
-//! The content is built by [`flux_engine::cue_sheet`] from the same cues the Live view shows. The
+//! The content is built by [`xhape_engine::cue_sheet`] from the same cues the Live view shows. The
 //! cue lengths can need decoding audio, so the work runs on the blocking pool and never touches a
 //! running output.
 
@@ -17,10 +17,10 @@ use tauri::ipc::Channel;
 
 use crate::commands::SharedSession;
 use crate::live_commands::{active_timeline, cue_list};
-use flux_audio::{AudioError, SharedAudio};
-use flux_engine::cue_sheet::{self, SheetLabels, SheetTimeline};
-use flux_engine::ltc_wav;
-use flux_project::{DEFAULT_LTC_LEVEL, Project, ProjectError, Timeline};
+use xhape_audio::{AudioError, SharedAudio};
+use xhape_engine::cue_sheet::{self, SheetLabels, SheetTimeline};
+use xhape_engine::ltc_wav;
+use xhape_project::{DEFAULT_LTC_LEVEL, Project, ProjectError, Timeline};
 
 /// Which timelines go into the sheet.
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -215,7 +215,7 @@ mod tests {
     use super::*;
 
     fn timeline_at_one_hour() -> Timeline {
-        let mut project = Project::new("Show", flux_project::FrameRate::Fps25);
+        let mut project = Project::new("Show", xhape_project::FrameRate::Fps25);
         project.timelines[0].timecode.start = 90_000;
         project.timelines.remove(0)
     }

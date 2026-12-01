@@ -1,8 +1,8 @@
 //! Recording the VJ composition to a HAP QuickTime file (`docs/vj-mode.md`, Recording). A thread draws
 //! the composition on a GPU of its own with no window, one frame for each tick of the project's frame
-//! rate, and hands the frames to `flux_video::Recorder`, which compresses and writes them on another.
+//! rate, and hands the frames to `xhape_video::Recorder`, which compresses and writes them on another.
 //! The sound is the grid's programme mix, which the output's audio callback copies into a lock-free
-//! ring while a recording is on (`flux_engine::analysis::record_tap`). Nothing here logs from the
+//! ring while a recording is on (`xhape_engine::analysis::record_tap`). Nothing here logs from the
 //! frame loop: the counters are read by `vj_record_watch` and written to the log when it stops.
 
 use std::path::{Path, PathBuf};
@@ -17,10 +17,10 @@ use tauri::{AppHandle, Manager, State};
 use crate::commands::SharedSession;
 use crate::transport_commands::SharedOutput;
 use crate::video_output::{self, GridSources, SharedVideoOutput};
-use flux_engine::analysis::{self, Ring};
-use flux_project::{Project, ProjectState};
-use flux_render::Screen;
-use flux_video::{RecordConfig, RecordCounters, Recorder};
+use xhape_engine::analysis::{self, Ring};
+use xhape_project::{Project, ProjectState};
+use xhape_render::Screen;
+use xhape_video::{RecordConfig, RecordCounters, Recorder};
 
 /// The recording being made, if any.
 pub type SharedRecording = Arc<Mutex<Option<Active>>>;
@@ -340,7 +340,7 @@ fn current(active: &Active) -> RecordState {
 }
 
 fn start(app: &AppHandle, recording: &SharedRecording) -> Result<RecordState, String> {
-    if !flux_video::hap_available() {
+    if !xhape_video::hap_available() {
         return Err("this build of FFmpeg cannot write HAP, which recordings use".into());
     }
     let mut slot = recording.lock().unwrap_or_else(PoisonError::into_inner);
@@ -383,7 +383,7 @@ fn start(app: &AppHandle, recording: &SharedRecording) -> Result<RecordState, St
         path: path.clone(),
         size,
         rate,
-        audio: audio.then_some((flux_audio::ENGINE_RATE, 2)),
+        audio: audio.then_some((xhape_audio::ENGINE_RATE, 2)),
     })
     .map_err(|err| err.to_string())?;
     let counters = Arc::clone(recorder.counters());
@@ -404,7 +404,7 @@ fn start(app: &AppHandle, recording: &SharedRecording) -> Result<RecordState, St
     };
     let (ready_tx, ready_rx) = std::sync::mpsc::channel();
     let thread = thread::Builder::new()
-        .name("flux-vj-record".into())
+        .name("xhape-vj-record".into())
         .spawn(move || record(job, &ready_tx))
         .map_err(|err| err.to_string())?;
     match ready_rx.recv_timeout(Duration::from_secs(30)) {

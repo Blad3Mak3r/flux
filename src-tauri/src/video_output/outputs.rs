@@ -103,7 +103,7 @@ impl VideoOutputs {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .as_ref()
-            .and_then(flux_video::VideoDeck::decoding)
+            .and_then(xhape_video::VideoDeck::decoding)
             .map(decoding_name);
         VideoOutputStatus {
             displays,

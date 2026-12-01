@@ -1592,172 +1592,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "98de4bbd547a563b716d8dfa9aad1cb19bfab00f4fa09a6a4ed21dbcf44ce9c4"
 
 [[package]]
-name = "flux-audio"
-version = "0.4.1"
-dependencies = [
- "flux-core",
- "flux-project",
- "rubato",
- "serde",
- "symphonia",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "flux-capture"
-version = "0.2.2"
-dependencies = [
- "ffmpeg-next",
-]
-
-[[package]]
-name = "flux-core"
-version = "0.4.1"
-dependencies = [
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "flux-engine"
-version = "0.4.1"
-dependencies = [
- "arc-swap",
- "cpal",
- "flux-audio",
- "flux-core",
- "flux-project",
- "midir",
- "realfft",
- "serde",
- "serde_json",
- "socket2",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "flux-hardware"
-version = "0.3.0"
-dependencies = [
- "sysinfo",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "flux-link"
-version = "0.2.2"
-dependencies = [
- "rusty_link",
-]
-
-[[package]]
-name = "flux-project"
-version = "0.4.1"
-dependencies = [
- "crc32fast",
- "flux-core",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "uuid",
- "zip",
-]
-
-[[package]]
-name = "flux-render"
-version = "0.4.1"
-dependencies = [
- "flux-core",
- "flux-project",
- "flux-text",
- "naga",
- "pollster",
- "thiserror 2.0.21",
- "wgpu",
-]
-
-[[package]]
-name = "flux-svg"
-version = "0.3.0"
-dependencies = [
- "resvg",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "flux-text"
-version = "0.4.1"
-dependencies = [
- "ab_glyph",
- "ab_glyph_rasterizer",
- "fontdb",
- "png",
- "rustybuzz",
-]
-
-[[package]]
-name = "flux-timecode"
-version = "0.4.1"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "dirs",
- "flux-audio",
- "flux-capture",
- "flux-core",
- "flux-engine",
- "flux-hardware",
- "flux-link",
- "flux-project",
- "flux-render",
- "flux-text",
- "flux-video",
- "flux-voice",
- "keyring",
- "log",
- "png",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-opener",
- "tauri-plugin-updater",
- "tempfile",
- "thiserror 2.0.21",
- "uuid",
- "zip",
-]
-
-[[package]]
-name = "flux-video"
-version = "0.4.1"
-dependencies = [
- "ffmpeg-next",
- "flux-audio",
- "flux-capture",
- "flux-core",
- "flux-project",
- "flux-svg",
- "flux-text",
- "jpeg-encoder",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "flux-voice"
-version = "0.4.1"
-dependencies = [
- "reqwest 0.12.28",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "fnv"
 version = "1.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7681,6 +7515,172 @@ checksum = "963d6fab92d5504b971dc8bd90ca743c2575e590bc8071ea5bc571598667ae08"
 dependencies = [
  "libc",
  "rustix",
+]
+
+[[package]]
+name = "xhape"
+version = "0.4.1"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "dirs",
+ "keyring",
+ "log",
+ "png",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-opener",
+ "tauri-plugin-updater",
+ "tempfile",
+ "thiserror 2.0.21",
+ "uuid",
+ "xhape-audio",
+ "xhape-capture",
+ "xhape-core",
+ "xhape-engine",
+ "xhape-hardware",
+ "xhape-link",
+ "xhape-project",
+ "xhape-render",
+ "xhape-text",
+ "xhape-video",
+ "xhape-voice",
+ "zip",
+]
+
+[[package]]
+name = "xhape-audio"
+version = "0.4.1"
+dependencies = [
+ "rubato",
+ "serde",
+ "symphonia",
+ "thiserror 2.0.21",
+ "xhape-core",
+ "xhape-project",
+]
+
+[[package]]
+name = "xhape-capture"
+version = "0.2.2"
+dependencies = [
+ "ffmpeg-next",
+]
+
+[[package]]
+name = "xhape-core"
+version = "0.4.1"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "xhape-engine"
+version = "0.4.1"
+dependencies = [
+ "arc-swap",
+ "cpal",
+ "midir",
+ "realfft",
+ "serde",
+ "serde_json",
+ "socket2",
+ "thiserror 2.0.21",
+ "xhape-audio",
+ "xhape-core",
+ "xhape-project",
+]
+
+[[package]]
+name = "xhape-hardware"
+version = "0.3.0"
+dependencies = [
+ "sysinfo",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "xhape-link"
+version = "0.2.2"
+dependencies = [
+ "rusty_link",
+]
+
+[[package]]
+name = "xhape-project"
+version = "0.4.1"
+dependencies = [
+ "crc32fast",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "uuid",
+ "xhape-core",
+ "zip",
+]
+
+[[package]]
+name = "xhape-render"
+version = "0.4.1"
+dependencies = [
+ "naga",
+ "pollster",
+ "thiserror 2.0.21",
+ "wgpu",
+ "xhape-core",
+ "xhape-project",
+ "xhape-text",
+]
+
+[[package]]
+name = "xhape-svg"
+version = "0.3.0"
+dependencies = [
+ "resvg",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "xhape-text"
+version = "0.4.1"
+dependencies = [
+ "ab_glyph",
+ "ab_glyph_rasterizer",
+ "fontdb",
+ "png",
+ "rustybuzz",
+]
+
+[[package]]
+name = "xhape-video"
+version = "0.4.1"
+dependencies = [
+ "ffmpeg-next",
+ "jpeg-encoder",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "xhape-audio",
+ "xhape-capture",
+ "xhape-core",
+ "xhape-project",
+ "xhape-svg",
+ "xhape-text",
+]
+
+[[package]]
+name = "xhape-voice"
+version = "0.4.1"
+dependencies = [
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

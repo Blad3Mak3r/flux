@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-// Mirrors src-tauri/src/control.rs and src-tauri/crates/flux-engine/src/control.rs. The backend
+// Mirrors src-tauri/src/control.rs and src-tauri/crates/xhape-engine/src/control.rs. The backend
 // listens, decodes, maps and runs the actions; the window shows the choices and forwards them.
 
 export type ControlAction =

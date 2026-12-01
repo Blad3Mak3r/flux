@@ -17,7 +17,7 @@ import type { VideoScreen } from "../video/mapping";
 import { layoutActivate, layoutClose, layoutEqualize, layoutMove, layoutReorder, layoutResize, useVj } from "./store";
 
 /** What a dragged tab carries: the id of its panel. */
-const PANEL = "application/x-flux-vj-panel";
+const PANEL = "application/x-xhape-vj-panel";
 /** The share a keyboard step moves a splitter by. */
 const STEP = 0.02;
 /** How close to an edge, as a share of the target, a drop takes that edge. */

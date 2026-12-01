@@ -21,7 +21,7 @@ pub fn analysis_source(app: &AppHandle) -> AnalysisSource {
 impl Preferences {
     /// What the window is sent: these preferences with the keys every action has now.
     pub(super) fn sent(mut self) -> Self {
-        self.keymap = flux_project::keymap::view(&self.shortcuts);
+        self.keymap = xhape_project::keymap::view(&self.shortcuts);
         self
     }
 }
@@ -64,7 +64,7 @@ pub fn preferences_change(
 
 #[derive(Serialize)]
 pub struct ResolvedOutputs {
-    choices: Vec<flux_project::routing::AudioChoice>,
+    choices: Vec<xhape_project::routing::AudioChoice>,
     live: OutputConfig,
     edit: OutputConfig,
     audition: bool,
@@ -74,7 +74,7 @@ pub struct ResolvedOutputs {
 pub fn preferences_resolve(
     app: AppHandle,
     state: State<'_, Store>,
-    project: flux_project::Project,
+    project: xhape_project::Project,
     session: State<'_, crate::commands::SharedSession>,
 ) -> Result<ResolvedOutputs, String> {
     project.validate().map_err(|e| e.to_string())?;
@@ -87,7 +87,7 @@ pub fn preferences_resolve(
     let prefs = preferences_get(app, state)?;
     let audition = prefs.preview.is_some();
     Ok(ResolvedOutputs {
-        choices: flux_project::routing::choices(&project),
+        choices: xhape_project::routing::choices(&project),
         live: prefs.resolve_project(&project, &timeline, false),
         edit: prefs.resolve_project(&project, &timeline, audition),
         audition,

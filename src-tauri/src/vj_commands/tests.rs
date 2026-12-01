@@ -68,7 +68,7 @@ fn set_paused_should_hold_the_count_of_the_clock_that_runs() {
 
 #[test]
 fn a_grid_in_a_link_session_should_keep_the_phase_of_its_bar() {
-    let link = Arc::new(flux_link::Link::new(120.0));
+    let link = Arc::new(xhape_link::Link::new(120.0));
     let mut grid = Grid::default();
     grid.set_link(Some(Arc::clone(&link)), 120.0);
     // Counts that would drift from the session's phase are put back on it.
@@ -108,8 +108,8 @@ fn nudge_should_change_the_pace_only_while_held() {
     grid.nudge(0, 120.0);
     assert_eq!(grid.pace, 1.0);
 }
-use flux_project::playhead::Motion;
-use flux_project::vj::{Direction, Tempo};
+use xhape_project::playhead::Motion;
+use xhape_project::vj::{Direction, Tempo};
 
 fn head(motion: Motion) -> Playhead {
     Playhead::launch(motion, Tick::default())

@@ -14,7 +14,7 @@ export async function exportDiagnostics(): Promise<string | null> {
   const day = new Date().toISOString().slice(0, 10);
   const path = await save({
     filters: [{ name: "Zip", extensions: ["zip"] }],
-    defaultPath: `flux-diagnostics-${day}.zip`,
+    defaultPath: `xhape-diagnostics-${day}.zip`,
   });
   if (path === null) return null;
   await invoke<void>("diagnostics_export", { path });

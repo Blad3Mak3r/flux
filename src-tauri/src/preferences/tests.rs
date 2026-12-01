@@ -1,11 +1,11 @@
 use super::*;
 #[test]
 fn project_destinations_resolve_locally_and_preview_preserves_silent_tracks() {
-    use flux_project::{
+    use xhape_project::{
         Track, TrackKind,
         routing::{AudioAssignment, AudioBus},
     };
-    let mut project = flux_project::Project::new("Show", flux_project::FrameRate::Fps25);
+    let mut project = xhape_project::Project::new("Show", xhape_project::FrameRate::Fps25);
     let id = "5fda6c22-87d3-40e9-9710-589f8c1ef8f0".to_owned();
     project.output.audio.push(AudioBus {
         id: id.clone(),
@@ -167,7 +167,7 @@ fn two_shows_use_shared_routes_and_independent_levels() {
     );
     let show = |level| ShowOutputs {
         audio: Vec::new(),
-        ltc: vec![flux_project::LtcSignal {
+        ltc: vec![xhape_project::LtcSignal {
             slot: 2,
             level: Some(level),
         }],
@@ -300,12 +300,12 @@ fn a_vj_show_should_run_its_midi_clock_free() {
         index: 0,
     })
     .unwrap();
-    let mut project = flux_project::Project::new("Show", flux_project::FrameRate::Fps25);
+    let mut project = xhape_project::Project::new("Show", xhape_project::FrameRate::Fps25);
     project.output.midi_clock = true;
     let timeline = project.timelines[0].clone();
     let cue = p.resolve_project(&project, &timeline, false);
     assert!(!cue.midi_clock.unwrap().free_run);
-    project.mode = flux_project::ProjectMode::Vj;
+    project.mode = xhape_project::ProjectMode::Vj;
     let vj = p.resolve_project(&project, &timeline, false);
     assert!(vj.midi_clock.unwrap().free_run);
 }
@@ -408,7 +408,7 @@ fn shortcuts_round_trip_and_refuse_a_key_in_use() {
         ))
         .unwrap_err();
     assert_eq!(error, "conflict:addMarker");
-    let dir = std::env::temp_dir().join(format!("flux-keys-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("xhape-keys-{}", std::process::id()));
     let path = dir.join("preferences.json");
     save(&path, &prefs.clone().sent()).unwrap();
     let loaded = load(&path);
@@ -434,7 +434,9 @@ fn shortcuts_round_trip_and_refuse_a_key_in_use() {
 fn every_action_the_window_uses_is_in_the_table() {
     let ts = include_str!("../../../src/keymap/actions.ts");
     let used: std::collections::BTreeSet<&str> = ts.split('"').skip(1).step_by(2).collect();
-    let table: std::collections::BTreeSet<&str> =
-        flux_project::keymap::ACTIONS.iter().map(|a| a.id).collect();
+    let table: std::collections::BTreeSet<&str> = xhape_project::keymap::ACTIONS
+        .iter()
+        .map(|a| a.id)
+        .collect();
     assert_eq!(used, table);
 }

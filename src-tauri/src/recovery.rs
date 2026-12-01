@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use flux_project::{Document, Project, ProjectError, Result, Session, recovery};
 use tauri::{AppHandle, Emitter, Manager, State};
+use xhape_project::{Document, Project, ProjectError, Result, Session, recovery};
 
 use crate::commands::SharedSession;
 
@@ -125,7 +125,7 @@ pub fn start(app: &AppHandle) -> Result<()> {
     let store = Arc::downgrade(&store);
     let app = app.clone();
     std::thread::Builder::new()
-        .name("flux-recovery".into())
+        .name("xhape-recovery".into())
         .spawn(move || {
             let mut worker = Worker::default();
             let mut failed = false;
@@ -295,7 +295,7 @@ pub async fn abandon(session: &SharedSession, store: &SharedRecoveries) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flux_project::FrameRate;
+    use xhape_project::FrameRate;
 
     #[test]
     #[ignore = "subprocess fixture for killed_process_should_leave_a_restorable_edit"]

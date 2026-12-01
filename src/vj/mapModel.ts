@@ -1,5 +1,5 @@
 // What the map mode shows about a mapping: how a target is classed, keyed and named. The backend decides what a
-// mapping does (`flux-project/src/vj_mapping.rs`); these are only the words and the numbers' units to show it by.
+// mapping does (`xhape-project/src/vj_mapping.rs`); these are only the words and the numbers' units to show it by.
 
 import type { MessageKey, Translate } from "../i18n";
 import type { VjEffectCatalog } from "./api";

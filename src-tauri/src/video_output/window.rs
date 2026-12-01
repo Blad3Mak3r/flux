@@ -204,11 +204,11 @@ impl VideoOutput {
             frames: render_frames,
         };
         let thread = thread::Builder::new()
-            .name("flux-video-output".into())
+            .name("xhape-video-output".into())
             .spawn(move || match Screen::new(target, width, height) {
                 Ok(screen) => {
                     let adapter = screen.adapter();
-                    let gpu = flux_hardware::Gpu {
+                    let gpu = xhape_hardware::Gpu {
                         name: adapter.name.clone(),
                         vendor: adapter.vendor,
                         device: adapter.device,

@@ -1,4 +1,4 @@
-# Downloads the FFmpeg build that FLUX links and ships on Windows into src-tauri/ffmpeg: a shared
+# Downloads the FFmpeg build that Xhape links and ships on Windows into src-tauri/ffmpeg: a shared
 # LGPL build with headers, import libraries and DLLs. Building needs FFMPEG_DIR pointing there; the
 # installer takes the DLLs and the licence from it (src-tauri/tauri.windows.conf.json).
 #

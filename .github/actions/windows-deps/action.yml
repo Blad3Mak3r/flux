@@ -1,5 +1,5 @@
 name: Windows build environment
-description: MSVC environment, libclang for the ASIO and FFmpeg bindings, and FFmpeg for flux-video.
+description: MSVC environment, libclang for the ASIO and FFmpeg bindings, and FFmpeg for xhape-video.
 
 # cpal's `asio` feature (asio-sys) runs bindgen against the SDK in third_party/asiosdk. libclang
 # needs the MSVC and Windows SDK include paths, so the compiler environment is loaded first.
@@ -20,7 +20,7 @@ runs:
         }
         "LIBCLANG_PATH=$bin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-    # flux-video links FFmpeg: a shared LGPL build with headers and import libraries, in
+    # xhape-video links FFmpeg: a shared LGPL build with headers and import libraries, in
     # src-tauri/ffmpeg. FFMPEG_DIR is where ffmpeg-sys-next looks for them; bin goes on PATH so the
     # tests load the DLLs, and the installer ships them (tauri.windows.conf.json).
     - name: FFmpeg

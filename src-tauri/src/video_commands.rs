@@ -12,8 +12,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::commands::SharedSession;
 use crate::media_progress::Stage;
-use flux_audio::{AudioError, Decoded, SharedAudio};
-use flux_project::{Project, ProjectError, ProjectState, Result, VideoAsset, VideoClipOp};
+use xhape_audio::{AudioError, Decoded, SharedAudio};
+use xhape_project::{Project, ProjectError, ProjectState, Result, VideoAsset, VideoClipOp};
 
 /// What the timeline needs of a video: its length and rate, and what to say about it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -50,12 +50,12 @@ pub fn shared_probes() -> SharedProbes {
 pub fn timeline_frames_of(
     session: &SharedSession,
     asset: &VideoAsset,
-    rate: flux_project::FrameRate,
+    rate: xhape_project::FrameRate,
 ) -> Option<u64> {
     let info = probe(session, &shared_probes(), asset, CACHE.get()?).ok()?;
-    Some(flux_video::timeline_frames(
+    Some(xhape_video::timeline_frames(
         info.frames,
-        flux_video::Rate::new(info.rate_num, info.rate_den),
+        xhape_video::Rate::new(info.rate_num, info.rate_den),
         rate,
     ))
 }
@@ -94,7 +94,7 @@ fn probe(
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .video_path(asset, cache)?;
-    let info = flux_video::info(&path)
+    let info = xhape_video::info(&path)
         .map_err(|err| ProjectError::Invalid(format!("{}: {err}", asset.name)))?;
     let probe = VideoProbe {
         frames: info.frames,
@@ -229,14 +229,14 @@ pub fn load_audio(
                 .unwrap_or_else(PoisonError::into_inner)
                 .video_path(asset, dir)?;
             let decoded = Arc::new(
-                match flux_video::audio_wav(&path)
+                match xhape_video::audio_wav(&path)
                     .map_err(|err| AudioError::Decode(err.to_string()))?
                 {
-                    Some(wav) => flux_audio::decode(wav, Some("wav"))?,
+                    Some(wav) => xhape_audio::decode(wav, Some("wav"))?,
                     // Kept empty, so a silent video is read once.
                     None => Decoded {
                         samples: Vec::new(),
-                        source_rate: flux_audio::ENGINE_RATE,
+                        source_rate: xhape_audio::ENGINE_RATE,
                     },
                 },
             );
@@ -287,9 +287,9 @@ pub async fn video_clip_edit(
             s.video_clip_asset(&id)?
         };
         let info = probe(&session, &probes, &asset, &cache)?;
-        let frames = flux_video::timeline_frames(
+        let frames = xhape_video::timeline_frames(
             info.frames,
-            flux_video::Rate::new(info.rate_num, info.rate_den),
+            xhape_video::Rate::new(info.rate_num, info.rate_den),
             rate,
         );
         session
@@ -351,9 +351,9 @@ fn thumbs(
                 .unwrap_or_else(PoisonError::into_inner)
                 .video_path(asset, cache)?;
             let made = if vj {
-                flux_video::poster(&path)
+                xhape_video::poster(&path)
             } else {
-                flux_video::thumbnails_with(&path, progress)
+                xhape_video::thumbnails_with(&path, progress)
             }
             .map_err(|err| ProjectError::Invalid(format!("{}: {err}", asset.name)))?;
             let meta = VideoThumbs {
@@ -425,23 +425,23 @@ pub async fn video_sound(
         let _tempo = Stage::start(&app, &asset.id, "tempo");
         Ok(Some(VideoSound {
             duration_seconds: decoded.duration_seconds(),
-            peaks_per_second: flux_audio::PEAKS_PER_SECOND,
-            peaks: flux_audio::peaks(&decoded),
-            bpm: flux_audio::detect_bpm(&decoded),
+            peaks_per_second: xhape_audio::PEAKS_PER_SECOND,
+            peaks: xhape_audio::peaks(&decoded),
+            bpm: xhape_audio::detect_bpm(&decoded),
         }))
     })
     .await
     .map_err(|err| AudioError::Worker(err.to_string()))?
 }
 
-/// Adds, moves or removes a slice of the video output (see [`flux_project::mapping`]); the answer
+/// Adds, moves or removes a slice of the video output (see [`xhape_project::mapping`]); the answer
 /// is the project with the edit made.
 #[tauri::command]
 pub async fn video_mapping_edit(
     session: State<'_, SharedSession>,
     project: Project,
     screen: String,
-    op: flux_project::mapping::MappingOp,
+    op: xhape_project::mapping::MappingOp,
 ) -> Result<ProjectState> {
     let session = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
@@ -459,7 +459,7 @@ pub async fn video_mask_edit(
     session: State<'_, SharedSession>,
     project: Project,
     screen: String,
-    op: flux_project::mapping::MaskOp,
+    op: xhape_project::mapping::MaskOp,
 ) -> Result<ProjectState> {
     let session = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
@@ -474,10 +474,10 @@ pub async fn video_mask_edit(
 /// Previews a mapping gesture without changing the project.
 #[tauri::command]
 pub fn video_mapping_preview(
-    screen: flux_project::mapping::VideoScreen,
-    transform: flux_project::mapping::MappingTransform,
-) -> Result<flux_project::mapping::MappingPreview> {
-    flux_project::mapping::preview_mapping_transform(&screen, &transform)
+    screen: xhape_project::mapping::VideoScreen,
+    transform: xhape_project::mapping::MappingTransform,
+) -> Result<xhape_project::mapping::MappingPreview> {
+    xhape_project::mapping::preview_mapping_transform(&screen, &transform)
 }
 
 /// Commits the mapping gesture as one project edit.
@@ -486,7 +486,7 @@ pub async fn video_mapping_transform(
     session: State<'_, SharedSession>,
     project: Project,
     screen: String,
-    transform: flux_project::mapping::MappingTransform,
+    transform: xhape_project::mapping::MappingTransform,
 ) -> Result<ProjectState> {
     let session = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
@@ -522,7 +522,7 @@ pub async fn video_composition_set(
 pub async fn video_screen_edit(
     session: State<'_, SharedSession>,
     project: Project,
-    op: flux_project::mapping::ScreenOp,
+    op: xhape_project::mapping::ScreenOp,
 ) -> Result<ProjectState> {
     let session = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
@@ -537,7 +537,7 @@ pub async fn video_screen_edit(
 /// Whether this build of FFmpeg can write HAP, for the inspector to offer the conversion.
 #[tauri::command]
 pub fn video_hap_available() -> bool {
-    flux_video::hap_available()
+    xhape_video::hap_available()
 }
 
 /// How far a conversion has got, sent as [`CONVERT_PROGRESS`] about once a percent.
@@ -607,7 +607,7 @@ pub async fn video_convert_hap(
                 .filter(|dst| writable(dst))
                 .ok_or_else(|| ProjectError::Invalid("media.error.hapFolder".into()))?
         };
-        flux_video::convert_to_hap(&src, &dst, &mut progress, &CANCEL)
+        xhape_video::convert_to_hap(&src, &dst, &mut progress, &CANCEL)
             .map_err(|err| ProjectError::Invalid(format!("{}: {err}", asset.name)))?;
         Ok(dst)
     })
@@ -669,7 +669,7 @@ pub async fn project_replace_video(
 ) -> Result<ProjectState> {
     let session = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
-        flux_video::VideoFile::open(&path)
+        xhape_video::VideoFile::open(&path)
             .map_err(|err| ProjectError::Invalid(format!("{}: {err}", path.display())))?;
         let mut s = session.lock().unwrap_or_else(PoisonError::into_inner);
         s.update(project);

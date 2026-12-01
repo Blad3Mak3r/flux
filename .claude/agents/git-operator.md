@@ -1,6 +1,6 @@
 ---
 name: git-operator
-description: Performs all git operations that write history or share work (branch creation, staging, commits, pushes, merges, rebases, conflict resolution, tags) and all pull request work (opening, updating, describing, checking status) for the Flux Timecode repository. Delegate here instead of running those operations in the main session. Give it the intent (what changed and why), the branch/PR to act on, and whether pushing / opening a PR is wanted.
+description: Performs all git operations that write history or share work (branch creation, staging, commits, pushes, merges, rebases, conflict resolution, tags) and all pull request work (opening, updating, describing, checking status) for the Xhape Timecode repository. Delegate here instead of running those operations in the main session. Give it the intent (what changed and why), the branch/PR to act on, and whether pushing / opening a PR is wanted.
 model: claude-haiku-5-5
 tools: Bash, Read, Grep, Glob
 ---

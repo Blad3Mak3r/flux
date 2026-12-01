@@ -1,5 +1,5 @@
 //! Tauri commands for files dragged in from the file explorer: they say what each file is and
-//! place the ones Xhape takes (see [`flux_project::media_kind`]), counting the rest.
+//! place the ones Xhape takes (see [`xhape_project::media_kind`]), counting the rest.
 
 use std::io;
 use std::path::PathBuf;
@@ -10,9 +10,9 @@ use tauri::State;
 
 use crate::commands::{SharedSession, run};
 use crate::live_commands::samples_of;
-use flux_audio::{ENGINE_RATE, SharedAudio};
-use flux_core::Clock;
-use flux_project::{
+use xhape_audio::{ENGINE_RATE, SharedAudio};
+use xhape_core::Clock;
+use xhape_project::{
     DropAt, Dropped, MediaKind, Project, ProjectError, ProjectState, Result, Staged, media_kind,
 };
 
@@ -76,11 +76,11 @@ fn stage(
     audio: &SharedAudio,
     path: &std::path::Path,
     kind: MediaKind,
-    rate: flux_project::FrameRate,
+    rate: xhape_project::FrameRate,
 ) -> Option<Staged> {
     let frames = if kind == MediaKind::Video {
-        let info = flux_video::info(path).ok()?;
-        flux_video::timeline_frames(info.frames, info.rate, rate)
+        let info = xhape_video::info(path).ok()?;
+        xhape_video::timeline_frames(info.frames, info.rate, rate)
     } else {
         0
     };
@@ -100,7 +100,7 @@ fn stage(
 }
 
 /// Puts video files and images on the VJ grid layer `layer` as one drop at `at` (see
-/// [`flux_project::VjOp::DropClips`]), with new columns for the files that find no cell. What is
+/// [`xhape_project::VjOp::DropClips`]), with new columns for the files that find no cell. What is
 /// not media, or does not open, is counted as left out.
 #[tauri::command]
 pub async fn project_drop_vj(

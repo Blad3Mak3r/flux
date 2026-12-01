@@ -28,7 +28,7 @@ impl Watches {
         let id = channel.id();
         let flag = Arc::clone(&stop);
         let spawned = thread::Builder::new()
-            .name("flux-watch".into())
+            .name("xhape-watch".into())
             .spawn(move || {
                 while !flag.load(Ordering::Relaxed) {
                     if let Some(value) = next()

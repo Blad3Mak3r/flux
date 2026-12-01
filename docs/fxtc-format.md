@@ -1,6 +1,6 @@
 # `.xhape` / `.flx` / `.fxtc` project format (v16)
 
-A `.xhape` file is a zip archive. Legacy `.flx` and `.fxtc` files use exactly the same format. Implementation: `src-tauri/crates/flux-project/src/`.
+A `.xhape` file is a zip archive. Legacy `.flx` and `.fxtc` files use exactly the same format. Implementation: `src-tauri/crates/xhape-project/src/`.
 
 New projects and Save as use `.xhape` by default. Opening accepts `.xhape`, `.flx` and `.fxtc`, case-insensitively. Saving an existing project preserves its path and extension, so legacy projects keep theirs unless saved as a new `.xhape` file. Changing the extension requires no archive migration or format-version bump.
 
@@ -180,7 +180,7 @@ The Rust commands `preferences_get`, `preferences_change` and `preferences_resol
 and signal resolution. Changes are broadcast as `preferences-changed` across windows. Project signal edits use
 `output_signal_edit`, return project state and enter undo history. Graphics remain in their existing separate file.
 
-Implementation: `src-tauri/crates/flux-engine/src/devices.rs` (cpal for audio, midir for MIDI), wrappers in `src/devices/api.ts`.
+Implementation: `src-tauri/crates/xhape-engine/src/devices.rs` (cpal for audio, midir for MIDI), wrappers in `src/devices/api.ts`.
 Nothing is cached, so calling a list command again is the refresh after a hot-plug.
 
 | Command | Arguments | Result |
@@ -282,12 +282,12 @@ against the folder of the file being written.
 - A HAP copy of a linked video is written beside it (`<name> (HAP).mov`) and linked; when that folder cannot be written
   the conversion fails.
 - The commands are `media_list`, `media_relink`, `media_search_folder` and `media_collect` (`src-tauri/src/media_commands.rs`,
-  logic in `flux-project/src/media.rs`). `media_collect` copies without the session locked and reports
+  logic in `xhape-project/src/media.rs`). `media_collect` copies without the session locked and reports
   `media-collect-progress` `{ doneBytes, totalBytes }`.
 
 ## Autosave and crash recovery
 
-The dedicated `flux-recovery` worker saves dirty projects after two seconds without edits or after the project's
+The dedicated `xhape-recovery` worker saves dirty projects after two seconds without edits or after the project's
 interval during continuous editing. It copies a session snapshot under its mutex, then releases it before serialization
 and disk I/O. No recovery work runs on audio callbacks or engine lanes. Unchanged projects are not rewritten.
 
@@ -488,7 +488,7 @@ to the running show.
 
 #### VJ effects
 
-The kinds are described once, in `flux_project::vj_effects::catalog()`, which holds each one's category and every
+The kinds are described once, in `xhape_project::vj_effects::catalog()`, which holds each one's category and every
 setting's range, step, unit and default; the ops take their defaults and limits from it and `vj_effect_catalog` hands the
 same table to the interface, which draws its lists and controls from it. Categories: `colour`, `distort`, `blur`,
 `glitch`, `stylise`, `time` and `feedback`. Colour work (levels, posterize, threshold, solarize, noise) happens on a gamma 2.2
@@ -657,7 +657,7 @@ to leave as they are). It answers with the project (one undo step) and `imported
 ## VJ presets and templates
 
 Effect presets and show templates are the user's, not a show's, so they are not in a `.xhape`: they live in the app data
-folder, as versioned JSON (code: `flux-project/src/vj_presets.rs`, commands in `src-tauri/src/vj_presets_commands.rs`).
+folder, as versioned JSON (code: `xhape-project/src/vj_presets.rs`, commands in `src-tauri/src/vj_presets_commands.rs`).
 A show copies a preset or a template when it uses one and never refers back to it.
 
 | File | Holds |

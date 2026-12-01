@@ -1,4 +1,4 @@
-// The actions of the cue show's keyboard: the same ids as the backend's table (flux-project/src/keymap.rs),
+// The actions of the cue show's keyboard: the same ids as the backend's table (xhape-project/src/keymap.rs),
 // which holds their keys. A test checks the two lists agree. Listing them here lets the compiler check
 // that every one has something to run and a name in both languages.
 

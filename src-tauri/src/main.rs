@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    flux_timecode_lib::run()
+    xhape_lib::run()
 }

@@ -4,7 +4,7 @@ import type { Translate } from "../i18n/messages";
 import type { CueAction, CueKind } from "../live/api";
 import type { Project } from "../project/types";
 
-// Mirrors src-tauri/src/export_commands.rs and src-tauri/crates/flux-engine/src/cue_sheet.rs. The backend builds
+// Mirrors src-tauri/src/export_commands.rs and src-tauri/crates/xhape-engine/src/cue_sheet.rs. The backend builds
 // the sheet from the cues of the Live view; the UI only brings the words in the user's language and the path.
 
 /** Which timelines go into the sheet. */

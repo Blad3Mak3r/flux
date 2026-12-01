@@ -76,7 +76,7 @@ pub async fn voice_import(
                 samples: decoded.frames() as u64,
                 bytes,
                 extension,
-                origin: flux_project::operator::RecordingOrigin::Imported,
+                origin: xhape_project::operator::RecordingOrigin::Imported,
                 voice_name: path.file_name().and_then(|n| n.to_str()).map(str::to_owned),
             })
         })();
@@ -150,7 +150,7 @@ pub async fn voice_generate(
         };
         let result = (|| {
             let api_key = key(&state)?;
-            let bytes = flux_voice::SpeechClient::new()
+            let bytes = xhape_voice::SpeechClient::new()
                 .and_then(|c| {
                     c.generate(
                         &api_key,
@@ -164,7 +164,7 @@ pub async fn voice_generate(
                 .map_err(|error| Error::Provider { error })?;
             let audio = decode_recording(bytes.clone(), "mp3")?;
             let samples = audio.frames() as u64;
-            if samples == 0 || samples > u64::from(flux_core::ENGINE_RATE) * 3600 {
+            if samples == 0 || samples > u64::from(xhape_core::ENGINE_RATE) * 3600 {
                 return Err(Error::Audio);
             }
             Ok(Unsaved {
@@ -272,7 +272,7 @@ pub struct RecoverableJob {
     created_millis: u64,
     duration: String,
     voice_name: Option<String>,
-    origin: flux_project::operator::RecordingOrigin,
+    origin: xhape_project::operator::RecordingOrigin,
 }
 
 #[tauri::command]
@@ -305,7 +305,7 @@ pub async fn voice_jobs(app: AppHandle, project: Project) -> Result<Vec<Recovera
                     created_millis: job.created_millis,
                     duration: format!(
                         "{:.2}",
-                        job.samples as f64 / f64::from(flux_core::ENGINE_RATE)
+                        job.samples as f64 / f64::from(xhape_core::ENGINE_RATE)
                     ),
                     voice_name: job.voice_name,
                     origin: job.origin,
@@ -367,7 +367,7 @@ pub async fn voice_commit(
 }
 
 fn job_matches(project: &Project, job: &StoredJob, local: Option<&str>) -> bool {
-    let imported = job.origin != flux_project::operator::RecordingOrigin::Generated;
+    let imported = job.origin != xhape_project::operator::RecordingOrigin::Generated;
     snapshot(
         project,
         &job.snapshot.order,
@@ -385,7 +385,7 @@ fn job_matches(project: &Project, job: &StoredJob, local: Option<&str>) -> bool 
 }
 
 pub(super) fn attach_recording(
-    session: &mut flux_project::Session,
+    session: &mut xhape_project::Session,
     project: Project,
     job: StoredJob,
     audio: &std::path::Path,
@@ -421,17 +421,19 @@ pub(super) fn attach_recording(
                 })
                 .flatten()
                 .find(|o| o.id == job.snapshot.order)
-                .ok_or_else(|| flux_project::ProjectError::Invalid("unknown voice order".into()))?;
-            order.mode = if job.origin == flux_project::operator::RecordingOrigin::Generated {
-                flux_project::operator::VoiceMode::Generated
+                .ok_or_else(|| {
+                    xhape_project::ProjectError::Invalid("unknown voice order".into())
+                })?;
+            order.mode = if job.origin == xhape_project::operator::RecordingOrigin::Generated {
+                xhape_project::operator::VoiceMode::Generated
             } else {
-                flux_project::operator::VoiceMode::Manual
+                xhape_project::operator::VoiceMode::Manual
             };
             order.trim_start = 0;
             order.trim_end = 0;
             order.generated = Some(GeneratedVoice {
                 origin: job.origin,
-                synthesis_text: if job.origin != flux_project::operator::RecordingOrigin::Generated
+                synthesis_text: if job.origin != xhape_project::operator::RecordingOrigin::Generated
                 {
                     None
                 } else {
@@ -440,10 +442,10 @@ pub(super) fn attach_recording(
                 asset: asset.id.clone(),
                 dialogue: job.snapshot.dialogue,
                 voice: job.snapshot.voice,
-                model: if job.origin != flux_project::operator::RecordingOrigin::Generated {
+                model: if job.origin != xhape_project::operator::RecordingOrigin::Generated {
                     String::new()
                 } else {
-                    flux_project::operator::VOICE_MODEL.into()
+                    xhape_project::operator::VOICE_MODEL.into()
                 },
                 samples: job.samples,
             });

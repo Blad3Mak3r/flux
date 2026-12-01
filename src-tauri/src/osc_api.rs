@@ -4,13 +4,6 @@ use crate::{
     show_commands,
     transport_commands::{self, SharedOutput},
 };
-use flux_engine::{
-    control::{OscMessage, decode_osc},
-    control_in::Input,
-    osc::encode,
-    transport::Command,
-};
-use flux_project::OscArg;
 use serde_json::{Value, json};
 use std::{
     collections::{HashMap, VecDeque},
@@ -25,6 +18,13 @@ use std::{
     time::{Duration, Instant},
 };
 use tauri::{AppHandle, Manager};
+use xhape_engine::{
+    control::{OscMessage, decode_osc},
+    control_in::Input,
+    osc::encode,
+    transport::Command,
+};
+use xhape_project::OscArg;
 
 const LIMIT: usize = 65_507;
 const MAX_CLIENTS: usize = 32;
@@ -58,7 +58,7 @@ impl OscServer {
         };
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = Arc::clone(&stop);
-        let worker = thread::Builder::new().name("flux-osc-api".into()).spawn(move || {
+        let worker = thread::Builder::new().name("xhape-osc-api".into()).spawn(move || {
             let mut server = Server {app, legacy, cache: RequestCache::default(), subscriptions: HashMap::new(), revision: 0, last_state: Value::Null};
             let mut clients = Vec::new();
             let mut packet = [0u8; LIMIT];
@@ -481,7 +481,7 @@ impl Server {
         }
     }
 
-    fn project(&self) -> Result<flux_project::Project, String> {
+    fn project(&self) -> Result<xhape_project::Project, String> {
         self.app
             .state::<SharedSession>()
             .lock()

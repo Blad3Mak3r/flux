@@ -17,7 +17,10 @@ pub fn voice_activity(state: State<'_, Arc<VoiceState>>) -> Activity {
 }
 
 #[tauri::command]
-pub async fn voice_cache(audio: State<'_, flux_audio::SharedAudio>, clear: bool) -> Result<String> {
+pub async fn voice_cache(
+    audio: State<'_, xhape_audio::SharedAudio>,
+    clear: bool,
+) -> Result<String> {
     let audio = Arc::clone(&audio);
     tauri::async_runtime::spawn_blocking(move || {
         if clear {
@@ -40,6 +43,6 @@ pub fn operator_freeze(
     let mut session = session.lock().unwrap_or_else(PoisonError::into_inner);
     session.sync(project).map_err(|_| Error::Obsolete)?;
     session
-        .change(|project, _| flux_project::operator::freeze_voices(project, local.as_deref()))
+        .change(|project, _| xhape_project::operator::freeze_voices(project, local.as_deref()))
         .map_err(|_| Error::MissingVoice)
 }

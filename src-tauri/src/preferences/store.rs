@@ -71,8 +71,8 @@ pub(super) fn validate(p: &Preferences) -> Result<(), String> {
     {
         return Err("invalid analysis input".into());
     }
-    flux_project::operator::validate_voice(p.voice.as_deref()).map_err(|e| e.to_string())?;
-    flux_project::keymap::validate(&p.shortcuts).map_err(|e| e.to_string())?;
+    xhape_project::operator::validate_voice(p.voice.as_deref()).map_err(|e| e.to_string())?;
+    xhape_project::keymap::validate(&p.shortcuts).map_err(|e| e.to_string())?;
     if p.ltc.keys().chain(p.mtc.keys()).any(|s| *s == 0) {
         return Err("invalid output slot".into());
     }
@@ -96,7 +96,7 @@ pub(super) fn validate(p: &Preferences) -> Result<(), String> {
     };
     output.validate().map_err(|e| e.to_string())?;
     for (id, route) in &p.audio_routes {
-        if !flux_project::routing::valid_id(id) {
+        if !xhape_project::routing::valid_id(id) {
             return Err("invalid audio output id".into());
         }
         let config = OutputConfig {
@@ -119,5 +119,5 @@ pub(super) fn validate(p: &Preferences) -> Result<(), String> {
 }
 
 pub(super) fn main_screen() -> String {
-    flux_project::mapping::MAIN_SCREEN.into()
+    xhape_project::mapping::MAIN_SCREEN.into()
 }

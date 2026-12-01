@@ -11,7 +11,7 @@ use std::{
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Snapshot {
     #[serde(default)]
-    pub mode: flux_project::operator::VoiceMode,
+    pub mode: xhape_project::operator::VoiceMode,
     #[serde(default)]
     pub synthesis_text: Option<String>,
     pub project: String,
@@ -26,7 +26,7 @@ pub(crate) struct Snapshot {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StoredJob {
     #[serde(default)]
-    pub origin: flux_project::operator::RecordingOrigin,
+    pub origin: xhape_project::operator::RecordingOrigin,
     #[serde(default = "default_extension")]
     pub extension: String,
     #[serde(default)]
@@ -46,7 +46,7 @@ pub(crate) struct Recording<'a> {
     pub bytes: &'a [u8],
     pub samples: u64,
     pub extension: &'a str,
-    pub origin: flux_project::operator::RecordingOrigin,
+    pub origin: xhape_project::operator::RecordingOrigin,
     pub voice_name: Option<String>,
 }
 
@@ -168,11 +168,11 @@ impl JobStore {
                 .snapshot
                 .synthesis_text
                 .as_ref()
-                .is_none_or(|s| s.chars().count() <= flux_project::operator::MAX_DIALOGUE)
+                .is_none_or(|s| s.chars().count() <= xhape_project::operator::MAX_DIALOGUE)
             && record.id == id
             && record.samples > 0
-            && record.samples <= u64::from(flux_core::ENGINE_RATE) * 3600
-            && record.snapshot.dialogue.chars().count() <= flux_project::operator::MAX_DIALOGUE
+            && record.samples <= u64::from(xhape_core::ENGINE_RATE) * 3600
+            && record.snapshot.dialogue.chars().count() <= xhape_project::operator::MAX_DIALOGUE
             && [
                 &record.snapshot.project,
                 &record.snapshot.timeline,
@@ -180,7 +180,7 @@ impl JobStore {
             ]
             .iter()
             .all(|s| !s.is_empty() && s.len() <= 128)
-            && flux_project::operator::validate_voice(Some(&record.snapshot.voice)).is_ok();
+            && xhape_project::operator::validate_voice(Some(&record.snapshot.voice)).is_ok();
         if !valid
             || !["mp3", "wav", "aif", "aiff", "flac", "ogg"].contains(&record.extension.as_str())
             || !directory

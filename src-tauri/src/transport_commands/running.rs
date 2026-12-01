@@ -2,12 +2,12 @@ use super::*;
 
 impl Running {
     /// Gives the output the sound of the VJ grid (see [`crate::vj_audio`]).
-    pub fn set_grid_audio(&self, mix: flux_engine::grid_audio::GridMix) {
+    pub fn set_grid_audio(&self, mix: xhape_engine::grid_audio::GridMix) {
         self.output.set_grid_audio(mix);
     }
 
     /// Reads where the transport is, for a thread of its own (the video output).
-    pub fn reader(&self) -> flux_engine::output::PositionReader {
+    pub fn reader(&self) -> xhape_engine::output::PositionReader {
         self.output.reader()
     }
 
@@ -61,7 +61,7 @@ impl Running {
         let active = running.setup.output.clone();
         let desired = Arc::clone(&running.desired_audio);
         running.spawn_lane(
-            "flux-audio-routing",
+            "xhape-audio-routing",
             report(
                 audio_rx,
                 on_audio_routing,
@@ -79,7 +79,7 @@ impl Running {
         )?;
         let reader = running.output.reader();
         running.spawn_lane(
-            "flux-position",
+            "xhape-position",
             report(position_rx, on_position, move |lane: &mut PositionLane| {
                 lane.next(reader.position())
             }),
@@ -88,7 +88,7 @@ impl Running {
         let (reader, cues) = (running.output.reader(), running.cues.clone());
         let live_session = Arc::clone(&app.state::<SharedSession>());
         running.spawn_lane(
-            "flux-live",
+            "xhape-live",
             report(live_rx, on_live, move |lane: &mut LiveLane| {
                 let position = reader.position();
                 lane.next(if let Some((plan, tick)) = reader.show() {
@@ -106,7 +106,7 @@ impl Running {
         if let Some(advance) = advance {
             let reader = running.output.reader();
             let mut end = EndLane::new(reader.shows_ended());
-            running.spawn_lane("flux-advance", move || {
+            running.spawn_lane("xhape-advance", move || {
                 if end.ended(reader.shows_ended()) {
                     advance.run();
                 }
@@ -115,7 +115,7 @@ impl Running {
 
         let (reader, device) = (running.output.reader(), running.output.programme_device());
         let mut back = DeviceLane::default();
-        running.spawn_lane("flux-device", move || {
+        running.spawn_lane("xhape-device", move || {
             let lost = reader.position().device_lost;
             if back.back(lost, Instant::now(), || device.is_present()) {
                 log::info!("audio device is back");
@@ -126,8 +126,8 @@ impl Running {
         let reader = running.output.reader();
         let mut log = LogLane::default();
         let mut streaming = StreamLane::default();
-        let mut previous_routes: Vec<flux_engine::audio_routing::AudioRouteState> = Vec::new();
-        running.spawn_lane("flux-log", move || {
+        let mut previous_routes: Vec<xhape_engine::audio_routing::AudioRouteState> = Vec::new();
+        running.spawn_lane("xhape-log", move || {
             for (level, line) in log.next(reader.position(), reader.faults(), Instant::now()) {
                 log::log!(level, "{line}");
             }
@@ -153,7 +153,7 @@ impl Running {
         let levels = running.output.levels();
         let levels_reader = running.output.reader();
         running.spawn_lane(
-            "flux-levels",
+            "xhape-levels",
             report(levels_rx, on_levels, move |lane: &mut LevelsLane| {
                 lane.next(if let Some((plan, tick)) = levels_reader.show() {
                     plan.entries[tick.entry].clips.levels().take_peaks()

@@ -30,7 +30,7 @@ pub fn normalize(mut prefs: ControlPrefs) -> ControlPrefs {
     prefs.artnet.universe = prefs
         .artnet
         .universe
-        .filter(|universe| *universe <= flux_project::vj_mapping::MAX_UNIVERSE);
+        .filter(|universe| *universe <= xhape_project::vj_mapping::MAX_UNIVERSE);
     prefs.artnet.bind_address = prefs.artnet.bind_address.trim().to_owned();
     if prefs.artnet.bind_address.is_empty() {
         prefs.artnet.bind_address = ArtnetPrefs::default().bind_address;

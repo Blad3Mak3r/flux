@@ -1,7 +1,7 @@
 //! The sound of the VJ grid's videos, read from their files while it plays instead of decoded whole
-//! into memory (see [`flux_engine::streamed`]). Each video with sound has one [`StreamedSound`]; its
+//! into memory (see [`xhape_engine::streamed`]). Each video with sound has one [`StreamedSound`]; its
 //! first two seconds and its last one are read when the video is prepared, so a clip starts at once
-//! forward or in reverse, and a thread of its own, `flux-sound`, keeps the blocks around every
+//! forward or in reverse, and a thread of its own, `xhape-sound`, keeps the blocks around every
 //! playing voice loaded and drops the ones behind within a budget of memory.
 //!
 //! Nothing here runs in the audio callback, which only reads blocks that are in place and says
@@ -13,8 +13,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Once, PoisonError};
 use std::time::{Duration, Instant};
 
-use flux_engine::streamed::{BLOCK_FRAMES, Reading, StreamedSound};
-use flux_video::{AudioReader, VideoError};
+use xhape_engine::streamed::{BLOCK_FRAMES, Reading, StreamedSound};
+use xhape_video::{AudioReader, VideoError};
 
 /// How much memory the blocks that are not kept for good may take, all sounds together.
 const BUDGET: usize = 64 << 20;
@@ -87,7 +87,7 @@ pub fn prepare(id: &str, path: &Path) -> Result<(), VideoError> {
     });
     STARTED.call_once(|| {
         let spawned = std::thread::Builder::new()
-            .name("flux-sound".into())
+            .name("xhape-sound".into())
             .spawn(run);
         if let Err(err) = spawned {
             log::error!("could not start the sound streaming thread: {err}");
@@ -320,10 +320,10 @@ fn read_block(track: &mut Track, block: usize) -> Result<(), VideoError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flux_engine::streamed::Heading;
+    use xhape_engine::streamed::Heading;
 
     fn fixture() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/flux-video/tests/fixtures/tone.mp4")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/xhape-video/tests/fixtures/tone.mp4")
     }
 
     #[test]

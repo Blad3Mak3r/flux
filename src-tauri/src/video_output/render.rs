@@ -31,13 +31,13 @@ pub(super) struct Render {
     pub(super) timeline: Option<Timeline>,
     pub(super) quads: Vec<Quad>,
     /// The slices of every enabled screen an outline generator draws.
-    pub(super) outlines: Vec<(String, flux_project::mapping::Rect)>,
+    pub(super) outlines: Vec<(String, xhape_project::mapping::Rect)>,
     pub(super) masks: Vec<Mask>,
     pub(super) seen: (u64, String),
     pub(super) reader: Option<PositionReader>,
     /// The test card of each slice, made when one is shown and again when the slices or their
     /// settings change; each one's frame with its moving part and the id its picture goes by.
-    pub(super) cards: Option<Vec<flux_render::pattern::SliceCard>>,
+    pub(super) cards: Option<Vec<xhape_render::pattern::SliceCard>>,
     pub(super) card_size: (u32, u32),
     pub(super) card_slices: Vec<CardSlice>,
     /// What the card says of the screen, made again when it changes.
@@ -47,9 +47,9 @@ pub(super) struct Render {
     /// Counts the pictures the cards made, for their ids.
     pub(super) card_seq: u64,
     /// Where the clips were decoded at the last refresh, written to the log when it changes.
-    pub(super) decoding: Option<flux_video::Decoding>,
+    pub(super) decoding: Option<xhape_video::Decoding>,
     /// Where each clip was decoded the last time it was logged, by clip id.
-    pub(super) players: std::collections::HashMap<String, flux_video::Decoding>,
+    pub(super) players: std::collections::HashMap<String, xhape_video::Decoding>,
     /// When the decode timings were last written to the log.
     pub(super) timing_logged: Instant,
     /// What the VJ grid plays, and the grid copied from the session for a VJ project, which
@@ -58,9 +58,9 @@ pub(super) struct Render {
     pub(super) graph_feed: Arc<graph_feed::GraphFeed>,
     /// Puts the modulated values in the grid it draws.
     pub(super) modulation: crate::modulation::SharedModulation,
-    pub(super) vj: Option<Arc<flux_project::vj::Vj>>,
+    pub(super) vj: Option<Arc<xhape_project::vj::Vj>>,
     /// The grid with its modulated values, kept between frames and patched; reset with `vj`.
-    pub(super) drawn: Option<flux_project::vj::Vj>,
+    pub(super) drawn: Option<xhape_project::vj::Vj>,
     /// When the last frame was drawn, to tell the effects with a history how long it has been.
     pub(super) last_frame: Option<Instant>,
     /// Successful surface presentations; incrementing it must be the render loop's only stats work.
@@ -122,11 +122,11 @@ impl Render {
             None => (
                 self.timeline_pictures(),
                 Vec::new(),
-                flux_render::Time::default(),
-                flux_render::Post::default(),
+                xhape_render::Time::default(),
+                xhape_render::Post::default(),
             ),
         };
-        if self.screen_id == flux_project::mapping::MAIN_SCREEN {
+        if self.screen_id == xhape_project::mapping::MAIN_SCREEN {
             self.note_decoding();
         }
         let disabled = self.controls.disabled.load(Ordering::Relaxed) || !self.enabled;
@@ -156,11 +156,11 @@ impl Render {
             let (cw, ch) = (self.card_size.0 as f32, self.card_size.1 as f32);
             let fixed = self.cards.as_ref().map(|cards| &cards[at].fixed);
             let moving = &self.card_frames[at];
-            pictures.push(flux_render::Item::Picture(Picture {
+            pictures.push(xhape_render::Item::Picture(Picture {
                 id: self.card_ids[at],
                 width,
                 height,
-                pixels: flux_render::Pixels::Rgba(if moving.is_empty() {
+                pixels: xhape_render::Pixels::Rgba(if moving.is_empty() {
                     fixed.map_or(&[][..], |f| &f[..])
                 } else {
                     moving
@@ -172,7 +172,7 @@ impl Render {
                     height as f32 / ch,
                 ],
                 opacity: 1.0,
-                blend: flux_render::Blend::Alpha,
+                blend: xhape_render::Blend::Alpha,
                 effects: Default::default(),
                 graph: None,
                 graph_effects: None,
@@ -182,7 +182,7 @@ impl Render {
         let drawn = !pictures.is_empty();
         // The test card is what the slices are lined up with: nothing changes it.
         let post = if card || disabled {
-            flux_render::Post::default()
+            xhape_render::Post::default()
         } else {
             post
         };
@@ -198,7 +198,7 @@ impl Render {
     }
 
     /// The layers the timeline shows where the transport is, topmost first.
-    fn timeline_pictures(&mut self) -> Vec<flux_video::Shown> {
+    fn timeline_pictures(&mut self) -> Vec<xhape_video::Shown> {
         // The transport is locked only while it changes: then the last reader is used.
         if let Ok(output) = self.transport.try_lock() {
             self.reader = output.as_ref().map(|running| running.reader());
@@ -239,7 +239,7 @@ impl Render {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .as_ref()
-            .and_then(flux_video::VideoDeck::decoding);
+            .and_then(xhape_video::VideoDeck::decoding);
         if now != self.decoding {
             if let Some(decoding) = now {
                 log::info!("video: decoding on {}", decoding_name(decoding));
@@ -251,7 +251,7 @@ impl Render {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .as_ref()
-            .map(flux_video::VideoDeck::players_decoding)
+            .map(xhape_video::VideoDeck::players_decoding)
             .unwrap_or_default();
         self.players
             .retain(|clip, _| reports.iter().any(|r| &r.clip == clip));
@@ -268,7 +268,7 @@ impl Render {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .as_ref()
-                .map(flux_video::VideoDeck::take_decode_timings)
+                .map(xhape_video::VideoDeck::take_decode_timings)
                 .unwrap_or_default();
             for clip in timings.iter().filter(|clip| clip.timing.frames > 0) {
                 log::info!("video: {}", timing_line(clip, seconds));
@@ -292,8 +292,11 @@ impl Render {
             self.cards = None;
         }
         if self.cards.is_none() {
-            let cards =
-                flux_render::pattern::layout(&self.card_slices, self.card_size, &self.card_caption);
+            let cards = xhape_render::pattern::layout(
+                &self.card_slices,
+                self.card_size,
+                &self.card_caption,
+            );
             self.card_frames = vec![Vec::new(); cards.len()];
             self.card_ids = cards.iter().map(|_| self.next_card_id()).collect();
             self.cards = Some(cards);
@@ -338,7 +341,7 @@ impl Render {
         self.vj = session.grid_copy().map(Arc::new);
         self.drawn = None;
         let screens = session.video_screens();
-        self.outlines = flux_project::mapping::outline_inputs(&screens);
+        self.outlines = xhape_project::mapping::outline_inputs(&screens);
         let this = screens.iter().find(|screen| screen.id == self.screen_id);
         let slices = this.map_or(&[][..], |screen| &screen.slices);
         self.masks = this.map_or_else(Vec::new, |screen| masks_of(&screen.masks));
@@ -370,7 +373,7 @@ impl Render {
 }
 
 /// One clip's file and where it decodes: `WhatsApp Video.mp4 (h264 Baseline 720x1280) decoding on d3d11va`.
-pub(super) fn decoding_line(report: &flux_video::PlayerDecoding) -> String {
+pub(super) fn decoding_line(report: &xhape_video::PlayerDecoding) -> String {
     let profile = report
         .profile
         .as_ref()
@@ -391,7 +394,7 @@ const TIMING_EVERY: Duration = Duration::from_secs(30);
 
 /// One clip's decode cost over `seconds`:
 /// `VP_x.mov (dxv 1920x1080) on cpu: 742 frames in 30 s, decode avg 6.3 ms max 14.1 ms`.
-pub(super) fn timing_line(clip: &flux_video::PlayerTiming, seconds: u64) -> String {
+pub(super) fn timing_line(clip: &xhape_video::PlayerTiming, seconds: u64) -> String {
     let report = &clip.player;
     let timing = clip.timing;
     let profile = report
@@ -415,11 +418,11 @@ pub(super) fn timing_line(clip: &flux_video::PlayerTiming, seconds: u64) -> Stri
 }
 
 /// `cpu`, the GPU device's name, or `gpu texture` and the format uploaded as it is.
-pub(super) fn decoding_name(decoding: flux_video::Decoding) -> String {
+pub(super) fn decoding_name(decoding: xhape_video::Decoding) -> String {
     match decoding {
-        flux_video::Decoding::Software => "cpu".to_owned(),
-        flux_video::Decoding::Hardware(device) => device.to_owned(),
-        flux_video::Decoding::Texture(format) => format!("gpu texture {format}"),
+        xhape_video::Decoding::Software => "cpu".to_owned(),
+        xhape_video::Decoding::Hardware(device) => device.to_owned(),
+        xhape_video::Decoding::Texture(format) => format!("gpu texture {format}"),
     }
 }
 
@@ -431,49 +434,49 @@ pub(super) fn covers(place: [f32; 4]) -> bool {
 }
 
 /// The renderer's sizing for a clip's fit.
-pub(super) fn sizing(fit: flux_project::VideoFit) -> flux_render::Sizing {
-    use flux_project::VideoFit;
+pub(super) fn sizing(fit: xhape_project::VideoFit) -> xhape_render::Sizing {
+    use xhape_project::VideoFit;
     match fit {
-        VideoFit::Fit => flux_render::Sizing::Fit,
-        VideoFit::Fill => flux_render::Sizing::Fill,
-        VideoFit::Stretch => flux_render::Sizing::Stretch,
-        VideoFit::None => flux_render::Sizing::None,
+        VideoFit::Fit => xhape_render::Sizing::Fit,
+        VideoFit::Fill => xhape_render::Sizing::Fill,
+        VideoFit::Stretch => xhape_render::Sizing::Stretch,
+        VideoFit::None => xhape_render::Sizing::None,
     }
 }
 
 /// The render's blend for a layer's.
-pub(super) fn blend(blend: flux_project::vj::Blend) -> flux_render::Blend {
-    use flux_project::vj::Blend as B;
+pub(super) fn blend(blend: xhape_project::vj::Blend) -> xhape_render::Blend {
+    use xhape_project::vj::Blend as B;
     match blend {
-        B::Alpha => flux_render::Blend::Alpha,
-        B::Add => flux_render::Blend::Add,
-        B::Subtract => flux_render::Blend::Subtract,
-        B::Multiply => flux_render::Blend::Multiply,
-        B::Screen => flux_render::Blend::Screen,
-        B::Lighten => flux_render::Blend::Lighten,
-        B::Darken => flux_render::Blend::Darken,
-        B::Difference => flux_render::Blend::Difference,
-        B::Exclusion => flux_render::Blend::Exclusion,
-        B::Overlay => flux_render::Blend::Overlay,
-        B::SoftLight => flux_render::Blend::SoftLight,
-        B::HardLight => flux_render::Blend::HardLight,
-        B::ColorDodge => flux_render::Blend::ColorDodge,
-        B::ColorBurn => flux_render::Blend::ColorBurn,
-        B::LinearLight => flux_render::Blend::LinearLight,
-        B::VividLight => flux_render::Blend::VividLight,
-        B::PinLight => flux_render::Blend::PinLight,
-        B::Hue => flux_render::Blend::Hue,
-        B::Saturation => flux_render::Blend::Saturation,
-        B::Color => flux_render::Blend::Color,
-        B::Luminosity => flux_render::Blend::Luminosity,
-        B::AlphaCut => flux_render::Blend::AlphaCut,
-        B::LumaKey => flux_render::Blend::LumaKey,
-        B::LumaKeyInverted => flux_render::Blend::LumaKeyInverted,
-        B::LumaIsAlpha => flux_render::Blend::LumaIsAlpha,
-        B::DifferenceInverted => flux_render::Blend::DifferenceInverted,
-        B::Mask50 => flux_render::Blend::Mask50,
-        B::Rgb => flux_render::Blend::Rgb,
-        B::Displace => flux_render::Blend::Displace,
+        B::Alpha => xhape_render::Blend::Alpha,
+        B::Add => xhape_render::Blend::Add,
+        B::Subtract => xhape_render::Blend::Subtract,
+        B::Multiply => xhape_render::Blend::Multiply,
+        B::Screen => xhape_render::Blend::Screen,
+        B::Lighten => xhape_render::Blend::Lighten,
+        B::Darken => xhape_render::Blend::Darken,
+        B::Difference => xhape_render::Blend::Difference,
+        B::Exclusion => xhape_render::Blend::Exclusion,
+        B::Overlay => xhape_render::Blend::Overlay,
+        B::SoftLight => xhape_render::Blend::SoftLight,
+        B::HardLight => xhape_render::Blend::HardLight,
+        B::ColorDodge => xhape_render::Blend::ColorDodge,
+        B::ColorBurn => xhape_render::Blend::ColorBurn,
+        B::LinearLight => xhape_render::Blend::LinearLight,
+        B::VividLight => xhape_render::Blend::VividLight,
+        B::PinLight => xhape_render::Blend::PinLight,
+        B::Hue => xhape_render::Blend::Hue,
+        B::Saturation => xhape_render::Blend::Saturation,
+        B::Color => xhape_render::Blend::Color,
+        B::Luminosity => xhape_render::Blend::Luminosity,
+        B::AlphaCut => xhape_render::Blend::AlphaCut,
+        B::LumaKey => xhape_render::Blend::LumaKey,
+        B::LumaKeyInverted => xhape_render::Blend::LumaKeyInverted,
+        B::LumaIsAlpha => xhape_render::Blend::LumaIsAlpha,
+        B::DifferenceInverted => xhape_render::Blend::DifferenceInverted,
+        B::Mask50 => xhape_render::Blend::Mask50,
+        B::Rgb => xhape_render::Blend::Rgb,
+        B::Displace => xhape_render::Blend::Displace,
     }
 }
 
@@ -481,8 +484,11 @@ pub(super) fn blend(blend: flux_project::vj::Blend) -> flux_render::Blend {
 mod decoding_line_tests {
     use super::*;
 
-    fn report(profile: Option<&str>, decoding: flux_video::Decoding) -> flux_video::PlayerDecoding {
-        flux_video::PlayerDecoding {
+    fn report(
+        profile: Option<&str>,
+        decoding: xhape_video::Decoding,
+    ) -> xhape_video::PlayerDecoding {
+        xhape_video::PlayerDecoding {
             clip: "c".into(),
             file: "WhatsApp Video.mp4".into(),
             codec: "h264".into(),
@@ -498,28 +504,28 @@ mod decoding_line_tests {
         assert_eq!(
             decoding_line(&report(
                 Some("Baseline"),
-                flux_video::Decoding::Hardware("d3d11va")
+                xhape_video::Decoding::Hardware("d3d11va")
             )),
             "WhatsApp Video.mp4 (h264 Baseline 720x1280) decoding on d3d11va"
         );
         assert_eq!(
-            decoding_line(&report(None, flux_video::Decoding::Software)),
+            decoding_line(&report(None, xhape_video::Decoding::Software)),
             "WhatsApp Video.mp4 (h264 720x1280) decoding on cpu"
         );
     }
 
     #[test]
     fn the_timing_line_gives_the_average_and_the_slowest_frame() {
-        let clip = flux_video::PlayerTiming {
-            player: flux_video::PlayerDecoding {
+        let clip = xhape_video::PlayerTiming {
+            player: xhape_video::PlayerDecoding {
                 profile: None,
                 file: "VP_x.mov".into(),
                 codec: "dxv".into(),
                 width: 1920,
                 height: 1080,
-                ..report(None, flux_video::Decoding::Software)
+                ..report(None, xhape_video::Decoding::Software)
             },
-            timing: flux_video::DecodeTiming {
+            timing: xhape_video::DecodeTiming {
                 frames: 742,
                 total_nanos: 742 * 6_300_000,
                 max_nanos: 14_100_000,

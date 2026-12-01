@@ -5,18 +5,18 @@ use crate::{
     transport_commands::{self, SharedOutput},
     watch::{Changes, Watches},
 };
-use flux_audio::SharedAudio;
-use flux_core::Clock;
-use flux_engine::{
-    output::OutputError,
-    show::{PreparedEntry, ShowCommand, ShowPlan, ShowTick},
-};
-use flux_project::{ControlKind, Project, ProjectState, ShowEdit};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
+use xhape_audio::SharedAudio;
+use xhape_core::Clock;
+use xhape_engine::{
+    output::OutputError,
+    show::{PreparedEntry, ShowCommand, ShowPlan, ShowTick},
+};
+use xhape_project::{ControlKind, Project, ProjectState, ShowEdit};
 
 pub(crate) fn prepare_plan(
     project: &Project,
@@ -47,7 +47,7 @@ pub(crate) fn prepare_plan(
         }
         let cues = cue_list(project, timeline, session, audio);
         for track in timeline.tracks.iter().filter(|t| !t.muted) {
-            if let flux_project::TrackKind::Operator { orders, .. } = &track.kind {
+            if let xhape_project::TrackKind::Operator { orders, .. } = &track.kind {
                 for order in orders {
                     if order.generated.is_none()
                         || order
@@ -66,9 +66,9 @@ pub(crate) fn prepare_plan(
         for track in &mut audible.tracks {
             if matches!(
                 track.kind,
-                flux_project::TrackKind::Audio { .. }
-                    | flux_project::TrackKind::Operator { .. }
-                    | flux_project::TrackKind::Video { .. }
+                xhape_project::TrackKind::Audio { .. }
+                    | xhape_project::TrackKind::Operator { .. }
+                    | xhape_project::TrackKind::Video { .. }
             ) {
                 track.muted = false;
             }
@@ -100,7 +100,7 @@ pub(crate) fn prepare_plan(
         entries.push(PreparedEntry {
             entry: entry.clone(),
             timeline: timeline.clone(),
-            tempo: Arc::new(flux_project::TempoMap::of(timeline)),
+            tempo: Arc::new(xhape_project::TempoMap::of(timeline)),
             clips: Arc::new(programme.set),
             end,
             cues,
@@ -116,7 +116,7 @@ pub(crate) fn prepare_plan(
             .execution_lock,
     );
     Ok(Arc::new(ShowPlan {
-        overview: flux_project::show::overview(project)
+        overview: xhape_project::show::overview(project)
             .into_iter()
             .find(|s| s.id == id)
             .ok_or_else(|| OutputError::Stream("show.error.setlist".into()))?,
@@ -131,8 +131,8 @@ pub(crate) fn prepare_plan(
 #[serde(rename_all = "camelCase")]
 pub struct ShowState {
     pub setlist_name: String,
-    pub running_order: Vec<flux_project::show::RunningEntry>,
-    pub live: flux_engine::cues::LiveState,
+    pub running_order: Vec<xhape_project::show::RunningEntry>,
+    pub live: xhape_engine::cues::LiveState,
     pub start: u64,
     pub setlist_id: String,
     pub entry_id: String,
@@ -141,9 +141,9 @@ pub struct ShowState {
     pub notes: String,
     pub next: Option<String>,
     pub tick: ShowTick,
-    pub position: flux_engine::output::Position,
-    pub frame_rate: flux_project::FrameRate,
-    pub cues: Vec<flux_engine::cues::Cue>,
+    pub position: xhape_engine::output::Position,
+    pub frame_rate: xhape_project::FrameRate,
+    pub cues: Vec<xhape_engine::cues::Cue>,
     pub duration_frames: Option<u64>,
     pub duration_text: Option<String>,
 }
@@ -155,9 +155,9 @@ pub(crate) fn state(output: &SharedOutput) -> Option<ShowState> {
     let mut tick = tick;
 
     if position.device_lost {
-        tick.status = flux_engine::show::ShowStatus::Blocked;
-        tick.go = flux_engine::show::GoAction::None;
-        position.state = flux_engine::transport::TransportState::Stopped;
+        tick.status = xhape_engine::show::ShowStatus::Blocked;
+        tick.go = xhape_engine::show::GoAction::None;
+        position.state = xhape_engine::transport::TransportState::Stopped;
     }
     let name = |e: &PreparedEntry| {
         if e.entry.name.is_empty() {
@@ -171,7 +171,7 @@ pub(crate) fn state(output: &SharedOutput) -> Option<ShowState> {
         setlist_name: plan.overview.name.clone(),
         running_order: plan.overview.progress(
             &entry.entry.id,
-            tick.status == flux_engine::show::ShowStatus::Completed,
+            tick.status == xhape_engine::show::ShowStatus::Completed,
         ),
         live: entry.cues.state_at(position.frame),
         start: entry.timeline.timecode.start,
@@ -220,9 +220,11 @@ pub fn show_watch(
 }
 
 #[tauri::command]
-pub fn show_overview(project: Project) -> Result<Vec<flux_project::show::SetlistOverview>, String> {
+pub fn show_overview(
+    project: Project,
+) -> Result<Vec<xhape_project::show::SetlistOverview>, String> {
     project.validate().map_err(show_edit_error)?;
-    Ok(flux_project::show::overview(&project))
+    Ok(xhape_project::show::overview(&project))
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -298,9 +300,9 @@ pub async fn show_control_add(
     project: Project,
     timeline_id: String,
     frame: u64,
-    kind: flux_project::show::ShowControlKind,
+    kind: xhape_project::show::ShowControlKind,
     name: String,
-) -> Result<flux_project::CueEdited, String> {
+) -> Result<xhape_project::CueEdited, String> {
     let session = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
         let mut session = session.lock().unwrap_or_else(PoisonError::into_inner);
@@ -364,9 +366,9 @@ pub(crate) fn track_level(app: &AppHandle, id: &str, value: f32, mute: bool) -> 
             .ok_or("unknownTrack")?;
         if !matches!(
             track.kind,
-            flux_project::TrackKind::Audio { .. }
-                | flux_project::TrackKind::Operator { .. }
-                | flux_project::TrackKind::Video { .. }
+            xhape_project::TrackKind::Audio { .. }
+                | xhape_project::TrackKind::Operator { .. }
+                | xhape_project::TrackKind::Video { .. }
         ) {
             return Err("trackHasNoAudioLevel".into());
         }
@@ -422,9 +424,9 @@ pub(crate) async fn prepare_timeline(app: AppHandle, timeline_id: &str) -> Resul
     Ok(())
 }
 
-fn show_edit_error(error: flux_project::ProjectError) -> String {
+fn show_edit_error(error: xhape_project::ProjectError) -> String {
     match error {
-        flux_project::ProjectError::Invalid(code) if code.starts_with("show.error.") => code,
+        xhape_project::ProjectError::Invalid(code) if code.starts_with("show.error.") => code,
         other => other.to_string(),
     }
 }

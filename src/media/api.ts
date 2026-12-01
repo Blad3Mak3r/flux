@@ -1,5 +1,5 @@
 // The project's media files: which are linked, which are offline, and finding or gathering them.
-// Mirrors `flux-project/src/media.rs` and `src-tauri/src/media_commands.rs`.
+// Mirrors `xhape-project/src/media.rs` and `src-tauri/src/media_commands.rs`.
 
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";

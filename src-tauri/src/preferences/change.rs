@@ -77,7 +77,7 @@ impl Preferences {
     /// The display the screen `screen` of the video output opens on.
     pub fn video_display_for(&self, screen: &str) -> Option<String> {
         self.video_displays.get(screen).cloned().or_else(|| {
-            (screen == flux_project::mapping::MAIN_SCREEN)
+            (screen == xhape_project::mapping::MAIN_SCREEN)
                 .then(|| self.video_display.clone())
                 .flatten()
         })
@@ -99,7 +99,7 @@ impl Preferences {
             }
             Change::Analysis { source } => self.analysis = source,
             Change::AudioRoute { id, field, text } => {
-                if !flux_project::routing::valid_id(&id) {
+                if !xhape_project::routing::valid_id(&id) {
                     return Err("invalid audio output id".into());
                 }
                 let mut local = self.clone();
@@ -120,7 +120,7 @@ impl Preferences {
                 self.recordings_dir = dir.filter(|dir| !dir.trim().is_empty());
             }
             Change::VideoDisplay { screen, display } => {
-                if screen == flux_project::mapping::MAIN_SCREEN {
+                if screen == xhape_project::mapping::MAIN_SCREEN {
                     self.video_display = None;
                 }
                 match display {
@@ -143,16 +143,16 @@ impl Preferences {
                 }
             }
             Change::Shortcut { action, key } => {
-                flux_project::keymap::set(&mut self.shortcuts, &action, key.as_deref())
+                xhape_project::keymap::set(&mut self.shortcuts, &action, key.as_deref())
                     .map_err(|e| e.to_string())?;
             }
             Change::ShortcutReset { action } => {
-                flux_project::keymap::reset(&mut self.shortcuts, action.as_deref())
+                xhape_project::keymap::reset(&mut self.shortcuts, action.as_deref())
                     .map_err(|e| e.to_string())?;
             }
             Change::Offset { kind, slot, text } => {
                 let offset: i32 = text.trim().parse().map_err(|_| "invalid latency offset")?;
-                if offset.unsigned_abs() > flux_project::MAX_OFFSET_MS as u32 {
+                if offset.unsigned_abs() > xhape_project::MAX_OFFSET_MS as u32 {
                     return Err("latency must be between -1000 and 1000 ms".into());
                 }
                 let target = match kind.as_str() {
@@ -267,7 +267,7 @@ impl Preferences {
                 match field {
                     "device" => {
                         r.device_name = text.into();
-                        let count = flux_engine::devices::list_audio(self.driver.as_deref())
+                        let count = xhape_engine::devices::list_audio(self.driver.as_deref())
                             .iter()
                             .find(|d| d.name == text || (text.is_empty() && d.is_default))
                             .map_or(2, |d| d.output_channels);
@@ -290,7 +290,7 @@ impl Preferences {
                 *r = if text == UNASSIGNED {
                     None
                 } else {
-                    let count = flux_engine::devices::list_audio(self.driver.as_deref())
+                    let count = xhape_engine::devices::list_audio(self.driver.as_deref())
                         .iter()
                         .find(|d| d.name == text || (text.is_empty() && d.is_default))
                         .map_or(2, |d| d.output_channels);
@@ -328,17 +328,17 @@ impl Preferences {
 
     pub fn resolve_project(
         &self,
-        project: &flux_project::Project,
-        timeline: &flux_project::Timeline,
+        project: &xhape_project::Project,
+        timeline: &xhape_project::Timeline,
         audition: bool,
     ) -> OutputConfig {
-        use flux_project::routing::{
+        use xhape_project::routing::{
             OPERATOR, PROGRAMME, ResolvedAudioBus, TrackRoute, audible, target,
         };
         let mut config = self.resolve(&project.output, audition);
         // A VJ show's clock runs all the time; a cue show's runs with its transport.
         if let Some(clock) = &mut config.midi_clock {
-            clock.free_run = project.mode == flux_project::ProjectMode::Vj;
+            clock.free_run = project.mode == xhape_project::ProjectMode::Vj;
         }
         config.audio_routes = vec![
             ResolvedAudioBus {

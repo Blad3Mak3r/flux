@@ -1,6 +1,6 @@
 //! The user's effect presets and show templates: where they are kept (the app data folder) and the
 //! commands that list, save, apply, rename and delete them. The rules are in
-//! `flux_project::vj_presets`.
+//! `xhape_project::vj_presets`.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -12,10 +12,10 @@ use uuid::Uuid;
 use crate::commands::{SharedSession, run};
 use crate::recovery::{self, SharedRecoveries};
 use crate::transport_commands::{SharedOutput, release};
-use flux_audio::SharedAudio;
-use flux_project::vj::{EffectTarget, VjOp};
-use flux_project::vj_presets::{self, EffectPreset, Library, Template, TemplateInfo};
-use flux_project::{Project, ProjectError, ProjectState, Result};
+use xhape_audio::SharedAudio;
+use xhape_project::vj::{EffectTarget, VjOp};
+use xhape_project::vj_presets::{self, EffectPreset, Library, Template, TemplateInfo};
+use xhape_project::{Project, ProjectError, ProjectState, Result};
 
 /// Commands read and rewrite the whole library file, and windows can ask at the same time.
 static LIBRARY: Mutex<()> = Mutex::new(());

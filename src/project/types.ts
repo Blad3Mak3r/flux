@@ -1,4 +1,4 @@
-// Mirrors the Rust model in src-tauri/crates/flux-project/src/model.rs (the `project.json` shape).
+// Mirrors the Rust model in src-tauri/crates/xhape-project/src/model.rs (the `project.json` shape).
 // Positions are frame counts at the frame rate of the timeline they are in.
 
 export type FrameRate = "fps24" | "fps25" | "fps2997Drop" | "fps30";
@@ -25,7 +25,7 @@ export interface Project {
 export type ProjectMode = "timeline" | "vj";
 
 /**
- * The VJ grid (mirrors `flux-project/src/vj.rs`): layers bottom first, the same in every deck; decks
+ * The VJ grid (mirrors `xhape-project/src/vj.rs`): layers bottom first, the same in every deck; decks
  * of columns, left first, one of them shown. A global layer keeps its clips in slots, the same in
  * every deck.
  */
@@ -62,7 +62,7 @@ export interface VjLights {
   on: number;
 }
 
-// Mirrors `flux-project/src/vj_mapping.rs`.
+// Mirrors `xhape-project/src/vj_mapping.rs`.
 
 /** What drives a target: a MIDI control (learned on a port) or an OSC address. */
 export type VjSource =

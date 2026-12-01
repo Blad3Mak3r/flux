@@ -6,7 +6,7 @@ import test from "node:test";
 import { assemblePages } from "./assemble-pages.mjs";
 
 test("Pages combines both builds, keeps assets and removes stale output", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "flux-pages-"));
+  const root = await mkdtemp(join(tmpdir(), "xhape-pages-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, "site/dist/_astro"), { recursive: true });
   await mkdir(join(root, "docs/.vitepress/dist"), { recursive: true });
@@ -26,7 +26,7 @@ test("Pages combines both builds, keeps assets and removes stale output", async 
 });
 
 test("a missing build leaves the previous Pages artifact untouched", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "flux-pages-"));
+  const root = await mkdtemp(join(tmpdir(), "xhape-pages-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, "_site"));
   await writeFile(join(root, "_site/index.html"), "previous");

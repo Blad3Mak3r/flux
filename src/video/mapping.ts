@@ -1,4 +1,4 @@
-// The slices of the video output, edited in the backend (src-tauri/crates/flux-project/src/mapping.rs).
+// The slices of the video output, edited in the backend (src-tauri/crates/xhape-project/src/mapping.rs).
 
 import { invoke } from "@tauri-apps/api/core";
 import { errorMessage } from "../project/api";
@@ -44,7 +44,7 @@ export interface CardLayers {
   motion: boolean;
 }
 
-/** How the test card is drawn on a slice, as the backend keeps it (flux-project/src/mapping.rs). */
+/** How the test card is drawn on a slice, as the backend keeps it (xhape-project/src/mapping.rs). */
 export interface TestCard {
   show: boolean;
   cabinetWidth: number;

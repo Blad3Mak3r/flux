@@ -2,7 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { LiveState } from "../live/api";
 import type { FrameRate, OutputConfig, Project, Tempo, TempoChange, Timeline } from "../project/types";
 
-// Mirrors src-tauri/crates/flux-engine/src/output.rs and src-tauri/src/transport_commands.rs.
+// Mirrors src-tauri/crates/xhape-engine/src/output.rs and src-tauri/src/transport_commands.rs.
 
 export type TransportState = "stopped" | "playing" | "paused";
 

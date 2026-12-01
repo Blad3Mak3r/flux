@@ -1,5 +1,5 @@
 //! The sound of the VJ grid: what plays on it, as voices for the running output to mix (see
-//! [`flux_engine::grid_audio`]). It is rebuilt from the grid and the project whenever either
+//! [`xhape_engine::grid_audio`]). It is rebuilt from the grid and the project whenever either
 //! changes, and handed to the output without waiting for it.
 
 use std::collections::HashSet;
@@ -15,11 +15,11 @@ use crate::transport_commands::SharedOutput;
 use crate::video_commands::{probed, read_probe, video_cache, video_file};
 use crate::vj_commands::SharedGrid;
 use crate::vj_stream::{self, Found};
-use flux_engine::grid_audio::{GridMix, GridVoice, Ramp};
-use flux_project::VideoAsset;
-use flux_project::playhead::{Playhead, Tick};
-use flux_project::vj::Vj;
-use flux_project::vj_modulation::Clock;
+use xhape_engine::grid_audio::{GridMix, GridVoice, Ramp};
+use xhape_project::VideoAsset;
+use xhape_project::playhead::{Playhead, Tick};
+use xhape_project::vj::Vj;
+use xhape_project::vj_modulation::Clock;
 
 use crate::modulation::SharedModulation;
 

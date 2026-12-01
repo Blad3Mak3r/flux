@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Project } from "../project/types";
 
-// Mirrors src-tauri/crates/flux-engine/src/cues.rs and src-tauri/src/live_commands.rs. The backend derives the
+// Mirrors src-tauri/crates/xhape-engine/src/cues.rs and src-tauri/src/live_commands.rs. The backend derives the
 // cues and says where the show stands; nothing here orders, compares or formats them.
 
 export type CueKind = "audio" | "note" | "midi" | "osc" | "dmx" | "operator" | "video";
@@ -85,7 +85,7 @@ export function liveSearch(project: Project, query: string): Promise<string[]> {
   return invoke<string[]>("live_search", { project, query });
 }
 
-/** Mirrors `PanicReport` in src-tauri/crates/flux-engine/src/midi_panic.rs. */
+/** Mirrors `PanicReport` in src-tauri/crates/xhape-engine/src/midi_panic.rs. */
 export interface PanicReport {
   /** Ports that took every message. */
   sent: number;

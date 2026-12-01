@@ -33,18 +33,18 @@ fn an_unwinding_worker_does_not_leave_the_document_permanently_locked() {
 
 #[test]
 fn imported_recording_round_trips_offline_with_source_format_and_resets_trims() {
-    recording_round_trip(flux_project::operator::RecordingOrigin::Imported);
+    recording_round_trip(xhape_project::operator::RecordingOrigin::Imported);
 }
 
 #[test]
 fn microphone_take_survives_trim_save_reopen_and_offline_playback() {
-    recording_round_trip(flux_project::operator::RecordingOrigin::Recorded);
+    recording_round_trip(xhape_project::operator::RecordingOrigin::Recorded);
 }
 
-fn recording_round_trip(origin: flux_project::operator::RecordingOrigin) {
+fn recording_round_trip(origin: xhape_project::operator::RecordingOrigin) {
     let dir = tempfile::tempdir().unwrap();
-    let mut session = flux_project::Session::default();
-    session.new_project("Show", flux_project::FrameRate::Fps25);
+    let mut session = xhape_project::Session::default();
+    session.new_project("Show", xhape_project::FrameRate::Fps25);
     session
         .operator_edit(OperatorOp::AddTrack {
             name: "Operator".into(),
@@ -63,7 +63,7 @@ fn recording_round_trip(origin: flux_project::operator::RecordingOrigin) {
     let TrackKind::Operator { orders, .. } = &mut p.timelines[0].tracks[0].kind else {
         panic!()
     };
-    orders[0].mode = flux_project::operator::VoiceMode::Manual;
+    orders[0].mode = xhape_project::operator::VoiceMode::Manual;
     orders[0].dialogue = "Operator output test".into();
     let id = orders[0].id.clone();
     session.sync(p.clone()).unwrap();
@@ -89,7 +89,7 @@ fn recording_round_trip(origin: flux_project::operator::RecordingOrigin) {
     let TrackKind::Operator { orders, .. } = &mut changed.timelines[0].tracks[0].kind else {
         panic!()
     };
-    orders[0].mode = flux_project::operator::VoiceMode::Generated;
+    orders[0].mode = xhape_project::operator::VoiceMode::Generated;
     session.sync(changed.clone()).unwrap();
     assert!(matches!(
         attach_recording(&mut session, changed, job.clone(), &audio, None, false),
@@ -112,15 +112,15 @@ fn recording_round_trip(origin: flux_project::operator::RecordingOrigin) {
         panic!()
     };
     assert_eq!((orders[0].trim_start, orders[0].trim_end), (0, 0));
-    assert_eq!(orders[0].status(None), flux_project::VoiceStatus::Synced);
+    assert_eq!(orders[0].status(None), xhape_project::VoiceStatus::Synced);
     assert_eq!(orders[0].generated.as_ref().unwrap().origin, origin);
     let archive = dir.path().join("show.flx");
     session.save(&restored.project, &archive).unwrap();
     std::fs::remove_file(audio).unwrap();
-    let mut reopened = flux_project::Session::default();
+    let mut reopened = xhape_project::Session::default();
     let p = reopened.open(&archive).unwrap();
-    let programme = flux_engine::mixer::build(&p, &p.timelines[0], |asset| {
-        Ok(Arc::new(flux_audio::decode(
+    let programme = xhape_engine::mixer::build(&p, &p.timelines[0], |asset| {
+        Ok(Arc::new(xhape_audio::decode(
             reopened.asset_bytes(asset)?,
             Some("wav"),
         )?))
@@ -189,9 +189,9 @@ fn failed_disk_write_preserves_paid_result_and_retry_never_calls_provider() {
 
 #[test]
 fn generation_snapshot_detects_dialogue_voice_order_and_project_changes() {
-    let mut project = Project::new("Show", flux_project::FrameRate::Fps25);
+    let mut project = Project::new("Show", xhape_project::FrameRate::Fps25);
     let active = project.timelines[0].id.clone();
-    flux_project::operator::apply(
+    xhape_project::operator::apply(
         &mut project,
         &active,
         OperatorOp::AddTrack {
@@ -200,7 +200,7 @@ fn generation_snapshot_detects_dialogue_voice_order_and_project_changes() {
     )
     .unwrap();
     let track = project.timelines[0].tracks[0].id.clone();
-    flux_project::operator::apply(
+    xhape_project::operator::apply(
         &mut project,
         &active,
         OperatorOp::AddOrder {
@@ -216,20 +216,20 @@ fn generation_snapshot_detects_dialogue_voice_order_and_project_changes() {
     let id = orders[0].id.clone();
     let before = snapshot(&project, &id, Some("voice")).unwrap();
     project.name = "Renamed show".into();
-    flux_project::operator::apply(
+    xhape_project::operator::apply(
         &mut project,
         &active,
         OperatorOp::EditOrder {
             id: id.clone(),
             dialogue: None,
             at: Some(50),
-            alignment: Some(flux_project::Alignment::End),
+            alignment: Some(xhape_project::Alignment::End),
         },
     )
     .unwrap();
     assert!(before == snapshot(&project, &id, Some("voice")).unwrap());
     assert!(before != snapshot(&project, &id, Some("other")).unwrap());
-    flux_project::operator::apply(
+    xhape_project::operator::apply(
         &mut project,
         &active,
         OperatorOp::EditOrder {
@@ -241,7 +241,7 @@ fn generation_snapshot_detects_dialogue_voice_order_and_project_changes() {
     )
     .unwrap();
     assert!(before != snapshot(&project, &id, Some("voice")).unwrap());
-    flux_project::operator::apply(
+    xhape_project::operator::apply(
         &mut project,
         &active,
         OperatorOp::RemoveOrder { id: id.clone() },
@@ -256,7 +256,7 @@ fn generation_snapshot_detects_dialogue_voice_order_and_project_changes() {
 #[test]
 fn provider_errors_do_not_serialize_private_details() {
     let json = serde_json::to_string(&Error::Provider {
-        error: flux_voice::Error::Credentials,
+        error: xhape_voice::Error::Credentials,
     })
     .unwrap();
     assert_eq!(
@@ -269,8 +269,8 @@ fn provider_errors_do_not_serialize_private_details() {
 fn attaching_preserves_anchor_and_rejects_stale_edits_without_losing_the_job() {
     let dir = tempfile::tempdir().unwrap();
     let store = JobStore::new(dir.path().join("jobs"));
-    let mut session = flux_project::Session::default();
-    session.new_project("Show", flux_project::FrameRate::Fps25);
+    let mut session = xhape_project::Session::default();
+    session.new_project("Show", xhape_project::FrameRate::Fps25);
     session
         .operator_edit(OperatorOp::AddTrack {
             name: "Operator".into(),
@@ -307,7 +307,7 @@ fn attaching_preserves_anchor_and_rejects_stale_edits_without_losing_the_job() {
             id: id.clone(),
             dialogue: None,
             at: Some(100),
-            alignment: Some(flux_project::Alignment::End),
+            alignment: Some(xhape_project::Alignment::End),
         })
         .unwrap()
         .project;
@@ -337,7 +337,7 @@ fn attaching_preserves_anchor_and_rejects_stale_edits_without_losing_the_job() {
     };
     assert_eq!(
         (orders[0].at, orders[0].alignment),
-        (100, flux_project::Alignment::End)
+        (100, xhape_project::Alignment::End)
     );
     assert_eq!(orders[0].generated.as_ref().unwrap().asset, job.id);
     let changed = session
@@ -376,7 +376,7 @@ fn attaching_preserves_anchor_and_rejects_stale_edits_without_losing_the_job() {
     assert_eq!(orders[0].generated.as_ref().unwrap().dialogue, "Go");
     assert_eq!(
         orders[0].status(Some("other")),
-        flux_project::VoiceStatus::Stale
+        xhape_project::VoiceStatus::Stale
     );
     assert_eq!(
         recovered.project.assets.len(),

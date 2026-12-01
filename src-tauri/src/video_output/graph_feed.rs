@@ -1,16 +1,16 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use flux_project::graph::Library;
-use flux_render::Time;
-use flux_video::{GroupLook, Shown};
+use xhape_project::graph::Library;
+use xhape_render::Time;
+use xhape_video::{GroupLook, Shown};
 
 const KEEP: Duration = Duration::from_millis(250);
 
 pub(crate) struct GraphFrame {
     pub shown: Vec<Shown>,
     pub looks: Vec<GroupLook>,
-    pub vj: Arc<flux_project::vj::Vj>,
+    pub vj: Arc<xhape_project::vj::Vj>,
     pub time: Time,
     pub size: (u32, u32),
 }

@@ -14,7 +14,7 @@ export interface OutputToolsSettings {
   snapDistance: number;
 }
 
-const KEY = "flux.vj.output-tools.v1";
+const KEY = "xhape.vj.output-tools.v1";
 const DEFAULTS: OutputToolsSettings = { grid: false, snap: false, guides: true, gridWidth: 100, gridHeight: 100, snapDistance: 8 };
 const LIMITS = { gridWidth: 16384, gridHeight: 16384, snapDistance: 64 } as const;
 type NumberSetting = keyof typeof LIMITS;
