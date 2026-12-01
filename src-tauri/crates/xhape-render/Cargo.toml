@@ -13,4 +13,5 @@ xhape-core = { path = "../xhape-core" }
 xhape-text = { path = "../xhape-text" }
 xhape-project = { path = "../xhape-project" }
 
-naga = { version = "30", features = ["wgsl-in"] }
+naga = { version = "30", features = ["wgsl-in", "wgsl-out", "glsl-in"] }
+serde_json = "1"

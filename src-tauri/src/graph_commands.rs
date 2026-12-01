@@ -15,6 +15,9 @@ use crate::commands::{SharedSession, run};
 pub struct Catalog {
     nodes: Vec<Spec>,
     presets: &'static [Patch],
+    /// The code a Shader node runs until it is given its own.
+    #[serde(rename = "defaultShader")]
+    default_shader: &'static str,
 }
 
 #[tauri::command]
@@ -22,6 +25,7 @@ pub fn graph_catalog() -> Catalog {
     Catalog {
         nodes: NodeKind::catalog().collect(),
         presets: generator_presets(),
+        default_shader: xhape_project::graph::shader::DEFAULT_SHADER,
     }
 }
 
@@ -47,6 +51,7 @@ pub fn graph_template(kind: PatchKind) -> Patch {
         x: 48.0,
         y: 48.0,
         values: BTreeMap::new(),
+        code: None,
     };
     Patch {
         id: Uuid::new_v4().to_string(),
@@ -111,12 +116,46 @@ pub fn graph_canvas_edit(
 #[tauri::command]
 pub async fn graph_import(path: PathBuf) -> Result<Patch> {
     file_job(move || {
-        let mut patch = xhape_project::graph::read(&path)?;
+        let mut patch = if is_isf(&path) {
+            read_isf(&path)?
+        } else {
+            xhape_project::graph::read(&path)?
+        };
         xhape_render::validate_graph(&patch)?;
         patch.id = Uuid::new_v4().to_string();
         Ok(patch)
     })
     .await
+}
+
+/// An Interactive Shader Format file: `.fs`, `.frag` or `.isf`.
+fn is_isf(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| {
+            ["fs", "frag", "isf"]
+                .iter()
+                .any(|isf| ext.eq_ignore_ascii_case(isf))
+        })
+}
+
+fn read_isf(path: &std::path::Path) -> Result<Patch> {
+    use std::io::Read as _;
+    const MAX_FILE: u64 = 256 * 1024;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)?
+        .take(MAX_FILE + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_FILE {
+        return Err(invalid("the shader file is too large"));
+    }
+    let source =
+        String::from_utf8(bytes).map_err(|_| invalid("the shader file is not UTF-8 text"))?;
+    let stem = path
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("shader");
+    xhape_render::isf::import(&source, stem).map_err(invalid)
 }
 
 #[tauri::command]

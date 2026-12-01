@@ -25,6 +25,7 @@ pub use post::{History, Post};
 mod graph;
 mod graph_effects;
 mod graph_passes;
+pub mod isf;
 pub use graph_effects::GraphEffects;
 
 mod geometry;
