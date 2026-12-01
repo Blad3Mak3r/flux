@@ -292,6 +292,43 @@ pub enum NodeKind {
     Tunnel,
     InputA,
     InputB,
+    Subtract,
+    Divide,
+    Min,
+    Max,
+    Clamp,
+    Remap,
+    Abs,
+    Fract,
+    Floor,
+    Step,
+    Smoothstep,
+    Power,
+    Lfo,
+    Random,
+    Noise,
+    Simplex,
+    Fbm,
+    Voronoi,
+    Hsv,
+    Levels,
+    BrightnessContrast,
+    Invert,
+    Threshold,
+    LumaKey,
+    ChromaKey,
+    GradientMap,
+    Blend,
+    Polar,
+    Mirror,
+    Kaleidoscope,
+    Tile,
+    Displace,
+    Polygon,
+    Star,
+    Ring,
+    RoundedRect,
+    Line,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -312,11 +349,29 @@ pub struct Input {
     pub step: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub range: Option<(f32, f32)>,
+    /// The names of a choice: the input is then the number of one of them, from 0.
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    pub options: &'static [&'static str],
+}
+
+/// Where the editor lists a node.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Category {
+    Signals,
+    Math,
+    Shapes,
+    Patterns,
+    Colour,
+    Uv,
+    Compose,
+    Inputs,
 }
 
 #[derive(Serialize)]
 pub struct Spec {
     pub kind: NodeKind,
+    pub category: Category,
     pub output: ValueType,
     #[serde(rename = "patchKinds", skip_serializing_if = "<[_]>::is_empty")]
     pub patch_kinds: &'static [PatchKind],
@@ -330,6 +385,7 @@ const fn scalar(name: &'static str, value: f32) -> Input {
         default: Some(value),
         step: Some(0.01),
         range: None,
+        options: &[],
     }
 }
 
@@ -361,8 +417,59 @@ const fn image(name: &'static str) -> Input {
         default: None,
         step: None,
         range: None,
+        options: &[],
     }
 }
+
+/// A number kept between `low` and `high` by its slider.
+const fn bounded(name: &'static str, value: f32, low: f32, high: f32) -> Input {
+    Input {
+        range: Some((low, high)),
+        ..scalar(name, value)
+    }
+}
+
+/// A whole number from `low` to `high`.
+const fn whole(name: &'static str, value: f32, low: f32, high: f32) -> Input {
+    Input {
+        range: Some((low, high)),
+        ..discrete(name, value, 1.0)
+    }
+}
+
+/// One of `options`, by its place in the list.
+const fn choice(name: &'static str, value: f32, options: &'static [&'static str]) -> Input {
+    Input {
+        options,
+        ..whole(name, value, 0.0, options.len() as f32 - 1.0)
+    }
+}
+
+/// The layer blends a Blend node offers: the first 21 of `vj::Blend::ALL`, which the graph blends
+/// with the same shader code. The keys and masks need a layer's own cover, so they are left out.
+pub const BLEND_MODES: &[&str] = &[
+    "alpha",
+    "add",
+    "subtract",
+    "multiply",
+    "screen",
+    "lighten",
+    "darken",
+    "difference",
+    "exclusion",
+    "overlay",
+    "softLight",
+    "hardLight",
+    "colorDodge",
+    "colorBurn",
+    "linearLight",
+    "vividLight",
+    "pinLight",
+    "hue",
+    "saturation",
+    "color",
+    "luminosity",
+];
 
 impl NodeKind {
     pub fn spec(self) -> Spec {
@@ -463,6 +570,292 @@ impl NodeKind {
                     ]
                 },
             ),
+            Subtract => (
+                ValueType::Scalar,
+                const { &[scalar("a", 0.0), scalar("b", 0.0)] },
+            ),
+            Divide => (
+                ValueType::Scalar,
+                const { &[scalar("a", 1.0), scalar("b", 1.0)] },
+            ),
+            Min | Max => (
+                ValueType::Scalar,
+                const { &[scalar("a", 0.0), scalar("b", 1.0)] },
+            ),
+            Clamp => (
+                ValueType::Scalar,
+                const { &[scalar("value", 0.0), scalar("min", 0.0), scalar("max", 1.0)] },
+            ),
+            Remap => (
+                ValueType::Scalar,
+                const {
+                    &[
+                        scalar("value", 0.0),
+                        scalar("inMin", 0.0),
+                        scalar("inMax", 1.0),
+                        scalar("outMin", 0.0),
+                        scalar("outMax", 1.0),
+                    ]
+                },
+            ),
+            Abs | Fract | Floor => (ValueType::Scalar, const { &[scalar("value", 0.0)] }),
+            Step => (
+                ValueType::Scalar,
+                const { &[scalar("edge", 0.5), scalar("value", 0.0)] },
+            ),
+            Smoothstep => (
+                ValueType::Scalar,
+                const {
+                    &[
+                        scalar("edge0", 0.0),
+                        scalar("edge1", 1.0),
+                        scalar("value", 0.0),
+                    ]
+                },
+            ),
+            Power => (
+                ValueType::Scalar,
+                const { &[scalar("base", 1.0), scalar("exponent", 2.0)] },
+            ),
+            Lfo => (
+                ValueType::Scalar,
+                const {
+                    &[
+                        choice(
+                            "shape",
+                            0.0,
+                            &["sine", "triangle", "sawUp", "sawDown", "square"],
+                        ),
+                        bounded("beats", 1.0, 0.0625, 64.0),
+                        unit("phase", 0.0),
+                    ]
+                },
+            ),
+            Random => (
+                ValueType::Scalar,
+                const {
+                    &[
+                        bounded("beats", 1.0, 0.0625, 64.0),
+                        discrete("seed", 0.0, 1.0),
+                    ]
+                },
+            ),
+            Noise | Simplex => (
+                Image,
+                const {
+                    &[
+                        image("a"),
+                        image("b"),
+                        scalar("density", 4.0),
+                        scalar("phase", 0.0),
+                    ]
+                },
+            ),
+            Fbm => (
+                Image,
+                const {
+                    &[
+                        image("a"),
+                        image("b"),
+                        scalar("density", 3.0),
+                        scalar("phase", 0.0),
+                        whole("octaves", 4.0, 1.0, 6.0),
+                    ]
+                },
+            ),
+            Voronoi => (
+                Image,
+                const {
+                    &[
+                        image("a"),
+                        image("b"),
+                        scalar("density", 5.0),
+                        scalar("phase", 0.0),
+                        unit("edges", 0.0),
+                    ]
+                },
+            ),
+            Hsv => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        whole("hue", 0.0, -180.0, 180.0),
+                        bounded("saturation", 1.0, 0.0, 2.0),
+                        bounded("value", 1.0, 0.0, 2.0),
+                    ]
+                },
+            ),
+            Levels => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        unit("black", 0.0),
+                        unit("white", 1.0),
+                        bounded("gamma", 1.0, 0.1, 4.0),
+                    ]
+                },
+            ),
+            BrightnessContrast => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        bounded("brightness", 0.0, -1.0, 1.0),
+                        bounded("contrast", 1.0, 0.0, 3.0),
+                    ]
+                },
+            ),
+            Invert => (Image, const { &[image("image"), unit("amount", 1.0)] }),
+            Threshold => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        unit("level", 0.5),
+                        bounded("softness", 0.05, 0.0, 0.5),
+                    ]
+                },
+            ),
+            LumaKey => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        unit("level", 0.5),
+                        bounded("softness", 0.1, 0.0, 0.5),
+                        whole("invert", 0.0, 0.0, 1.0),
+                    ]
+                },
+            ),
+            ChromaKey => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        unit("red", 0.0),
+                        unit("green", 1.0),
+                        unit("blue", 0.0),
+                        bounded("tolerance", 0.2, 0.0, 1.0),
+                        bounded("softness", 0.1, 0.0, 1.0),
+                    ]
+                },
+            ),
+            GradientMap => (Image, const { &[image("image"), image("a"), image("b")] }),
+            Blend => (
+                Image,
+                const {
+                    &[
+                        image("top"),
+                        image("base"),
+                        choice("mode", 0.0, BLEND_MODES),
+                        unit("amount", 1.0),
+                    ]
+                },
+            ),
+            Polar => (
+                Image,
+                const { &[image("image"), discrete("rotation", 0.0, 1.0)] },
+            ),
+            Mirror => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        choice("axis", 0.0, &["horizontal", "vertical", "both"]),
+                    ]
+                },
+            ),
+            Kaleidoscope => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        whole("segments", 6.0, 2.0, 32.0),
+                        discrete("rotation", 0.0, 1.0),
+                    ]
+                },
+            ),
+            Tile => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        count("columns", 2.0),
+                        count("rows", 2.0),
+                        scalar("offsetX", 0.0),
+                        scalar("offsetY", 0.0),
+                        whole("mirror", 0.0, 0.0, 1.0),
+                    ]
+                },
+            ),
+            Displace => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        image("map"),
+                        bounded("amount", 0.1, -1.0, 1.0),
+                        discrete("angle", 0.0, 1.0),
+                    ]
+                },
+            ),
+            Polygon => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        whole("sides", 6.0, 3.0, 32.0),
+                        scalar("radius", 0.25),
+                        discrete("rotation", 0.0, 1.0),
+                    ]
+                },
+            ),
+            Star => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        whole("points", 5.0, 3.0, 32.0),
+                        scalar("outer", 0.3),
+                        scalar("inner", 0.13),
+                        discrete("rotation", 0.0, 1.0),
+                    ]
+                },
+            ),
+            Ring => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        scalar("radius", 0.25),
+                        scalar("width", 0.05),
+                    ]
+                },
+            ),
+            RoundedRect => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        scalar("width", 0.5),
+                        scalar("height", 0.3),
+                        scalar("radius", 0.08),
+                    ]
+                },
+            ),
+            Line => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        discrete("angle", 0.0, 1.0),
+                        scalar("thickness", 0.02),
+                        scalar("length", 0.6),
+                    ]
+                },
+            ),
             InputA | InputB => (Image, const { &[] }),
         };
         let patch_kinds: &'static [PatchKind] = match self {
@@ -472,12 +865,33 @@ impl NodeKind {
         };
         Spec {
             kind: self,
+            category: self.category(),
             output,
             inputs,
             patch_kinds,
         }
     }
 
+    pub fn category(self) -> Category {
+        use NodeKind::*;
+        match self {
+            Scalar | Time | Tempo | Beat | Bass | Mid | Treble | Level | Lfo | Random => {
+                Category::Signals
+            }
+            Add | Multiply | Sine | Subtract | Divide | Min | Max | Clamp | Remap | Abs | Fract
+            | Floor | Step | Smoothstep | Power => Category::Math,
+            Circle | Rectangle | Polygon | Star | Ring | RoundedRect | Line => Category::Shapes,
+            Color | Gradient | Rings | Checkerboard | Waves | Spiral | Tunnel | Noise | Simplex
+            | Fbm | Voronoi => Category::Patterns,
+            Tint | Hsv | Levels | BrightnessContrast | Invert | Threshold | LumaKey | ChromaKey
+            | GradientMap => Category::Colour,
+            Transform | Instances | Polar | Mirror | Kaleidoscope | Tile | Displace => Category::Uv,
+            Over | Mix | Blend => Category::Compose,
+            InputA | InputB => Category::Inputs,
+        }
+    }
+
+    /// Every node, grouped by category in the order the editor lists them.
     pub fn catalog() -> impl Iterator<Item = Spec> {
         use NodeKind::*;
         [
@@ -489,23 +903,60 @@ impl NodeKind {
             Mid,
             Treble,
             Level,
+            Lfo,
+            Random,
             Add,
+            Subtract,
             Multiply,
+            Divide,
+            Min,
+            Max,
+            Clamp,
+            Remap,
+            Abs,
+            Fract,
+            Floor,
+            Step,
+            Smoothstep,
+            Power,
             Sine,
-            Color,
-            Gradient,
             Circle,
             Rectangle,
-            Transform,
-            Tint,
-            Over,
-            Mix,
-            Instances,
+            RoundedRect,
+            Polygon,
+            Star,
+            Ring,
+            Line,
+            Color,
+            Gradient,
             Rings,
             Checkerboard,
             Waves,
             Spiral,
             Tunnel,
+            Noise,
+            Simplex,
+            Fbm,
+            Voronoi,
+            Tint,
+            Hsv,
+            Levels,
+            BrightnessContrast,
+            Invert,
+            Threshold,
+            LumaKey,
+            ChromaKey,
+            GradientMap,
+            Transform,
+            Instances,
+            Tile,
+            Mirror,
+            Kaleidoscope,
+            Polar,
+            Displace,
+            Over,
+            Mix,
+            Blend,
             InputA,
             InputB,
         ]
@@ -737,4 +1188,72 @@ pub fn write(path: &std::path::Path, patch: &Patch) -> Result<()> {
     };
     let bytes = serde_json::to_vec_pretty(&file).map_err(|err| invalid(err.to_string()))?;
     crate::vj_presets::write_atomic(path, &bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_catalog_lists_every_node_once_with_defaults_inside_their_ranges() {
+        let specs: Vec<Spec> = NodeKind::catalog().collect();
+        let kinds: BTreeSet<String> = specs
+            .iter()
+            .map(|spec| serde_json::to_string(&spec.kind).unwrap())
+            .collect();
+        assert_eq!(kinds.len(), specs.len());
+        for spec in &specs {
+            for input in spec.inputs {
+                if let (Some(value), Some((low, high))) = (input.default, input.range) {
+                    assert!(
+                        low <= value && value <= high,
+                        "{:?}.{}",
+                        spec.kind,
+                        input.name
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_choice_input_is_a_whole_number_over_its_options() {
+        let spec = NodeKind::Lfo.spec();
+        let shape = &spec.inputs[0];
+        assert_eq!(shape.options.len(), 5);
+        assert_eq!(shape.range, Some((0.0, 4.0)));
+        assert_eq!(shape.step, Some(1.0));
+        let json = serde_json::to_value(shape).unwrap();
+        assert_eq!(json["options"][2], "sawUp");
+        let plain = serde_json::to_value(&NodeKind::Add.spec().inputs[0]).unwrap();
+        assert!(plain.get("options").is_none());
+    }
+
+    #[test]
+    fn the_blend_node_offers_the_layer_blends_in_the_order_of_the_shader() {
+        let names: Vec<String> = crate::vj::Blend::ALL
+            .iter()
+            .take(BLEND_MODES.len())
+            .map(|blend| {
+                serde_json::to_value(blend)
+                    .unwrap()
+                    .as_str()
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect();
+        assert_eq!(names, BLEND_MODES);
+        assert_eq!(
+            serde_json::to_value(crate::vj::Blend::ALL[BLEND_MODES.len()]).unwrap(),
+            "alphaCut"
+        );
+    }
+
+    #[test]
+    fn every_bundled_preset_is_a_valid_graph() {
+        for preset in generator_presets() {
+            preset.order().unwrap();
+        }
+        assert_eq!(generator_presets().len(), 12);
+    }
 }
