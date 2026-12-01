@@ -25,7 +25,7 @@ pub use lifecycle::SaveSnapshot;
 #[serde(rename_all = "camelCase")]
 pub struct Document {
     pub project: Project,
-    /// Where the `.fxtc` lives, or `None` for a project that was never saved.
+    /// Where the `.xhape` lives, or `None` for a project that was never saved.
     pub path: Option<PathBuf>,
     /// The project as it was last opened or saved, or as it started for a new one: the document is
     /// unsaved when `project` differs from it.
@@ -72,7 +72,7 @@ pub struct ProjectState {
 ///
 /// The frontend edits the `Project` and sends each state of it to the session, which keeps the
 /// latest as the [`Document`]. For the audio, the session remembers where the bytes of each asset
-/// live: in the `.fxtc` it was opened or saved from, or in a file imported from disk that is not in
+/// live: in the `.xhape` it was opened or saved from, or in a file imported from disk that is not in
 /// any archive yet. It also holds the waveforms generated since the project was opened, which the
 /// next save writes into the file.
 #[derive(Debug, Default)]

@@ -668,7 +668,7 @@ mod tests {
             })
             .unwrap();
         let directory = tempfile::TempDir::new().unwrap();
-        let file = directory.path().join("show.flx");
+        let file = directory.path().join("show.xhape");
         let saved = session.save(&edited.project, &file).unwrap();
         let mut reopened = Session::default();
         assert_eq!(reopened.open(&file).unwrap(), saved);

@@ -31,7 +31,7 @@ The [landing page](https://xhape.app/) shows both modes. Download installers fro
 | Guide | Covers |
 | --- | --- |
 | [OSC operation API](/osc-api) | The `/xhape/...` addresses, queries and feedback. |
-| [Project file format](/fxtc-format) | The `.xhape` (and legacy `.flx` / `.fxtc`) archive: layout, fields and versioning. |
+| [Project file format](/project-format) | The `.xhape` archive: layout, fields and versioning. |
 | [Timecode signals](/timecode-signals) | How LTC and MTC are encoded and sent. |
 
 ## Contribute

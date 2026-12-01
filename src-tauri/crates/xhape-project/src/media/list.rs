@@ -71,8 +71,8 @@ pub fn offline_ids(project: &Project) -> Vec<String> {
 
 /// Points every linked asset whose file moved to where the project file's own folder has it
 /// (the `relative` path); what is still not found stays offline. Returns whether anything changed.
-pub fn resolve(project: &mut Project, flx: &Path) -> bool {
-    let Some(base) = flx.parent() else {
+pub fn resolve(project: &mut Project, xhape_file: &Path) -> bool {
+    let Some(base) = xhape_file.parent() else {
         return false;
     };
     let mut changed = false;
@@ -96,10 +96,10 @@ pub fn resolve(project: &mut Project, flx: &Path) -> bool {
     changed
 }
 
-/// Writes the `relative` path of every link against the folder of the project file `flx`; `None`
+/// Writes the `relative` path of every link against the folder of the project file `xhape_file`; `None`
 /// when it cannot be said (another drive).
-pub fn relativize(project: &mut Project, flx: &Path) {
-    let base = flx.parent();
+pub fn relativize(project: &mut Project, xhape_file: &Path) {
+    let base = xhape_file.parent();
     let links = project
         .assets
         .iter_mut()
@@ -147,9 +147,9 @@ mod tests {
     #[test]
     fn save_should_write_no_media_for_a_linked_asset_and_keep_a_relative_path() {
         let dir = TempDir::new().unwrap();
-        let (_, saved, flx) = linked_show(&dir);
+        let (_, saved, xhape_file) = linked_show(&dir);
 
-        let names = entries_of(&flx);
+        let names = entries_of(&xhape_file);
         assert!(
             !names
                 .iter()
@@ -164,15 +164,15 @@ mod tests {
     #[test]
     fn open_should_find_media_that_moved_with_the_project_by_its_relative_path() {
         let dir = TempDir::new().unwrap();
-        let (_, _, flx) = linked_show(&dir);
+        let (_, _, xhape_file) = linked_show(&dir);
         let moved = dir.path().join("moved");
         fs::create_dir_all(&moved).unwrap();
         fs::rename(dir.path().join("show"), moved.join("show")).unwrap();
         fs::rename(dir.path().join("media"), moved.join("media")).unwrap();
-        let flx = moved.join("show").join(flx.file_name().unwrap());
+        let xhape_file = moved.join("show").join(xhape_file.file_name().unwrap());
 
         let mut session = Session::default();
-        let project = session.open(&flx).unwrap();
+        let project = session.open(&xhape_file).unwrap();
 
         assert_eq!(list(&project).missing, 0);
         assert!(
@@ -190,10 +190,10 @@ mod tests {
     #[test]
     fn open_should_not_fail_for_media_that_is_gone_and_list_it_offline_first() {
         let dir = TempDir::new().unwrap();
-        let (_, _, flx) = linked_show(&dir);
+        let (_, _, xhape_file) = linked_show(&dir);
         fs::remove_dir_all(dir.path().join("media")).unwrap();
 
-        let project = Session::default().open(&flx).unwrap();
+        let project = Session::default().open(&xhape_file).unwrap();
         let found = list(&project);
 
         assert_eq!(found.missing, 2);
@@ -206,10 +206,10 @@ mod tests {
     #[test]
     fn a_session_should_fail_to_read_offline_media_without_failing_anything_else() {
         let dir = TempDir::new().unwrap();
-        let (_, _, flx) = linked_show(&dir);
+        let (_, _, xhape_file) = linked_show(&dir);
         fs::remove_dir_all(dir.path().join("media")).unwrap();
         let mut session = Session::default();
-        let project = session.open(&flx).unwrap();
+        let project = session.open(&xhape_file).unwrap();
 
         assert!(matches!(
             session.asset_bytes(&project.assets[0]),
@@ -221,7 +221,7 @@ mod tests {
                 .is_err()
         );
         assert_eq!(session.preview(&project.assets[0]).unwrap(), None);
-        assert!(session.save(&project, &flx).is_ok());
+        assert!(session.save(&project, &xhape_file).is_ok());
     }
 
     #[test]
@@ -231,14 +231,14 @@ mod tests {
         let mut session = Session::default();
         let mut project = session.new_project("Old", FrameRate::Fps25);
         project.assets.push(session.import_embedded(&wav).unwrap());
-        let flx = dir.path().join("old.fxtc");
-        session.save(&project, &flx).unwrap();
+        let xhape_file = dir.path().join("old.xhape");
+        session.save(&project, &xhape_file).unwrap();
         fs::remove_file(&wav).unwrap();
 
         let mut reopened = Session::default();
-        let opened = reopened.open(&flx).unwrap();
+        let opened = reopened.open(&xhape_file).unwrap();
         assert_eq!(list(&opened).items[0].state, MediaState::Embedded);
-        let again = dir.path().join("again.flx");
+        let again = dir.path().join("again.xhape");
         reopened.save(&opened, &again).unwrap();
 
         assert!(entries_of(&again).iter().any(|n| n.starts_with("audio/")));
@@ -258,17 +258,17 @@ mod tests {
             .vj;
         let (layer, column) = (&grid.layers[0].id, &grid.decks[0].columns[0].id);
         let state = session.import_vj_video(&clip, layer, Some(column)).unwrap();
-        let flx = dir.path().join("vj.flx");
-        session.save(&state.project, &flx).unwrap();
+        let xhape_file = dir.path().join("vj.xhape");
+        session.save(&state.project, &xhape_file).unwrap();
 
-        let (opened, mut zip) = archive::open(&flx).unwrap();
+        let (opened, mut zip) = archive::open(&xhape_file).unwrap();
 
         let link = opened.videos[0].link.as_ref().unwrap();
         assert_eq!(link.path, clip.to_string_lossy());
         assert_eq!(link.relative.as_deref(), Some("loop.mp4"));
         assert!(zip.video_reader(&opened.videos[0].file).is_err());
         let mut json = String::new();
-        zip::ZipArchive::new(fs::File::open(&flx).unwrap())
+        zip::ZipArchive::new(fs::File::open(&xhape_file).unwrap())
             .unwrap()
             .by_name("project.json")
             .unwrap()
@@ -280,7 +280,7 @@ mod tests {
     #[test]
     fn a_linked_audio_should_keep_its_preview_through_a_save() {
         let dir = TempDir::new().unwrap();
-        let (mut session, project, flx) = linked_show(&dir);
+        let (mut session, project, xhape_file) = linked_show(&dir);
         let asset = project.assets[0].clone();
         let stamp = session.stamp_of(&asset, None).unwrap();
         let preview = crate::Preview {
@@ -290,9 +290,9 @@ mod tests {
             peaks: vec![-3, 3],
         };
         session.remember_preview(&asset, stamp, preview.clone());
-        session.save(&project, &flx).unwrap();
+        session.save(&project, &xhape_file).unwrap();
         session
-            .save(&project, &dir.path().join("show").join("copy.flx"))
+            .save(&project, &dir.path().join("show").join("copy.xhape"))
             .unwrap();
 
         assert_eq!(session.preview(&asset).unwrap(), Some(preview));

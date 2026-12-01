@@ -2,7 +2,7 @@
 name = "xhape-project"
 version = "0.4.1"
 license = "GPL-3.0-or-later"
-description = "The .flx / legacy .fxtc project: model, archive, migrations and the editing session"
+description = "The .xhape project: model, archive, migrations and the editing session"
 edition = "2024"
 
 [dependencies]

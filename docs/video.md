@@ -1,6 +1,6 @@
 # Video decoding
 
-Video tracks ([project format](fxtc-format.md), version 13) are decoded by the `xhape-video` crate
+Video tracks ([project format](project-format.md), version 13) are decoded by the `xhape-video` crate
 (`src-tauri/crates/xhape-video/`) through **FFmpeg**. This page records why, what the crate does, and what building
 Xhape needs now that it links FFmpeg. How to use video in a show is in [Video and projection mapping](video-output.md).
 
@@ -201,7 +201,7 @@ transport is stopped, before a clip and after it. A GPU error is kept for the se
 For the operator's view of VJ mode see the [VJ mode guide](vj-mode.md), and the references for every
 [effect](vj-effects.md), [generator](vj-generators.md) and [blend mode](vj-blend-modes.md). This section is for developers.
 
-A VJ project ([project format](fxtc-format.md#vj-grid-version-14)) shows its grid instead of a timeline. Its clips play
+A VJ project ([project format](project-format.md#vj-grid-version-14)) shows its grid instead of a timeline. Its clips play
 on a clock of their own, not the transport's: `xhape_video::GridPlay` holds which clip plays on each layer and when it was
 launched, with a playhead for each (see [Clip transport](#clip-transport)), and `frame_at` maps the playhead to a frame of the video, looping, stopping after one pass or
 going back and forth (`playback`) inside the clip's region. The output's render threads ask `VideoDeck::show_grid` for the pictures on every
@@ -291,7 +291,7 @@ the clip's scale (dragging one moves the output live: `effectParams` through `vj
 animated effects choose between a rate in Hz and a cycle in beats of the show's tempo. A clip's stack applies first,
 from the top down, then its layer's, so a layer's effects also reach both clips while a transition runs.
 
-The 36 effects of a clip or a layer, by category (settings and ranges are in [the format](fxtc-format.md#vj-effects) and, for operators, in [VJ effects](vj-effects.md)):
+The 36 effects of a clip or a layer, by category (settings and ranges are in [the format](project-format.md#vj-effects) and, for operators, in [VJ effects](vj-effects.md)):
 
 - **Colour:** brightness, contrast, saturation, hue, tint, invert, levels, colorize (gradient map), solarize.
 - **Distort:** mirror, zoom, shift, rotate, kaleidoscope, polar, wave warp, twirl, bulge (fisheye), tile, pixelate,
@@ -438,7 +438,7 @@ most once per step of the value.
 
 ### Clip transport
 
-Each clip of the grid has a transport, as in Resolume (fields in the [project format](fxtc-format.md#vj-grid-version-14)):
+Each clip of the grid has a transport, as in Resolume (fields in the [project format](project-format.md#vj-grid-version-14)):
 a `speed` (0.05 to 8), a `direction` (forward, reverse or pause), a `tempo` (free, or one pass of 1 to 128 beats), a
 `region` (the part of the clip that plays, with in and out points) and 8 `cues`; a still image or a generator also has a
 `duration`. The Clip tab of the inspector has a
@@ -484,7 +484,7 @@ one mix chunk (256 frames, about 5 ms) so the jump does not click; the wrap of a
 
 A numeric setting of a clip, a layer or an effect can be driven by itself, as in Resolume: each has a "~" button in the
 inspector that opens a sub-row to choose the source and the minimum and maximum it moves between. The stored form is in
-the [project format](fxtc-format.md#vj-modulation). Everything is worked out by the backend; the interface only draws the
+the [project format](project-format.md#vj-modulation). Everything is worked out by the backend; the interface only draws the
 sub-row, and marks on the control where the backend says the value is now (`vj_modulation_values`, asked for thirty times a
 second only while the inspector shows something modulated).
 
@@ -547,7 +547,7 @@ of its screen, or, inverted, everything but its shape; up to 8 masks of up to 32
 fragment shader: the soft edge from each fragment's place in its slice, and the masks with an even-odd test against
 their outlines, passed in a uniform (`video_mask_edit` edits them).
 
-The slices belong to the project (`output.screens`, see [the format](fxtc-format.md)), so they travel with the show,
+The slices belong to the project (`output.screens`, see [the format](project-format.md)), so they travel with the show,
 while the display stays a local preference. Every number is a fraction of a width or height, so a mapping keeps its
 shape on another resolution. `src-tauri/crates/xhape-project/src/mapping.rs` owns the operations (`video_mapping_edit`):
 it clamps a rectangle inside the picture and a corner to one screen past each edge, and each drag reaches it once, on

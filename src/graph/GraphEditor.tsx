@@ -256,7 +256,7 @@ export function GraphEditor() {
     event.preventDefault();
   }
 
-  const filter = { name: t("graph.exportFilter"), extensions: ["flxgraph"] };
+  const filter = { name: t("graph.exportFilter"), extensions: ["xhapegraph"] };
   const catalog = [...types.values()].filter(({ kind, patchKinds }) =>
     patch && (!patchKinds?.length || patchKinds.includes(patch.kind))
     && nodeLabel(t, kind).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
@@ -380,7 +380,7 @@ export function GraphEditor() {
                 {current.projectId && !canSave && <p role="status">{t("graph.projectChanged")}</p>}
                 <div className="graph-actions">
                   <button className="button" type="button" disabled={busy} onClick={() => void run(async () => {
-                    const path = await save({ defaultPath: "graph.flxgraph", filters: [filter] });
+                    const path = await save({ defaultPath: "graph.xhapegraph", filters: [filter] });
                     if (path) await graphExport(path, patch);
                   })}>{t("graph.export")}</button>
                   {current.base && (

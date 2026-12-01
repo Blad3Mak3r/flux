@@ -234,7 +234,7 @@ share its thread and schedule.
 - A MIDI port or OSC host that cannot be opened is a warning in `OutputInfo.warnings`, with its state in
   `OutputInfo.cues` (`{ kind, target, ok }`); the project still plays. OSC is UDP only for now, one connected socket per
   destination, resolved when the output opens (never from the firing thread). MIDI Show Control and the OSC message
-  format are described in the track kinds of [fxtc-format.md](fxtc-format.md).
+  format are described in the track kinds of [project-format.md](project-format.md).
 
 ## Sending DMX (`dmx.rs`, `cue_routes.rs`)
 
@@ -267,7 +267,7 @@ bar is the accent (higher pitch). A click is a pure function of the transport po
 on the grid at once. It sounds only while the transport plays.
 
 - **Own output.** `output.metronome` names a device, channels and level apart from the programme's (see
-  [fxtc-format.md](fxtc-format.md)). The tempo and the click switch live in atomics (`SharedMetronome`) that
+  [project-format.md](project-format.md)). The tempo and the click switch live in atomics (`SharedMetronome`) that
   `output_set_tempo(tempo)` writes while the show runs, so an edit of the BPM, the beats per bar or the click switch is
   heard at once; the level and the device are fixed when the output opens (changing them reopens it).
 - **Which stream plays it.** No device is opened twice: on the programme's device the click is mixed in by the
@@ -410,7 +410,7 @@ The music is decoded once and mixed in the same callback that renders LTC, on th
 - **Peaks** (`audio/peaks.rs`): the min and max of every 10 ms as signed bytes, which is what the timeline draws.
 - **Commands**: `audio_analyze(asset)` returns `{ durationSeconds, sourceRate, peaksPerSecond, peaks }`; the UI calls
   it on import and when a project opens, so clip lengths and waveforms are real. It first looks for the preview stored
-  in the `.xhape` (`peaks/`, see [fxtc-format.md](fxtc-format.md)) and only decodes the asset (cached by asset id) when
+  in the `.xhape` (`peaks/`, see [project-format.md](project-format.md)) and only decodes the asset (cached by asset id) when
   there is none or it was made from other audio; the result is kept for the next save. Opening a project whose
   previews are stored decodes nothing. `output_set_clips(project)` sends the current clips to a running output.
   `output_start` decodes whatever has not been decoded yet.
@@ -446,7 +446,7 @@ and `default` device that reach WSLg's PulseAudio. The cpal PulseAudio host was 
 handshake with WSLg's server, so it is not enabled.
 
 **Audio drivers.** A project's `output.driver` names the audio API its devices open through (see
-`docs/fxtc-format.md`). On Linux the build offers ALSA, PipeWire and JACK; on macOS and Windows the system's own API
+`docs/project-format.md`). On Linux the build offers ALSA, PipeWire and JACK; on macOS and Windows the system's own API
 and JACK. When PipeWire is running it is the default driver, otherwise ALSA is. PipeWire links `libpipewire-0.3` at
 start-up, so the deb and rpm declare it as a dependency; JACK loads `libjack` only when it is used. Names belong to
 one driver: a project that stored an ALSA device name and names no driver looks it up on the default driver, which is

@@ -144,7 +144,7 @@ pub fn window_pending_path(pending: State<'_, PendingOpen>) -> Option<PathBuf> {
     pending.path()
 }
 
-/// The first argument that is an existing `.xhape` or legacy `.flx` / `.fxtc` file.
+/// The first argument that is an existing `.xhape` file.
 fn project_arg(args: impl IntoIterator<Item = OsString>) -> Option<PathBuf> {
     args.into_iter()
         .map(PathBuf::from)
@@ -383,24 +383,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn project_arg_should_pick_an_existing_project_of_either_extension() {
+    fn project_arg_should_pick_an_existing_project() {
         let dir = tempfile::tempdir().unwrap();
-        let folder = dir.path().join("folder.flx");
+        let folder = dir.path().join("folder.xhape");
         std::fs::create_dir(&folder).unwrap();
-        for name in [
-            "Show.xhape",
-            "Show.flx",
-            "Show.FLX",
-            "Show.fxtc",
-            "Show.FXTC",
-        ] {
+        for name in ["Show.xhape", "Show.XHAPE"] {
             let show = dir.path().join(name);
             std::fs::write(&show, b"").unwrap();
             let args = [
                 "--flag",
                 "notes.txt",
-                "missing.flx",
-                "missing.fxtc",
+                "missing.xhape",
                 folder.to_str().unwrap(),
                 show.to_str().unwrap(),
             ]
@@ -412,11 +405,11 @@ mod tests {
 
     #[test]
     fn encode_component_should_escape_what_a_query_string_cannot_carry() {
-        let path = Path::new("/home/ana/My Show & Co/día #1.fxtc");
+        let path = Path::new("/home/ana/My Show & Co/día #1.xhape");
 
         assert_eq!(
             encode_component(path),
-            "%2Fhome%2Fana%2FMy%20Show%20%26%20Co%2Fd%C3%ADa%20%231.fxtc"
+            "%2Fhome%2Fana%2FMy%20Show%20%26%20Co%2Fd%C3%ADa%20%231.xhape"
         );
     }
 
@@ -428,8 +421,8 @@ mod tests {
             "/vj?template=vj-template"
         );
         assert_eq!(
-            editor_url(Some(Path::new("my & show.flx")), ProjectMode::Vj, None),
-            "/vj?open=my%20%26%20show.flx"
+            editor_url(Some(Path::new("my & show.xhape")), ProjectMode::Vj, None),
+            "/vj?open=my%20%26%20show.xhape"
         );
     }
 }

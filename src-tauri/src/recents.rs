@@ -151,48 +151,48 @@ mod tests {
 
     #[test]
     fn touch_should_put_the_show_first() {
-        let mut list = vec![recent("/a.fxtc", 1)];
+        let mut list = vec![recent("/a.xhape", 1)];
 
-        touch(&mut list, Path::new("/b.fxtc"), 2);
+        touch(&mut list, Path::new("/b.xhape"), 2);
 
-        assert_eq!(list, [recent("/b.fxtc", 2), recent("/a.fxtc", 1)]);
+        assert_eq!(list, [recent("/b.xhape", 2), recent("/a.xhape", 1)]);
     }
 
     #[test]
     fn touch_should_not_repeat_a_show_it_already_has() {
-        let mut list = vec![recent("/a.fxtc", 1), recent("/b.fxtc", 2)];
+        let mut list = vec![recent("/a.xhape", 1), recent("/b.xhape", 2)];
 
-        touch(&mut list, Path::new("/a.fxtc"), 3);
+        touch(&mut list, Path::new("/a.xhape"), 3);
 
-        assert_eq!(list, [recent("/a.fxtc", 3), recent("/b.fxtc", 2)]);
+        assert_eq!(list, [recent("/a.xhape", 3), recent("/b.xhape", 2)]);
     }
 
     #[test]
     fn touch_should_drop_the_oldest_beyond_the_limit() {
         let mut list = Vec::new();
         for n in 0..=MAX_RECENTS as u64 {
-            touch(&mut list, Path::new(&format!("/{n}.fxtc")), n);
+            touch(&mut list, Path::new(&format!("/{n}.xhape")), n);
         }
 
         assert_eq!(list.len(), MAX_RECENTS);
-        assert_eq!(list[0].path, Path::new(&format!("/{MAX_RECENTS}.fxtc")));
-        assert!(list.iter().all(|r| r.path != Path::new("/0.fxtc")));
+        assert_eq!(list[0].path, Path::new(&format!("/{MAX_RECENTS}.xhape")));
+        assert!(list.iter().all(|r| r.path != Path::new("/0.xhape")));
     }
 
     #[test]
     fn forget_should_remove_only_that_show() {
-        let mut list = vec![recent("/a.fxtc", 1), recent("/b.fxtc", 2)];
+        let mut list = vec![recent("/a.xhape", 1), recent("/b.xhape", 2)];
 
-        forget(&mut list, Path::new("/a.fxtc"));
+        forget(&mut list, Path::new("/a.xhape"));
 
-        assert_eq!(list, [recent("/b.fxtc", 2)]);
+        assert_eq!(list, [recent("/b.xhape", 2)]);
     }
 
     #[test]
     fn store_then_load_should_round_trip() {
         let dir = TempDir::new().unwrap();
         let file = dir.path().join("data").join(FILE_NAME);
-        let list = vec![recent("/a.fxtc", 1), recent("/b.fxtc", 2)];
+        let list = vec![recent("/a.xhape", 1), recent("/b.xhape", 2)];
 
         store(&file, &list).unwrap();
 
@@ -212,9 +212,9 @@ mod tests {
     #[test]
     fn describe_should_flag_a_missing_file_and_an_unreadable_one() {
         let dir = TempDir::new().unwrap();
-        let junk = dir.path().join("junk.fxtc");
+        let junk = dir.path().join("junk.xhape");
         fs::write(&junk, b"not a zip").unwrap();
-        let gone = dir.path().join("gone.fxtc");
+        let gone = dir.path().join("gone.xhape");
 
         let shows = describe(vec![
             Recent {

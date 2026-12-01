@@ -1,4 +1,4 @@
-//! Writing and reading the text of a `.flxmap` file.
+//! Writing and reading the text of a `.xhapemap` file.
 
 use super::*;
 use crate::vj::Vj;
@@ -55,11 +55,11 @@ pub fn export(vj: &Vj) -> Result<String> {
     Ok(serde_json::to_string_pretty(&file)?)
 }
 
-/// Reads the text of a `.flxmap`, refusing what is not one and a version newer than this one.
+/// Reads the text of a `.xhapemap`, refusing what is not one and a version newer than this one.
 pub fn parse(text: &str) -> Result<MapFile> {
     let file: MapFile = serde_json::from_str(text)
         .map_err(|err| ProjectError::Invalid(format!("not a mappings file: {err}")))?;
-    if file.format != FORMAT && file.format != LEGACY_FORMAT {
+    if file.format != FORMAT {
         return Err(ProjectError::Invalid("not a mappings file".into()));
     }
     if file.version > VERSION {
@@ -87,18 +87,6 @@ mod tests {
         assert!(parse(&other).is_err());
         assert!(parse("not json").is_err());
         assert!(parse(&text).is_ok());
-    }
-
-    #[test]
-    fn a_file_with_the_format_of_before_the_rename_should_still_read() {
-        let text = export(&mapped().vj).unwrap();
-        let old = text.replace(FORMAT, LEGACY_FORMAT);
-
-        assert!(old.contains("flux-vj-mappings"));
-        assert_eq!(
-            parse(&old).unwrap().mappings.len(),
-            parse(&text).unwrap().mappings.len()
-        );
     }
 
     #[test]

@@ -183,7 +183,7 @@ fn bundled_graph_clips_and_a_custom_copy_survive_reopening_the_show() {
     );
 
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("presets.flx");
+    let path = dir.path().join("presets.xhape");
     crate::save(&path, &project, &Default::default(), &Default::default()).unwrap();
     let (reopened, _) = crate::open(&path).unwrap();
     assert_eq!(reopened.vj.graphs.patches, std::slice::from_ref(&custom));

@@ -21,7 +21,7 @@ import type {
 /** The document the backend holds for the window: the project, where it lives and how it started. */
 export interface BackendDocument {
   project: Project;
-  /** Path of the `.xhape` or legacy `.flx` / `.fxtc`, or `null` for a project that was never saved. */
+  /** Path of the `.xhape`, or `null` for a project that was never saved. */
   path: string | null;
   /** The project as last opened or saved, or as it started: the document is unsaved when it differs. */
   baseline: Project;
@@ -29,7 +29,7 @@ export interface BackendDocument {
   active: string;
 }
 
-const PROJECT_FILTER = { name: en["app.title"], extensions: ["xhape", "flx", "fxtc"] };
+const PROJECT_FILTER = { name: en["app.title"], extensions: ["xhape"] };
 const SAVE_FILTER = { name: en["app.title"], extensions: ["xhape"] };
 const AUDIO_FILTER = {
   name: "Audio",
@@ -74,7 +74,7 @@ export function newProject(name: string, frameRate: FrameRate, mode: ProjectMode
   return invoke<ProjectState>("project_new", { name, frameRate, mode });
 }
 
-/** Asks for a `.xhape` or legacy `.flx` / `.fxtc`. Resolves to `null` when the dialog is cancelled. */
+/** Asks for a `.xhape`. Resolves to `null` when the dialog is cancelled. */
 export function pickProjectPath(): Promise<string | null> {
   return open({ filters: [PROJECT_FILTER] });
 }

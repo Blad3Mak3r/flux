@@ -55,7 +55,7 @@ test("the saved baseline uses the graph library written by the backend", () => {
   const snapshot = { ...project(), vj: {} };
   const graphs = { patches: [{ id: "mixer" }], active: {} };
   let doc = docReducer(initialDoc(snapshot), {
-    type: "saved", path: "/show.flx", meta: snapshot.meta, snapshot, graphs,
+    type: "saved", path: "/show.xhape", meta: snapshot.meta, snapshot, graphs,
   });
   assert.equal(doc.saved.vj.graphs, graphs);
   doc = docReducer(doc, { type: "graphs", projectId: snapshot.meta.id, graphs: structuredClone(graphs) });
@@ -66,7 +66,7 @@ test("saving keeps the project and takes the metadata the backend wrote", () => 
   const meta = { ...project().meta, modifiedAt: "2030-01-01T00:00:00Z", savedWith: "9.9.9" };
   let doc = docReducer(initialDoc(project()), { type: "apply", project: withGain(project(), -6), active: TL });
   assert.equal(isDirty(doc), true);
-  doc = docReducer(doc, { type: "saved", path: "/show.fxtc", meta });
+  doc = docReducer(doc, { type: "saved", path: "/show.xhape", meta });
   assert.equal(doc.project.timelines[0].tracks[0].gainDb, -6);
   assert.deepEqual(doc.project.meta, meta);
   assert.equal(isDirty(doc), false);
@@ -75,9 +75,9 @@ test("saving keeps the project and takes the metadata the backend wrote", () => 
 test("restore picks a document up with no history, and unsaved work is told from what it is compared to", () => {
   const saved = project();
   const edited = withGain(saved, -6);
-  let doc = docReducer(initialDoc(project()), { type: "restore", project: edited, path: "/show.fxtc", saved, active: TL });
+  let doc = docReducer(initialDoc(project()), { type: "restore", project: edited, path: "/show.xhape", saved, active: TL });
   assert.equal(doc.project, edited);
-  assert.equal(doc.path, "/show.fxtc");
+  assert.equal(doc.path, "/show.xhape");
   assert.deepEqual([doc.past, doc.future, doc.audio], [[], [], {}]);
   assert.equal(isDirty(doc), true);
 
@@ -89,7 +89,7 @@ test("saving a snapshot keeps edits made during the save dirty", () => {
   const snapshot = placeholderProject("Before save");
   const edited = { ...snapshot, name: "During save" };
   const doc = { ...initialDoc(snapshot), project: edited };
-  const result = docReducer(doc, { type: "saved", path: "/show.fxtc", meta: snapshot.meta, snapshot });
+  const result = docReducer(doc, { type: "saved", path: "/show.xhape", meta: snapshot.meta, snapshot });
   assert.equal(result.project.name, "During save");
   assert.equal(result.saved.name, "Before save");
   assert.equal(isDirty(result), true);
@@ -182,7 +182,7 @@ test("active with the same id returns the same document", () => {
 
 test("a tempo found for an opened file is no edit: no history, and the document stays saved", () => {
   const opened = { ...project(), assets: [{ id: "a1", name: "Song", file: "audio/song.wav" }] };
-  const doc = docReducer(initialDoc(opened), { type: "load", project: opened, path: "/shows/a.fxtc", active: TL });
+  const doc = docReducer(initialDoc(opened), { type: "load", project: opened, path: "/shows/a.xhape", active: TL });
   const after = docReducer(doc, { type: "derivedBpm", id: "a1", bpm: 126.5 });
   assert.equal(after.project.assets[0].bpm, 126.5);
   assert.equal(after.past.length, 0);

@@ -248,7 +248,7 @@ Cards such as the Elgato HD60 S+ / HD60 X and the Cam Link 4K appear as cameras.
 It is stored as `{ "kind": "liveInput", "device": "<name>", "size": "auto", "rate": "auto" }`, where `size` is `auto`,
 `1280x720`, `1920x1080` or `3840x2160` and `rate` is `auto`, `25`, `30`, `50`, `59.94` or `60`; a file without them
 reads as `auto` (see the
-[project format](fxtc-format.md)).
+[project format](project-format.md)).
 
 ## Duration of generators and stills
 

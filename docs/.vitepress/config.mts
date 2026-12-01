@@ -23,7 +23,7 @@ export default defineConfig({
       { text: "Xhape website", link: "../", target: "_self" },
       { text: "Use Xhape", link: "/setlists", activeMatch: "/(timeline-editing|setlists|video-output|dmx-lighting|remote-control|audio-routing|voice-operator|diagnostics)" },
       { text: "VJ mode", link: "/vj-mode", activeMatch: "/vj-" },
-      { text: "Integrate", link: "/osc-api", activeMatch: "/(osc-api|fxtc-format|timecode-signals)" },
+      { text: "Integrate", link: "/osc-api", activeMatch: "/(osc-api|project-format|timecode-signals)" },
       { text: "Download", link: "https://github.com/Blad3Mak3r/xhape/releases/latest" },
     ],
     sidebar: [
@@ -55,7 +55,7 @@ export default defineConfig({
         text: "Integrate",
         items: [
           { text: "OSC operation API", link: "/osc-api" },
-          { text: "Project file format", link: "/fxtc-format" },
+          { text: "Project file format", link: "/project-format" },
           { text: "Timecode signals", link: "/timecode-signals" },
         ],
       },

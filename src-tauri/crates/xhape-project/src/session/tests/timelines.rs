@@ -209,7 +209,7 @@ fn save_should_keep_the_active_timeline() {
     let project = session.document().unwrap().project;
 
     session
-        .save(&project, &dir.path().join("show.fxtc"))
+        .save(&project, &dir.path().join("show.xhape"))
         .unwrap();
 
     assert_eq!(session.active(), second);

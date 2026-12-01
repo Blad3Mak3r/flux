@@ -160,7 +160,7 @@ mod tests {
         assert!(project.used_assets().contains(asset.id.as_str()));
         let recovery = session.recovery().unwrap();
         recovery.validate().unwrap();
-        let archive = dir.path().join("show.fxtc");
+        let archive = dir.path().join("show.xhape");
         session.save(&project, &archive).unwrap();
         std::fs::remove_file(audio).unwrap();
         let mut reopened = Session::default();
@@ -179,7 +179,7 @@ mod tests {
         let asset = session.import_embedded(&voice).unwrap();
         original.assets.push(asset.clone());
         session.update(original.clone());
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         session.save(&original, &path).unwrap();
         std::fs::remove_file(voice).unwrap();
         session.open(&path).unwrap();
