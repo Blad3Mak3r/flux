@@ -102,11 +102,11 @@ export function GraphEditor() {
     };
     window.addEventListener("keydown", onKeyDown);
     void Promise.allSettled(subscriptions).then(refresh);
-    void graphCatalog().then(({ nodes, presets, defaultShader }) => {
+    void graphCatalog().then(({ nodes, presets, mixerPresets, defaultShader }) => {
       if (disposed) return;
       setDefaultShader(defaultShader);
       setTypes(new Map(nodes.map((node) => [node.kind, node])));
-      setPresets(presets);
+      setPresets([...presets, ...(mixerPresets ?? [])]);
     }).catch((err) => { if (!disposed) setError(String(err)); });
     return () => {
       disposed = true;

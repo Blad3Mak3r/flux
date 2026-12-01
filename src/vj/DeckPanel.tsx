@@ -6,7 +6,7 @@ import { InlineName } from "../components/InlineName";
 import { Marquee } from "../components/Marquee";
 import { ChevronDownIcon, ChevronRightIcon, CloseIcon, GlobeIcon, PlayIcon, PlusIcon } from "../components/icons";
 import { useT } from "../i18n";
-import type { VjBlend, VjGroup, VjDeck, VjGrid, VjSide } from "../project/types";
+import type { VjGroup, VjDeck, VjGrid, VjSide } from "../project/types";
 import { useDropTarget } from "../state/pointerDrag";
 import { openMenu } from "../state/ui";
 import type { MenuItem } from "../state/ui";
@@ -22,7 +22,8 @@ import { CompositionFx, EffectBadge, carriesEffect, dropEffect, useCompositionDr
 import { AnalysisMeter, Tempo, TimecodeClock } from "./CompositionBar";
 import { Select } from "../components/Select";
 import { DRAG_LAYER } from "./shared";
-import { blendOptions } from "./LayerOptions";
+import { blendEdit, blendOptions, blendValue } from "./LayerOptions";
+import { useMixers } from "./mixers";
 import { Fader } from "./LayerFader";
 import { LayerHeader } from "./LayerHeader";
 import { EjectButton } from "./EjectButton";
@@ -105,6 +106,7 @@ function Crossfader() {
 
 /** The header row of a group: its switches, blend and faders, and a trigger per column that launches it on the group's layers only. */
 function GroupRow({ grid, group, deck }: { grid: VjGrid; group: VjGroup; deck: VjDeck }) {
+  const mixers = useMixers(grid.graphs);
   const t = useT();
   const [renaming, setRenaming] = useState(false);
   const [over, setOver] = useState(false);
@@ -180,10 +182,10 @@ function GroupRow({ grid, group, deck }: { grid: VjGrid; group: VjGroup; deck: V
           </button>
           <div className="vj-bsb">
             {bs}
-            <Select className="vj-select" value={group.blend ?? "alpha"} title={t("vj.group.blend")} aria-label={t("vj.group.blend")}
+            <Select className="vj-select" value={blendValue(group)} title={t("vj.group.blend")} aria-label={t("vj.group.blend")}
               onClick={(event) => event.stopPropagation()}
-              onChange={(value) => void edit({ op: "groupBlend", group: group.id, blend: value as VjBlend })}>
-              {blendOptions(t)}
+              onChange={(value) => void edit(blendEdit({ group: group.id }, value))}>
+              {blendOptions(t, mixers, group.mixer?.patch)}
             </Select>
           </div>
           <div className="vj-faders two">

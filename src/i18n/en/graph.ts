@@ -90,6 +90,7 @@ export const graph = {
   "graph.node.mid": "Mid",
   "graph.node.treble": "Treble",
   "graph.node.level": "Audio level",
+  "graph.node.transition": "Transition",
   "graph.node.instances": "Instances",
   "graph.node.add": "Add",
   "graph.node.multiply": "Multiply",

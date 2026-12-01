@@ -27,6 +27,7 @@ import type {
   VjSource,
   VjTarget,
   VjLights,
+  VjLayerMixer,
 } from "../project/types";
 
 // Mirrors `VjOp` in src-tauri/crates/xhape-project/src/vj.rs and src-tauri/src/vj_commands.rs.
@@ -44,7 +45,9 @@ export type VjOp =
   | { op: "layerMaster" | "layerOpacity" | "layerVolume" | "layerTransition"; layer: string; value: number }
   | { op: "layerLevelReset"; layer: string; level: VjLevel }
   | { op: "layerBlend"; layer: string; blend: VjBlend }
+  | { op: "layerMixer"; layer: string; mixer: VjLayerMixer | null }
   | { op: "layerTransitionEffect"; layer: string; effect: VjBlend; random?: boolean }
+  | { op: "layerTransitionMixer"; layer: string; mixer: string | null }
   | { op: "layerAutopilot"; layer: string; mode: VjAutopilot }
   | { op: "layerCrossfade"; layer: string; side: VjSide | null }
   | { op: "layerBypass" | "layerSolo" | "layerCollapse"; layer: string; on: boolean }
@@ -57,6 +60,7 @@ export type VjOp =
   | { op: "groupMaster" | "groupOpacity"; group: string; value: number }
   | { op: "groupLevelReset"; group: string; level: "master" | "opacity" }
   | { op: "groupBlend"; group: string; blend: VjBlend }
+  | { op: "groupMixer"; group: string; mixer: VjLayerMixer | null }
   | { op: "groupBypass" | "groupSolo" | "groupCollapse"; group: string; on: boolean }
   | { op: "addDeck" }
   | { op: "removeDeck"; deck: string }

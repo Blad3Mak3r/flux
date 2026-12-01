@@ -22,6 +22,9 @@ const GRAPH_PRESET_LABELS = new Map<string, MessageKey>([
   ["builtin/glow-rings", "vj.generator.glowRings"],
   ["builtin/feedback-tunnel", "vj.generator.feedbackTunnel"],
   ["builtin/shader-plasma", "vj.generator.shaderPlasma"],
+  ["builtin/wipe", "vj.mixer.wipe"],
+  ["builtin/noise-dissolve", "vj.mixer.noiseDissolve"],
+  ["builtin/circle-reveal", "vj.mixer.circleReveal"],
 ]);
 
 export function graphPresetLabel(t: Translate, id: string): string | undefined {

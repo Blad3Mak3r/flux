@@ -5,7 +5,7 @@
 import { useT } from "../i18n";
 import { parameterKey } from "../graph/api";
 import type { GraphPatch } from "../graph/api";
-import type { VjClip, VjEffectKind, VjGenerator, VjModulations, VjParamValue } from "../project/types";
+import type { VjClip, VjEffectKind, VjGenerator, VjLayerMixer, VjModulations, VjParamValue } from "../project/types";
 import type { VjParamSpec } from "./api";
 import { Scrub } from "./controls";
 import { Params } from "./Params";
@@ -21,14 +21,14 @@ const defaultOf = (patch: GraphPatch, key: string) => {
 };
 
 /** The settings the exposed inputs of a graph are drawn as: numbers over their range, and toggles as switches. */
-function paramsOf(patch: GraphPatch): VjParamSpec[] {
+function paramsOf(patch: GraphPatch, modulatable = true): VjParamSpec[] {
   return (patch.exposed ?? []).flatMap((field): VjParamSpec[] => {
     const key = parameterKey(field);
     const base = defaultOf(patch, key);
     if (base === undefined || !field.control) return [];
     if (field.control.type === "toggle") return [{ type: "flag", key, default: base >= 0.5 }];
     const { min, max } = field.control;
-    return [{ type: "number", key, min, max, step: 0.01, default: base, whole: false, unit: "", snap: [], modulatable: true }];
+    return [{ type: "number", key, min, max, step: 0.01, default: base, whole: false, unit: "", snap: [], modulatable }];
   });
 }
 
@@ -64,6 +64,28 @@ export function GraphClipControls({ clip, generator, patch, modulation }: { clip
     modulation: (key) => modulation?.[`generator.${key}`],
   });
   return <Params params={paramsOf(patch)} animated={false} binding={binding} />;
+}
+
+/**
+ * The controls of the mixer graph a layer or a group is mixed with, with the values of that layer or group. A layer's
+ * can be mapped and modulated; a group has no modulation, so its controls are only mapped.
+ */
+export function GraphMixerControls({ owner, mixer, patch, modulation }: { owner: { layer: string } | { group: string }; mixer: VjLayerMixer; patch: GraphPatch | undefined; modulation?: VjModulations }) {
+  if (!patch?.exposed?.length) return null;
+  const layer = "layer" in owner;
+  const send = (values: Values, kept: boolean) => {
+    const next = { ...mixer, values };
+    const op = layer ? { op: "layerMixer" as const, layer: owner.layer, mixer: next } : { op: "groupMixer" as const, group: owner.group, mixer: next };
+    if (kept) void edit(op);
+    else preview(op);
+  };
+  const binding = bindingOf(patch, mixer.values ?? {}, send, {
+    map: (key) => (layer ? { kind: "layerMixer", layer: owner.layer, name: key } : { kind: "groupMixer", group: owner.group, name: key }),
+    // Only read for a number that can be modulated, which a group's are not.
+    target: (key) => ({ layer: layer ? owner.layer : "", field: `mixer.${key}` }),
+    modulation: (key) => modulation?.[`mixer.${key}`],
+  });
+  return <Params params={paramsOf(patch, layer)} animated={false} binding={binding} />;
 }
 
 /** The controls of the graph an effect runs, with the values of the effect. */

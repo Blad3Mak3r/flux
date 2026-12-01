@@ -6,7 +6,7 @@ import { InlineName } from "../components/InlineName";
 import { Marquee } from "../components/Marquee";
 import { ChevronDownIcon, ChevronRightIcon, GlobeIcon, VideoIcon } from "../components/icons";
 import { useT } from "../i18n";
-import type { VjBlend, VjGrid, VjLayer, VjSide } from "../project/types";
+import type { VjGrid, VjLayer, VjSide } from "../project/types";
 import { useDoc } from "../state/store";
 import { startDrag, useDropTarget } from "../state/pointerDrag";
 import { openMenu } from "../state/ui";
@@ -19,7 +19,8 @@ import { EffectBadge, carriesEffect, dropEffect } from "./EffectStack";
 import { Select } from "../components/Select";
 import { stripOf, Thumb } from "./VideoThumb";
 import { NO_VIDEOS, AUTOPILOTS, DRAG_LAYER } from "./shared";
-import { blendOptions, transitionOptions, transitionValue, transitionEdit } from "./LayerOptions";
+import { blendEdit, blendOptions, blendValue, transitionOptions, transitionValue, transitionEdit } from "./LayerOptions";
+import { useMixers } from "./mixers";
 import { Fader, PlayTime } from "./LayerFader";
 import { EjectButton } from "./EjectButton";
 
@@ -30,6 +31,7 @@ const RESET_LEVEL = { layerMaster: "master", layerOpacity: "opacity", layerVolum
 
 export function LayerHeader({ grid, layer }: { grid: VjGrid; layer: VjLayer }) {
   const t = useT();
+  const mixers = useMixers(grid.graphs);
   const playingClip = useVj((vj) => vj.play.playing.find((p) => p.layer === layer.id)?.clip);
   const transition = useVj((vj) => vj.play.playing.find((p) => p.layer === layer.id)?.transition);
   const stopping = useVj((vj) => vj.play.playing.find((p) => p.layer === layer.id)?.stopping ?? false);
@@ -139,9 +141,9 @@ export function LayerHeader({ grid, layer }: { grid: VjGrid; layer: VjLayer }) {
       {eject}
       <div className="vj-bsb">
         {bs}
-        <Select className="vj-select" value={layer.blend ?? "alpha"} title={t("vj.layer.blend")} aria-label={t("vj.layer.blend")}
-          onChange={(value) => void edit({ op: "layerBlend", layer: layer.id, blend: value as VjBlend })}>
-          {blendOptions(t)}
+        <Select className="vj-select" value={blendValue(layer)} title={t("vj.layer.blend")} aria-label={t("vj.layer.blend")}
+          onChange={(value) => void edit(blendEdit({ layer: layer.id }, value))}>
+          {blendOptions(t, mixers, layer.mixer?.patch)}
         </Select>
       </div>
       <div className="vj-faders">
@@ -162,7 +164,7 @@ export function LayerHeader({ grid, layer }: { grid: VjGrid; layer: VjLayer }) {
         <Select className="vj-select short" value={transitionValue(layer)} title={t("vj.layer.transitionEffect")}
           aria-label={t("vj.layer.transitionEffect")}
           onChange={(value) => void edit(transitionEdit(layer, value))}>
-          {transitionOptions(t)}
+          {transitionOptions(t, mixers, layer.transitionMixer)}
         </Select>
       </div>
       {nameRow}

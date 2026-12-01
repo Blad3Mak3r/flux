@@ -90,6 +90,7 @@ export const graph = {
   "graph.node.mid": "Medios",
   "graph.node.treble": "Agudos",
   "graph.node.level": "Nivel de audio",
+  "graph.node.transition": "Transición",
   "graph.node.instances": "Instancias",
   "graph.node.add": "Suma",
   "graph.node.multiply": "Multiplicación",
