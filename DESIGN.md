@@ -125,7 +125,7 @@ components:
 
 **Creative North Star: "The Bench Instrument"**
 
-The public name is **Xhape**, written with that casing (the previous name, FLUX, was uppercase). The modular F and the Xhape wordmark form the app's brand mark, with an 8px gap and 13px bold system lettering at 0.16em tracking. The launcher uses 22px lettering and a 12px gap. The symbol is decorative beside the readable name; an interactive mark keeps the translated About label. The existing instrument palette, controls and app icon are retained.
+The public name is **Xhape**, written with that casing (the previous name, FLUX, was uppercase). The sliced X (a heavy X cut horizontally through the middle, the top half shifted left and the bottom half shifted right, flat phosphor, sharp straight cuts) and the Xhape wordmark form the app's brand mark, with an 8px gap and 13px bold system lettering at 0.16em tracking. The launcher uses 22px lettering and a 12px gap. The symbol is decorative beside the readable name; an interactive mark keeps the translated About label. The app icon is the same symbol in phosphor on a screen-coloured rounded square.
 
 ### Launcher
 

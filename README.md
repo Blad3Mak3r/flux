@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="branding/app-icon.png" alt="Xhape app icon: a stepped green F above a timecode readout and a waveform" width="132">
+<img src="branding/app-icon.png" alt="Xhape app icon: a green X cut through the middle, its top half shifted left and its bottom half right, on a dark rounded square" width="132">
 
 # Xhape
 
