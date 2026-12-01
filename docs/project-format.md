@@ -598,7 +598,7 @@ A VJ show and a cue show are two apps in one, and their `project.json` files hav
 | `timecode` | `{ frameRate, start }` | The timecode of the show's internal clock. |
 | `screens`, `composition` | as `output.screens` / `output.composition` | Where the picture goes (Advanced Output). |
 | `layers`, `decks`, `deck`, `clock` | as `vj.*` below | The grid. |
-| `graphs` | `{ patches, active }` | The project's graph library, absent when empty. A patch has `{ id, name, kind, duration, nodes, edges, output }`. The `kind` is `generator`, `effect` or `mixer`. Nodes have `{ id, kind, x, y, values }`, edges have `{ from, to, input }` and `output` is the id of the image node drawn. `active.mixer`, when present, is the mixer patch the composition uses to blend layers. |
+| `graphs` | `{ patches, active }` | The project's graph library, absent when empty. A patch has `{ id, name, kind, duration, nodes, edges, output }`. The `kind` is `generator`, `effect` or `mixer`. Nodes have `{ id, kind, x, y, values }`, edges have `{ from, to, input }` and `output` is the id of the image node drawn. The filter nodes (`blur`, `bloom`, `edges`, `sharpen`, `feedback`, `trails`) belong to generator and effect patches only, and at most 8 of them can reach the output (see [the graph editor](./vj-graph-editor.md#filters-and-feedback)). `active.mixer`, when present, is the mixer patch the composition uses to blend layers. |
 
 A generator graph's `duration` gives new clips their initial length in seconds, from 0.1 to 3600. When absent it
 defaults to 10 seconds. A placed clip stores its own duration independently. Effect and mixer patches ignore this field.

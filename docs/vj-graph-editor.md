@@ -49,6 +49,19 @@ For patterned images, add **Rings**, **Checkerboard**, **Waves**, **Spiral** or 
 - **Tempo** gives the current show BPM. **Beat** gives the running beat position. Connect either to a numeric input, using **Multiply**, **Add** or **Sine** to shape the signal. For example, multiply **Beat** by about `6.2832` and send that to **Sine** for one cycle per beat.
 - **Bass**, **Mid**, **Treble** and **Audio level** supply the analysed audio levels. Set the source in **Preferences → Audio analysis** and keep the level meter open while testing. The analysis stays running while the meter is open or a grid parameter has an audio modulation. For example, connect **Bass** through **Multiply** to **Tint → Red** to vary the red channel with the low frequencies. See [Modulation](./vj-mode.md#modulation).
 
+### Filters and feedback
+
+A graph without filters is drawn in one pass, where each node works on a single pixel. A **filter** needs its neighbours (**Blur**, **Bloom**, **Edge detect**, **Sharpen**) or the frames before it (**Feedback**, **Trails**), so the graph is cut at each one: what feeds a filter is drawn first into a picture of its own, the size of the output, the filter works on that, and the nodes after it read its picture. Each branch has its own limit of repeated samples, so a filter also starts the count again.
+
+- Filters work in generators and effects. The mixer's graph is one pass for now, and Xhape refuses a filter there with "filters are not available in mixer graphs yet".
+- A graph can use up to 8 filters that reach its output. Detached nodes do not count.
+- A graph with no filter has no extra pass and no extra picture, so it costs what it did.
+- **Feedback** and **Trails** keep the last picture they made, for each clip (or, in an effect, for each place in the stack). It is cleared when the clip is launched again or loops (its time goes back), when another clip takes the place, when the graph's nodes change and when the output changes size. A clip that is not drawn (its layer is off, or its opacity is 0) lets go of it. It fades and moves by the time since the last frame, so it looks the same at 30 and at 120 frames a second, and it holds still while the clip is paused.
+- A wide blur or bloom reads a few taps of a chain of smaller copies of the picture, so its cost hardly grows with its radius. Each filter adds a few full-size passes, so put few of them in a graph that runs on a big output.
+- The [graph preview](#build-and-preview) draws a graph with filters the way a clip does, including feedback over time.
+
+Try **Glow Rings** (rings into **Bloom**) and **Feedback Tunnel** (a star, flashing on the beat, into **Feedback** with zoom and rotation).
+
 ## Node reference
 
 Every node by category. A node's own inputs are listed in the order of the Inspector; a number input can instead take a wire from a number node. Image inputs left unwired see transparent black. Colours are light, as in the rest of Xhape. The colour nodes work on the colour without its transparency and put it back afterwards. **Threshold**, **Luma key** and **Gradient map** read the brightness of the colour as the layer luma keys do. An input that offers a choice (an **LFO** shape, a **Blend** mode, a **Mirror** axis) is a menu in the Inspector; wired from a number, it is rounded to the nearest option.
@@ -150,6 +163,26 @@ Every node by category. A node's own inputs are listed in the order of the Inspe
 | **Mix** | `mix` | A, B, Amount | A blend from A to B. |
 | **Blend** | `blend` | Top, Base, Mode, Amount | Blends Top onto Base with one of the layer blend modes (Alpha to Luminosity), exactly as a layer would, at Amount. See the [blend modes](./vj-blend-modes.md). |
 
+### Filters
+
+Filters are not part of the mixer's graph: use them in generators and effects. A graph can use up to 8 (see [Filters and feedback](#filters-and-feedback)). Image must be connected.
+
+| Node | File name | Inputs | What it does |
+| --- | --- | --- | --- |
+| **Blur** | `blur` | Image, Radius | A Gaussian blur. Radius is a percentage of the picture height, 0 to 10, and 0 leaves Image as it is. |
+| **Bloom** | `bloom` | Image, Threshold, Radius, Intensity | Adds back a glow of what is brighter than Threshold (on the scale of the colour steps), blurred over Radius (a percentage of the height, 0 to 10) and Intensity times as strong. |
+| **Edge detect** | `edges` | Image, Strength | Draws the outlines of Image as white light on transparent: a Sobel filter over its brightness and its transparency. Strength 1 is full white at a hard edge; up to 4 brings out faint ones. Tint or Gradient map the result to colour it. |
+| **Sharpen** | `sharpen` | Image, Amount | Adds the difference between Image and a one-pixel blur of it, Amount times. 0 leaves Image as it is. |
+
+### Feedback and trails
+
+These two remember what they drew in the frame before. See [Filters and feedback](#filters-and-feedback) for when that memory starts again. Image must be connected.
+
+| Node | File name | Inputs | What it does |
+| --- | --- | --- | --- |
+| **Feedback** | `feedback` | Image, Amount, Zoom, Rotation, Offset X, Offset Y | Draws Image over the frame before, which is made larger by Zoom, turned by Rotation and moved by the offsets, and fades by Amount. Amount is the share kept every 60th of a second, Zoom the times larger the old frame is drawn in that time, Rotation is in degrees a second and the offsets in frames a second, right and down. Tunnels and spirals: give Image some transparency, or the old frame is hidden by it. |
+| **Trails** | `trails` | Image, Decay | Keeps the brighter of Image and the frame before, faded by Decay (the share kept every 60th of a second): the trails of whatever moves. |
+
 ### Inputs
 
 | Node | File name | Inputs | What it does |
@@ -171,7 +204,7 @@ Every node by category. A node's own inputs are listed in the order of the Inspe
 2. Select **Instances** and change **Columns** from `16` to `8` to double the spacing between lines. Check the result in the preview.
 3. Rename the draft and click **Apply graph**. Both the built-in and your new generator are available under **Generators → Graph generators**. Drag your version to a cell to use it.
 
-Try **Chromatic Drift** to experiment with colour. Its four **Solid color** nodes feed two **Gradient** nodes. Change a colour to see it immediately in the blend. The [generator reference](./vj-generators.md#graph-graph) lists all twelve built-in presets.
+Try **Chromatic Drift** to experiment with colour. Its four **Solid color** nodes feed two **Gradient** nodes. Change a colour to see it immediately in the blend. The [generator reference](./vj-generators.md#graph-graph) lists all fourteen built-in presets.
 
 ## Undo, save and share
 

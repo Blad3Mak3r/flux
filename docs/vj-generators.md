@@ -44,6 +44,8 @@ blends as other sources.
 | Noise Field | Drifting fractal clouds of teal, orchid and coral that sway through the colour wheel | 20 s |
 | Voronoi Cells | Cells of indigo and violet with glowing rose and gold borders | 12 s |
 | Kaleido Bloom | Coral stars and mint gems folded into an eight-part mandala | 15 s |
+| Glow Rings | Neon cyan and magenta rings flowing out from the centre, with a soft glow from a Bloom filter | 8 s |
+| Feedback Tunnel | A turning star that flashes on the beat and flies out as a tunnel of its own echoes (a Feedback filter) | 20 s |
 
 In the graph editor, **New clip duration (s)** sets the starting duration of each clip you place from that generator
 graph. New custom graphs and older graphs without a duration use 10 seconds. After placement, edit the clip's own
