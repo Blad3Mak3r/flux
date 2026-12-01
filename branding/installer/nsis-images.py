@@ -1,7 +1,7 @@
 """Draws the Windows installer (NSIS) images: the 164x314 sidebar and the 150x57 header.
 
 Writes src-tauri/installer/nsis-sidebar.bmp and nsis-header.bmp, which tauri.conf.json points at.
-Needs Pillow and the Inter font (tagline only) (the paths below are Linux defaults; edit them at the top).
+Needs Pillow and the Inter font (wordmark and tagline) (the paths below are Linux defaults; edit them at the top).
 Run from anywhere: python3 branding/installer/nsis-images.py
 """
 import math, sys
@@ -24,7 +24,8 @@ MINOR=tuple((a+b)//2 for a,b in zip(MINOR,SCREEN))
 MAJOR=oklch(0.255,0.032,205)
 PH=(0xB4,0xE9,0x66); PHD=oklch(0.6,0.12,128); INK=oklch(0.93,0.012,85); FAINT=oklch(0.6,0.016,85)
 MED="/usr/share/fonts/opentype/inter/Inter-Medium.otf"
-# The symbol ("projected X", viewBox 0..100) and the drawn wordmark (cap height 100), as in branding/*.svg.
+BOLD="/usr/share/fonts/opentype/inter/Inter-Bold.otf"
+# The symbol ("projected X", viewBox 0..100), as in branding/*.svg.
 Q=[(20,16),(86,6),(94,92),(8,80)]
 def pin(u,v):
     u/=100; v/=100
@@ -37,29 +38,12 @@ def symbol(d,x,y,size,col):
     d.line(P(Q+[Q[0]]),fill=PHD,width=round(3.5*k*S),joint="curve")
     for p in ARMS: d.polygon(P(p),fill=col)
     for qx,qy in Q: d.rectangle([(x+(qx-5)*k)*S,(y+(qy-5)*k)*S,(x+(qx+5)*k)*S,(y+(qy+5)*k)*S],fill=INK)
-LET={
- 'X':(70,[[(0,0),(20,0),(70,100),(50,100)],[(70,0),(50,0),(0,100),(20,100)]]),
- 'H':(68,[[(0,0),(18,0),(18,41),(50,41),(50,0),(68,0),(68,100),(50,100),(50,59),(18,59),(18,100),(0,100)]]),
- 'A':(74,[[(27,0),(47,0),(74,100),(55,100),(37,30),(19,100),(0,100)]]),
- 'P':(68,[[(0,0),(54,0),(68,14),(68,48),(54,62),(18,62),(18,100),(0,100)],[(18,17),(46,17),(50,21),(50,41),(46,45),(18,45)]]),
- 'E':(64,[[(0,0),(64,0),(64,18),(18,18),(18,41),(56,41),(56,59),(18,59),(18,82),(64,82),(64,100),(0,100)]]),
-}
-GAP=26; WORD_W=sum(LET[c][0] for c in "XHAPE")+GAP*4
-def wordmark(d,x,y,h,col,bg):
-    """Draws XHAPE h px tall with its left/top at x,y; returns its width. Counters are drawn in bg."""
-    k=h/100; ox=0
-    for ch in "XHAPE":
-        w,polys=LET[ch]
-        for i,p in enumerate(polys):
-            d.polygon([((x+(ox+px)*k)*S,(y+py*k)*S) for px,py in p],fill=bg if ch=="P" and i==1 else col)
-        ox+=w+GAP
-    return WORD_W*k
-def tracked(d,x,y,text,font,col,track,anchor_center=None):
+def tracked(d,x,y,text,font,col,track,anchor_center=None,anchor="la"):
     ws=[d.textlength(c,font=font) for c in text]; total=sum(ws)+track*S*(len(text)-1)
     if anchor_center is not None: x=anchor_center*S-total/2
     else: x*=S
     for c,w in zip(text,ws):
-        d.text((x,y*S),c,font=font,fill=col); x+=w+track*S
+        d.text((x,y*S),c,font=font,fill=col,anchor=anchor); x+=w+track*S
     return total/S
 def grid(d,W,H,step,ox,oy,majors=()):
     for gx in range(ox,W,step):
@@ -85,7 +69,7 @@ def sidebar():
     grid(d,W,H,20,2,7,majors=())
     # symbol
     sz=92; symbol(d,(W-sz)/2,58,sz,PH)
-    wh=16; wordmark(d,(W-WORD_W*wh/100)/2,168,wh,INK,SCREEN)
+    tracked(d,0,184,"XHAPE",ImageFont.truetype(BOLD,17*S),INK,17*0.16,anchor_center=W/2,anchor="ls")
     f2=ImageFont.truetype(MED,9*S)
     tracked(d,0,192,"TIMECODE · SHOW · VJ",f2,FAINT,1.2,anchor_center=W/2)
     # biphase-mark trace, like an LTC signal on the scope
@@ -105,7 +89,8 @@ def header():
     W,H=150,57; im=Image.new("RGB",(W*S,H*S),SCREEN); d=ImageDraw.Draw(im)
     grid(d,W,H,19,9,-2)
     sz=40; symbol(d,12,(H-sz)/2,sz,PH)
-    wh=13; wordmark(d,62,(H-wh)/2,wh,INK,SCREEN)
+    fs=15; cap=fs*0.727
+    tracked(d,62,H/2+cap/2,"XHAPE",ImageFont.truetype(BOLD,fs*S),INK,fs*0.16,anchor="ls")
     return im.reduce(S)
 sb=sidebar(); hd=header()
 OUT.mkdir(parents=True,exist_ok=True)
