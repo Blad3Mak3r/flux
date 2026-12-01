@@ -89,6 +89,8 @@ pub struct Picture<'a> {
 #[derive(Debug, Clone, Copy)]
 pub struct GraphSource<'a> {
     pub patch: &'a xhape_project::graph::Patch,
+    /// The clip's own value of each input the graph exposes, by key.
+    pub values: &'a std::collections::BTreeMap<String, f32>,
     pub time: Time,
 }
 

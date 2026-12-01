@@ -69,3 +69,4 @@ fn sine(min: f32, max: f32) -> Modulation {
         max,
     }
 }
+mod graph_controls;

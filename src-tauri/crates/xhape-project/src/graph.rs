@@ -49,6 +49,15 @@ impl Library {
         self.patches.is_empty() && self.active.is_empty()
     }
 
+    /// The exposed input of the generator or effect graph `patch` that `key` names.
+    pub fn control(&self, patch: &str, key: &str) -> Option<&ExposedInput> {
+        self.generator(patch)
+            .or_else(|| self.effect(patch))?
+            .exposed
+            .iter()
+            .find(|field| field.key() == key)
+    }
+
     pub fn validate(&self) -> Result<()> {
         if self.patches.len() > MAX_PATCHES {
             return Err(invalid("too many graph patches"));
@@ -73,6 +82,7 @@ impl Library {
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(from = "RawPatch")]
 pub struct Patch {
     pub id: String,
     pub name: String,
@@ -101,11 +111,138 @@ fn default_duration() -> f32 {
     DEFAULT_DURATION
 }
 
+/// How an exposed input is controlled from the VJ window; the value on the patch node is its default.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum Control {
+    /// A number from `min` to `max`.
+    Number { min: f32, max: f32 },
+    /// Off (0) or on (1).
+    Toggle,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct ExposedInput {
     pub node: String,
     pub input: String,
     pub name: String,
+    pub control: Control,
+}
+
+impl Control {
+    /// The control a new exposed input starts with: a number in the input's own `range`, or else
+    /// from 0 to 1, widened to twice the `value` when that lies outside.
+    pub fn starting(range: Option<(f32, f32)>, value: f32) -> Self {
+        let (min, max) = range.unwrap_or(((value * 2.0).min(0.0), (value * 2.0).max(1.0)));
+        Self::Number { min, max }
+    }
+}
+
+impl ExposedInput {
+    /// The key a clip or an effect stores its own value of this input under, and a mapping,
+    /// modulation or dashboard link names it by. Input names have no dot, so it is unambiguous.
+    pub fn key(&self) -> String {
+        format!("{}.{}", self.node, self.input)
+    }
+
+    /// The range of its values; a toggle's is 0 to 1.
+    pub fn range(&self) -> (f32, f32) {
+        match self.control {
+            Control::Number { min, max } => (min, max),
+            Control::Toggle => (0.0, 1.0),
+        }
+    }
+
+    /// `value` as this control can hold it: inside the range, or 0 or 1 for a toggle.
+    pub fn fit(&self, value: f32) -> f32 {
+        match self.control {
+            Control::Number { min, max } if min < max => value.clamp(min, max),
+            Control::Number { .. } => value,
+            Control::Toggle => f32::from(value >= 0.5),
+        }
+    }
+
+    pub fn is_toggle(&self) -> bool {
+        self.control == Control::Toggle
+    }
+}
+
+/// A patch as it is read: a file from before controls had a type and a range has none.
+#[derive(Deserialize)]
+struct RawPatch {
+    id: String,
+    name: String,
+    kind: PatchKind,
+    #[serde(default = "default_duration")]
+    duration: f32,
+    nodes: Vec<Node>,
+    edges: Vec<Edge>,
+    output: String,
+    #[serde(default)]
+    comments: Vec<Comment>,
+    #[serde(default)]
+    exposed: Vec<RawExposed>,
+}
+
+#[derive(Deserialize)]
+struct RawExposed {
+    node: String,
+    input: String,
+    name: String,
+    #[serde(default)]
+    control: Option<Control>,
+}
+
+impl From<RawPatch> for Patch {
+    /// A control left out is a number: the input's own range, or 0 to 1 widened to twice its
+    /// value when that is larger. Each default is then brought into its control.
+    fn from(raw: RawPatch) -> Self {
+        let mut nodes = raw.nodes;
+        let exposed = raw
+            .exposed
+            .into_iter()
+            .map(|field| {
+                let node = nodes.iter_mut().find(|node| node.id == field.node);
+                let input = node.as_ref().and_then(|node| {
+                    node.kind
+                        .spec()
+                        .inputs
+                        .iter()
+                        .find(|p| p.name == field.input)
+                });
+                let value = node
+                    .as_ref()
+                    .and_then(|node| node.values.get(&field.input))
+                    .copied()
+                    .or_else(|| input.and_then(|p| p.default))
+                    .unwrap_or_default();
+                let control = field
+                    .control
+                    .unwrap_or_else(|| Control::starting(input.and_then(|p| p.range), value));
+                let field = ExposedInput {
+                    node: field.node,
+                    input: field.input,
+                    name: field.name,
+                    control,
+                };
+                if let Some(slot) = node.and_then(|node| node.values.get_mut(&field.input)) {
+                    *slot = field.fit(*slot);
+                }
+                field
+            })
+            .collect();
+        Self {
+            id: raw.id,
+            name: raw.name,
+            kind: raw.kind,
+            duration: raw.duration,
+            nodes,
+            edges: raw.edges,
+            output: raw.output,
+            comments: raw.comments,
+            exposed,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -386,13 +523,14 @@ impl Patch {
         if !value.is_finite() || value.abs() > 1_000_000.0 {
             return Err(invalid("invalid graph parameter value"));
         }
-        if !self
+        let Some(field) = self
             .exposed
             .iter()
-            .any(|field| field.node == node && field.input == input)
-        {
+            .find(|field| field.node == node && field.input == input)
+        else {
             return Err(invalid("the graph parameter is no longer exposed"));
-        }
+        };
+        let value = field.fit(value);
         let node = self
             .nodes
             .iter_mut()
@@ -481,9 +619,11 @@ impl Patch {
             if !valid_text(&field.name)
                 || !exposed.insert(key)
                 || inputs.contains_key(&key)
+                || !valid_control(field.control)
                 || !nodes
                     .get(key.0)
-                    .is_some_and(|node| node.values.contains_key(key.1))
+                    .and_then(|node| node.values.get(key.1))
+                    .is_some_and(|&value| field.fit(value) == value)
             {
                 return Err(invalid("invalid or duplicate exposed graph input"));
             }
@@ -517,6 +657,18 @@ impl Patch {
             )?;
         }
         Ok(reachable)
+    }
+}
+
+pub(crate) fn valid_control(control: Control) -> bool {
+    match control {
+        Control::Number { min, max } => {
+            min.is_finite()
+                && max.is_finite()
+                && min < max
+                && min.abs().max(max.abs()) <= 1_000_000.0
+        }
+        Control::Toggle => true,
     }
 }
 

@@ -119,6 +119,7 @@ pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Resul
                 modulation: Default::default(),
                 kind: xhape_project::vj_effects::EffectKind::Graph {
                     patch: draft.patches[0].id.clone(),
+                    values: Default::default(),
                 },
             };
             post = post.with_effect_graphs(&[effect], draft, time);

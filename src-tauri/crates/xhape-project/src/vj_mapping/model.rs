@@ -1,4 +1,5 @@
 use super::*;
+use crate::graph::ExposedInput;
 
 /// The kind of MIDI message a control sends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -382,7 +383,10 @@ impl Target {
             Self::GeneratorNumber { clip, name } => vj
                 .find_clip(clip)
                 .and_then(|(_, clip)| clip.generator.as_ref())
-                .is_some_and(|generator| generator.numbers().contains(&name.as_str())),
+                .is_some_and(|generator| {
+                    generator.numbers().contains(&name.as_str())
+                        || generator.graph_control(&vj.graphs, name).is_some()
+                }),
             Self::ColumnLaunch { column } => vj.column_place(column).is_some(),
             Self::LayerStop { layer: id }
             | Self::LayerAutopilot { layer: id }
@@ -398,9 +402,10 @@ impl Target {
             | Self::GroupOpacity { group } => vj.group(group).is_some(),
             Self::DeckSelect { deck } => vj.decks.iter().any(|d| &d.id == deck),
             Self::EffectBypass { effect } => vj.find_effect(effect).is_some(),
-            Self::EffectParam { effect, param } => vj
-                .find_effect(effect)
-                .is_some_and(|e| e.kind.number_range(param).is_some()),
+            Self::EffectParam { effect, param } => vj.find_effect(effect).is_some_and(|e| {
+                e.kind.number_range(param).is_some()
+                    || e.kind.graph_control(&vj.graphs, param).is_some()
+            }),
             Self::Dashboard { knob } => *knob < KNOBS,
             Self::LayerDashboard { layer: id, knob } => *knob < KNOBS && layer(id),
             Self::ClipDashboard { clip, knob } => *knob < KNOBS && vj.find_clip(clip).is_some(),
@@ -428,8 +433,22 @@ impl Target {
             Self::LayerTransition { .. } => Some((0.0, MAX_TRANSITION)),
             Self::Bpm => Some((MIN_BPM as f32, MAX_BPM as f32)),
             Self::ClipSpeed { .. } => Some((MIN_SPEED, MAX_SPEED)),
-            Self::EffectParam { effect, param } => vj.find_effect(effect)?.kind.number_range(param),
-            Self::GeneratorNumber { name, .. } => crate::generator::number_range(name),
+            // A graph's toggle is a number from 0 to 1, which is on from one half.
+            Self::EffectParam { effect, param } => {
+                let kind = &vj.find_effect(effect)?.kind;
+                kind.number_range(param).or_else(|| {
+                    kind.graph_control(&vj.graphs, param)
+                        .map(ExposedInput::range)
+                })
+            }
+            Self::GeneratorNumber { clip, name } => {
+                let (_, clip) = vj.find_clip(clip)?;
+                clip.generator
+                    .as_ref()
+                    .and_then(|generator| generator.graph_control(&vj.graphs, name))
+                    .map(ExposedInput::range)
+                    .or_else(|| crate::generator::number_range(name))
+            }
             _ => None,
         }
     }

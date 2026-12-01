@@ -419,7 +419,8 @@ fn graph_effects_should_keep_their_patch_reference_after_serialization_and_remov
     assert_eq!(
         round_trip.vj.layers[0].effects[0].kind,
         EffectKind::Graph {
-            patch: "tint-graph".into()
+            patch: "tint-graph".into(),
+            values: Default::default(),
         }
     );
 }

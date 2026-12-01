@@ -13,15 +13,24 @@ const SIGNAL_VALUES: usize = 16;
 pub(crate) const UNIFORM_VALUES: usize = SIGNAL_VALUES + 3 * MAX_EXPOSED_INPUTS;
 pub(crate) const UNIFORM_BYTES: u64 = (UNIFORM_VALUES * size_of::<f32>()) as u64;
 
-pub(crate) fn fill_controls(settings: &mut [f32], patch: &Patch, stage: usize) {
+/// Writes the value of each exposed input: the clip's or effect's own (`values`, by key) or else
+/// the graph's default, kept in the control.
+pub(crate) fn fill_controls(
+    settings: &mut [f32],
+    patch: &Patch,
+    values: &BTreeMap<String, f32>,
+    stage: usize,
+) {
     for (index, field) in patch.exposed.iter().enumerate().take(MAX_EXPOSED_INPUTS) {
-        settings[SIGNAL_VALUES + stage * MAX_EXPOSED_INPUTS + index] = patch
+        let default = patch
             .nodes
             .iter()
             .find(|node| node.id == field.node)
             .and_then(|node| node.values.get(&field.input))
             .copied()
             .unwrap_or_default();
+        let value = values.get(&field.key()).copied().unwrap_or(default);
+        settings[SIGNAL_VALUES + stage * MAX_EXPOSED_INPUTS + index] = field.fit(value);
     }
 }
 
@@ -104,7 +113,11 @@ impl PictureProgram {
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         size: (u32, u32),
-        GraphSource { patch, time }: GraphSource<'_>,
+        GraphSource {
+            patch,
+            values,
+            time,
+        }: GraphSource<'_>,
         (bpm, bands): (f32, Bands),
     ) -> bool {
         let Some(pipeline) = &self.pipeline else {
@@ -124,7 +137,7 @@ impl PictureProgram {
             width / height,
             1.0 / height,
         ]);
-        fill_controls(&mut settings, patch, 0);
+        fill_controls(&mut settings, patch, values, 0);
         queue.write_buffer(
             &self.uniform,
             0,
@@ -181,7 +194,7 @@ impl Programs {
     pub(crate) fn fill_controls(&self, settings: &mut [f32]) {
         if self.blend {
             if let Some(patch) = &self.mixer {
-                fill_controls(settings, patch, 0);
+                fill_controls(settings, patch, &BTreeMap::new(), 0);
             }
         } else {
             for (stage, patch) in [&self.generator, &self.mixer, &self.effect]
@@ -189,7 +202,7 @@ impl Programs {
                 .enumerate()
             {
                 if let Some(patch) = patch {
-                    fill_controls(settings, patch, stage);
+                    fill_controls(settings, patch, &BTreeMap::new(), stage);
                 }
             }
         }
@@ -592,7 +605,7 @@ pub fn validate_graph_library(library: &Library) -> Result<()> {
 mod tests {
     use super::*;
     use crate::Pixels;
-    use xhape_project::graph::{Edge, Node};
+    use xhape_project::graph::{Control, Edge, Node};
 
     fn patch(kind: PatchKind, nodes: &[NodeKind], edges: &[(usize, usize, &str)]) -> Patch {
         Patch {
@@ -701,13 +714,21 @@ mod tests {
             node: node.clone(),
             input: "red".into(),
             name: "Red".into(),
+            control: Control::Number { min: 0.0, max: 1.0 },
         });
         let mut after = before.clone();
         after.set_exposed_value(&node, "red", 0.75).unwrap();
 
         let mut uniforms = [0.0; UNIFORM_VALUES];
-        fill_controls(&mut uniforms, &after, 2);
-        assert_eq!(uniforms[SIGNAL_VALUES + 2 * MAX_EXPOSED_INPUTS], 0.75);
+        let slot = SIGNAL_VALUES + 2 * MAX_EXPOSED_INPUTS;
+        fill_controls(&mut uniforms, &after, &BTreeMap::new(), 2);
+        assert_eq!(uniforms[slot], 0.75);
+        // A clip's own value wins over the graph's, and stays in the control.
+        let key = after.exposed[0].key();
+        fill_controls(&mut uniforms, &after, &[(key.clone(), 0.5)].into(), 2);
+        assert_eq!(uniforms[slot], 0.5);
+        fill_controls(&mut uniforms, &after, &[(key, 9.0)].into(), 2);
+        assert_eq!(uniforms[slot], 1.0);
         assert!(same_program(&before, &after));
         validate_graph(&after).unwrap();
         after.nodes[0].values.insert("blue".into(), 0.2);
@@ -724,6 +745,7 @@ mod tests {
         let draw = |screen: &mut Screen, patch, seconds| {
             let graph = GraphSource {
                 patch,
+                values: &BTreeMap::new(),
                 time: Time {
                     seconds,
                     beats: 0.0,
@@ -818,6 +840,7 @@ mod tests {
             "graph",
             EffectKind::Graph {
                 patch: tint.id.clone(),
+                values: BTreeMap::new(),
             },
         );
         let invert = effect("invert", EffectKind::Invert { amount: 1.0 });
@@ -893,6 +916,7 @@ mod tests {
             node: node.clone(),
             input: "amount".into(),
             name: "Blend".into(),
+            control: Control::Number { min: 0.0, max: 1.0 },
         });
         let mut lib = Library {
             active: [(PatchKind::Mixer, mixer.id.clone())].into_iter().collect(),

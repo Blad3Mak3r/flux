@@ -309,7 +309,7 @@ impl VideoDeck {
                     },
                 };
                 let graph = match &layer.generator {
-                    Some(Generator::Graph { patch }) => graphs.generator(patch).cloned(),
+                    Some(Generator::Graph { patch, .. }) => graphs.generator(patch).cloned(),
                     _ => None,
                 };
                 Shown {

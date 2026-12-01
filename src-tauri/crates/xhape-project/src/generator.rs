@@ -3,6 +3,8 @@
 //! with the clip; a parameter missing from a file takes its default, so a new clip is named by its
 //! kind alone.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::serde_util::full;
@@ -214,8 +216,14 @@ pub enum Generator {
     },
     /// The colour bars of a video test card.
     Bars,
-    /// A generator patch from this show's graph library or the bundled presets.
-    Graph { patch: String },
+    /// A generator patch from this show's graph library or the bundled presets. `values` holds
+    /// this clip's own value of each input the graph exposes, by [`crate::graph::ExposedInput::key`];
+    /// an input it lacks takes the graph's default.
+    Graph {
+        patch: String,
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        values: BTreeMap<String, f32>,
+    },
     /// Random snow of `colour`, new `rate` times a second.
     Noise {
         #[serde(default = "white")]
@@ -420,9 +428,26 @@ impl Generator {
         }
     }
 
+    /// The graph control `name` of this generator in `graphs`, if it is a graph that exposes it.
+    pub fn graph_control<'a>(
+        &self,
+        graphs: &'a crate::graph::Library,
+        name: &str,
+    ) -> Option<&'a crate::graph::ExposedInput> {
+        match self {
+            Self::Graph { patch, .. } => graphs.control(patch, name),
+            _ => None,
+        }
+    }
+
     /// Sets the number `name` to a modulated `value`, rounded to its step and kept in its range;
     /// nothing when this generator has no such number.
     pub fn set_modulated(&mut self, name: &str, value: f32) {
+        // A graph's control is kept into its range when it is drawn, which knows the graph.
+        if let Self::Graph { values, .. } = self {
+            values.insert(name.to_owned(), value);
+            return;
+        }
         let Some(&(_, lo, hi, step)) = NUMBERS.iter().find(|n| n.0 == name) else {
             return;
         };
@@ -527,10 +552,14 @@ impl Generator {
     /// Checks its parameters: known colours, a rate above 0 up to [`MAX_RATE`], a flash width
     /// above 0 up to 1, an angle of -360 to 360 and a text block's text and numbers.
     pub(crate) fn validate(&self) -> Result<()> {
-        if let Self::Graph { patch } = self
-            && !crate::graph::valid_text(patch)
+        if let Self::Graph { patch, values } = self
+            && (!crate::graph::valid_text(patch)
+                || values.len() > crate::graph::MAX_EXPOSED_INPUTS
+                || values
+                    .iter()
+                    .any(|(key, value)| !crate::graph::valid_text(key) || !value.is_finite()))
         {
-            return Err(crate::graph::invalid("invalid generator graph ID"));
+            return Err(crate::graph::invalid("invalid generator graph"));
         }
         if let Some(bad) = self.colours().into_iter().find(|c| rgb(c).is_none()) {
             return Err(ProjectError::Invalid(format!(

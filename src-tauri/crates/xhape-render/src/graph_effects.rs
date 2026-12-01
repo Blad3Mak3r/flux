@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use wgpu::util::DeviceExt;
 use xhape_project::graph::{Library, Patch};
@@ -28,11 +28,11 @@ impl<'a> GraphEffects<'a> {
             .then_some(chain)
     }
 
-    fn patch(&self, effect: &Effect) -> Option<&'a Patch> {
+    fn patch(&self, effect: &'a Effect) -> Option<(&'a Patch, &'a BTreeMap<String, f32>)> {
         if !effect.bypass
-            && let EffectKind::Graph { patch } = &effect.kind
+            && let EffectKind::Graph { patch, values } = &effect.kind
         {
-            return self.library.effect(patch);
+            return Some((self.library.effect(patch)?, values));
         }
         None
     }
@@ -200,7 +200,7 @@ impl Renderer {
         let mut last = None;
         let mut begin = 0;
         for (at, effect) in chain.stack.iter().enumerate() {
-            let Some(patch) = chain.patch(effect) else {
+            let Some((patch, values)) = chain.patch(effect) else {
                 continue;
             };
             let cached = self
@@ -240,7 +240,7 @@ impl Renderer {
             );
             let input = last.map_or(input, |i: usize| &scratch.images[i]);
             let to = last.map_or(0, |i| 1 - i);
-            crate::graph::fill_controls(&mut settings, patch, 0);
+            crate::graph::fill_controls(&mut settings, patch, values, 0);
             let signals = uniform(&self.device, settings.map(f32::to_le_bytes).as_flattened());
             let bindings = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("effect graph"),
