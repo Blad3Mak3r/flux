@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use xhape_project::Result;
+use xhape_project::graph::shader;
 use xhape_project::graph::{
     Library, MAX_EXPOSED_INPUTS, NodeKind, Patch, PatchKind, ValueType, invalid,
 };
@@ -57,6 +58,7 @@ pub(crate) fn same_program(a: &Patch, b: &Patch) -> bool {
             };
             a_node.id == b_node.id
                 && a_node.kind == b_node.kind
+                && a_node.code == b_node.code
                 && a_node
                     .values
                     .iter()
@@ -484,7 +486,8 @@ pub(crate) fn emit<'a>(
     for (index, &node) in order.iter().enumerate() {
         let name = format!("graph_{prefix}_{index}");
         let spec = node.kind.spec();
-        let mut cost = 1;
+        // A shader's code is unknown, so it counts as a few samples.
+        let mut cost = if node.kind == NodeKind::Shader { 8 } else { 1 };
         for port in spec.inputs {
             if let Some(source) = edges.get(&(node.id.as_str(), port.name)) {
                 // A filter's own picture is drawn by another pass.
@@ -812,6 +815,16 @@ pub(crate) fn emit<'a>(
                 image("b", "uv"),
                 scalar("amount"),
             ),
+            Shader => {
+                let prefix = format!("{name}_");
+                let source = connection("source").map_or("empty_image", String::as_str);
+                let code = shader::rename(node.shader_code(), &prefix, source);
+                let _ = writeln!(shader, "{code}");
+                let numbers = ["a", "b", "c", "d", "e", "f", "g", "h"]
+                    .map(scalar)
+                    .join(", ");
+                format!("return {name}_shade(uv, graph_size(), p.a.x, {numbers});")
+            }
             Blur | Bloom | Edges | Sharpen | Feedback | Trails => match filter {
                 Some((id, step)) if id == node.id => {
                     crate::graph_passes::filter_body(node.kind, step, &scalar)
@@ -846,7 +859,65 @@ pub(crate) fn check_wgsl(source: &str) -> Result<()> {
     Ok(())
 }
 
+/// Compiles the code of each Shader node on its own, so a mistake is reported with the node and
+/// the line of its code rather than a place in the whole graph's shader.
+fn check_shaders(patch: &Patch) -> Result<()> {
+    const PREFIX: &str = "graph_check_";
+    for node in patch.nodes.iter().filter(|n| n.kind == NodeKind::Shader) {
+        let mut module =
+            format!("{PRELUDE}fn {PREFIX}source(uv: vec2f) -> vec4f {{ return vec4f(0.0); }}\n");
+        let first = module.matches('\n').count();
+        module.push_str(&shader::rename(
+            node.shader_code(),
+            PREFIX,
+            &format!("{PREFIX}source"),
+        ));
+        let last = module.matches('\n').count() + 1;
+        let _ = writeln!(
+            module,
+            "\nfn {PREFIX}probe() -> vec4f {{ return {PREFIX}shade(vec2f(0.0), vec2f(1.0), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0); }}"
+        );
+        if let Err((message, at)) = compile_wgsl(&module) {
+            let line = at
+                .filter(|line| (first..=last).contains(&(*line as usize)))
+                .map_or(String::new(), |line| {
+                    format!(" (line {})", line as usize - first)
+                });
+            return Err(invalid(format!(
+                "shader node {}{line}: {}",
+                node.id,
+                message.replace(PREFIX, "")
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Parses and validates `source`; on failure, the message and the line it points at.
+fn compile_wgsl(source: &str) -> std::result::Result<(), (String, Option<u32>)> {
+    let module = naga::front::wgsl::parse_str(source).map_err(|err| {
+        (
+            err.message().to_owned(),
+            err.location(source).map(|at| at.line_number),
+        )
+    })?;
+    naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::empty(),
+    )
+    .validate(&module)
+    .map_err(|err| {
+        (
+            err.as_inner().to_string(),
+            err.location(source).map(|at| at.line_number),
+        )
+    })?;
+    Ok(())
+}
+
 pub fn validate_graph(patch: &Patch) -> Result<()> {
+    patch.order()?;
+    check_shaders(patch)?;
     let role = match patch.kind {
         PatchKind::Generator => Some(Role::Generator),
         PatchKind::Effect => Some(Role::Effect),
@@ -895,6 +966,7 @@ mod tests {
                     x: 0.0,
                     y: 0.0,
                     values: Default::default(),
+                    code: None,
                 })
                 .collect(),
             edges: edges
@@ -1460,6 +1532,7 @@ mod tests {
                         .map(|(name, value)| (name.into(), value))
                         .into_iter()
                         .collect(),
+                    code: None,
                 });
                 graph.edges.push(Edge {
                     from: "map".into(),
@@ -1609,6 +1682,7 @@ mod tests {
                 x: 0.0,
                 y: 0.0,
                 values: Default::default(),
+                code: None,
             });
             chain.edges.push(Edge {
                 from: (at - 1).to_string(),
@@ -1645,6 +1719,7 @@ mod tests {
                 x: 0.0,
                 y: 0.0,
                 values: Default::default(),
+                code: None,
             });
             too_many.edges.push(Edge {
                 from: (at - 1).to_string(),
@@ -1836,5 +1911,94 @@ mod tests {
         let frame = frames.first().unwrap();
         assert_eq!(&frame.rgba[(32 * 64 + 32) * 4..][..4], &[255, 0, 0, 255]);
         assert_eq!(&frame.rgba[..4], &[0, 0, 0, 255]);
+    }
+
+    const HELPERS: &str = "const k = 0.5;\nvar<private> n: f32;\nfn helper(x: f32) -> f32 { n = x; return x * k + n; }\n\
+        fn shade(uv: vec2f, size: vec2f, time: f32, a: f32, b: f32, c: f32, d: f32, e: f32, f: f32, g: f32, h: f32) -> vec4f { return source(uv) + vec4f(helper(a)); }";
+
+    fn shader_patch(kind: PatchKind, nodes: &[NodeKind], edges: &[(usize, usize, &str)]) -> Patch {
+        let mut graph = patch(kind, nodes, edges);
+        for node in graph
+            .nodes
+            .iter_mut()
+            .filter(|n| n.kind == NodeKind::Shader)
+        {
+            node.code = Some(HELPERS.into());
+        }
+        graph
+    }
+
+    #[test]
+    fn a_shader_node_runs_its_default_code_and_shaders_do_not_share_names() {
+        use NodeKind::*;
+        validate_graph(&patch(PatchKind::Generator, &[Shader], &[])).unwrap();
+        // The same helpers in two nodes, in a graph with a filter's passes, and in one effect.
+        let chain = shader_patch(
+            PatchKind::Generator,
+            &[Shader, Shader, Blur, Shader],
+            &[(0, 1, "source"), (1, 2, "image"), (2, 3, "source")],
+        );
+        validate_graph(&chain).unwrap();
+        validate_graph(&shader_patch(
+            PatchKind::Effect,
+            &[InputA, Shader, Shader],
+            &[(0, 1, "source"), (1, 2, "source")],
+        ))
+        .unwrap();
+        // And the generator and the effect of one show, which share a module.
+        let programs = Programs {
+            generator: Some(shader_patch(
+                PatchKind::Generator,
+                &[Shader, Shader],
+                &[(0, 1, "source")],
+            )),
+            effect: Some(shader_patch(
+                PatchKind::Effect,
+                &[InputA, Shader],
+                &[(0, 1, "source")],
+            )),
+            ..Default::default()
+        };
+        validate(&programs).unwrap();
+    }
+
+    #[test]
+    fn a_shader_node_reports_its_mistakes_with_the_node_and_line() {
+        let with = |code: &str| {
+            let mut graph = patch(PatchKind::Generator, &[NodeKind::Shader], &[]);
+            graph.nodes[0].code = Some(code.into());
+            validate_graph(&graph).unwrap_err().to_string()
+        };
+        assert!(with("fn other() {}").contains("shader node 0"));
+        assert!(with("@fragment fn shade() {}").contains("attributes"));
+        let wrong = with(
+            "// first\nfn shade(uv: vec2f, size: vec2f, time: f32, a: f32, b: f32, c: f32, d: f32, e: f32, f: f32, g: f32, h: f32) -> vec4f {\n    return missing(uv);\n}",
+        );
+        assert!(wrong.contains("shader node 0 (line 3)"), "{wrong}");
+        let signature = with("fn shade() -> vec4f { return vec4f(0.0); }");
+        assert!(signature.contains("shader node 0"), "{signature}");
+        let mut graph = patch(PatchKind::Generator, &[NodeKind::Color], &[]);
+        graph.nodes[0].code = Some(HELPERS.into());
+        assert!(validate_graph(&graph).is_err());
+    }
+
+    #[test]
+    fn gpu_shader_node_draws_its_code_with_its_numbers_and_the_size() {
+        let Ok(mut screen) = crate::Screen::offscreen() else {
+            return;
+        };
+        let mut graph = patch(PatchKind::Generator, &[NodeKind::Shader], &[]);
+        graph.nodes[0].values.insert("a".into(), 1.0);
+        graph.nodes[0].code = Some(
+            "fn shade(uv: vec2f, size: vec2f, time: f32, a: f32, b: f32, c: f32, d: f32, e: f32, f: f32, g: f32, h: f32) -> vec4f {\n\
+             return vec4f(a, step(7.5, size.x) * step(size.y, 8.5), 0.0, 1.0);\n}"
+                .into(),
+        );
+        let frame = graph_frame(&mut screen, &graph);
+        assert!(
+            near(at(&frame, 3, 3), [255, 255, 0, 255]),
+            "{:?}",
+            at(&frame, 3, 3)
+        );
     }
 }
