@@ -8,6 +8,7 @@ use xhape_capture::{Capture, Request};
 use xhape_project::playhead::Tick;
 
 use xhape_project::generator::{Generator, LiveRate, LiveSize};
+use xhape_project::graph::{Library, NodeMedia, Patch};
 use xhape_project::mapping::Rect;
 use xhape_project::vj::Vj;
 use xhape_project::{Timeline, TrackKind, VideoFit};
@@ -42,6 +43,84 @@ pub struct Shown {
     pub frame: Option<Arc<Frame>>,
     /// The graph that produces the layer on the GPU, if it is available.
     pub graph: Option<xhape_project::graph::Patch>,
+    /// The picture of each media node of `graph`, by node id.
+    pub media: Vec<ShownMedia>,
+}
+
+/// What a media node of a graph shows in a frame.
+#[derive(Debug, Clone)]
+pub struct ShownMedia {
+    pub node: String,
+    /// `None` shows nothing: no media, an offline file or a device that is not connected.
+    pub frame: Option<Arc<Frame>>,
+}
+
+/// The pictures of files the graph editor's preview decoded, by asset and offset, which it keeps
+/// so it does not decode them on every tick.
+pub type Stills = HashMap<(String, u32), Arc<Frame>>;
+
+/// A file the preview needs a picture of that is not in its [`Stills`]: decode it with
+/// [`decode_still`], off the deck's lock, then store it under `(asset, offset.to_bits())`.
+#[derive(Debug, Clone)]
+pub struct StillWanted {
+    /// The media node it is for.
+    pub node: String,
+    pub asset: String,
+    pub offset: f32,
+    pub path: PathBuf,
+}
+
+/// The picture of the file at `path` at `offset` seconds: a video's frame there, or an image's.
+pub fn decode_still(path: &std::path::Path, offset: f32) -> Option<Frame> {
+    if xhape_svg::is_svg(path) {
+        return crate::still::first_frame(path, 1920).ok();
+    }
+    let mut file = crate::decode::VideoFile::open(path).ok()?;
+    let info = file.info().clone();
+    file.frame(media_frame(0.0, 1.0, offset, info.rate, info.frames))
+        .ok()
+}
+
+/// What a clip's media node is kept under: players, pictures and text are keyed by clip id, so a
+/// node's own is the clip's with the node's id.
+fn media_key(clip: &str, node: &str) -> String {
+    format!("{clip}/{node}")
+}
+
+/// Whether `key` is of the clip `clip` or of one of its media nodes.
+fn belongs(key: &str, clip: &str) -> bool {
+    key == clip
+        || key
+            .strip_prefix(clip)
+            .is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// The (key, asset id) of each media node of the graph clips of `clips` that shows a file.
+fn media_assets(graphs: &Library, clips: &[&xhape_project::vj::Clip]) -> Vec<(String, String)> {
+    let mut assets = Vec::new();
+    for clip in clips {
+        let Some(Generator::Graph { patch, .. }) = &clip.generator else {
+            continue;
+        };
+        for node in graphs.generator(patch).iter().flat_map(|p| p.media_nodes()) {
+            if let Some(NodeMedia::Asset { asset }) = &node.media {
+                assets.push((media_key(&clip.id, &node.id), asset.clone()));
+            }
+        }
+    }
+    assets
+}
+
+/// The frame of a video of `frames` at `rate` that a media node shows `seconds` after its clip
+/// started, the video looping on that time made `speed` times faster and `offset` seconds later.
+fn media_frame(seconds: f64, speed: f32, offset: f32, rate: Rate, frames: u64) -> u64 {
+    if frames <= 1 || rate.num == 0 || rate.den == 0 {
+        return 0;
+    }
+    let length = crate::grid::video_seconds(rate, frames);
+    let at = (seconds * f64::from(speed) + f64::from(offset)).rem_euclid(length);
+    // A little over, so that a place that is a whole frame in theory is not the frame before it.
+    (((at / length) * frames as f64 + 1e-6).floor() as u64).min(frames - 1)
 }
 
 /// Where one open clip is decoded, with what is needed to say which file it is.
@@ -270,16 +349,32 @@ impl VideoDeck {
         outlines: &[(String, Rect)],
     ) -> Vec<Shown> {
         self.generated
-            .retain(|clip, _| shown.iter().any(|layer| &layer.clip == clip));
-        self.lives.retain(|device, live| {
-            shown.iter().any(|layer| match &layer.generator {
-                Some(Generator::LiveInput {
-                    device: d,
-                    size: asked,
-                    rate,
-                }) => d == device && request(*asked, *rate) == live.request,
-                _ => false,
+            .retain(|key, _| shown.iter().any(|layer| belongs(key, &layer.clip)));
+        let graph_of = |layer: &Layer| match &layer.generator {
+            Some(Generator::Graph { patch, .. }) => graphs.generator(patch),
+            _ => None,
+        };
+        // The devices the media nodes of the graphs shown read, asked for in the default format.
+        let graph_devices: Vec<String> = shown
+            .iter()
+            .filter_map(graph_of)
+            .flat_map(Patch::media_nodes)
+            .filter_map(|node| match &node.media {
+                Some(NodeMedia::Live { device }) => Some(device.clone()),
+                _ => None,
             })
+            .collect();
+        self.lives.retain(|device, live| {
+            (graph_devices.contains(device)
+                && live.request == request(Default::default(), Default::default()))
+                || shown.iter().any(|layer| match &layer.generator {
+                    Some(Generator::LiveInput {
+                        device: d,
+                        size: asked,
+                        rate,
+                    }) => d == device && request(*asked, *rate) == live.request,
+                    _ => false,
+                })
         });
         shown
             .into_iter()
@@ -308,17 +403,149 @@ impl VideoDeck {
                         }),
                     },
                 };
-                let graph = match &layer.generator {
-                    Some(Generator::Graph { patch, .. }) => graphs.generator(patch).cloned(),
-                    _ => None,
+                let (graph, media) = match &layer.generator {
+                    Some(Generator::Graph { patch, values }) => {
+                        let graph = graphs.generator(patch).cloned();
+                        let media = graph
+                            .as_ref()
+                            .map(|graph| {
+                                let time = (layer.frame, layer.beats);
+                                self.media(&layer.clip, time, (graph, values), size, None)
+                            })
+                            .unwrap_or_default();
+                        (graph, media)
+                    }
+                    _ => (None, Vec::new()),
                 };
                 Shown {
                     layer,
                     frame,
                     graph,
+                    media,
                 }
             })
             .collect()
+    }
+
+    /// The picture of each media node of `graph`, the generator graph of `layer`, whose own
+    /// values of the graph's controls are `values`.
+    ///
+    /// `time` is the milliseconds since the clip was launched and the beats. With `still`, as in the
+    /// editor's preview, a file shows its picture at the node's offset, and a device only if a clip
+    /// has it open already.
+    fn media(
+        &mut self,
+        clip: &str,
+        (millis, beats): (u64, f64),
+        (graph, values): (&Patch, &std::collections::BTreeMap<String, f32>),
+        size: (u32, u32),
+        mut still: Option<(&Stills, &mut Vec<StillWanted>)>,
+    ) -> Vec<ShownMedia> {
+        // A graph's time is the milliseconds since its clip was launched.
+        let seconds = millis as f64 / 1000.0;
+        graph
+            .media_nodes()
+            .into_iter()
+            .map(|node| {
+                let number = |name: &str, default: f32| {
+                    values
+                        .get(&format!("{}.{name}", node.id))
+                        .or_else(|| node.values.get(name))
+                        .copied()
+                        .unwrap_or(default)
+                };
+                let key = media_key(clip, &node.id);
+                let frame = match &node.media {
+                    Some(NodeMedia::Asset { asset }) if still.is_some() => {
+                        let offset = number("offset", 0.0);
+                        still.as_mut().and_then(|(cache, wanted)| {
+                            if let Some(kept) = cache.get(&(asset.clone(), offset.to_bits())) {
+                                return Some(Arc::clone(kept));
+                            }
+                            if let Some(path) = (self.resolve)(asset) {
+                                wanted.push(StillWanted {
+                                    node: node.id.clone(),
+                                    asset: asset.clone(),
+                                    offset,
+                                    path,
+                                });
+                            }
+                            None
+                        })
+                    }
+                    Some(NodeMedia::Asset { .. }) => {
+                        let (speed, offset) = (number("speed", 1.0), number("offset", 0.0));
+                        self.asset_frame(&key, (seconds, speed, offset), size)
+                    }
+                    Some(NodeMedia::Live { device }) if still.is_some() => {
+                        self.lives.get(device).and_then(|live| live.frame.clone())
+                    }
+                    Some(NodeMedia::Live { device }) => self.graph_live(device, size),
+                    Some(text @ NodeMedia::Text { .. }) => text.text_block().and_then(|block| {
+                        let moment = Moment {
+                            elapsed: Duration::from_millis(millis),
+                            beats,
+                            size,
+                            outlines: &[],
+                        };
+                        self.generate(&key, &block, moment)
+                    }),
+                    None => None,
+                };
+                ShownMedia {
+                    node: node.id.clone(),
+                    frame,
+                }
+            })
+            .collect()
+    }
+
+    /// The pictures of the media nodes of `graph` as the graph editor's preview shows them, for a
+    /// composition of `size` pixels: nothing plays, so a file shows its picture at the node's offset,
+    /// from `stills`. What is not there is returned to decode off this deck's lock (a device shows
+    /// only if a clip has it open already).
+    pub fn preview_media(
+        &mut self,
+        graph: &Patch,
+        size: (u32, u32),
+        stills: &Stills,
+    ) -> (Vec<ShownMedia>, Vec<StillWanted>) {
+        let mut wanted = Vec::new();
+        let media = self.media(
+            "preview",
+            (0, 0.0),
+            (graph, &Default::default()),
+            size,
+            Some((stills, &mut wanted)),
+        );
+        (media, wanted)
+    }
+
+    /// The picture of the file the media node under `key` plays, for `(seconds, speed, offset)`
+    /// (see [`media_frame`]); `None` while its file is offline or has no picture yet.
+    fn asset_frame(
+        &mut self,
+        key: &str,
+        (seconds, speed, offset): (f64, f32, f32),
+        size: (u32, u32),
+    ) -> Option<Arc<Frame>> {
+        if let Some(svg) = self.svgs.get_mut(key) {
+            return Some(svg.picture(size, VideoFit::Fit, 1.0));
+        }
+        let player = self.players.get(key)?;
+        let info = player.info();
+        player.request(media_frame(seconds, speed, offset, info.rate, info.frames));
+        player.latest()
+    }
+
+    /// The newest picture of the live input `device` for a media node of a graph, opening it if no
+    /// clip showed it yet; `None` while it has none, which a graph shows as nothing.
+    fn graph_live(&mut self, device: &str, fit: (u32, u32)) -> Option<Arc<Frame>> {
+        if device.is_empty() {
+            return None;
+        }
+        self.live(device, request(Default::default(), Default::default()), fit);
+        self.lives.get(device)?.frame.clone()
     }
 
     /// The newest picture of the live input `device`, opening it if no clip showed it yet; black
@@ -397,7 +624,13 @@ impl VideoDeck {
         size: (u32, u32),
         outlines: &[(String, Rect)],
     ) -> Vec<Shown> {
-        let playing = play.clips(vj, now.time);
+        let mut playing = play.clips(vj, now.time);
+        let media = media_assets(&vj.graphs, &play.graph_clips(vj, now.time));
+        playing.extend(
+            media
+                .iter()
+                .map(|(key, asset)| (key.as_str(), asset.as_str())),
+        );
         self.keep_players(&playing);
         let (players, svgs) = (&self.players, &self.svgs);
         let probe = |asset: &str| probe_of(players, svgs, asset);
@@ -549,5 +782,163 @@ mod tests {
         // No layer shows it any more.
         deck.pictures(Vec::new(), (0, 0), &Default::default(), &[]);
         assert!(deck.lives.is_empty());
+    }
+
+    #[test]
+    fn a_media_node_loops_its_video_on_the_clip_time_made_faster_and_later() {
+        let rate = Rate::new(25, 1);
+        // A 4 second video of 100 frames.
+        let frame = |seconds, speed, offset| media_frame(seconds, speed, offset, rate, 100);
+        assert_eq!(frame(1.0, 1.0, 0.0), 25);
+        assert_eq!(frame(4.4, 1.0, 0.0), 10, "a loop starts over");
+        assert_eq!(frame(1.0, 2.0, 0.0), 50);
+        assert_eq!(frame(1.0, 1.0, 1.0), 50);
+        assert_eq!(frame(0.5, -1.0, 0.0), 87, "backwards");
+        assert_eq!(frame(1.0, f32::NAN, 0.0), 0);
+        assert_eq!(media_frame(9.0, 1.0, 0.0, rate, 1), 0, "a still has one");
+    }
+
+    #[test]
+    fn the_media_of_a_graph_clip_is_kept_under_its_clip_and_closed_with_it() {
+        use xhape_project::graph::{Node, NodeKind};
+        let node = |id: &str, kind, media| Node {
+            id: id.into(),
+            kind,
+            x: 0.0,
+            y: 0.0,
+            values: Default::default(),
+            code: None,
+            media: Some(media),
+        };
+        let patch = Patch {
+            id: "graph".into(),
+            name: "Graph".into(),
+            kind: xhape_project::graph::PatchKind::Generator,
+            duration: 10.0,
+            nodes: vec![
+                node(
+                    "words",
+                    NodeKind::Text,
+                    NodeMedia::Text {
+                        text: "Hi".into(),
+                        font: "Inter".into(),
+                        size: 0.2,
+                        colour: "#ffffff".into(),
+                        align: Default::default(),
+                    },
+                ),
+                node(
+                    "file",
+                    NodeKind::Media,
+                    NodeMedia::Asset {
+                        asset: "gone".into(),
+                    },
+                ),
+                node(
+                    "camera",
+                    NodeKind::LiveInput,
+                    NodeMedia::Live {
+                        device: String::new(),
+                    },
+                ),
+                Node {
+                    id: "over".into(),
+                    kind: NodeKind::Over,
+                    x: 0.0,
+                    y: 0.0,
+                    values: Default::default(),
+                    code: None,
+                    media: None,
+                },
+                Node {
+                    id: "out".into(),
+                    kind: NodeKind::Over,
+                    x: 0.0,
+                    y: 0.0,
+                    values: Default::default(),
+                    code: None,
+                    media: None,
+                },
+            ],
+            edges: ["words", "file", "camera"]
+                .iter()
+                .zip([("over", "a"), ("over", "b"), ("out", "b")])
+                .map(|(from, (to, input))| xhape_project::graph::Edge {
+                    from: (*from).into(),
+                    to: to.into(),
+                    input: input.into(),
+                })
+                .chain([xhape_project::graph::Edge {
+                    from: "over".into(),
+                    to: "out".into(),
+                    input: "a".into(),
+                }])
+                .collect(),
+            output: "out".into(),
+            comments: Vec::new(),
+            exposed: Vec::new(),
+        };
+        patch.order().unwrap();
+        let graphs = Library {
+            patches: vec![patch],
+            ..Default::default()
+        };
+        let layer = Layer {
+            track: "t".into(),
+            clip: "clip".into(),
+            asset: String::new(),
+            frame: 0,
+            generator: Some(Generator::Graph {
+                patch: "graph".into(),
+                values: Default::default(),
+            }),
+            fit: Default::default(),
+            opacity: 1.0,
+            blend: Default::default(),
+            scale: 1.0,
+            position: [0.0, 0.0],
+            effects: Vec::new(),
+            elapsed: Duration::ZERO,
+            beats: 0.0,
+            group: None,
+        };
+        let mut deck = VideoDeck::new(|_| None);
+        let shown = deck.pictures(vec![layer], (1920, 1080), &graphs, &[]);
+        let media = &shown[0].media;
+        assert_eq!(
+            media.iter().map(|m| m.node.as_str()).collect::<Vec<_>>(),
+            ["words", "file", "camera"]
+        );
+        assert!(media[0].frame.is_some(), "the text is drawn");
+        assert!(media[1].frame.is_none(), "an offline file shows nothing");
+        assert!(media[2].frame.is_none(), "no device shows nothing");
+        assert_eq!(
+            media_assets(
+                &graphs,
+                &[&serde_json::from_value(serde_json::json!({
+                    "id": "clip",
+                    "generator": { "kind": "graph", "patch": "graph" },
+                }))
+                .unwrap()]
+            ),
+            [("clip/file".to_owned(), "gone".to_owned())]
+        );
+        // The editor's preview: the text is drawn, an offline file and a closed device show nothing.
+        let (preview, wanted) =
+            deck.preview_media(&graphs.patches[0], (1920, 1080), &Default::default());
+        assert!(
+            wanted.is_empty(),
+            "no file to decode when the asset is offline"
+        );
+        assert_eq!(
+            preview
+                .iter()
+                .map(|m| m.frame.is_some())
+                .collect::<Vec<_>>(),
+            [true, false, false]
+        );
+        assert!(deck.generated.contains_key("clip/words"));
+        deck.pictures(Vec::new(), (0, 0), &graphs, &[]);
+        assert!(deck.generated.is_empty(), "closed with its clip");
     }
 }

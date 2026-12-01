@@ -481,6 +481,28 @@ impl GridPlay {
 
     /// Every video clip that may show `now`, those leaving included, as (clip id, asset id).
     pub fn clips<'a>(&self, vj: &'a Vj, now: Duration) -> Vec<(&'a str, &'a str)> {
+        self.playing_clips(vj, now)
+            .into_iter()
+            .filter(|clip| clip.generator.is_none())
+            .map(|clip| (clip.id.as_str(), clip.asset.as_str()))
+            .collect()
+    }
+
+    /// Every clip that may show `now`, those leaving included, of the graph generators: their
+    /// media nodes' files are open while they play.
+    pub fn graph_clips<'a>(&self, vj: &'a Vj, now: Duration) -> Vec<&'a xhape_project::vj::Clip> {
+        self.playing_clips(vj, now)
+            .into_iter()
+            .filter(|clip| {
+                matches!(
+                    clip.generator,
+                    Some(xhape_project::generator::Generator::Graph { .. })
+                )
+            })
+            .collect()
+    }
+
+    fn playing_clips<'a>(&self, vj: &'a Vj, now: Duration) -> Vec<&'a xhape_project::vj::Clip> {
         let mut clips = Vec::new();
         for layer in &vj.layers {
             let Some(launched) = self.playing.get(&layer.id) else {
@@ -489,9 +511,7 @@ impl GridPlay {
             let leaving = launched.fading(now).and_then(|fade| fade.from.as_ref());
             for id in launched.clip.iter().chain(leaving.map(|left| &left.clip)) {
                 let found = layer.clips.iter().find(|c| &c.id == id);
-                if let Some(clip) = found.filter(|clip| clip.generator.is_none()) {
-                    clips.push((clip.id.as_str(), clip.asset.as_str()));
-                }
+                clips.extend(found);
             }
         }
         clips
