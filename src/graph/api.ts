@@ -72,6 +72,9 @@ export type GraphCanvasEdit =
   | { type: "paste"; clipboard: GraphClipboard; x: number; y: number }
   | { type: "move"; dx: number; dy: number }
   | { type: "align"; vertical: boolean }
+  | { type: "disconnect"; node: string; input: string }
+  | { type: "reconnect"; node: string; input: string; toNode: string; toInput: string }
+  | { type: "addConnected"; kind: string; from: string; x: number; y: number }
   | { type: "addComment"; x: number; y: number }
   | { type: "expose"; node: string; input: string; name: string }
   | { type: "setControl"; node: string; input: string; control: GraphControl };
@@ -109,7 +112,7 @@ export interface GraphLibrary {
 
 export const openGraphWindow = () => invoke<void>("window_open_graph");
 export const closeGraphWindow = () => invoke<void>("window_close_graph");
-export const graphCatalog = () => invoke<{ nodes: GraphNodeType[]; presets: GraphPatch[]; mixerPresets: GraphPatch[]; defaultShader: string }>("graph_catalog");
+export const graphCatalog = () => invoke<{ nodes: GraphNodeType[]; presets: GraphPatch[]; mixerPresets: GraphPatch[]; effectPresets: GraphPatch[]; defaultShader: string }>("graph_catalog");
 export const graphCopyPreset = (id: string) => invoke<GraphPatch>("graph_copy_preset", { id });
 export const graphProject = () => invoke<string | null>("graph_project");
 export const graphPatches = () => invoke<GraphPatch[]>("graph_patches");
@@ -128,6 +131,12 @@ export const graphImport = (path: string) => invoke<GraphPatch>("graph_import", 
 export const graphExport = (path: string, patch: GraphPatch) => invoke<void>("graph_export", { path, patch });
 export const graphPreview = (patch: GraphPatch, showInput: boolean) =>
   invoke<ArrayBuffer>("graph_preview", { patch, showInput });
+
+/** The kinds of node that can be added with the output of `from` wired into them, as the backend allows them in this graph. */
+export const graphConnectable = (patch: GraphPatch, from: string) => invoke<string[]>("graph_connectable", { patch, from });
+/** A small picture of `node` of the draft, drawn as if it were the output: as `graphPreview` gives it, empty or one byte when there is none. */
+export const graphThumbnail = (patch: GraphPatch, node: string, showInput: boolean) =>
+  invoke<ArrayBuffer>("graph_thumbnail", { patch, node, showInput });
 
 export const graphCanvasEdit = (patch: GraphPatch, selected: string[], edit: GraphCanvasEdit) =>
   invoke<{ patch: GraphPatch | null; selected: string[]; clipboard: GraphClipboard | null }>(

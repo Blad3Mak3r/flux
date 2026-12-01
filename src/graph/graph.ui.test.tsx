@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { usePreferences } from "../preferences/store";
 import { answer, calls } from "../test/tauri";
@@ -19,6 +19,7 @@ const other: GraphPatch = { ...generator, id: "other", name: "Other graph" };
 const preset: GraphPatch = { ...generator, id: "builtin/line-weave", name: "Line Weave" };
 
 beforeEach(() => {
+  localStorage.clear();
   usePreferences.setState({ ready: true, saved: { ...usePreferences.getState().saved, locale: "en" } });
   answer("graph_project", "project");
   answer("graph_patches", [generator, other]);
@@ -280,7 +281,10 @@ it("lists nodes under their category and shows a choice input as a menu of named
   expect(screen.getByText("Signals")).toBeTruthy();
   expect(screen.getByText("Patterns and noise")).toBeTruthy();
   await user.click(within(screen.getByRole("article", { name: "LFO" })).getByRole("button", { name: "LFO" }));
-  expect(screen.getByText("Triangle").closest("button")?.getAttribute("aria-haspopup")).toBe("listbox");
+  // The node shows the option's name on its row; the Inspector offers the menu.
+  const [onNode, inInspector] = screen.getAllByText("Triangle");
+  expect(onNode.closest("button")?.getAttribute("aria-label")).toBe("Shape: Triangle");
+  expect(inInspector.closest("button")?.getAttribute("aria-haspopup")).toBe("listbox");
   expect(screen.queryByRole("spinbutton", { name: "Shape" })).toBeNull();
   expect(screen.getByRole("spinbutton", { name: /Beats/ })).toBeTruthy();
 });
@@ -342,4 +346,186 @@ it("words a refused slow shader in the user's language with the numbers the back
   await user.type(screen.getByRole("textbox", { name: "Graph name" }), "!");
   await user.click(screen.getByRole("button", { name: "Apply graph" }));
   expect(await screen.findByText(/too slow: about 63 ms a frame at 1920x1080, and the limit is 40 ms/)).toBeTruthy();
+});
+
+const wired: GraphPatch = {
+  ...generator,
+  nodes: [...generator.nodes, { id: "second", kind: "circle", values: {}, x: 250, y: 300 }],
+  edges: [{ from: "color", to: "circle", input: "image" }],
+};
+
+/** Runs `gesture` with the element under the pointer faked, as the canvas finds drop targets with `elementFromPoint`. */
+function under(element: () => Element | null, gesture: () => void) {
+  Object.defineProperty(document, "elementFromPoint", { configurable: true, value: element });
+  try {
+    gesture();
+  } finally {
+    Reflect.deleteProperty(document, "elementFromPoint");
+  }
+}
+
+const pointer = { pointerId: 1, isPrimary: true };
+
+it("removes a wire with Alt+click on the wire or on its connected input, through the backend", async () => {
+  const user = userEvent.setup();
+  const free = { ...wired, edges: [] };
+  answer("graph_patches", [wired]);
+  answer("graph_canvas_edit", { patch: free, selected: ["circle"], clipboard: null });
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const port = within(screen.getAllByRole("article", { name: "Circle" })[0]).getByRole("button", { name: "Image · Image" });
+  expect(port.dataset.linked).toBe("true");
+  // A plain click only selects.
+  await user.click(port);
+  expect(calls("graph_canvas_edit")).toHaveLength(0);
+  fireEvent.click(port, { altKey: true });
+  await waitFor(() => expect(port.dataset.linked).toBe("false"));
+  expect(calls("graph_canvas_edit")).toMatchObject([{ edit: { type: "disconnect", node: "circle", input: "image" } }]);
+  // The wire itself takes the same Alt+click, and a plain press on it does nothing.
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(port.dataset.linked).toBe("true");
+  const hit = document.querySelector(".graph-wire-hit") as Element;
+  // jsdom has no pointer capture, which a press on the empty board (a pan) takes.
+  Object.assign(screen.getByRole("group", { name: "Graph canvas" }), { setPointerCapture: () => undefined });
+  fireEvent.pointerDown(hit, { ...pointer, button: 0 });
+  expect(calls("graph_canvas_edit")).toHaveLength(1);
+  fireEvent.pointerDown(hit, { ...pointer, button: 0, altKey: true });
+  await waitFor(() => expect(calls("graph_canvas_edit")).toHaveLength(2));
+  expect(calls("graph_canvas_edit")[1]).toMatchObject({ edit: { type: "disconnect", node: "circle", input: "image" } });
+});
+
+it("picks a wire up from its input: a drop on another input moves it, a drop on empty canvas removes it", async () => {
+  const user = userEvent.setup();
+  answer("graph_patches", [wired]);
+  answer("graph_canvas_edit", (args: Record<string, unknown>) => {
+    const edit = args.edit as { type: string };
+    return { patch: { ...wired, edges: edit.type === "reconnect" ? [{ from: "color", to: "second", input: "image" }] : [] }, selected: [], clipboard: null };
+  });
+  answer("graph_connectable", ["circle"]);
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const [circle, second] = screen.getAllByRole("article", { name: "Circle" });
+  const linked = within(circle).getByRole("button", { name: "Image · Image" });
+  const target = within(second).getByRole("button", { name: "Image · Image" });
+  const board = screen.getByRole("group", { name: "Graph canvas" });
+  const start = { ...pointer, clientX: 10, clientY: 10, button: 0 };
+  const end = { ...start, clientX: 200, clientY: 120 };
+
+  under(() => target, () => {
+    fireEvent.pointerDown(linked, start);
+    fireEvent.pointerMove(linked, end);
+    expect(target.dataset.dropTarget).toBe("true");
+    // The wire is in the hand: it is not drawn where it was.
+    expect(document.querySelectorAll(".graph-wire-hit")).toHaveLength(0);
+    fireEvent.pointerUp(linked, end);
+  });
+  await waitFor(() => expect(calls("graph_canvas_edit")).toHaveLength(1));
+  expect(calls("graph_canvas_edit")[0]).toMatchObject({
+    edit: { type: "reconnect", node: "circle", input: "image", toNode: "second", toInput: "image" },
+  });
+  await waitFor(() => expect(target.dataset.linked).toBe("true"));
+
+  under(() => board, () => {
+    fireEvent.pointerDown(target, start);
+    fireEvent.pointerMove(target, end);
+    fireEvent.pointerUp(target, end);
+  });
+  await waitFor(() => expect(calls("graph_canvas_edit")).toHaveLength(2));
+  expect(calls("graph_canvas_edit")[1]).toMatchObject({ edit: { type: "disconnect", node: "second", input: "image" } });
+  // Letting go on empty canvas also asks for the nodes that take that wire.
+  expect(await screen.findByRole("dialog", { name: "Add a node for Solid color" })).toBeTruthy();
+  expect(calls("graph_connectable")).toMatchObject([{ from: "color" }]);
+});
+
+it("drops an output on empty canvas into a search of the kinds the backend allows, and adds the pick wired", async () => {
+  const user = userEvent.setup();
+  answer("graph_connectable", ["circle"]);
+  answer("graph_canvas_edit", { patch: generator, selected: ["new"], clipboard: null });
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const output = within(screen.getByRole("article", { name: "Solid color" })).getByRole("button", { name: "Graph output · Image" });
+  const board = screen.getByRole("group", { name: "Graph canvas" });
+  const start = { ...pointer, clientX: 10, clientY: 10, button: 0 };
+  const end = { ...start, clientX: 320, clientY: 180 };
+  under(() => board, () => {
+    fireEvent.pointerDown(output, start);
+    fireEvent.pointerMove(output, end);
+    fireEvent.pointerUp(output, end);
+  });
+  const search = await screen.findByRole("dialog", { name: "Add a node for Solid color" });
+  expect(calls("graph_connectable")).toMatchObject([{ from: "color", patch: { id: "generator" } }]);
+  // Only what the backend listed, and typing narrows it.
+  expect(within(search).getAllByRole("button")).toHaveLength(1);
+  await user.type(within(search).getByRole("searchbox"), "zzz");
+  expect(within(search).getByText("No matching nodes")).toBeTruthy();
+  await user.clear(within(search).getByRole("searchbox"));
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: "Add a node for Solid color" })).toBeNull();
+  expect(calls("graph_canvas_edit")).toHaveLength(0);
+
+  under(() => board, () => {
+    fireEvent.pointerDown(output, start);
+    fireEvent.pointerMove(output, end);
+    fireEvent.pointerUp(output, end);
+  });
+  await user.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Circle" }));
+  expect(calls("graph_canvas_edit")).toMatchObject([{ edit: { type: "addConnected", kind: "circle", from: "color", x: 320, y: 180 } }]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("sets an unwired number on its node by typing or scrubbing, one step of history each", async () => {
+  const user = userEvent.setup();
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const node = within(screen.getByRole("article", { name: "Circle" }));
+  // The colour channels of a Solid color stay in the Inspector's picker.
+  expect(within(screen.getByRole("article", { name: "Solid color" })).queryByRole("button", { name: /Red:/ })).toBeNull();
+  const radius = node.getByRole("button", { name: "Radius: 0.25" });
+  await user.dblClick(radius);
+  const field = node.getByRole("spinbutton", { name: "Radius" });
+  await user.clear(field);
+  await user.type(field, "0.5{Enter}");
+  expect(node.getByRole("button", { name: "Radius: 0.5" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Apply graph" }));
+  expect(calls("graph_save")).toMatchObject([{ patch: { nodes: [{ id: "color" }, { id: "circle", values: { radius: 0.5 } }] } }]);
+
+  const scrub = node.getByRole("button", { name: "Radius: 0.5" });
+  fireEvent.pointerDown(scrub, { ...pointer, button: 0, clientX: 100 });
+  fireEvent.pointerMove(scrub, { ...pointer, clientX: 120 });
+  fireEvent.pointerMove(scrub, { ...pointer, clientX: 140 });
+  fireEvent.pointerUp(scrub, { ...pointer, clientX: 140 });
+  expect(node.getByRole("button", { name: "Radius: 0.9" })).toBeTruthy();
+  // The whole drag is one step: a single undo goes back to what was applied.
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(node.getByRole("button", { name: "Radius: 0.5" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(node.getByRole("button", { name: "Radius: 0.25" })).toBeTruthy();
+});
+
+it("shows the draft's pictures on the nodes at a low rate and lets them be hidden, remembering it", async () => {
+  const user = userEvent.setup();
+  const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  const height = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+  try {
+    answer("graph_thumbnail", new ArrayBuffer(0));
+    render(<GraphWindow />);
+    await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+    expect(document.querySelectorAll(".graph-thumb")).toHaveLength(2);
+    await waitFor(() => expect(calls("graph_thumbnail").length).toBeGreaterThan(0));
+    // The draft goes with each request, and the output is named by the node, never changed in the draft.
+    expect(calls("graph_thumbnail")[0]).toMatchObject({ patch: { output: "color" }, showInput: false });
+    // Paused with the preview, nothing more is asked.
+    await user.click(screen.getByRole("button", { name: "Pause" }));
+    const asked = calls("graph_thumbnail").length;
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(calls("graph_thumbnail").length).toBeLessThanOrEqual(asked + 2);
+    const toggle = screen.getByRole("button", { name: "Thumbnails" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    await user.click(toggle);
+    expect(document.querySelectorAll(".graph-thumb")).toHaveLength(0);
+    expect(localStorage.getItem("xhape.graph.thumbnails.v1")).toBe("0");
+  } finally {
+    width.mockRestore();
+    height.mockRestore();
+  }
 });

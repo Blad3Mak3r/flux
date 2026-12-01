@@ -226,6 +226,68 @@
 .graph-port[data-drop-target="true"]::before { background: var(--port-color); }
 .graph-port[aria-disabled="true"] { color: var(--ink-dim); }
 
+.graph-row { position: relative; }
+.graph-port-name { display: block; overflow: hidden; text-overflow: ellipsis; }
+.graph-port-valued .graph-port-name { max-width: calc(100% - 56px); }
+.graph-port-valued { padding-inline-end: 4px; }
+
+/* The value of an unwired number input, set on its row: a recessed readout that scrubs and types. */
+.graph-value {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 54px;
+  height: 22px;
+  padding: 0 5px;
+  overflow: hidden;
+  background: var(--screen);
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  color: var(--ink);
+  font: 11px var(--font-measure);
+  font-feature-settings: "tnum";
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.graph-value[data-set="false"] { color: var(--ink-dim); }
+.graph-value[data-choice="true"] { width: 80px; font-family: var(--font-ui); cursor: default; }
+.graph-value:hover { border-color: var(--rule-strong); }
+.graph-row .graph-value-input { min-height: 0; padding: 0 5px; cursor: text; }
+.graph-port-valued:has(+ .graph-value[data-choice="true"]) .graph-port-name { max-width: calc(100% - 82px); }
+
+/* The thumbnail sits in the header, right-aligned, so a node is as tall with it as without. */
+.graph-node-handle[data-thumbed="true"] { padding-inline-end: 62px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.graph-thumb { position: absolute; top: 5px; right: 6px; width: 48px; height: 28px; pointer-events: none; }
+.graph-thumb canvas { display: block; width: 48px; height: 27px; margin-top: 0.5px; background: var(--ghost); outline: 1px solid var(--rule); }
+
+.graph-wires .graph-wire-hit { stroke: transparent; stroke-width: 12px; pointer-events: stroke; }
+
+.graph-connect-search {
+  position: absolute;
+  z-index: 5;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 6px;
+  width: 240px;
+  max-height: 252px;
+  padding: 8px;
+  background: var(--panel-hi);
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  cursor: default;
+}
+
+.graph-connect-search ul { display: grid; gap: 4px; margin: 0; padding: 0; overflow: auto; scrollbar-width: thin; list-style: none; }
+.graph-connect-search p { margin: 0; color: var(--ink-dim); }
+.graph-connect-search .button { width: 100%; justify-content: start; text-align: start; }
+
+.graph-thumbnails-toggle { min-height: 28px; padding-inline: 8px; }
+
 .graph-connect-status {
   flex-wrap: wrap;
   min-height: 40px;

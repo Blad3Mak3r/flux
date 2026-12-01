@@ -17,7 +17,7 @@ import { GraphInspector } from "./GraphInspector";
 import { GraphPreview } from "./GraphPreview";
 import {
   graphActivate, graphActive, graphCanvasEdit, graphCatalog, graphCopyPreset, graphDeactivate, graphExport, graphImport, graphKinds,
-  graphPatches, graphProject, graphRemove, graphSave, graphTemplate,
+  graphConnectable, graphPatches, graphProject, graphRemove, graphSave, graphTemplate,
 } from "./api";
 import type { GraphCanvasEdit, GraphClipboard, GraphKind, GraphNodeType, GraphPatch } from "./api";
 import "./graph.css";
@@ -68,6 +68,10 @@ export function GraphEditor() {
   const history = useRef<(direction: HistoryDirection) => void>(() => undefined);
   const working = useRef(false);
   const canvas = useRef<GraphCanvasHandle>(null);
+  /** The gesture the last edit belonged to (a scrub of one value), so the next of its changes are not new steps of history. */
+  const gesture = useRef<string | null>(null);
+  const [previewing, setPreviewing] = useState(true);
+  const [showInput, setShowInput] = useState(false);
 
   useEffect(() => {
     let disposed = false;
@@ -102,11 +106,11 @@ export function GraphEditor() {
     };
     window.addEventListener("keydown", onKeyDown);
     void Promise.allSettled(subscriptions).then(refresh);
-    void graphCatalog().then(({ nodes, presets, mixerPresets, defaultShader }) => {
+    void graphCatalog().then(({ nodes, presets, mixerPresets, effectPresets, defaultShader }) => {
       if (disposed) return;
       setDefaultShader(defaultShader);
       setTypes(new Map(nodes.map((node) => [node.kind, node])));
-      setPresets([...presets, ...(mixerPresets ?? [])]);
+      setPresets([...presets, ...(mixerPresets ?? []), ...(effectPresets ?? [])]);
     }).catch((err) => { if (!disposed) setError(String(err)); });
     return () => {
       disposed = true;
@@ -155,6 +159,8 @@ export function GraphEditor() {
     setSelected(next?.patch.output ? [next.patch.output] : []);
     setQuery("");
     setError("");
+    setPreviewing(true);
+    setShowInput(false);
   }
 
   function protect(action: Action) {
@@ -184,12 +190,14 @@ export function GraphEditor() {
     };
   });
 
-  function update(changes: Partial<GraphPatch>, source = working.current ? null : current) {
+  function update(changes: Partial<GraphPatch>, source = working.current ? null : current, merge?: string) {
     if (!source) return;
+    const joined = merge !== undefined && gesture.current === merge && source.past.length > 0;
+    gesture.current = merge ?? null;
     setDraft({
       ...source,
       patch: { ...source.patch, ...changes },
-      past: [...source.past, source.patch].slice(-HISTORY_LIMIT),
+      past: joined ? source.past : [...source.past, source.patch].slice(-HISTORY_LIMIT),
       future: [],
     });
     setError("");
@@ -200,6 +208,7 @@ export function GraphEditor() {
     const { past, future, patch } = current;
     const next = direction === "undo" ? past[past.length - 1] : future[0];
     if (!next) return;
+    gesture.current = null;
     setDraft(direction === "undo"
       ? { ...current, patch: next, past: past.slice(0, -1), future: [patch, ...future] }
       : { ...current, patch: next, past: [...past, patch], future: future.slice(1) });
@@ -227,6 +236,18 @@ export function GraphEditor() {
     const id = crypto.randomUUID();
     update({ nodes: [...patch.nodes, { id, kind, x: x + offset, y: y + offset, values: {}, ...(kind === "text" && { media: DEFAULT_TEXT }) }] });
     setSelected([id]);
+  }
+
+  /** Sets (or, as `undefined`, clears) the value of a node's input; the changes of one `gesture` are one step of history. */
+  function setNodeValue(id: string, port: string, value: number | undefined, merge?: number) {
+    const target = patch?.nodes.find((item) => item.id === id);
+    if (!patch || !target || working.current) return;
+    const values = { ...target.values };
+    const exposed = patch.exposed?.some((field) => field.node === id && field.input === port);
+    if (value === undefined && !exposed) delete values[port];
+    else values[port] = value ?? types.get(target.kind)?.inputs.find((input) => input.name === port)?.default ?? 0;
+    update({ nodes: patch.nodes.map((item) => item.id === id ? { ...item, values } : item) }, undefined,
+      merge === undefined ? undefined : `${id}:${port}:${merge}`);
   }
 
   function editCanvas(edit: GraphCanvasEdit, ids = selected) {
@@ -385,7 +406,12 @@ export function GraphEditor() {
                 connect={(edge) => { if (!working.current) update({
                   edges: [...patch.edges.filter((item) => item.to !== edge.to || item.input !== edge.input), edge],
                   exposed: patch.exposed?.filter((field) => field.node !== edge.to || field.input !== edge.input),
-                }); }} />
+                }); }}
+                disconnect={(edge) => editCanvas({ type: "disconnect", node: edge.to, input: edge.input })}
+                reconnect={(edge, toNode, toInput) => editCanvas({ type: "reconnect", node: edge.to, input: edge.input, toNode, toInput })}
+                connectable={(from) => graphConnectable(patch, from)}
+                addConnected={(kind, from, x, y) => editCanvas({ type: "addConnected", kind, from, x, y })}
+                setValue={setNodeValue} live={previewing} showInput={showInput} />
               <footer className="graph-patch-bar">
                 {current.projectId && !canSave && <p role="status">{t("graph.projectChanged")}</p>}
                 <div className="graph-actions">
@@ -442,14 +468,7 @@ export function GraphEditor() {
                 if (!node || working.current) return;
                 update({ nodes: patch.nodes.map((item) => item === node ? { ...node, values: { ...node.values, ...channels } } : item) });
               }}
-              setValue={(port, value) => {
-                if (!node || working.current) return;
-                const values = { ...node.values };
-                const exposed = patch.exposed?.some((field) => field.node === node.id && field.input === port);
-                if (value === undefined && !exposed) delete values[port];
-                else values[port] = value ?? types.get(node.kind)?.inputs.find((input) => input.name === port)?.default ?? 0;
-                update({ nodes: patch.nodes.map((item) => item.id === node.id ? { ...item, values } : item) });
-              }}
+              setValue={(port, value) => { if (node) setNodeValue(node.id, port, value); }}
               setExposure={(port, name) => {
                 if (!node || working.current) return;
                 const fields = patch.exposed ?? [];
@@ -468,7 +487,7 @@ export function GraphEditor() {
               makeOutput={() => { if (node && !working.current) update({ output: node.id }); }}
               removeNode={() => editCanvas({ type: "delete" })} />
             )}
-            <GraphPreview key={patch.id} patch={patch} />
+            <GraphPreview key={patch.id} patch={patch} playing={previewing} setPlaying={setPreviewing} showInput={showInput} setShowInput={setShowInput} />
           </aside>
         )}
       </div>
