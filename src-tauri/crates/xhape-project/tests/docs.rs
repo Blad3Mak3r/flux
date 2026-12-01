@@ -5,6 +5,7 @@ use std::fs;
 
 use serde_json::Value;
 use xhape_project::generator::Generator;
+use xhape_project::graph::NodeKind;
 use xhape_project::vj::Blend;
 use xhape_project::vj_effects::EffectKind;
 
@@ -169,5 +170,25 @@ fn every_blend_mode_should_be_documented_in_vj_blend_modes() {
         "vj-blend-modes.md",
         "blend mode(s)",
         blends().iter().map(serde_name),
+    );
+}
+
+#[test]
+fn every_graph_node_should_have_a_row_in_the_node_reference_of_vj_graph_editor() {
+    // A row `| Name | `kind` | Inputs | What it does |`: the second cell is the serde name.
+    let text = page("vj-graph-editor.md");
+    let missing: Vec<String> = NodeKind::catalog()
+        .map(|spec| serde_name(&spec.kind))
+        .filter(|kind| {
+            let cell = format!("`{kind}`");
+            !text.lines().any(|line| {
+                line.starts_with('|') && line.split('|').nth(2).map(str::trim) == Some(&cell)
+            })
+        })
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "docs/vj-graph-editor.md lacks a row in its Node reference for the graph node(s): {}.",
+        missing.join(", ")
     );
 }
