@@ -894,6 +894,7 @@ mod tests {
             }),
             fit: Default::default(),
             opacity: 1.0,
+            mixer: None,
             blend: Default::default(),
             scale: 1.0,
             position: [0.0, 0.0],

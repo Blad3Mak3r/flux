@@ -61,7 +61,7 @@ fn monitor_picture(
     if with_mixer {
         post = post.with_graph_mixer(&vj.graphs, time, bpm, bands);
     } else {
-        post = post.with_graph_signals(bpm, bands);
+        post = post.with_mixer_clock(time, bpm, bands);
     }
     let media = graph_media(shown);
     let items = items(
@@ -96,6 +96,8 @@ pub(super) fn preview_grid(
     layer.master = 1.0;
     layer.opacity = 1.0;
     layer.blend = xhape_project::vj::Blend::Alpha;
+    layer.mixer = None;
+    layer.transition_mixer = None;
     layer.transition = 0.0;
     layer.crossfade = None;
     layer.bypass = false;

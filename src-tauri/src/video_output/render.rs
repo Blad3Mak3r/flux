@@ -175,6 +175,7 @@ impl Render {
                 ],
                 opacity: 1.0,
                 blend: xhape_render::Blend::Alpha,
+                mixer: None,
                 effects: Default::default(),
                 graph: None,
                 graph_effects: None,

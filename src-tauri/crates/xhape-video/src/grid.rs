@@ -558,6 +558,7 @@ impl GridPlay {
                            head: &Playhead,
                            opacity: f32,
                            blend: Blend,
+                           mixer: Option<xhape_project::vj::LayerMixer>,
                            group: Option<String>| {
                 let clip = layer.clips.iter().find(|c| c.id == clip)?;
                 let elapsed = now.saturating_sub(at);
@@ -585,6 +586,7 @@ impl GridPlay {
                     fit,
                     opacity,
                     blend,
+                    mixer,
                     scale: clip.scale,
                     position: clip.position,
                     effects: clip
@@ -603,14 +605,23 @@ impl GridPlay {
             let t = fading.map_or(1.0, |fade| fade.progress(now));
             // Both clips of a blend transition are mixed in a group of their own, drawn like the
             // layer would be; the new one is drawn with the transition's blend.
-            let effect = Self::transition_blend(layer, launched);
-            let mixed = Self::mixes(layer, launched, now);
+            let graph = Self::graph_transition(vj, layer, launched, now).is_some();
+            let effect = if graph {
+                Blend::Alpha
+            } else {
+                Self::transition_blend(layer, launched)
+            };
+            let mixed = graph || Self::mixes(layer, launched, now);
+            // Mixed, the layer's mixer draws the mix of the two clips, not each.
+            let mixer = || (!mixed).then(|| layer.mixer.clone()).flatten();
             let group = || {
                 mixed
                     .then(|| mix_id(&layer.id))
                     .or_else(|| layer.group.clone())
             };
-            let (new_blend, new_opacity) = if mixed {
+            let (new_blend, new_opacity) = if graph {
+                (Blend::Alpha, 1.0)
+            } else if mixed {
                 (effect, t)
             } else {
                 (layer.blend, opacity * t)
@@ -622,11 +633,13 @@ impl GridPlay {
                     head,
                     new_opacity,
                     new_blend,
+                    mixer(),
                     group(),
                 ));
             }
             if let Some(left) = fading.and_then(|fade| fade.from.as_ref()) {
                 let (old, blend) = match (mixed, effect) {
+                    (true, _) if graph => (1.0, Blend::Alpha),
                     (true, _) => (1.0 - t, Blend::Alpha),
                     (false, Blend::Alpha) if launched.clip.is_some() => (opacity, layer.blend),
                     _ => (opacity * (1.0 - t), layer.blend),
@@ -637,6 +650,7 @@ impl GridPlay {
                     &left.head,
                     old * left.level,
                     blend,
+                    mixer(),
                     group(),
                 ));
             }
@@ -654,6 +668,24 @@ impl GridPlay {
             && launched.fading(now).is_some_and(|fade| fade.from.is_some())
     }
 
+    /// The mixer graph of the transition running on `layer`, when it has one that is in the
+    /// project and the transition is not random: it mixes the clip leaving (none when the layer
+    /// comes in from nothing) with the one arriving, outside a group.
+    fn graph_transition<'a>(
+        vj: &'a Vj,
+        layer: &'a xhape_project::vj::Layer,
+        launched: &Launched,
+        now: Duration,
+    ) -> Option<&'a str> {
+        let id = layer.transition_mixer.as_deref()?;
+        (!layer.transition_random
+            && layer.group.is_none()
+            && launched.clip.is_some()
+            && launched.fading(now).is_some()
+            && vj.graphs.mixer(id).is_some())
+        .then_some(id)
+    }
+
     /// How the layers whose transition mixes two clips are drawn `now`: each mix is drawn over
     /// what is below with the layer's level, blend and no effects (the clips keep theirs).
     pub fn transition_looks(&self, vj: &Vj, now: impl Into<Tick>) -> Vec<GroupLook> {
@@ -662,10 +694,16 @@ impl GridPlay {
             .iter()
             .filter_map(|layer| {
                 let launched = self.playing.get(&layer.id)?;
-                Self::mixes(layer, launched, now).then(|| GroupLook {
+                let graph = Self::graph_transition(vj, layer, launched, now);
+                (graph.is_some() || Self::mixes(layer, launched, now)).then(|| GroupLook {
                     id: mix_id(&layer.id),
                     opacity: self.level(vj, layer),
                     blend: layer.blend,
+                    mixer: layer.mixer.clone(),
+                    transition: graph.map(|patch| crate::layers::TransitionMix {
+                        patch: patch.to_owned(),
+                        progress: launched.fading(now).map_or(1.0, |fade| fade.progress(now)),
+                    }),
                     effects: Vec::new(),
                 })
             })
@@ -715,6 +753,8 @@ impl GridPlay {
                 id: group.id.clone(),
                 opacity: group.master * group.opacity,
                 blend: group.blend,
+                mixer: group.mixer.clone(),
+                transition: None,
                 effects: group
                     .effects
                     .iter()
@@ -806,8 +846,10 @@ mod tests {
             opacity: 1.0,
             volume: 1.0,
             blend: Blend::Alpha,
+            mixer: None,
             transition: 0.0,
             transition_effect: Blend::Alpha,
+            transition_mixer: None,
             transition_random: false,
             autopilot: Autopilot::Off,
             crossfade,
@@ -1209,6 +1251,83 @@ mod tests {
     }
 
     #[test]
+    fn a_graph_transition_should_mix_both_clips_in_a_group_with_the_fade_as_its_progress() {
+        let mut vj = grid();
+        vj.layers[0].transition = 2.0;
+        vj.layers[0].blend = Blend::Screen;
+        vj.layers[0].transition_effect = Blend::Multiply;
+        vj.layers[0].transition_mixer = Some("builtin/wipe".into());
+        let mut play = GridPlay::default();
+        play.launch(&vj, "a", secs(0.0));
+        // A layer that comes in from nothing runs the graph too, with nothing leaving.
+        let shown = play.layers(&vj, secs(0.5), &probe);
+        let seen: Vec<_> = shown.iter().map(|l| (l.clip.as_str(), l.opacity)).collect();
+        assert_eq!(seen, [("a", 1.0)]);
+        assert_eq!(shown[0].group.as_deref(), Some("transition:l1"));
+        let looks = play.transition_looks(&vj, secs(0.5));
+        let mix = looks[0].transition.as_ref().unwrap();
+        assert_eq!(mix.patch, "builtin/wipe");
+        assert!((mix.progress - 0.25).abs() < 1e-3);
+
+        play.launch(&vj, "b", secs(10.0));
+        for (at, progress) in [(10.0, 0.0), (11.0, 0.5), (11.9, 0.95)] {
+            let shown = play.layers(&vj, secs(at), &probe);
+            let seen: Vec<_> = shown
+                .iter()
+                .map(|l| (l.clip.as_str(), l.blend, l.opacity, l.group.as_deref()))
+                .collect();
+            let id = Some("transition:l1");
+            // The arriving clip on top at full strength, the leaving one under it: the graph
+            // does the fading, whatever blend the transition has.
+            assert_eq!(
+                seen,
+                [("b", Blend::Alpha, 1.0, id), ("a", Blend::Alpha, 1.0, id)],
+                "{at}"
+            );
+            let looks = play.transition_looks(&vj, secs(at));
+            assert_eq!(looks.len(), 1);
+            let look = &looks[0];
+            assert_eq!(
+                (look.id.as_str(), look.blend),
+                ("transition:l1", Blend::Screen)
+            );
+            assert!((look.transition.as_ref().unwrap().progress - progress).abs() < 1e-3);
+        }
+        // Over, the new clip shows alone, drawn as the layer; the graph is gone with the fade.
+        let shown = play.layers(&vj, secs(12.5), &probe);
+        assert_eq!(
+            (shown.len(), shown[0].blend, shown[0].group.clone()),
+            (1, Blend::Screen, None)
+        );
+        assert!(play.transition_looks(&vj, secs(12.5)).is_empty());
+        // A graph that is not in the project, a random transition and a layer in a group go back
+        // to the blend.
+        play.launch(&vj, "a", secs(20.0));
+        vj.layers[0].transition_mixer = Some("missing".into());
+        assert_eq!(
+            play.layers(&vj, secs(20.5), &probe)[0].blend,
+            Blend::Multiply
+        );
+        vj.layers[0].transition_mixer = Some("builtin/wipe".into());
+        vj.layers[0].transition_random = true;
+        assert!(
+            play.transition_looks(&vj, secs(20.5))
+                .iter()
+                .all(|l| l.transition.is_none())
+        );
+        // A layer mixer is the mixer of the clips of a layer, but not of the two of a transition.
+        vj.layers[0].transition_random = false;
+        vj.layers[0].mixer = Some(xhape_project::vj::LayerMixer {
+            patch: "builtin/wipe".into(),
+            values: Default::default(),
+        });
+        let shown = play.layers(&vj, secs(20.5), &probe);
+        assert!(shown.iter().all(|l| l.mixer.is_none()));
+        assert!(play.transition_looks(&vj, secs(20.5))[0].mixer.is_some());
+        assert!(play.layers(&vj, secs(25.0), &probe)[0].mixer.is_some());
+    }
+
+    #[test]
     fn launch_and_stop_should_fade_from_and_to_nothing() {
         let mut vj = grid();
         vj.layers[0].transition = 2.0;
@@ -1556,6 +1675,7 @@ mod tests {
             master: 1.0,
             opacity: 1.0,
             blend: Blend::Alpha,
+            mixer: None,
             bypass: false,
             solo: false,
             collapsed: false,

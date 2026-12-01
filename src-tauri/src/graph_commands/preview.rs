@@ -231,6 +231,7 @@ fn generator_item<'a>(
         place: [0.0, 0.0, 1.0, 1.0],
         opacity: 1.0,
         blend: Blend::Alpha,
+        mixer: None,
         effects: Effects::default(),
         graph: Some(xhape_render::GraphSource {
             patch,
@@ -266,6 +267,7 @@ fn sample() -> Item<'static> {
         place: [0.0, 0.0, 1.0, 1.0],
         opacity: 1.0,
         blend: Blend::Alpha,
+        mixer: None,
         effects: Effects::default(),
         graph: None,
         graph_effects: None,
