@@ -98,11 +98,8 @@
 }
 
 .launcher .brand {
+  font-size: 22px;
   gap: 12px;
-}
-
-.launcher .brand img + img {
-  height: 17px;
 }
 
 .launcher .dot-matrix {
