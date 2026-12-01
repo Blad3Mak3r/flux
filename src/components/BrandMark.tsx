@@ -1,4 +1,4 @@
-import symbol from "../assets/fxtc-symbol.svg";
+import symbol from "../assets/xhape-symbol.svg";
 import { useI18n } from "../i18n";
 
 /** The Xhape symbol and wordmark. With `onClick` it is a button. */

@@ -1,6 +1,6 @@
 # Releasing and automatic updates
 
-Xhape is published as a GitHub Release of [Blad3Mak3r/flux](https://github.com/Blad3Mak3r/flux). The installed app
+Xhape is published as a GitHub Release of [Blad3Mak3r/xhape](https://github.com/Blad3Mak3r/xhape). The installed app
 checks that Release for a newer version and can install it (About Xhape > Check for updates).
 
 ## One-time setup
@@ -8,7 +8,7 @@ checks that Release for a newer version and can install it (About Xhape > Check 
 The updater only installs files signed with the project's key. The public half is in `src-tauri/tauri.conf.json`
 (`plugins.updater.pubkey`); the private half is a repository secret.
 
-1. If you need a new key pair: `npm run tauri signer generate -- -w ~/.tauri/flux.key`. Put the printed public key in
+1. If you need a new key pair: `npm run tauri signer generate -- -w ~/.tauri/xhape.key`. Put the printed public key in
    `plugins.updater.pubkey`. Never commit the private key. **Losing it, or replacing it, means installed apps can no longer
    update to new releases.**
 2. In the repository, Settings > Secrets and variables > Actions, add:

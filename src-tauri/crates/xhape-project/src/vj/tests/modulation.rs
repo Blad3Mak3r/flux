@@ -76,7 +76,7 @@ fn a_generator_number_should_be_modulated_and_go_when_the_generator_changes_kind
     let (mut project, mut new_id) = vj_project();
     let op = VjOp::PlaceGenerator {
         generator: Generator::Text {
-            text: "FLUX".into(),
+            text: "XHAPE".into(),
             font: "Inter".into(),
             style: "Bold".into(),
             size: 0.12,

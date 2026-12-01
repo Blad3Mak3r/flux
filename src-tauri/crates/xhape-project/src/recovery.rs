@@ -215,7 +215,7 @@ mod tests {
             .unwrap()
             .set_len(64 * 1024 * 1024)
             .unwrap();
-        let original = dir.path().join("original.fxtc");
+        let original = dir.path().join("original.xhape");
         fs::write(&original, b"original archive untouched").unwrap();
         let mut session = Session::default();
         session.new_project("Show", FrameRate::Fps25);
@@ -288,7 +288,7 @@ mod tests {
         project
             .assets
             .push(session.import_embedded(&archive_audio).unwrap());
-        let original = dir.path().join("show.fxtc");
+        let original = dir.path().join("show.xhape");
         let mut project = session.save(&project, &original).unwrap();
         let original_bytes = fs::read(&original).unwrap();
         project

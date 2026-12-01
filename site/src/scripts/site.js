@@ -9,7 +9,7 @@ const ES = {
   lang_label: "Idioma", nav_label: "Navegación principal",
   h1a: "Control del show.", h1b: "Visuales en directo.",
   lead: "Crea líneas de tiempo y ejecuta cues con timecode en CUE. Lanza y mezcla visuales sobre la marcha en VJ. Dos modos en una app de escritorio para espectáculos en directo.",
-  download_flux: "Descargar Xhape", explore: "Explorar los modos",
+  download_xhape: "Descargar Xhape", explore: "Explorar los modos",
   hero_alt: "Vista Edit de Xhape con audio, vídeo, notas, MIDI y OSC en una línea de tiempo",
   hero_vj_alt: "Interfaz VJ de Xhape con clips visuales, capas, monitores y efectos",
   hero_compare_label: "Comparar las vistas CUE y VJ",
@@ -84,8 +84,8 @@ const ES = {
   osc_play: "Reproducir", osc_stop: "Parar y volver al inicio", osc_go: "Ejecutar la acción GO",
   osc_next: "Ir al siguiente cue", osc_goto: "Ir al cue número n", osc_view: "Cambiar a la vista Live",
   h_project: "Archivos de proyecto y medios",
-  project_p: 'Elige CUE o VJ al crear un proyecto <span class="m">.flx</span>. Xhape guarda el show en el proyecto y enlaza los medios del disco por defecto. Usa Archivo → Medios para volver a enlazar los archivos o reunirlos al mover un show. Los proyectos <span class="m">.fxtc</span> antiguos siguen abriéndose.',
-  tree_label: "Contenido de un archivo .flx", tree1: "datos del show y enlaces a medios", tree2: "audio incrustado, si lo hay", tree3: "vídeo o imágenes incrustados, si los hay",
+  project_p: 'Elige CUE o VJ al crear un proyecto <span class="m">.xhape</span>. Xhape guarda el show en el proyecto y enlaza los medios del disco por defecto. Usa Archivo → Medios para volver a enlazar los archivos o reunirlos al mover un show.',
+  tree_label: "Contenido de un archivo .xhape", tree1: "datos del show y enlaces a medios", tree2: "audio incrustado, si lo hay", tree3: "vídeo o imágenes incrustados, si los hay",
   fig5: "Estructura de un archivo de proyecto.",
   h_specs: "Especificaciones y estado",
   sp4_t: "Audio importable", sp8_t: "Vídeo importable",
@@ -93,7 +93,7 @@ const ES = {
   sp6_t: "Idiomas", sp6: "Inglés y español.",
   sp7_t: "Diagnóstico", sp7: "Un registro rotativo y un zip con un clic con los registros y un informe del sistema y los dispositivos, desde el menú Ayuda.",
   st_on: "Funciones",
-  st1: "Proyectos .flx con varias líneas de tiempo", st2: "Pistas de audio y notas, detección de tempo, metrónomo",
+  st1: "Proyectos .xhape con varias líneas de tiempo", st2: "Pistas de audio y notas, detección de tempo, metrónomo",
   st3: "Generación de LTC y MTC, con un transporte completo", st4: "Pistas de cues MIDI y OSC", st5: "Vista Live y setlists con GO",
   st6: "Pistas de voz del operador", st7: "Control remoto MIDI y OSC, con pads iluminados",
   st10: "Pistas de iluminación DMX por Art-Net y sACN",
@@ -130,7 +130,7 @@ function store(get, set) {
     set(v) { try { set(v); } catch { /* storage blocked: the page works without it */ } },
   };
 }
-const saved = store(() => localStorage.getItem("flux-site-lang"), (v) => localStorage.setItem("flux-site-lang", v));
+const saved = store(() => localStorage.getItem("xhape-site-lang"), (v) => localStorage.setItem("xhape-site-lang", v));
 
 // ---------------------------------------------------------------- language
 const original = {

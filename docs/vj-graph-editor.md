@@ -61,4 +61,4 @@ Try **Chromatic Drift** to experiment with colour. Its four **Solid color** node
 
 - The editor has its own draft history. Use **Undo** and **Redo**, or **Ctrl+Z** and **Ctrl+Shift+Z**. On macOS, use **Command** in place of **Ctrl**. The main VJ window's history records applied project changes.
 - **Apply graph** adds or updates the graph in the open project. To keep it on disk, save the VJ project from the main window.
-- **Export graph…** writes the current valid graph, including draft edits, to a `.flxgraph` file. **Import graph…** opens that file as a new draft. Apply it to add a separate graph to the current project.
+- **Export graph…** writes the current valid graph, including draft edits, to a `.xhapegraph` file. **Import graph…** opens that file as a new draft. Apply it to add a separate graph to the current project.

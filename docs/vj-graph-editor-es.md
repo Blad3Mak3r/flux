@@ -65,4 +65,4 @@ Prueba **Deriva cromática** para experimentar con el color. Sus cuatro nodos de
 
 - El editor tiene su propio historial de borrador. Usa **Deshacer** y **Rehacer**, o **Ctrl+Z** y **Ctrl+Mayús+Z**. En macOS, usa **Comando** en lugar de **Ctrl**. El historial de la ventana principal registra los cambios aplicados al proyecto.
 - **Aplicar grafo** añade o actualiza el grafo en el proyecto abierto. Para conservarlo en disco, guarda el proyecto VJ desde la ventana principal.
-- **Exportar grafo…** escribe el grafo válido actual, con los cambios del borrador, en un archivo `.flxgraph`. **Importar grafo…** abre ese archivo como un borrador nuevo. Aplícalo para añadir un grafo independiente al proyecto actual.
+- **Exportar grafo…** escribe el grafo válido actual, con los cambios del borrador, en un archivo `.xhapegraph`. **Importar grafo…** abre ese archivo como un borrador nuevo. Aplícalo para añadir un grafo independiente al proyecto actual.

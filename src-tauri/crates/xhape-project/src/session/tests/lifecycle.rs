@@ -18,7 +18,7 @@ fn the_show_lock_should_refuse_edits_opening_and_closing_but_not_starting_the_ou
     assert!(session.ensure_not_running().is_ok());
     assert!(session.add_timeline("Timeline").is_err());
     assert!(session.select_timeline(&project.timelines[0].id).is_err());
-    assert!(session.open(std::path::Path::new("missing.flx")).is_err());
+    assert!(session.open(std::path::Path::new("missing.xhape")).is_err());
     let mut changed = project.clone();
     changed.name = "Other".into();
     assert!(session.sync(changed).is_err());
@@ -35,8 +35,8 @@ fn the_show_lock_should_refuse_edits_opening_and_closing_but_not_starting_the_ou
 fn large_project_edit_cost() {
     use serde_json::json;
     use std::time::Instant;
-    // Items are counted per timeline; FLUX_SCALE=3 divides them to the totals of the whole project.
-    let scale: i32 = std::env::var("FLUX_SCALE")
+    // Items are counted per timeline; XHAPE_SCALE=3 divides them to the totals of the whole project.
+    let scale: i32 = std::env::var("XHAPE_SCALE")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(1);
@@ -146,7 +146,7 @@ fn imported_relative_sources_should_be_absolute_in_recovery() {
 #[test]
 fn autosave_options_should_validate_roundtrip_and_follow_the_project() {
     let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("show.fxtc");
+    let file = dir.path().join("show.xhape");
     let mut session = Session::default();
     session.new_project("Show", xhape_core::FrameRate::Fps25);
     for interval_seconds in [15, 30, 60] {
@@ -212,7 +212,7 @@ fn new_project_should_start_an_unsaved_document() {
 fn reopening_after_closing_a_new_project_should_load_the_original_archive() {
     let dir = TempDir::new().unwrap();
     let (mut session, project) = imported_project(&dir);
-    let path = dir.path().join("Show.fxtc");
+    let path = dir.path().join("Show.xhape");
     let saved = session.save(&project, &path).unwrap();
     let archive = fs::read(&path).unwrap();
 
@@ -258,7 +258,7 @@ fn save_should_make_the_saved_project_the_baseline_and_remember_the_path() {
     let dir = TempDir::new().unwrap();
     let (mut session, mut project) = imported_project(&dir);
     project.name = "Saved".into();
-    let path = dir.path().join("show.fxtc");
+    let path = dir.path().join("show.xhape");
 
     let saved = session.save(&project, &path).unwrap();
 
@@ -273,7 +273,7 @@ fn publishing_a_snapshot_should_keep_project_edits_made_while_writing() {
     let dir = TempDir::new().unwrap();
     let (mut session, project) = imported_project(&dir);
     session.update(project.clone());
-    let path = dir.path().join("show.flx");
+    let path = dir.path().join("show.xhape");
     let snapshot = session.prepare_save(project.clone(), &path).unwrap();
 
     let mut edited = project.clone();
@@ -295,7 +295,7 @@ fn publishing_a_snapshot_should_keep_project_edits_made_while_writing() {
 fn publishing_a_snapshot_should_leave_a_reopened_project_and_target_untouched() {
     let dir = TempDir::new().unwrap();
     let (mut session, project) = imported_project(&dir);
-    let path = dir.path().join("show.flx");
+    let path = dir.path().join("show.xhape");
     let saved = session.save(&project, &path).unwrap();
     let mut edited = saved.clone();
     edited.name = "Stale save".into();
@@ -324,7 +324,7 @@ fn save_should_record_the_version_and_date_in_the_project_it_returns_and_writes(
     let dir = TempDir::new().unwrap();
     let (mut session, mut project) = imported_project(&dir);
     project.meta.modified_at = "2000-01-01T00:00:00Z".into();
-    let path = dir.path().join("show.fxtc");
+    let path = dir.path().join("show.xhape");
 
     let saved = session.save(&project, &path).unwrap();
 
@@ -338,7 +338,7 @@ fn save_should_record_the_version_and_date_in_the_project_it_returns_and_writes(
 #[test]
 fn open_should_leave_an_old_archive_unchanged_until_explicit_save() {
     let dir = TempDir::new().unwrap();
-    let path = dir.path().join("old.fxtc");
+    let path = dir.path().join("old.xhape");
     let old = r##"{ "formatVersion": 2, "name": "Old", "timecode": { "frameRate": "fps25", "start": 0 },
         "assets": [], "tracks": [], "output": { "ltc": null, "mtc": { "portName": "loopMIDI Port" } } }"##;
     let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
@@ -362,7 +362,7 @@ fn open_should_leave_an_old_archive_unchanged_until_explicit_save() {
 #[test]
 fn open_should_still_open_a_file_it_cannot_write_back() {
     let dir = TempDir::new().unwrap();
-    let path = dir.path().join("old.fxtc");
+    let path = dir.path().join("old.xhape");
     let old = r##"{ "formatVersion": 1, "name": "Old", "timecode": { "frameRate": "fps25", "start": 0 },
         "assets": [], "tracks": [], "output": {} }"##;
     let mut zip = zip::ZipWriter::new(fs::File::create(&path).unwrap());
@@ -370,8 +370,8 @@ fn open_should_still_open_a_file_it_cannot_write_back() {
         .unwrap();
     std::io::Write::write_all(&mut zip, old.as_bytes()).unwrap();
     zip.finish().unwrap();
-    // The save writes `old.fxtc.tmp` next to the file; a directory in its place makes it fail.
-    fs::create_dir(dir.path().join("old.fxtc.tmp")).unwrap();
+    // The save writes `old.xhape.tmp` next to the file; a directory in its place makes it fail.
+    fs::create_dir(dir.path().join("old.xhape.tmp")).unwrap();
 
     let opened = Session::default().open(&path).unwrap();
 
@@ -388,7 +388,7 @@ fn a_failed_save_should_leave_the_document_as_it_was() {
 
     assert!(
         session
-            .save(&project, &dir.path().join("show.fxtc"))
+            .save(&project, &dir.path().join("show.xhape"))
             .is_err()
     );
 
@@ -399,7 +399,7 @@ fn a_failed_save_should_leave_the_document_as_it_was() {
 fn open_should_start_a_document_at_the_opened_file() {
     let dir = TempDir::new().unwrap();
     let (mut session, project) = imported_project(&dir);
-    let path = dir.path().join("show.fxtc");
+    let path = dir.path().join("show.xhape");
     session.save(&project, &path).unwrap();
 
     let mut reopened = Session::default();

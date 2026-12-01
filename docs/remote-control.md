@@ -35,7 +35,7 @@ the same name are told apart by their place, as the MTC outputs do.
 
 ## OSC
 
-Enable it and pick a UDP port (default **9000**). The addresses are fixed (`/flux/...`, the prefix of earlier versions, is still accepted as an alias):
+Enable it and pick a UDP port (default **9000**). The addresses are fixed:
 
 | Address | Argument |
 | --- | --- |
@@ -170,7 +170,7 @@ When an incoming mapping would overwrite one the show has (the same source, or t
 conflict (source, what it drives now, what it would drive) with a choice for each, **Overwrite** or **Keep mine**, and
 four actions: **Overwrite all**, **Keep existing** (import only what does not clash), **Replace all mappings** (wipe the
 show's mappings and links, then import) and **Cancel**. Without conflicts it imports at once. The import is one undo
-step. The format is in [fxtc-format.md](fxtc-format.md#mappings-file-xhapemap).
+step. The format is in [project-format.md](project-format.md#mappings-file-xhapemap).
 
 ## How it works
 

@@ -281,7 +281,7 @@ mod tests {
                 .project,
             p
         );
-        let file = dir.path().join("routed.flx");
+        let file = dir.path().join("routed.xhape");
         crate::save(&file, &p, &Default::default(), &Default::default()).unwrap();
         assert_eq!(crate::open(&file).unwrap().0, p);
         let mut restored = crate::Session::default();
@@ -328,7 +328,7 @@ mod tests {
             .as_object_mut()
             .unwrap()
             .remove("audioOutput");
-        let path = dir.path().join("old.fxtc");
+        let path = dir.path().join("old.xhape");
         use std::io::Write;
         let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
         zip.start_file("project.json", zip::write::SimpleFileOptions::default())

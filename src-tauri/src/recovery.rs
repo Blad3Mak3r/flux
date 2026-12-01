@@ -542,7 +542,7 @@ mod tests {
                 .poll(&store, &session, start + Duration::from_secs(2))
                 .unwrap();
             let id = session.lock().unwrap().recovery().unwrap().id;
-            let path = dir.path().join("show.fxtc");
+            let path = dir.path().join("show.xhape");
             let project = session.lock().unwrap().document().unwrap().project;
             save(&session, &store, project, path).await.unwrap();
             worker

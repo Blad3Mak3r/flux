@@ -12,8 +12,8 @@ Xhape is a desktop app for running cues and mixing visuals at live shows. Choose
 | **CUE** | Lay out audio, video, notes and MIDI or OSC cues in the [timeline](/timeline-editing). Use the [Live view and setlists](/setlists) to run the show with GO and send LTC and MTC from the master clock. |
 | **VJ** | [Launch and mix visuals live](/vj-mode) with a clip grid, layers, decks, effects and a crossfader. |
 
-The [landing page](https://blad3mak3r.github.io/flux/) shows both modes. Download installers from the
-[latest release](https://github.com/Blad3Mak3r/flux/releases/latest).
+The [landing page](https://xhape.app/) shows both modes. Download installers from the
+[latest release](https://github.com/Blad3Mak3r/xhape/releases/latest).
 
 ## Use Xhape
 
@@ -31,10 +31,10 @@ The [landing page](https://blad3mak3r.github.io/flux/) shows both modes. Downloa
 | Guide | Covers |
 | --- | --- |
 | [OSC operation API](/osc-api) | The `/xhape/...` addresses, queries and feedback. |
-| [Project file format](/fxtc-format) | The `.xhape` (and legacy `.flx` / `.fxtc`) archive: layout, fields and versioning. |
+| [Project file format](/project-format) | The `.xhape` archive: layout, fields and versioning. |
 | [Timecode signals](/timecode-signals) | How LTC and MTC are encoded and sent. |
 
 ## Contribute
 
-The source is at [github.com/Blad3Mak3r/flux](https://github.com/Blad3Mak3r/flux). Start with its `AGENTS.md`: it
+The source is at [github.com/Blad3Mak3r/xhape](https://github.com/Blad3Mak3r/xhape). Start with its `AGENTS.md`: it
 covers the architecture rules, conventions and the git workflow.

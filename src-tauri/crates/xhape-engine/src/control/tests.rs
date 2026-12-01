@@ -199,15 +199,6 @@ fn an_encoded_message_should_decode_back() {
 }
 
 #[test]
-fn the_flux_prefix_should_be_read_as_xhape() {
-    let decoded = decode_osc(&message("/flux/cue/goto", &[OscArg::Int(2)]));
-    assert_eq!(decoded[0].address, "/xhape/cue/goto");
-    assert_eq!(osc_action(&decoded[0]), Some(ControlAction::GotoCue(2)));
-    let other = decode_osc(&message("/fluxx/play", &[]));
-    assert_eq!(other[0].address, "/fluxx/play");
-}
-
-#[test]
 fn a_message_without_type_tags_should_have_no_arguments() {
     let mut packet = b"/xhape/play\0\0".to_vec();
     packet.truncate(12);
@@ -240,7 +231,7 @@ fn a_bundle_should_give_every_message_in_it() {
 #[test]
 fn a_malformed_packet_should_give_nothing() {
     assert!(decode_osc(&[]).is_empty());
-    assert!(decode_osc(b"flux\0\0\0\0").is_empty(), "no leading slash");
+    assert!(decode_osc(b"xhape\0\0\0").is_empty(), "no leading slash");
     assert!(decode_osc(b"/xhape/play").is_empty(), "no terminator");
     let mut truncated = message("/xhape/seek/frames", &[OscArg::Int(5)]);
     truncated.truncate(truncated.len() - 2);

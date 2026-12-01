@@ -55,7 +55,7 @@ export function VoicePage({ devices }: { devices: Devices }) {
       <button className="button" type="button" disabled={busy || !status?.configured} onClick={() => void keyAction(true)}>{t("voice.deleteKey")}</button>
     </div>
     <h4>{t("voice.section.voice")}</h4>
-    <VoiceSelector scope="flux" value={voice} />
+    <VoiceSelector scope="xhape" value={voice} />
     <VoiceSelector scope="project" value={projectVoice} />
     <button type="button" className="button" onClick={() => void freezeVoices()}>{t("voice.freeze")}</button>
     <p className="field-note">{t("voice.freezeNote")}</p>
@@ -96,7 +96,7 @@ export function OrderPanel({ track, order, timeline }: { track: Track; order: Vo
     </SelectField>
     <TrackRouteField track={track} />
     {order.mode !== "manual" && <><VoiceSelector scope="track" trackId={track.id} value={track.kind.type === "operator" ? track.kind.voice : undefined} />
-    <p className="field-note">{t("voice.effective", { voice: voices.find((v) => v.voice_id === view?.voice)?.name ?? view?.voice ?? t("voice.none"), source: t(`voice.source.${view?.source ?? "flux"}`) })}</p></>}
+    <p className="field-note">{t("voice.effective", { voice: voices.find((v) => v.voice_id === view?.voice)?.name ?? view?.voice ?? t("voice.none"), source: t(`voice.source.${view?.source ?? "xhape"}`) })}</p></>}
     {order.generated && <details><summary>{t("voice.generatedDialogue")}</summary><p className="voice-dialogue">{order.generated.dialogue}</p><p className="field-note">{order.generated.origin === "recorded" ? t("voice.recorded") : order.generated.origin === "imported" ? t("voice.imported") : order.generated.voice}</p>{order.generated.synthesisText && <><p className="field-note">{t("voice.synthesisText")}</p><p className="voice-dialogue">{order.generated.synthesisText}</p></>}</details>}
     {order.generated && <details><summary>{t("voice.trim")}</summary><p className="field-note">{t("voice.trimNote")}</p><TextField key={`${order.id}-trim-start`} label={t("voice.trimStart")} value={view?.trimStartMs ?? "0"} inputMode="numeric" monospace onCommit={(startMs) => void operatorEdit({ op: "setTrim", id: order.id, startMs })} /><TextField key={`${order.id}-trim-end`} label={t("voice.trimEnd")} value={view?.trimEndMs ?? "0"} inputMode="numeric" monospace onCommit={(endMs) => void operatorEdit({ op: "setTrim", id: order.id, endMs })} /></details>}
     {order.generated?.origin === "imported" && <p className="field-note">{t("voice.imported")}</p>}

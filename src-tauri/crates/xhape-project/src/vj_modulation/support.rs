@@ -66,7 +66,7 @@ pub fn text_clip_grid() -> Vj {
     let mut vj = grid_with_clip();
     vj.layers[0].clips[0].asset.clear();
     vj.layers[0].clips[0].generator =
-        Some(serde_json::from_str(r#"{"kind":"text","text":"FLUX"}"#).unwrap());
+        Some(serde_json::from_str(r#"{"kind":"text","text":"XHAPE"}"#).unwrap());
     vj
 }
 

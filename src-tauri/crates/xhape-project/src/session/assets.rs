@@ -112,13 +112,13 @@ impl Session {
     /// session. The project must be saved: the media goes beside its file.
     pub fn media_collect_plan(&self) -> Result<media::CollectPlan> {
         let document = self.document.as_ref().ok_or_else(no_project)?;
-        let flx = document
+        let xhape_file = document
             .path
             .as_deref()
             .ok_or_else(|| ProjectError::Invalid("media.error.unsaved".into()))?;
         media::plan_collect(
             &document.project,
-            flx,
+            xhape_file,
             |id| self.sources.get(id).cloned(),
             archive::entry_size,
         )
@@ -127,7 +127,7 @@ impl Session {
     /// Links the media to the files [`media::CollectPlan::run`] made. The project is changed, so it
     /// must be saved to keep them; that save leaves the media out of the archive.
     pub fn media_collect_apply(&mut self, placed: &[(String, PathBuf)]) -> Result<ProjectState> {
-        let flx = self.path().map(Path::to_path_buf);
+        let xhape_file = self.path().map(Path::to_path_buf);
         let embedded: HashSet<String> = self
             .document
             .iter()
@@ -141,8 +141,8 @@ impl Session {
             .collect();
         let state = self.change(|project, _| {
             media::apply_collected(project, placed);
-            if let Some(flx) = &flx {
-                media::relativize(project, flx);
+            if let Some(xhape_file) = &xhape_file {
+                media::relativize(project, xhape_file);
             }
             Ok(())
         })?;
@@ -155,7 +155,7 @@ impl Session {
     }
 
     /// The stored waveform of an asset, without decoding it: one generated in this session, or the one
-    /// in the `.fxtc` the asset is read from if it was made from the same audio.
+    /// in the `.xhape` the asset is read from if it was made from the same audio.
     pub fn preview(&self, asset: &AudioAsset) -> Result<Option<Preview>> {
         if let Some(stored) = self.previews.get(&asset.id) {
             return Ok(Some(stored.preview.clone()));

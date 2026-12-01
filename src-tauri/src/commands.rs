@@ -799,7 +799,7 @@ pub async fn project_delete(app: AppHandle, path: PathBuf) -> Result<()> {
     Ok(())
 }
 
-/// Only a regular `.xhape`, `.flx` or `.fxtc` file is removed, so a wrong path cannot take anything else.
+/// Only a regular `.xhape` file is removed, so a wrong path cannot take anything else.
 fn delete_show(path: &Path) -> Result<()> {
     if !xhape_project::is_project_path(path) {
         return Err(ProjectError::Invalid("not a project file".into()));
@@ -824,13 +824,7 @@ mod tests {
     #[test]
     fn delete_show_should_remove_the_file() {
         let dir = TempDir::new().unwrap();
-        for name in [
-            "show.xhape",
-            "show.flx",
-            "show.FLX",
-            "show.fxtc",
-            "show.FXTC",
-        ] {
+        for name in ["show.xhape", "show.XHAPE"] {
             let path = dir.path().join(name);
             fs::write(&path, b"x").unwrap();
 
@@ -853,8 +847,8 @@ mod tests {
     #[test]
     fn delete_show_should_refuse_a_directory_named_like_a_project() {
         let dir = TempDir::new().unwrap();
-        for name in ["show.flx", "show.fxtc"] {
-            let folder = dir.path().join(name);
+        {
+            let folder = dir.path().join("show.xhape");
             fs::create_dir(&folder).unwrap();
 
             assert!(matches!(
@@ -870,7 +864,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
 
         assert!(matches!(
-            delete_show(&dir.path().join("gone.fxtc")),
+            delete_show(&dir.path().join("gone.xhape")),
             Err(ProjectError::Io(_))
         ));
     }

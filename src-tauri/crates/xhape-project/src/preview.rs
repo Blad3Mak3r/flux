@@ -1,4 +1,4 @@
-//! The waveform preview of an asset, kept in the `.fxtc` so opening a project does not decode its audio.
+//! The waveform preview of an asset, kept in the `.xhape` so opening a project does not decode its audio.
 //!
 //! It is a cache: an entry is trusted only while its [`AudioStamp`] matches the audio entry it was made
 //! from, and a missing, unreadable or stale one is simply regenerated.

@@ -14,7 +14,7 @@ export const LOCALES: { id: Locale; label: string }[] = [
 ];
 
 const MESSAGES: Record<Locale, Record<MessageKey, string>> = { en, es };
-export const LOCALE_STORAGE_KEY = "flux.locale";
+export const LOCALE_STORAGE_KEY = "xhape.locale";
 
 export type Translate = (key: MessageKey, values?: Record<string, string | number>) => string;
 

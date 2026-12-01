@@ -15,10 +15,10 @@ const base = import.meta.env.BASE_URL;
 <meta property="og:type" content="website">
 <meta property="og:title" content="Xhape — Show control and live visuals">
 <meta property="og:description" content="Build timelines, run cues, and play visuals live. Xhape brings show control and VJ performance into one desktop app.">
-<meta property="og:url" content="https://blad3mak3r.github.io/flux/">
-<meta property="og:image" content="https://blad3mak3r.github.io/flux/img/edit-1440.jpg">
+<meta property="og:url" content="https://xhape.app/">
+<meta property="og:image" content="https://xhape.app/img/edit-1440.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href={base + "img/flux-symbol.svg"} type="image/svg+xml">
+<link rel="icon" href={base + "img/xhape-symbol.svg"} type="image/svg+xml">
 <link rel="preload" href={base + "fonts/archivo-latin-wdth-normal.woff2"} as="font" type="font/woff2" crossorigin>
 
 <script>import "../scripts/site.js";</script>
@@ -29,7 +29,7 @@ const base = import.meta.env.BASE_URL;
 <header class="bar">
   <div class="bar-inner">
     <a class="brand" href="#general" aria-label="Xhape">
-      <img src={base + "img/flux-symbol.svg"} alt="" width="28" height="28">
+      <img src={base + "img/xhape-symbol.svg"} alt="" width="28" height="28">
       <span>Xhape</span>
     </a>
     <nav class="links" aria-label="Main navigation" data-i18n-aria="nav_label">
@@ -41,7 +41,7 @@ const base = import.meta.env.BASE_URL;
       <button type="button" data-lang="en" aria-pressed="true" lang="en" title="English">EN</button>
       <button type="button" data-lang="es" aria-pressed="false" lang="es" title="Español">ES</button>
     </div>
-    <a class="btn btn-sm" href="https://github.com/Blad3Mak3r/flux/releases/latest" data-i18n="download">Download</a>
+    <a class="btn btn-sm" href="https://github.com/Blad3Mak3r/xhape/releases/latest" data-i18n="download">Download</a>
   </div>
 </header>
 
@@ -52,11 +52,11 @@ const base = import.meta.env.BASE_URL;
     <h1 id="h1"><span data-i18n="h1a">Show control.</span> <span class="ph" data-i18n="h1b">Live visuals.</span></h1>
     <p class="lead" data-i18n="lead">Build timelines and run cues with timecode in CUE. Launch and mix visuals on the fly in VJ. Two modes in one desktop app for live shows.</p>
     <div id="order-strip" class="hero-actions">
-      <a class="btn" href="https://github.com/Blad3Mak3r/flux/releases/latest" data-i18n="download_flux">Download Xhape</a>
+      <a class="btn" href="https://github.com/Blad3Mak3r/xhape/releases/latest" data-i18n="download_xhape">Download Xhape</a>
       <a class="btn btn-2" href="#modes" data-i18n="explore">Explore the modes</a>
     </div>
     <p class="release">
-      <a href="https://github.com/Blad3Mak3r/flux/releases/latest">v<span data-version>{version}</span></a>
+      <a href="https://github.com/Blad3Mak3r/xhape/releases/latest">v<span data-version>{version}</span></a>
       <span>Windows · Linux</span>
     </p>
     <figure class="hero-figure">
@@ -103,7 +103,7 @@ const base = import.meta.env.BASE_URL;
       <p class="prose" data-i18n="vj_p">Start a VJ show to busk from a clip grid. Launch one clip or a whole column, mix video, images, generators and live inputs in layers, then send the composition to your screens.</p>
       <div class="vj-links">
         <a class="text-link" href={base + "docs/vj-mode"} data-i18n="vj_guide">Read the VJ guide</a>
-        <a href="https://github.com/Blad3Mak3r/flux#getting-started" data-i18n="source">Run it from source</a>
+        <a href="https://github.com/Blad3Mak3r/xhape#getting-started" data-i18n="source">Run it from source</a>
       </div>
     </div>
     <figure class="fig">
@@ -167,7 +167,7 @@ const base = import.meta.env.BASE_URL;
 <defs><pattern id="g-min" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0V20M0 20H20" class="t-minor"/></pattern><pattern id="g-maj" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0V100M0 100H100" class="t-major"/></pattern></defs>
 <rect width="600" height="330" class="t-screen"/><rect width="600" height="330" fill="url(#g-min)"/><rect width="600" height="330" fill="url(#g-maj)"/>
 <rect x="10.5" y="58.5" width="150" height="64" class="fs-box"/>
-<text x="22" y="77" class="fs-mono">.flx</text><text x="22" y="94" class="fs-name" data-i18n="f_project">Project</text><text x="22" y="110" class="fs-sub" data-i18n="f_project_s">tracks and audio</text>
+<text x="22" y="77" class="fs-mono">.xhape</text><text x="22" y="94" class="fs-name" data-i18n="f_project">Project</text><text x="22" y="110" class="fs-sub" data-i18n="f_project_s">tracks and audio</text>
 <path d="M160 90H210" class="fs-trace"/><rect x="204" y="87" width="6" height="6" class="fs-node"/>
 <rect x="210.5" y="60.5" width="170" height="180" class="fs-core"/><path d="M210 120.5H381M210 180.5H381" class="fs-div"/>
 <text x="226" y="88" class="fs-name" data-i18n="f_clock">Clock</text><text x="226" y="106" class="fs-sub" data-i18n="f_clock_s">audio device samples</text>
@@ -269,12 +269,12 @@ const base = import.meta.env.BASE_URL;
       <caption data-i18n="osc_cap">A few of the fixed OSC addresses</caption>
       <thead><tr><th scope="col" data-i18n="osc_addr">Address</th><th scope="col" data-i18n="osc_does">Does</th></tr></thead>
       <tbody>
-        <tr><td class="m">/flux/play</td><td data-i18n="osc_play">Play</td></tr>
-        <tr><td class="m">/flux/stop</td><td data-i18n="osc_stop">Stop and go back to the start</td></tr>
-        <tr><td class="m">/flux/go</td><td data-i18n="osc_go">Run the GO action</td></tr>
-        <tr><td class="m">/flux/cue/next</td><td data-i18n="osc_next">Seek to the next cue</td></tr>
-        <tr><td class="m">/flux/cue/goto <var>n</var></td><td data-i18n="osc_goto">Seek to cue number n</td></tr>
-        <tr><td class="m">/flux/view/live</td><td data-i18n="osc_view">Switch to the Live view</td></tr>
+        <tr><td class="m">/xhape/play</td><td data-i18n="osc_play">Play</td></tr>
+        <tr><td class="m">/xhape/stop</td><td data-i18n="osc_stop">Stop and go back to the start</td></tr>
+        <tr><td class="m">/xhape/go</td><td data-i18n="osc_go">Run the GO action</td></tr>
+        <tr><td class="m">/xhape/cue/next</td><td data-i18n="osc_next">Seek to the next cue</td></tr>
+        <tr><td class="m">/xhape/cue/goto <var>n</var></td><td data-i18n="osc_goto">Seek to cue number n</td></tr>
+        <tr><td class="m">/xhape/view/live</td><td data-i18n="osc_view">Switch to the Live view</td></tr>
       </tbody>
     </table>
   </div>
@@ -284,12 +284,12 @@ const base = import.meta.env.BASE_URL;
   <h2 id="h-project"><span data-i18n="h_project">Project files and media</span></h2>
   <div class="split">
     <div>
-      <p class="prose" data-i18n="project_p">Choose CUE or VJ when you create a <span class="m">.flx</span> project. Xhape saves the show in the project and links to media on disk by default. Use File → Media to relink files or collect them when moving a show. Legacy <span class="m">.fxtc</span> projects still open.</p>
+      <p class="prose" data-i18n="project_p">Choose CUE or VJ when you create a <span class="m">.xhape</span> project. Xhape saves the show in the project and links to media on disk by default. Use File → Media to relink files or collect them when moving a show.</p>
     </div>
     <figure class="fig">
       <div class="tree">
-        <span class="m">show.flx</span>
-        <dl aria-label="Contents of a .flx file" data-i18n-aria="tree_label">
+        <span class="m">show.xhape</span>
+        <dl aria-label="Contents of a .xhape file" data-i18n-aria="tree_label">
           <div><dt class="m">project.json</dt><dd data-i18n="tree1">show data and media links</dd></div>
           <div><dt class="m">audio/</dt><dd data-i18n="tree2">embedded audio, if present</dd></div>
           <div><dt class="m">video/</dt><dd data-i18n="tree3">embedded video or images, if present</dd></div>
@@ -313,7 +313,7 @@ const base = import.meta.env.BASE_URL;
     <div>
       <h3 data-i18n="st_on">Features</h3>
       <ul class="on">
-        <li data-i18n="st1">.flx projects with several timelines</li>
+        <li data-i18n="st1">.xhape projects with several timelines</li>
         <li data-i18n="st2">Audio and notes tracks, tempo detection, metronome</li>
         <li data-i18n="st3">LTC and MTC generation, with a full transport</li>
         <li data-i18n="st4">MIDI and OSC cue tracks</li>
@@ -342,26 +342,26 @@ const base = import.meta.env.BASE_URL;
     <dl>
       <div><dt data-i18n="o_version">Version</dt><dd class="m"><span data-version>{version}</span></dd></div>
       <div><dt data-i18n="o_platforms">Platforms</dt><dd data-i18n="o_platforms_v">Windows, Linux</dd></div>
-      <div><dt data-i18n="o_format">Project file</dt><dd class="m">.flx</dd></div>
+      <div><dt data-i18n="o_format">Project file</dt><dd class="m">.xhape</dd></div>
     </dl>
-    <a class="btn" href="https://github.com/Blad3Mak3r/flux/releases/latest" data-i18n="download_flux">Download Xhape</a>
+    <a class="btn" href="https://github.com/Blad3Mak3r/xhape/releases/latest" data-i18n="download_xhape">Download Xhape</a>
   </div>
   <p class="links2">
-    <a href="https://github.com/Blad3Mak3r/flux#getting-started" data-i18n="source">Run it from source</a>
+    <a href="https://github.com/Blad3Mak3r/xhape#getting-started" data-i18n="source">Run it from source</a>
     <a href={base + "docs/"} data-i18n="docs_all">Read the docs</a>
-    <a href="https://github.com/Blad3Mak3r/flux/issues" data-i18n="issues">Report an issue</a>
+    <a href="https://github.com/Blad3Mak3r/xhape/issues" data-i18n="issues">Report an issue</a>
   </p>
 </section>
 
 </main>
 
 <footer class="foot">
-  <img src={base + "img/flux-symbol.svg"} alt="" width="24" height="24">
+  <img src={base + "img/xhape-symbol.svg"} alt="" width="24" height="24">
   <span class="brand-t">Xhape</span>
   <span class="m">v<span data-version>{version}</span></span>
   <span class="sp"></span>
   <span data-i18n="license">Licensed under the GNU General Public License v3.0 or later.</span>
-  <a href="https://github.com/Blad3Mak3r/flux">GitHub</a>
+  <a href="https://github.com/Blad3Mak3r/xhape">GitHub</a>
 </footer>
 </body>
 </html>

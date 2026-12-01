@@ -373,7 +373,7 @@ export const vjAnalysisLevels = () => invoke<AnalysisLevels>("vj_analysis_levels
 /** Waits for the next control touched, or OSC message, and makes it the source of `target`; `null` stops waiting. */
 export const vjLearn = (target: VjTarget | null) => invoke<void>("vj_learn", { target });
 
-/** What reading a `.xhapemap` (or older `.flxmap`) file would do: how much resolves, and the mappings it would overwrite. */
+/** What reading a `.xhapemap` file would do: how much resolves, and the mappings it would overwrite. */
 export interface MapImportPlan {
   taken: number;
   skipped: number;

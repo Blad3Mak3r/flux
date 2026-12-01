@@ -544,7 +544,7 @@ export interface VoiceOrder {
 export interface VoiceView {
   audioOffsetSeconds: number;
   trimStartMs: string;
-  trimEndMs: string; id: string; voice: string | null; source: "track" | "project" | "flux"; status: "ungenerated" | "synced" | "stale"; beforeOrigin: boolean; start: number | null; length: number | null }
+  trimEndMs: string; id: string; voice: string | null; source: "track" | "project" | "xhape"; status: "ungenerated" | "synced" | "stale"; beforeOrigin: boolean; start: number | null; length: number | null }
 
 export type TrackKind =
   | { type: "operator"; voice?: string; orders: VoiceOrder[] }

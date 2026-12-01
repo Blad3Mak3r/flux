@@ -284,7 +284,7 @@ mod tests {
         );
         send_to(
             listener.port(),
-            &crate::osc::encode("/flux/cue/goto", &[OscArg::Int(3)]),
+            &crate::osc::encode("/xhape/cue/goto", &[OscArg::Int(3)]),
         );
 
         assert_eq!(

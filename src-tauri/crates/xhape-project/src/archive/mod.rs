@@ -19,11 +19,11 @@ type FileArchive = ZipArchive<BufReader<File>>;
 pub enum AssetSource {
     /// A newly imported file on disk.
     Disk(PathBuf),
-    /// An existing `.fxtc`; the entry named like the asset's `file` is copied without recompressing.
+    /// An existing `.xhape`; the entry named like the asset's `file` is copied without recompressing.
     Archive(PathBuf),
 }
 
-/// An opened `.fxtc`. Audio is streamed from the archive entry by entry, never loaded whole.
+/// An opened `.xhape`. Audio is streamed from the archive entry by entry, never loaded whole.
 pub struct ProjectArchive {
     archive: FileArchive,
 }

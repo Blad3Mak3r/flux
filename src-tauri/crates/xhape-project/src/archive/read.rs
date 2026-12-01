@@ -15,7 +15,7 @@ use crate::model::{AudioAsset, FORMAT_VERSION, Project};
 use crate::preview::{AudioStamp, Preview, StoredPreview, preview_path};
 use xhape_core::FrameRate;
 
-/// Opens a `.fxtc`, validating `project.json`, the archive entry names and the presence of every asset.
+/// Opens a `.xhape`, validating `project.json`, the archive entry names and the presence of every asset.
 pub fn open(path: &Path) -> Result<(Project, ProjectArchive)> {
     let mut archive = open_archive(path)?;
 
@@ -96,7 +96,7 @@ pub struct ProjectMeta {
     pub clip_count: usize,
 }
 
-/// Reads the summary of a `.fxtc` without validating the project or looking at its audio. It shows
+/// Reads the summary of a `.xhape` without validating the project or looking at its audio. It shows
 /// the frame rate of the first timeline and the tracks of all of them.
 ///
 /// Unknown fields are ignored, so a file from a newer version still lists as long as these fields
@@ -231,7 +231,7 @@ mod tests {
     #[test]
     fn open_should_reject_an_archive_missing_a_declared_video() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.flx");
+        let path = dir.path().join("show.xhape");
         let json = serde_json::to_vec(&video_project()).unwrap();
         zip_with(
             &path,
@@ -246,7 +246,7 @@ mod tests {
     #[test]
     fn video_reader_should_refuse_paths_outside_the_video_folder() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.flx");
+        let path = dir.path().join("show.xhape");
         save(
             &path,
             &video_project(),
@@ -261,7 +261,7 @@ mod tests {
     #[test]
     fn read_meta_should_summarise_a_saved_project() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         let project = sample_project();
         save(&path, &project, &disk_sources(&dir), &HashMap::new()).unwrap();
 
@@ -275,7 +275,7 @@ mod tests {
     #[test]
     fn read_meta_should_ignore_fields_it_does_not_know_and_a_newer_version() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         let newer = format!(
             r#"{{ "formatVersion": {}, "name": "Later", "somethingNew": true,
                  "timelines": [
@@ -298,7 +298,7 @@ mod tests {
     #[test]
     fn read_meta_should_read_a_file_from_before_timelines() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("old.fxtc");
+        let path = dir.path().join("old.xhape");
         let old = r#"{ "formatVersion": 3, "name": "Old",
             "timecode": { "frameRate": "fps30", "start": 0 }, "tracks": [{ "x": 1 }] }"#;
         zip_with(&path, &[(PROJECT_JSON, old.as_bytes())]);
@@ -311,7 +311,7 @@ mod tests {
     #[test]
     fn read_meta_should_reject_an_archive_without_project_json() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         zip_with(&path, &[("audio/click.wav", AUDIO_BYTES)]);
 
         assert!(matches!(
@@ -323,7 +323,7 @@ mod tests {
     #[test]
     fn open_should_reject_an_archive_without_project_json() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         zip_with(&path, &[("audio/click.wav", AUDIO_BYTES)]);
 
         assert!(matches!(open(&path), Err(ProjectError::MissingProjectJson)));
@@ -332,7 +332,7 @@ mod tests {
     #[test]
     fn open_should_reject_a_newer_format_version() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         let newer = format!(
             r#"{{ "formatVersion": {}, "somethingNew": true }}"#,
             FORMAT_VERSION + 1
@@ -349,7 +349,7 @@ mod tests {
     #[test]
     fn open_should_migrate_a_version_1_file_with_event_tracks_to_notes() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("old.fxtc");
+        let path = dir.path().join("old.xhape");
         let old = r##"{ "formatVersion": 1, "name": "Old", "timecode": { "frameRate": "fps25", "start": 0 },
             "assets": [], "output": { "audio": null, "ltc": null, "mtc": null },
             "tracks": [{ "id": "t", "name": "Cues", "muted": false, "kind": { "type": "events", "triggers": [
@@ -371,7 +371,7 @@ mod tests {
     #[test]
     fn open_should_read_a_version_2_file_with_notes_and_single_outputs() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("titanium.fxtc");
+        let path = dir.path().join("titanium.xhape");
         let written = r##"{ "formatVersion": 2, "name": "Titanium",
             "timecode": { "frameRate": "fps30", "start": 0 }, "assets": [],
             "tracks": [{ "id": "n", "name": "Events", "muted": false, "kind": { "type": "notes", "notes": [
@@ -394,7 +394,7 @@ mod tests {
     #[test]
     fn open_should_date_a_file_without_meta_by_the_file_itself() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("old.fxtc");
+        let path = dir.path().join("old.xhape");
         let old = r##"{ "formatVersion": 1, "name": "Old", "timecode": { "frameRate": "fps25", "start": 0 },
             "assets": [], "tracks": [], "output": {} }"##;
         zip_with(&path, &[(PROJECT_JSON, old.as_bytes())]);
@@ -408,7 +408,7 @@ mod tests {
     #[test]
     fn open_should_reject_an_archive_missing_a_declared_asset() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         let json = serde_json::to_vec(&sample_project()).unwrap();
         zip_with(&path, &[(PROJECT_JSON, &json)]);
 
@@ -421,7 +421,7 @@ mod tests {
     #[test]
     fn open_should_reject_entries_that_escape_the_archive_root() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         let json = serde_json::to_vec(&sample_project()).unwrap();
         zip_with(
             &path,
@@ -441,7 +441,7 @@ mod tests {
     #[test]
     fn asset_reader_should_refuse_paths_outside_the_audio_folder() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         save(
             &path,
             &sample_project(),
@@ -460,7 +460,7 @@ mod tests {
     #[test]
     fn read_preview_should_be_none_when_the_archive_has_no_preview() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         save(
             &path,
             &sample_project(),
@@ -475,7 +475,7 @@ mod tests {
     #[test]
     fn read_preview_should_ignore_a_preview_made_from_other_audio() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         let before_replacing_the_audio = previews(b"RIFF....the old payload");
 
         save(
@@ -492,7 +492,7 @@ mod tests {
     #[test]
     fn read_preview_should_ignore_an_entry_this_build_cannot_read() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         let json = serde_json::to_vec(&sample_project()).unwrap();
         zip_with(
             &path,

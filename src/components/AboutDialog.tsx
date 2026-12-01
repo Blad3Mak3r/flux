@@ -1,7 +1,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useRef, useState } from "react";
-import symbol from "../assets/fxtc-symbol.svg";
+import symbol from "../assets/xhape-symbol.svg";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n";
 import { CloseIcon, RefreshIcon } from "./icons";

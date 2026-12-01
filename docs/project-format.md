@@ -1,8 +1,8 @@
-# `.xhape` / `.flx` / `.fxtc` project format (v16)
+# `.xhape` project format (v16)
 
-A `.xhape` file is a zip archive. Legacy `.flx` and `.fxtc` files use exactly the same format. Implementation: `src-tauri/crates/xhape-project/src/`.
+A `.xhape` file is a zip archive. Implementation: `src-tauri/crates/xhape-project/src/`.
 
-New projects and Save as use `.xhape` by default. Opening accepts `.xhape`, `.flx` and `.fxtc`, case-insensitively. Saving an existing project preserves its path and extension, so legacy projects keep theirs unless saved as a new `.xhape` file. Changing the extension requires no archive migration or format-version bump.
+Projects are saved with the `.xhape` extension, and opening accepts it case-insensitively.
 
 ```
 project.json          deflated
@@ -248,7 +248,7 @@ does not rewrite a file, including files without `meta`; their generated identit
 ## Saving
 
 `save` writes the archive to `<target>.tmp` and renames it over the target, so a failed save leaves the existing file
-as it was. An embedded asset is taken from either a file on disk or an existing `.fxtc`, from which the entry (and its
+as it was. An embedded asset is taken from either a file on disk or an existing `.xhape`, from which the entry (and its
 preview) is copied without recompressing. A linked asset writes **no media**: only its preview (the one made in this
 session, or the one in the file the project was opened or saved as), and its `link.relative` is worked out again
 against the folder of the file being written.
@@ -295,7 +295,7 @@ Recovery copies live under the app data directory's `recovery/`, not next to the
 UUID filename. Its version-1 JSON holds `id`, `savedAt`, the document (`project`, original `path` or null, `baseline`,
 `active`) and an asset-id map of sources: `{ "kind": "archive" | "disk", "path": "<absolute path>" }`.
 The project retains `meta.id`; audio bytes, waveform previews and undo history are never included. Writes flush and sync
-the temporary JSON before renaming it over the previous copy. The original `.fxtc` is never touched by autosave.
+the temporary JSON before renaming it over the previous copy. The original `.xhape` is never touched by autosave.
 
 An OS lock on a companion `.lock` file keeps live sessions out of the recovery list and prevents two processes from
 restoring the same copy. A killed process releases the lock automatically. Welcome lists abandoned copies with their
@@ -308,12 +308,11 @@ document. Saving still requires the referenced audio to be available. Recovery i
 
 Successful explicit save, confirmed close, project replacement or restart removes that session's recovery. A failed save
 or cancelled close preserves it. Disabling autosave stops new writes but preserves any existing copy. Options are edited
-in Preferences > Project, enter undo history and are stored in both the `.fxtc` and recovery JSON.
+in Preferences > Project, enter undo history and are stored in both the `.xhape` and recovery JSON.
 
 ## File association
 
-`bundle.fileAssociations` in `tauri.conf.json` registers `.xhape` (`application/x-xhape`) and the legacy `.flx` (`application/x-flx`) and `.fxtc`
-(`application/x-fxtc`) with Xhape in the installed
+`bundle.fileAssociations` in `tauri.conf.json` registers `.xhape` (`application/x-xhape`) with Xhape in the installed
 bundles. A file opened from the OS arrives on the command line (Linux, Windows) or as a `RunEvent::Opened` (macOS),
 is kept in `windows::PendingOpen`, and when the launcher finishes the editor opens it instead of the welcome window.
 Opening a file while Xhape already runs starts a second instance; the macOS event is only honoured during start-up.
@@ -328,7 +327,7 @@ Defined in `src-tauri/src/commands.rs`, typed wrappers (with the file dialogs) i
 | `project_document` | | The `Document` being edited (`project`, `path`, `baseline`), or `null` before one was started. |
 | `project_sync` | `project` | Keeps the latest state of the project being edited, for `project_document`. |
 | `project_new` | `name`, `frameRate`, `mode?` | A new `Project` of that kind (`timeline` when absent), which it keeps for good; forgets the previous project's assets. |
-| `project_open` | `path` | The `Project` read from that `.fxtc`. |
+| `project_open` | `path` | The `Project` read from that `.xhape`. |
 | `project_import_audio` | `path` | An `AudioAsset` (generated id, file `audio/<id>_<name>`, `link` to `path`) to add to the project. |
 | `media_list` | `project` | `{ items: [{ id, name, kind, state, path, uses }], missing }`: every media file, offline first (`kind` `audio`/`video`/`image`, `state` `online`/`offline`/`embedded`). |
 | `media_relink` | `project`, `id`, `path` | `{ state, found, missing }`: links the item and the other offline items found by name in that folder. |
@@ -358,7 +357,7 @@ The editor window opens on, in this order: the document the backend already hold
 copy, with the edits made since, comes first), or a new project. The editor window is built once per run, so a document
 the backend holds is always that window's own.
 
-The backend also remembers where each asset's bytes come from (the `.fxtc` it was opened or saved from, or an imported
+The backend also remembers where each asset's bytes come from (the `.xhape` it was opened or saved from, or an imported
 file not yet in any archive), so saving a project that references an asset the backend never saw fails with
 `MissingAsset`.
 
@@ -405,8 +404,7 @@ is not used for content matching. Imported audio preserves its source format in 
 Generated matching compares the visible dialogue, pronunciation text and effective voice. Imported matching
 compares the visible dialogue only. Replacing a recording resets order trims.
 
-Version 8 and earlier migrate using serde defaults for these new fields. Saving writes the current version;
-changing between `.xhape` and the legacy `.flx` / `.fxtc` does not change these rules.
+Version 8 and earlier migrate using serde defaults for these new fields. Saving writes the current version.
 
 ## Audio routing (version 10)
 
@@ -623,7 +621,7 @@ played) is dropped, and saving writes the current version. Builds supporting ver
 
 ## Mappings file (`.xhapemap`)
 
-The mappings and dashboard links of a VJ show as a file of their own (`.flxmap` with `"format": "flux-vj-mappings"`, from before the rename, still reads), to carry them to another show (Mappings tab or
+The mappings and dashboard links of a VJ show as a file of their own (`.xhapemap` with `"format": "xhape-vj-mappings"`), to carry them to another show (Mappings tab or
 Composition > View > Export / Import mappings). It is JSON, and it is portable because it names targets by **place**
 instead of id:
 

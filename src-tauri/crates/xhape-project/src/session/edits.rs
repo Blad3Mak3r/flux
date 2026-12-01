@@ -295,7 +295,7 @@ impl Session {
         self.change(|project, _| crate::vj::apply(project, op, || Uuid::new_v4().to_string()))
     }
 
-    /// Puts the mappings of a `.flxmap` file into the VJ grid (see [`crate::vj_mapfile`]); the
+    /// Puts the mappings of a `.xhapemap` file into the VJ grid (see [`crate::vj_mapfile`]); the
     /// answer is the project with them and how many were taken and skipped.
     pub fn import_vj_mappings(
         &mut self,
@@ -326,7 +326,7 @@ impl Session {
         Ok(crate::vj_mapfile::plan(grid, file))
     }
 
-    /// The mappings of the VJ grid as the text of a `.flxmap` file.
+    /// The mappings of the VJ grid as the text of a `.xhapemap` file.
     pub fn export_vj_mappings(&self) -> Result<String> {
         let grid = self
             .grid_ref()

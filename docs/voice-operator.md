@@ -44,7 +44,7 @@ prelisten are available only while stopped; transport commands cancel pending or
 Independent operator devices correct small clock drift by gradual resampling; seek resets immediately.
 
 Generated audio is retained under the application's `generated-voice` data directory so recovery and undo
-can still find it before a project is saved. Saving bundles it into `.xhape` (or the existing legacy `.flx` / `.fxtc` path); other computers need no key or
+can still find it before a project is saved. Saving bundles it into `.xhape`; other computers need no key or
 network to play it. This first version retains generated source files rather than automatically deleting
 files that recovery or undo may still need. Jobs include the exact dialogue and voice, never credentials.
 Recordings not referenced by the open project appear under Retained recordings, including after restart

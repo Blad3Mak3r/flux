@@ -1,6 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Xhape",
+  "mainBinaryName": "xhape",
   "version": "0.4.1",
   "identifier": "app.xhape.desktop",
   "build": {
@@ -102,20 +103,6 @@
         "description": "Xhape project",
         "mimeType": "application/x-xhape",
         "role": "Editor"
-      },
-      {
-        "ext": ["flx"],
-        "name": "Xhape project",
-        "description": "Xhape project (legacy .flx)",
-        "mimeType": "application/x-flx",
-        "role": "Editor"
-      },
-      {
-        "ext": ["fxtc"],
-        "name": "Xhape project",
-        "description": "Xhape project (legacy .fxtc)",
-        "mimeType": "application/x-fxtc",
-        "role": "Editor"
       }
     ],
     "icon": [
@@ -130,7 +117,7 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEYxNzQwQkY0ODk5OTdCOEYKUldTUGU1bUo5QXQwOGRmaUltMkYxVEVzVWJ6VGVZWDZGNmJZU1cvUSsxbGpUWFlFUmdxelQydWoK",
-      "endpoints": ["https://github.com/Blad3Mak3r/flux/releases/latest/download/latest.json"],
+      "endpoints": ["https://github.com/Blad3Mak3r/xhape/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }
   }

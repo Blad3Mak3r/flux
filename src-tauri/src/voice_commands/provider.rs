@@ -6,16 +6,6 @@ pub(super) fn entry() -> Result<keyring::v1::Entry> {
     keyring::v1::Entry::new("Xhape", USER).map_err(|_| Error::SecureStore)
 }
 
-/// The key the app kept under its old name, FLUX, moved to the current entry. `None` when there is
-/// none or it could not be moved (the old one is only deleted once the new one is written).
-fn migrate_old_key(entry: &keyring::v1::Entry) -> Option<String> {
-    let old = keyring::v1::Entry::new("Flux Timecode", USER).ok()?;
-    let secret = old.get_password().ok()?;
-    entry.set_password(&secret).ok()?;
-    let _ = old.delete_credential();
-    Some(secret)
-}
-
 pub(super) fn key(state: &VoiceState) -> Result<String> {
     if let Some(key) = state
         .key
@@ -28,7 +18,7 @@ pub(super) fn key(state: &VoiceState) -> Result<String> {
     let entry = entry()?;
     match entry.get_password() {
         Ok(key) => Ok(key),
-        Err(keyring::v1::Error::NoEntry) => migrate_old_key(&entry).ok_or(Error::MissingKey),
+        Err(keyring::v1::Error::NoEntry) => Err(Error::MissingKey),
         Err(_) => Err(Error::SecureStore),
     }
 }
@@ -96,10 +86,6 @@ pub async fn voice_key_delete(state: State<'_, Arc<VoiceState>>) -> Result<()> {
             .unwrap_or_else(PoisonError::into_inner)
             .clear();
         *state.key.lock().unwrap_or_else(PoisonError::into_inner) = None;
-        // A key still under the old name would come back on the next read.
-        if let Ok(old) = keyring::v1::Entry::new("Flux Timecode", USER) {
-            let _ = old.delete_credential();
-        }
         match entry()?.delete_credential() {
             Ok(()) | Err(keyring::v1::Error::NoEntry) => {}
             Err(_) => return Err(Error::SecureStore),

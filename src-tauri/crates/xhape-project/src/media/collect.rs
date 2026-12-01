@@ -36,10 +36,10 @@ pub struct CollectPlan {
     pub skipped: usize,
 }
 
-/// The folder collected media goes to: `<project name> Media` beside the project file `flx`.
-pub fn media_folder(flx: &Path) -> Option<PathBuf> {
-    let stem = flx.file_stem()?.to_string_lossy();
-    Some(flx.parent()?.join(format!("{stem} Media")))
+/// The folder collected media goes to: `<project name> Media` beside the project file `xhape_file`.
+pub fn media_folder(xhape_file: &Path) -> Option<PathBuf> {
+    let stem = xhape_file.file_stem()?.to_string_lossy();
+    Some(xhape_file.parent()?.join(format!("{stem} Media")))
 }
 
 /// The name an embedded entry had when it was imported: `<dir>/<uuid>_<name>` is `<name>`.
@@ -54,16 +54,16 @@ fn imported_name(file: &str) -> String {
     }
 }
 
-/// Plans a collection into the folder of `flx`. `entry_size` gives the size of an archive entry
+/// Plans a collection into the folder of `xhape_file`. `entry_size` gives the size of an archive entry
 /// and `archive_of` the archive an embedded asset is read from.
 pub fn plan_collect(
     project: &Project,
-    flx: &Path,
+    xhape_file: &Path,
     archive_of: impl Fn(&str) -> Option<crate::archive::AssetSource>,
     entry_size: impl Fn(&Path, &str) -> Result<u64>,
 ) -> Result<CollectPlan> {
-    let folder =
-        media_folder(flx).ok_or_else(|| ProjectError::Invalid("media.error.unsaved".into()))?;
+    let folder = media_folder(xhape_file)
+        .ok_or_else(|| ProjectError::Invalid("media.error.unsaved".into()))?;
     let mut plan = CollectPlan {
         folder: folder.clone(),
         jobs: Vec::new(),
@@ -236,10 +236,10 @@ mod tests {
     #[test]
     fn collect_should_copy_linked_files_extract_embedded_ones_and_link_them() {
         let dir = TempDir::new().unwrap();
-        let (mut session, mut project, flx) = linked_show(&dir);
+        let (mut session, mut project, xhape_file) = linked_show(&dir);
         let wav = write_file(dir.path(), "old.wav", b"embedded bytes");
         project.assets.push(session.import_embedded(&wav).unwrap());
-        let saved = session.save(&project, &flx).unwrap();
+        let saved = session.save(&project, &xhape_file).unwrap();
         fs::remove_file(&wav).unwrap();
         session.update(saved);
 
@@ -282,17 +282,17 @@ mod tests {
         let wav = write_file(dir.path(), "old.wav", b"embedded bytes");
         let mut project = session.new_project("Show", FrameRate::Fps25);
         project.assets.push(session.import_embedded(&wav).unwrap());
-        let flx = dir.path().join("show.flx");
-        let embedded = session.save(&project, &flx).unwrap();
+        let xhape_file = dir.path().join("show.xhape");
+        let embedded = session.save(&project, &xhape_file).unwrap();
         session.update(embedded.clone());
         let plan = session.media_collect_plan().unwrap();
         let placed = plan.run(|_| {}).unwrap();
         let collected = session.media_collect_apply(&placed).unwrap();
-        session.save(&collected.project, &flx).unwrap();
+        session.save(&collected.project, &xhape_file).unwrap();
 
         // Undo brings back the embedded asset.
         session.update(embedded.clone());
-        let again = dir.path().join("again.flx");
+        let again = dir.path().join("again.xhape");
         session.save(&embedded, &again).unwrap();
 
         assert!(entries_of(&again).iter().any(|n| n.starts_with("audio/")));

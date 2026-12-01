@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000" role="img" aria-labelledby="title desc">
+  <title id="title">Xhape symbol</title>
+  <desc id="desc">A heavy X cut horizontally through the middle, the top half shifted left and the bottom half shifted right, in flat phosphor green with sharp straight edges.</desc>
+  <g fill="#B4E966">
+    <path d="M40 80H210L450 450H280Z"/>
+    <path d="M880 80H710L470 450H640Z"/>
+    <path d="M360 550H530L290 920H120Z"/>
+    <path d="M720 550H550L790 920H960Z"/>
+  </g>
+</svg>

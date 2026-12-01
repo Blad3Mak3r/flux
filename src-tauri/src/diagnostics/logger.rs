@@ -130,11 +130,11 @@ impl Log for Logger {
     fn flush(&self) {}
 }
 
-/// Starts logging to `dir`. `XHAPE_LOG` (`FLUX_LOG` still works; `debug`, `warn`, ...) sets the level, which is `info` otherwise.
+/// Starts logging to `dir`. `XHAPE_LOG` (`debug`, `warn`, ...) sets the level, which is `info` otherwise.
 pub fn init(dir: &Path) -> io::Result<()> {
     prune(dir, MAX_AGE);
     let sink = Sink::open(dir, MAX_BYTES)?;
-    let level = crate::migrate::env("XHAPE_LOG", "FLUX_LOG")
+    let level = std::env::var_os("XHAPE_LOG")
         .and_then(|value| value.into_string().ok())
         .and_then(|value| value.parse().ok())
         .unwrap_or(LevelFilter::Info);

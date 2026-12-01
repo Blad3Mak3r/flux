@@ -9,7 +9,7 @@ use super::*;
 use crate::test_util::write_file;
 use crate::{FrameRate, Session};
 
-/// A saved show in `dir/show/show.flx` with a linked song and a linked video in `dir/media`.
+/// A saved show in `dir/show/show.xhape` with a linked song and a linked video in `dir/media`.
 pub fn linked_show(dir: &TempDir) -> (Session, Project, PathBuf) {
     let song = write_file(&dir.path().join("media"), "song.wav", b"song");
     let clip = write_file(&dir.path().join("media"), "Clip.mp4", b"clip");
@@ -18,13 +18,13 @@ pub fn linked_show(dir: &TempDir) -> (Session, Project, PathBuf) {
     project.assets.push(session.import_audio(&song).unwrap());
     session.update(project.clone());
     let state = session.import_video(&clip, 0).unwrap();
-    let flx = dir.path().join("show").join("show.flx");
-    fs::create_dir_all(flx.parent().unwrap()).unwrap();
-    let saved = session.save(&state.project, &flx).unwrap();
-    (session, saved, flx)
+    let xhape_file = dir.path().join("show").join("show.xhape");
+    fs::create_dir_all(xhape_file.parent().unwrap()).unwrap();
+    let saved = session.save(&state.project, &xhape_file).unwrap();
+    (session, saved, xhape_file)
 }
 
-pub fn entries_of(flx: &Path) -> Vec<String> {
-    let zip = zip::ZipArchive::new(fs::File::open(flx).unwrap()).unwrap();
+pub fn entries_of(xhape_file: &Path) -> Vec<String> {
+    let zip = zip::ZipArchive::new(fs::File::open(xhape_file).unwrap()).unwrap();
     zip.file_names().flatten().map(|n| n.into_owned()).collect()
 }

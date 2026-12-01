@@ -47,5 +47,5 @@ tracks send nothing, like the other cue tracks.
 Each scene is a cue of kind DMX in the Live view, with its channel count and the time to it, and GO jumps to it like
 any other cue. The show check reports a DMX track that has no destination or whose destination has an invalid host.
 
-The format of the track is in [the project file format](fxtc-format.md) and the threads in
+The format of the track is in [the project file format](project-format.md) and the threads in
 [timecode signals](timecode-signals.md).

@@ -197,8 +197,8 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let project = sample_project();
 
-        for name in ["show.xhape", "show.flx", "show.fxtc"] {
-            let path = dir.path().join(name);
+        {
+            let path = dir.path().join("show.xhape");
             save(&path, &project, &disk_sources(&dir), &HashMap::new()).unwrap();
             let (opened, mut archive) = open(&path).unwrap();
 
@@ -210,7 +210,7 @@ mod tests {
     #[test]
     fn save_then_open_should_bundle_the_video_and_keep_it_when_resaving() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.flx");
+        let path = dir.path().join("show.xhape");
         let project = video_project();
         save(&path, &project, &video_sources(&dir), &HashMap::new()).unwrap();
 
@@ -230,7 +230,7 @@ mod tests {
             ("a1".to_owned(), AssetSource::Archive(path.clone())),
             ("v1".to_owned(), AssetSource::Archive(path.clone())),
         ]);
-        let copy = dir.path().join("copy.flx");
+        let copy = dir.path().join("copy.xhape");
         save(&copy, &project, &from_archive, &HashMap::new()).unwrap();
         assert_eq!(
             entry_names(&copy),
@@ -241,7 +241,7 @@ mod tests {
     #[test]
     fn saved_archive_should_contain_project_json_and_the_audio_entry() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         save(
             &path,
             &sample_project(),
@@ -263,7 +263,7 @@ mod tests {
     #[test]
     fn save_should_keep_assets_when_resaving_in_place_from_the_opened_archive() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         save(
             &path,
             &sample_project(),
@@ -286,7 +286,7 @@ mod tests {
     #[test]
     fn save_should_leave_the_existing_file_untouched_when_an_asset_source_is_missing() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         save(
             &path,
             &sample_project(),
@@ -316,7 +316,7 @@ mod tests {
     #[test]
     fn save_should_fail_without_a_source_for_every_asset() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
 
         let result = save(&path, &sample_project(), &HashMap::new(), &HashMap::new());
 
@@ -327,7 +327,7 @@ mod tests {
     #[test]
     fn a_vj_show_should_be_saved_in_its_own_shape_and_open_again() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("vj.flx");
+        let path = dir.path().join("vj.xhape");
         let mut project = Project::new("Gira", FrameRate::Fps25);
         project.mode = crate::ProjectMode::Vj;
         let mut n = 0;
@@ -354,7 +354,7 @@ mod tests {
     #[test]
     fn read_meta_should_tell_a_vj_show_and_count_its_grid() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("vj.flx");
+        let path = dir.path().join("vj.xhape");
         let mut project = Project::new("Gira", FrameRate::Fps25);
         project.mode = crate::ProjectMode::Vj;
         let mut n = 0;
@@ -376,7 +376,7 @@ mod tests {
     #[test]
     fn save_should_store_the_preview_next_to_the_audio_and_read_preview_should_return_it() {
         let dir = TempDir::new().unwrap();
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         let fresh = previews(AUDIO_BYTES);
 
         save(&path, &sample_project(), &disk_sources(&dir), &fresh).unwrap();
@@ -395,11 +395,11 @@ mod tests {
     #[test]
     fn save_should_copy_the_preview_from_the_source_archive_when_there_is_no_new_one() {
         let dir = TempDir::new().unwrap();
-        let original = dir.path().join("show.fxtc");
+        let original = dir.path().join("show.xhape");
         let fresh = previews(AUDIO_BYTES);
         save(&original, &sample_project(), &disk_sources(&dir), &fresh).unwrap();
 
-        let copy = dir.path().join("copy.fxtc");
+        let copy = dir.path().join("copy.xhape");
         let sources = HashMap::from([("a1".to_owned(), AssetSource::Archive(original))]);
         save(&copy, &sample_project(), &sources, &HashMap::new()).unwrap();
 
@@ -412,7 +412,7 @@ mod tests {
     #[test]
     fn save_should_not_invent_a_preview_for_an_archive_that_has_none() {
         let dir = TempDir::new().unwrap();
-        let original = dir.path().join("show.fxtc");
+        let original = dir.path().join("show.xhape");
         save(
             &original,
             &sample_project(),
@@ -421,7 +421,7 @@ mod tests {
         )
         .unwrap();
 
-        let copy = dir.path().join("copy.fxtc");
+        let copy = dir.path().join("copy.xhape");
         let sources = HashMap::from([("a1".to_owned(), AssetSource::Archive(original))]);
         save(&copy, &sample_project(), &sources, &HashMap::new()).unwrap();
 

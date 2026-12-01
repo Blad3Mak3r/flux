@@ -159,7 +159,7 @@ mod tests {
         let mut project = session.new_project("Show", FrameRate::Fps25);
         let asset = session.import_audio(&file).unwrap();
         project.assets.push(asset.clone());
-        let path = dir.path().join("show.fxtc");
+        let path = dir.path().join("show.xhape");
         let session = Arc::new(Mutex::new(session));
         if analysed {
             analyze(&session, &SharedAudio::default(), &asset, &mut |_| ()).unwrap();

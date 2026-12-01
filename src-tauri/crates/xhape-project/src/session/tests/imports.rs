@@ -57,7 +57,7 @@ fn import_video_should_add_a_track_with_a_clip_and_save_the_file() {
         (asset.id.as_str(), 50)
     );
 
-    let path = dir.path().join("show.flx");
+    let path = dir.path().join("show.xhape");
     session.save(&state.project, &path).unwrap();
     let (reopened, mut archive) = archive::open(&path).unwrap();
     // The video stays where it is: the archive holds only the link.
@@ -101,7 +101,7 @@ fn replace_video_should_move_every_clip_to_the_new_file_and_undo_should_bring_it
     // Undo is the old project sent back: its file is still known.
     session.update(before.project.clone());
     assert_eq!(session.video_path(&old, &cache).unwrap(), mp4);
-    let path = dir.path().join("show.flx");
+    let path = dir.path().join("show.xhape");
     session.save(&after.project, &path).unwrap();
     let (_, mut archive) = archive::open(&path).unwrap();
     let mut bytes = Vec::new();
@@ -215,7 +215,7 @@ fn import_vj_video_should_fill_the_cell_save_the_file_and_follow_a_replace() {
         (&clip.asset, clip.column.as_ref()),
         (&asset.id, Some(column))
     );
-    let path = dir.path().join("show.flx");
+    let path = dir.path().join("show.xhape");
     session.save(&state.project, &path).unwrap();
     let (saved, _) = archive::open(&path).unwrap();
     assert_eq!(saved.videos[0].id, asset.id);
@@ -259,7 +259,7 @@ fn video_path_should_copy_a_saved_video_out_of_the_archive_once() {
     let cache = dir.path().join("cache");
     assert_eq!(session.video_path(&asset, &cache).unwrap(), mp4);
 
-    let path = dir.path().join("show.flx");
+    let path = dir.path().join("show.xhape");
     session.save(&state.project, &path).unwrap();
     let mut reopened = Session::default();
     reopened.open(&path).unwrap();
@@ -300,7 +300,7 @@ fn save_should_drop_a_video_no_clip_shows() {
     });
 
     let saved = session
-        .save(&project, &dir.path().join("show.flx"))
+        .save(&project, &dir.path().join("show.xhape"))
         .unwrap();
 
     assert!(saved.videos.is_empty());
@@ -310,7 +310,7 @@ fn save_should_drop_a_video_no_clip_shows() {
 fn publishing_a_snapshot_should_preserve_an_embedded_video_restored_by_undo() {
     let dir = TempDir::new().unwrap();
     let mp4 = write_file(dir.path(), "intro.mp4", b"h264");
-    let path = dir.path().join("show.flx");
+    let path = dir.path().join("show.xhape");
     let mut session = Session::default();
     session.new_project("Show", FrameRate::Fps25);
     let mut project = session.import_video(&mp4, 0).unwrap().project;

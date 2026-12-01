@@ -49,25 +49,15 @@ pub(super) fn take_string(bytes: &[u8]) -> Option<(&str, &[u8])> {
     Some((text, rest))
 }
 
-/// The address with the `/flux/` prefix of before the rename written `/xhape/`, so that the rest of
-/// the app only matches `/xhape/...`.
-fn canonical(address: &str) -> std::borrow::Cow<'_, str> {
-    match address.strip_prefix("/flux/") {
-        Some(rest) => format!("/xhape/{rest}").into(),
-        None => address.into(),
-    }
-}
-
 pub(super) fn decode_message(packet: &[u8]) -> Option<OscMessage> {
     let (address, rest) = take_string(packet)?;
     if !address.starts_with('/') {
         return None;
     }
-    let address = canonical(address);
     // OSC 1.0 senders may leave the type tags out, which means no arguments.
     let Some((tags, mut data)) = take_string(rest).filter(|(tags, _)| tags.starts_with(',')) else {
         return Some(OscMessage {
-            address: address.into_owned(),
+            address: address.to_owned(),
             args: Vec::new(),
         });
     };
@@ -98,7 +88,7 @@ pub(super) fn decode_message(packet: &[u8]) -> Option<OscMessage> {
         }
     }
     Some(OscMessage {
-        address: address.into_owned(),
+        address: address.to_owned(),
         args,
     })
 }
