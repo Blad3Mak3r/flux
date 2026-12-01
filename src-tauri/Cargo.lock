@@ -7518,7 +7518,34 @@ dependencies = [
 ]
 
 [[package]]
-name = "xhape"
+name = "xhape-audio"
+version = "0.4.1"
+dependencies = [
+ "rubato",
+ "serde",
+ "symphonia",
+ "thiserror 2.0.21",
+ "xhape-core",
+ "xhape-project",
+]
+
+[[package]]
+name = "xhape-capture"
+version = "0.2.2"
+dependencies = [
+ "ffmpeg-next",
+]
+
+[[package]]
+name = "xhape-core"
+version = "0.4.1"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "xhape-desktop"
 version = "0.4.1"
 dependencies = [
  "base64 0.22.1",
@@ -7549,33 +7576,6 @@ dependencies = [
  "xhape-video",
  "xhape-voice",
  "zip",
-]
-
-[[package]]
-name = "xhape-audio"
-version = "0.4.1"
-dependencies = [
- "rubato",
- "serde",
- "symphonia",
- "thiserror 2.0.21",
- "xhape-core",
- "xhape-project",
-]
-
-[[package]]
-name = "xhape-capture"
-version = "0.2.2"
-dependencies = [
- "ffmpeg-next",
-]
-
-[[package]]
-name = "xhape-core"
-version = "0.4.1"
-dependencies = [
- "serde",
- "thiserror 2.0.21",
 ]
 
 [[package]]

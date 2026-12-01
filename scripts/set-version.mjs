@@ -71,7 +71,7 @@ export const TARGETS = {
   "src-tauri/crates/xhape-text/Cargo.toml": [place(crateVersion)],
   // The app and its eight crates.
   "src-tauri/Cargo.lock": [
-    place(/(name = "(?:xhape|xhape-core|xhape-project|xhape-audio|xhape-engine|xhape-voice|xhape-video|xhape-render|xhape-text)"\r?\nversion = ")([^"]+)(")/, 9),
+    place(/(name = "(?:xhape-desktop|xhape-core|xhape-project|xhape-audio|xhape-engine|xhape-voice|xhape-video|xhape-render|xhape-text)"\r?\nversion = ")([^"]+)(")/, 9),
   ],
   "README.md": [
     place(/(<img alt="Version )([^"]+)(")/),
