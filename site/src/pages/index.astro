@@ -167,7 +167,7 @@ const base = import.meta.env.BASE_URL;
 <defs><pattern id="g-min" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0V20M0 20H20" class="t-minor"/></pattern><pattern id="g-maj" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0V100M0 100H100" class="t-major"/></pattern></defs>
 <rect width="600" height="330" class="t-screen"/><rect width="600" height="330" fill="url(#g-min)"/><rect width="600" height="330" fill="url(#g-maj)"/>
 <rect x="10.5" y="58.5" width="150" height="64" class="fs-box"/>
-<text x="22" y="77" class="fs-mono">.flx</text><text x="22" y="94" class="fs-name" data-i18n="f_project">Project</text><text x="22" y="110" class="fs-sub" data-i18n="f_project_s">tracks and audio</text>
+<text x="22" y="77" class="fs-mono">.xhape</text><text x="22" y="94" class="fs-name" data-i18n="f_project">Project</text><text x="22" y="110" class="fs-sub" data-i18n="f_project_s">tracks and audio</text>
 <path d="M160 90H210" class="fs-trace"/><rect x="204" y="87" width="6" height="6" class="fs-node"/>
 <rect x="210.5" y="60.5" width="170" height="180" class="fs-core"/><path d="M210 120.5H381M210 180.5H381" class="fs-div"/>
 <text x="226" y="88" class="fs-name" data-i18n="f_clock">Clock</text><text x="226" y="106" class="fs-sub" data-i18n="f_clock_s">audio device samples</text>
@@ -284,12 +284,12 @@ const base = import.meta.env.BASE_URL;
   <h2 id="h-project"><span data-i18n="h_project">Project files and media</span></h2>
   <div class="split">
     <div>
-      <p class="prose" data-i18n="project_p">Choose CUE or VJ when you create a <span class="m">.flx</span> project. Xhape saves the show in the project and links to media on disk by default. Use File → Media to relink files or collect them when moving a show. Legacy <span class="m">.fxtc</span> projects still open.</p>
+      <p class="prose" data-i18n="project_p">Choose CUE or VJ when you create a <span class="m">.xhape</span> project. Xhape saves the show in the project and links to media on disk by default. Use File → Media to relink files or collect them when moving a show.</p>
     </div>
     <figure class="fig">
       <div class="tree">
-        <span class="m">show.flx</span>
-        <dl aria-label="Contents of a .flx file" data-i18n-aria="tree_label">
+        <span class="m">show.xhape</span>
+        <dl aria-label="Contents of a .xhape file" data-i18n-aria="tree_label">
           <div><dt class="m">project.json</dt><dd data-i18n="tree1">show data and media links</dd></div>
           <div><dt class="m">audio/</dt><dd data-i18n="tree2">embedded audio, if present</dd></div>
           <div><dt class="m">video/</dt><dd data-i18n="tree3">embedded video or images, if present</dd></div>
@@ -313,7 +313,7 @@ const base = import.meta.env.BASE_URL;
     <div>
       <h3 data-i18n="st_on">Features</h3>
       <ul class="on">
-        <li data-i18n="st1">.flx projects with several timelines</li>
+        <li data-i18n="st1">.xhape projects with several timelines</li>
         <li data-i18n="st2">Audio and notes tracks, tempo detection, metronome</li>
         <li data-i18n="st3">LTC and MTC generation, with a full transport</li>
         <li data-i18n="st4">MIDI and OSC cue tracks</li>
@@ -342,7 +342,7 @@ const base = import.meta.env.BASE_URL;
     <dl>
       <div><dt data-i18n="o_version">Version</dt><dd class="m"><span data-version>{version}</span></dd></div>
       <div><dt data-i18n="o_platforms">Platforms</dt><dd data-i18n="o_platforms_v">Windows, Linux</dd></div>
-      <div><dt data-i18n="o_format">Project file</dt><dd class="m">.flx</dd></div>
+      <div><dt data-i18n="o_format">Project file</dt><dd class="m">.xhape</dd></div>
     </dl>
     <a class="btn" href="https://github.com/Blad3Mak3r/xhape/releases/latest" data-i18n="download_xhape">Download Xhape</a>
   </div>

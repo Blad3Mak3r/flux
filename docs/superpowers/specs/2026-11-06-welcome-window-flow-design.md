@@ -9,9 +9,9 @@
 
 ## Direction
 
-The close action reuses the existing transition and unsaved-dialog ownership rather than introducing a second close path. The backend builds the welcome window before destroying the editor, so Flux never has zero windows.
+The close action reuses the existing transition and unsaved-dialog ownership rather than introducing a second close path. The backend builds the welcome window before destroying the editor, so Xhape never has zero windows.
 
-Recent-project badges are presentation only. They derive from the displayed project name, do not alter `.fxtc` data, and use the established dark bench-instrument palette with square edges and high-contrast text. Examples: `Titanium` becomes `T`; `MegaSuper Proyecto To Guapo` becomes `MSP`.
+Recent-project badges are presentation only. They derive from the displayed project name, do not alter `.xhape` data, and use the established dark bench-instrument palette with square edges and high-contrast text. Examples: `Titanium` becomes `T`; `MegaSuper Proyecto To Guapo` becomes `MSP`.
 
 ## Boundaries and validation
 

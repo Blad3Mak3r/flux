@@ -4,8 +4,6 @@
 
 # Xhape
 
-Xhape was previously called FLUX.
-
 **Build the show. Run the show. Trust the clock.**
 
 A desktop app that turns songs, events and cues into one project with a master timecode clock:
@@ -85,7 +83,7 @@ It is built for three people who share one project file:
 
 ### Everywhere
 
-- **Portable projects.** A `.flx` file is a zip with `project.json`; audio, video and images are linked by path (a
+- **Portable projects.** A `.xhape` file is a zip with `project.json`; audio, video and images are linked by path (a
   video can be several GB), missing files show as offline and can be relinked or searched for, and **Collect media**
   gathers everything beside the project to move it.
 - **English and Spanish.** Every string is translatable, with the language saved per computer.
@@ -99,7 +97,7 @@ so the time you see is the time you send.
 
 ```mermaid
 flowchart LR
-    P[".flx project<br/>timelines · tracks · audio"] --> E
+    P[".xhape project<br/>timelines · tracks · audio"] --> E
 
     subgraph E["Rust backend (the master clock)"]
         direction TB
@@ -178,7 +176,7 @@ docs/            Specs and guides
 | Crate | Holds |
 | --- | --- |
 | `xhape-core` | Frame rates, timecode and the sample clock. |
-| `xhape-project` | The `.flx` / `.fxtc` model, archive, migrations and the editing session. |
+| `xhape-project` | The `.xhape` model, archive, migrations and the editing session. |
 | `xhape-audio` | Decoding, waveform peaks and tempo detection. |
 | `xhape-engine` | Transport, LTC and MTC, mixer, cues, outputs, device lookup and cue firing. |
 | `xhape-voice` | Speech generation for operator tracks. |
@@ -192,7 +190,7 @@ the files below.
 
 | Guide | Covers |
 | --- | --- |
-| [Project format](docs/fxtc-format.md) | The `.flx` / `.fxtc` archive: layout, fields and versioning. |
+| [Project format](docs/project-format.md) | The `.xhape` archive: layout, fields and versioning. |
 | [Timecode signals](docs/timecode-signals.md) | How LTC and MTC are encoded and sent. |
 | [Setlists and show operation](docs/setlists.md) | Preparing and running a setlist, GO and transitions. |
 | [Remote control](docs/remote-control.md) | MIDI controllers and OSC as a remote. |
@@ -212,7 +210,7 @@ Xhape is in early development (`0.4.1`).
 
 | Available today | Not built yet |
 | --- | --- |
-| `.flx` projects with several timelines | Chasing an external timecode |
+| `.xhape` projects with several timelines | Chasing an external timecode |
 | Audio and notes tracks, tempo detection, metronome | macOS release builds |
 | LTC and MTC generation, with a full transport | |
 | MIDI and OSC cue tracks | |

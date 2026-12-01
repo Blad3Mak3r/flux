@@ -20,7 +20,7 @@ the cues from the project and computes their state and countdowns (`src-tauri/cr
 
 ## Project file format
 
-New projects use the `.xhape` extension; legacy `.flx` and `.fxtc` projects remain supported (and open forever). All are the same **zip container** holding:
+Projects use the `.xhape` extension: a **zip container** holding:
 
 - `project.json` — the full project description: one or more **timelines** (each with its own tracks, audio and notes,
   frame rate and start offset), the audio assets they share, and the output configuration (MTC/LTC settings, device
@@ -29,7 +29,7 @@ New projects use the `.xhape` extension; legacy `.flx` and `.fxtc` projects rema
   select the active one, set its timecode); the UI only shows the project it answers with.
 - Media (audio, video, images) is **linked by path**, not bundled: a video can be several GB. Each asset has an optional `link` (absolute path plus a path relative to the project file); missing media is *offline*, never an error. Projects from before format 16, and generated speech, keep their media embedded under `audio/` and `video/`. **File > Media…** lists, relinks, searches and collects it (`xhape-project/src/media.rs`).
 
-The full spec (layout, fields, versioning, device-name hints) is in [docs/fxtc-format.md](docs/fxtc-format.md); the
+The full spec (layout, fields, versioning, device-name hints) is in [docs/project-format.md](docs/project-format.md); the
 code is `src-tauri/crates/xhape-project/`.
 
 ## Logging and diagnostics
@@ -64,7 +64,7 @@ The logic lives in `src-tauri/crates/`, none of which depends on Tauri:
 | Crate | Holds |
 | --- | --- |
 | `xhape-core` | `FrameRate`, `Timecode`, the sample `Clock`, `ENGINE_RATE`. |
-| `xhape-project` | The `.flx` / legacy `.fxtc` model, archive, migrations, the editing `Session` and its operations. |
+| `xhape-project` | The `.xhape` model, archive, migrations, the editing `Session` and its operations. |
 | `xhape-audio` | Decoding, waveform peaks, tempo detection. |
 | `xhape-engine` | Transport, LTC/MTC, mixer, cues, outputs, device lookup, cue firing (MIDI/OSC). |
 | `xhape-video` | Video files through FFmpeg: probing, frame-exact decoding on a thread, timecode-to-frame mapping. |
