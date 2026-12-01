@@ -284,3 +284,28 @@ it("lists nodes under their category and shows a choice input as a menu of named
   expect(screen.queryByRole("spinbutton", { name: "Shape" })).toBeNull();
   expect(screen.getByRole("spinbutton", { name: /Beats/ })).toBeTruthy();
 });
+
+it("edits the code of a shader node, starting from the default the backend gives", async () => {
+  const user = userEvent.setup();
+  const shader: GraphPatch = {
+    ...generator,
+    nodes: [{ id: "shader", kind: "shader", values: {}, x: 48, y: 60 }],
+    output: "shader",
+  };
+  answer("graph_patches", [shader]);
+  answer("graph_catalog", { presets: [], defaultShader: "fn shade() {}", nodes: [
+    { kind: "shader", category: "compose", output: "image", inputs: [
+      { name: "source", type: "image" },
+      { name: "a", type: "scalar", default: 0 },
+    ] },
+  ] });
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const code = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: /Shader code/ });
+  expect(code.value).toBe("fn shade() {}");
+  await user.click(code);
+  await user.type(code, " // mine");
+  await user.tab();
+  await user.click(screen.getByRole("button", { name: "Apply graph" }));
+  expect(calls("graph_save")).toMatchObject([{ patch: { nodes: [{ id: "shader", code: "fn shade() {} // mine" }] } }]);
+});

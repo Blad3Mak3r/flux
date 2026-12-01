@@ -5,10 +5,13 @@ import { inputLabel, nodeLabel, optionLabel } from "./GraphCanvas";
 
 const RGB = ["red", "green", "blue"] as const;
 
-export function GraphInspector({ patch, node, definition, setValue, setColour, setExposure, setControl, disconnect, makeOutput, removeNode }: {
+export function GraphInspector({ patch, node, definition, defaultShader, setCode, setValue, setColour, setExposure, setControl, disconnect, makeOutput, removeNode }: {
   patch: GraphPatch;
   node: GraphNode | undefined;
   definition: GraphNodeType | undefined;
+  /** What a Shader node runs until it has code of its own. */
+  defaultShader: string;
+  setCode: (code: string | undefined) => void;
   setValue: (port: string, value: number | undefined) => void;
   setColour: (values: Record<string, number>) => void;
   setExposure: (port: string, name: string | undefined) => void;
@@ -39,6 +42,20 @@ export function GraphInspector({ patch, node, definition, setValue, setColour, s
                 const hex = event.currentTarget.value;
                 setColour(Object.fromEntries(RGB.map((input, i) => [input, parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255])));
               }} />
+            </label>
+          )}
+          {node.kind === "shader" && (
+            <label className="graph-field graph-field-stacked graph-code">
+              <span>{t("graph.shaderCode")}</span>
+              <textarea key={`${node.id}:${node.code ?? ""}`} defaultValue={node.code ?? defaultShader}
+                spellCheck={false} autoCapitalize="off" autoCorrect="off" wrap="off" aria-describedby="graph-code-hint"
+                maxLength={32768}
+                onBlur={(event) => {
+                  const code = event.currentTarget.value;
+                  if (code !== (node.code ?? defaultShader)) setCode(code === defaultShader ? undefined : code);
+                }}
+                onKeyDown={(event) => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) event.currentTarget.blur(); }} />
+              <small id="graph-code-hint">{t("graph.shaderCodeHint")}</small>
             </label>
           )}
           {definition.inputs.map((input) => {

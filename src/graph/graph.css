@@ -241,6 +241,9 @@
 .graph-field-stacked { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .graph-field input { width: 100%; font-family: var(--font-measure); }
 .graph-parameter { display: grid; gap: 4px; }
+.graph-code textarea { width: 100%; min-height: 160px; height: 240px; padding: 8px; background: var(--screen); border: 1px solid var(--rule); color: var(--ink); font: 12px/1.45 var(--font-measure); tab-size: 4; white-space: pre; overflow: auto; resize: vertical; }
+.graph-code textarea:focus-visible { border-color: var(--phosphor-dim); }
+.graph-code small { color: var(--ink-dim); }
 .graph-parameter-range { width: 100%; accent-color: var(--phosphor); }
 .graph-expose { display: flex; align-items: center; gap: 5px; color: var(--ink-dim); }
 .graph-duration { margin-bottom: 16px; }
