@@ -10,7 +10,7 @@ mod edit;
 mod presets;
 pub mod shader;
 pub use edit::{CanvasEdit, CanvasEditResult};
-pub use presets::{generator_presets, mixer_presets};
+pub use presets::{effect_presets, generator_presets, mixer_presets};
 
 const MAX_NODES: usize = 64;
 const MAX_PATCHES: usize = 64;
@@ -46,9 +46,11 @@ impl Library {
             .find(|patch| patch.kind == PatchKind::Generator && patch.id == id)
     }
 
+    /// The effect graph `id`: one of the project's, or a built-in one.
     pub fn effect(&self, id: &str) -> Option<&Patch> {
         self.patches
             .iter()
+            .chain(effect_presets())
             .find(|patch| patch.kind == PatchKind::Effect && patch.id == id)
     }
 
@@ -1638,6 +1640,24 @@ mod tests {
             }
         }
         assert_eq!(mixer_presets().len(), 3);
+    }
+
+    #[test]
+    fn the_built_in_effects_are_valid_effect_graphs_the_library_finds() {
+        let library = Library::default();
+        let names: Vec<_> = effect_presets().iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(
+            names,
+            ["Soft Glow", "Echo Trails", "RGB Split", "Kaleido Mirror"]
+        );
+        for preset in effect_presets() {
+            preset.order().unwrap();
+            assert_eq!(preset.kind, PatchKind::Effect);
+            assert!(preset.id.starts_with("builtin/"));
+            assert!(library.effect(&preset.id).is_some());
+            assert!(library.generator(&preset.id).is_none());
+            assert!(preset.nodes.iter().any(|n| n.kind == NodeKind::InputA));
+        }
     }
 
     #[test]
