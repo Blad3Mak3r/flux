@@ -781,3 +781,148 @@ fn shader_plasma() -> Patch {
         edges: Vec::new(),
     }
 }
+
+/// The mixer graphs built in: they mix the clip leaving a layer with the one arriving, as the
+/// transition of a layer, or a layer with what is below as its mixer (where the transition stays
+/// at 1, so they show the layer whole). Each shows the incoming picture over the outgoing one
+/// through a mask that the Transition node grows from nothing to everything.
+pub fn mixer_presets() -> &'static [Patch] {
+    static PRESETS: LazyLock<[Patch; 3]> =
+        LazyLock::new(|| [wipe(), noise_dissolve(), circle_reveal()]);
+    &*PRESETS
+}
+
+/// A reveal: the incoming picture, cut by the Shader node's mask, over the outgoing one. In the
+/// shader `c` is the progress (wired from the Transition node), the other numbers are the preset's.
+fn reveal(
+    id: &str,
+    name: &str,
+    code: &str,
+    exposed: Vec<ExposedInput>,
+    values: &[(&str, f32)],
+) -> Patch {
+    let mut mask = node("mask", NodeKind::Shader, 464.0, 250.0, values);
+    mask.code = Some(code.into());
+    Patch {
+        id: id.into(),
+        name: name.into(),
+        kind: PatchKind::Mixer,
+        duration: 1.0,
+        nodes: vec![
+            node("from", NodeKind::InputA, 48.0, 48.0, &[]),
+            node("to", NodeKind::InputB, 48.0, 250.0, &[]),
+            node("progress", NodeKind::Transition, 48.0, 450.0, &[]),
+            mask,
+            node("output", NodeKind::Over, 680.0, 120.0, &[]),
+        ],
+        edges: vec![
+            edge("to", "mask", "source"),
+            edge("progress", "mask", "c"),
+            edge("mask", "output", "a"),
+            edge("from", "output", "b"),
+        ],
+        output: "output".into(),
+        comments: Vec::new(),
+        exposed,
+    }
+}
+
+fn mask_control(input: &str, name: &str, min: f32, max: f32) -> ExposedInput {
+    ExposedInput {
+        node: "mask".into(),
+        input: input.into(),
+        name: name.into(),
+        control: Control::Number { min, max },
+    }
+}
+
+const FRONT: &str = "
+// The mask is 1 behind the front and 0 ahead of it; the front runs from before the picture to
+// past it as the progress goes from 0 to 1, whatever the softness.
+fn front_mask(at: f32, progress: f32, soft: f32) -> f32 {
+    let s = max(soft, 0.001);
+    let front = progress * (1.0 + s) - s;
+    return 1.0 - smoothstep(front, front + s, at);
+}
+";
+
+fn wipe() -> Patch {
+    let code = format!(
+        "{FRONT}
+fn shade(uv: vec2f, size: vec2f, time: f32, a: f32, b: f32, c: f32, d: f32, e: f32, f: f32, g: f32, h: f32) -> vec4f {{
+    let r = radians(a);
+    let dir = vec2f(cos(r), sin(r));
+    let at = 0.5 + dot(uv - 0.5, dir) / (abs(dir.x) + abs(dir.y));
+    return source(uv) * front_mask(at, c, b);
+}}
+"
+    );
+    reveal(
+        "builtin/wipe",
+        "Wipe",
+        &code,
+        vec![
+            mask_control("a", "Angle", 0.0, 360.0),
+            mask_control("b", "Softness", 0.0, 1.0),
+        ],
+        &[("a", 0.0), ("b", 0.1)],
+    )
+}
+
+fn noise_dissolve() -> Patch {
+    let code = format!(
+        "{FRONT}
+fn hash(p: vec2f) -> f32 {{
+    return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
+}}
+
+fn value_noise(p: vec2f) -> f32 {{
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    return mix(
+        mix(hash(i), hash(i + vec2f(1.0, 0.0)), u.x),
+        mix(hash(i + vec2f(0.0, 1.0)), hash(i + vec2f(1.0, 1.0)), u.x),
+        u.y);
+}}
+
+fn shade(uv: vec2f, size: vec2f, time: f32, a: f32, b: f32, c: f32, d: f32, e: f32, f: f32, g: f32, h: f32) -> vec4f {{
+    let at = value_noise(uv * vec2f(size.x / size.y, 1.0) * a);
+    return source(uv) * front_mask(at, c, b);
+}}
+"
+    );
+    reveal(
+        "builtin/noise-dissolve",
+        "Noise Dissolve",
+        &code,
+        vec![
+            mask_control("a", "Scale", 1.0, 64.0),
+            mask_control("b", "Softness", 0.0, 1.0),
+        ],
+        &[("a", 8.0), ("b", 0.15)],
+    )
+}
+
+fn circle_reveal() -> Patch {
+    let code = format!(
+        "{FRONT}
+fn shade(uv: vec2f, size: vec2f, time: f32, a: f32, b: f32, c: f32, d: f32, e: f32, f: f32, g: f32, h: f32) -> vec4f {{
+    let shape = vec2f(size.x / size.y, 1.0);
+    let at = length((uv - vec2f(b, d)) * shape) / length(shape);
+    return source(uv) * front_mask(at, c, a);
+}}
+"
+    );
+    reveal(
+        "builtin/circle-reveal",
+        "Circle Reveal",
+        &code,
+        vec![
+            mask_control("a", "Softness", 0.0, 1.0),
+            mask_control("b", "Centre X", 0.0, 1.0),
+            mask_control("d", "Centre Y", 0.0, 1.0),
+        ],
+        &[("a", 0.1), ("b", 0.5), ("d", 0.5)],
+    )
+}
