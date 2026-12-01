@@ -7519,7 +7519,7 @@ dependencies = [
 
 [[package]]
 name = "xhape-audio"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "rubato",
  "serde",
@@ -7538,7 +7538,7 @@ dependencies = [
 
 [[package]]
 name = "xhape-core"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -7546,7 +7546,7 @@ dependencies = [
 
 [[package]]
 name = "xhape-desktop"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -7580,7 +7580,7 @@ dependencies = [
 
 [[package]]
 name = "xhape-engine"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "arc-swap",
  "cpal",
@@ -7612,7 +7612,7 @@ dependencies = [
 
 [[package]]
 name = "xhape-project"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "crc32fast",
  "serde",
@@ -7626,7 +7626,7 @@ dependencies = [
 
 [[package]]
 name = "xhape-render"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "naga",
  "pollster",
@@ -7648,7 +7648,7 @@ dependencies = [
 
 [[package]]
 name = "xhape-text"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "ab_glyph",
  "ab_glyph_rasterizer",
@@ -7659,7 +7659,7 @@ dependencies = [
 
 [[package]]
 name = "xhape-video"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "ffmpeg-next",
  "jpeg-encoder",
@@ -7676,7 +7676,7 @@ dependencies = [
 
 [[package]]
 name = "xhape-voice"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "reqwest 0.12.28",
  "serde",

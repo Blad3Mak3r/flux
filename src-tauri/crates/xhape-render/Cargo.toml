@@ -1,6 +1,6 @@
 [package]
 name = "xhape-render"
-version = "0.4.1"
+version = "0.5.0"
 license = "GPL-3.0-or-later"
 description = "Draws the video frames on an output window through the GPU (wgpu)"
 edition = "2024"
