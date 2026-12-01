@@ -23,15 +23,31 @@ Decide qué imagen debe producir el grafo y dónde la vas a usar.
 ## Construye el grafo y revisa la imagen
 
 1. Usa **Añadir nodo** para buscar un nodo por su nombre; la lista está agrupada por categorías y descrita en la [referencia de nodos](#referencia-de-nodos). Arrastra el título del nodo para moverlo por el lienzo. Selecciónalo para editar sus entradas numéricas en el **Inspector**. Si dejas un campo numérico vacío, se usa el valor predeterminado que aparece en él.
-2. Pulsa la **Salida** de un nodo y luego una entrada compatible de otro nodo. Conecta **Imagen** con **Imagen** y **Número** con **Número**. Para quitar un cable, selecciona el nodo que lo recibe y pulsa **Desconectar** junto a la entrada en el Inspector.
+2. Pulsa la **Salida** de un nodo y luego una entrada compatible de otro nodo, o arrastra desde la **Salida** hasta la entrada. Conecta **Imagen** con **Imagen** y **Número** con **Número**. Mira [Cables en el lienzo](#cables-en-el-lienzo) para mover, quitar o añadir nodos con los cables.
 3. Selecciona el nodo de imagen que debe producir el resultado final y pulsa **Usar como salida del grafo**. El grafo necesita una salida de imagen y conexiones sin ciclos.
 4. La **Previsualización** se actualiza al editar el borrador. Pulsa **Pausar** para congelar la imagen y **Reanudar** para continuar.
+
+5. Las entradas numéricas sin cable muestran su valor en el nodo: mira [Valores y miniaturas en los nodos](#valores-y-miniaturas-en-los-nodos).
 
 Los efectos y mezcladores pueden usar **Entradas de muestra** o **Show actual**. Para probar el borrador con el show, lanza un clip y deja abierto un monitor o una salida VJ. La previsualización toma las capas antes de los efectos de composición y del mapeo de salida. El efecto se muestra sobre la imagen mezclada. El mezclador combina las capas reales con el borrador. El borrador solo afecta a la previsualización hasta que lo apliques.
 
 En un generador, **Duración del clip nuevo (s)** fija la duración inicial de los clips que crees con ese grafo. Para cambiar la duración de un clip existente, usa el inspector del clip.
 
 El selector **Color** cambia los valores rojo, verde y azul de un nodo **Color uniforme** o **Tinte** cuando esas entradas están sin conectar. El canal alfa tiene su propio control.
+
+### Cables en el lienzo
+
+- **Quitar un cable.** Pulsa con **Alt** (**Opción** en macOS) el cable, o la entrada conectada en la que termina. Seleccionar el nodo que lo recibe y pulsar **Desconectar** en el Inspector hace lo mismo.
+- **Mover un cable.** Arrastra desde una entrada conectada: el cable va con el puntero, aún unido a su salida. Suéltalo sobre otra entrada del mismo tipo para moverlo allí (sustituye el cable que esa entrada tuviera). Suéltalo sobre la entrada de la que venía, o sobre un nodo que no tenga esa entrada, para dejarlo como estaba. **Escape** lo devuelve a su sitio.
+- **Soltar un cable o añadir un nodo con él.** Suelta un cable, arrastrado desde una salida o recogido de una entrada, sobre un lugar vacío del lienzo. Un cable recogido se quita. En ese punto se abre una búsqueda que lista solo los tipos de nodo que tienen una entrada del tipo del cable y que se permiten en este tipo de grafo (un nodo Medios, por ejemplo, no se ofrece en un efecto). Elige uno, o escribe para acotar la lista y pulsa **Intro** para el primero, y el nodo se añade allí con el cable conectado a su primera entrada compatible. **Escape** cierra la búsqueda y no añade nada. **Deshacer** devuelve un cable que se quitó.
+
+El backend decide qué encaja: rechaza un cable de tipo equivocado, hacia el propio nodo, o hacia la **Velocidad** y el **Desfase** de un nodo Medios, que guardan números.
+
+### Valores y miniaturas en los nodos
+
+Una entrada sin cable muestra su número en su fila, en un pequeño indicador a la derecha. **Arrástralo** hacia los lados para cambiarlo (un píxel es un paso de la entrada; con **Mayús**, diez pasos), **haz doble clic** (o pulsa **Intro**) para escribir un valor y usa las flechas para ajustarlo. Si vacías el campo, vuelve al valor por defecto de la entrada, que el indicador muestra atenuado. Un arrastre completo es un solo paso de **Deshacer**. Una entrada que ofrece una elección (la forma de un **LFO**, un modo de **Mezcla**) muestra el nombre de la opción, que se elige en el Inspector. Los interruptores de una entrada expuesta y los canales de color de **Color uniforme**, **Tinte** o **Clave de croma** se ajustan en el Inspector, donde está el selector de color.
+
+Cada nodo que produce una imagen muestra en su cabecera, a la derecha, una pequeña miniatura en vivo: el grafo dibujado con ese nodo como salida, como lo mostraría la **Previsualización**. La imagen se dibuja pequeña, unos pocos nodos cada vez y a unas cuatro por segundo, solo para los nodos a la vista y solo mientras la ventana está visible, así que cuesta poco. **Pausar** en la Previsualización también congela las miniaturas. Una miniatura conserva su última imagen cuando el borrador no se puede dibujar un momento, y un nodo que recuerda fotogramas (**Retroalimentación**, **Estelas**) empieza de nuevo en cada dibujo de su miniatura. **Miniaturas** en la barra sobre el lienzo las oculta ; la elección se conserva para la próxima vez.
 
 ### Controla un grafo desde la ventana VJ
 
@@ -44,6 +60,10 @@ Cada clip o efecto que usa el grafo guarda su propio valor de cada control, así
 Un control del grafo se comporta como un ajuste integrado. Un número tiene el botón **~** para la [modulación](./vj-mode.md#modulation) sobre el rango del control, y en el modo de asignación puede asignarse a un control MIDI o a una dirección OSC y enlazarse a un mando del panel. Un interruptor también puede asignarse y enlazarse, como un número de 0 a 1 que se enciende a partir de la mitad, pero no puede modularse.
 
 El mezclador que activas con **Usar para mezclar capas** es uno para todo el show, así que sus controles cambian el propio grafo y los comparten todos sus usos. Un mezclador elegido para una capa o un grupo guarda su propio valor de cada control, como un clip. Guarda el proyecto VJ para conservar los valores en disco. Si conectas un cable a una entrada expuesta, su control desaparece.
+
+### Efectos incluidos
+
+Los efectos de grafo incluidos se describen en [Graph · `graph`](./vj-effects.md) de la guía de efectos (en inglés): **Soft Glow** (brillo suave), **Echo Trails** (estelas de eco), **RGB Split** (separación RGB) y **Kaleido Mirror** (espejo caleidoscópico). Copia uno con **Presets incluidos → Editar una copia** para ver cómo está hecho y cambiarlo.
 
 ### Mezclar una capa, un grupo o una transición
 
