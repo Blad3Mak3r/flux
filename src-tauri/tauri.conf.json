@@ -96,6 +96,12 @@
         ]
       }
     },
+    "windows": {
+      "nsis": {
+        "headerImage": "installer/nsis-header.bmp",
+        "sidebarImage": "installer/nsis-sidebar.bmp"
+      }
+    },
     "fileAssociations": [
       {
         "ext": ["xhape"],
