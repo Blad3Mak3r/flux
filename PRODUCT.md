@@ -49,7 +49,7 @@ QLab's cue and show-control model combined with a REAPER-style timeline and trac
 
 ## Brand Commitments
 
-The product name is **Xhape**, written with that casing in user-facing copy (it was called FLUX before). Xhape prepares and runs shows with audio, MIDI/OSC cues and a shared master timecode clock. Timecode is a core capability rather than part of the name. The look stays modern and dark-first, with a REAPER-like timeline and track interface. The modular F symbol lives in `branding/` and `src/assets/`; the app pairs it with the Xhape wordmark.
+The product name is **Xhape**, written with that casing in user-facing copy (it was called FLUX before). Xhape prepares and runs shows with audio, MIDI/OSC cues and a shared master timecode clock. Timecode is a core capability rather than part of the name. The look stays modern and dark-first, with a REAPER-like timeline and track interface. The sliced X symbol lives in `branding/` and `src/assets/`; the app pairs it with the Xhape wordmark.
 
 Existing work keeps working: projects open from `.xhape` and the legacy `.flx` and `.fxtc` (all three are registered as file associations), the first run of Xhape (`app.xhape.desktop`) copies settings, recents and presets from the old `com.fluxtimecode.app` folder, and OSC accepts the old `/flux/...` addresses as an alias of `/xhape/...`. Crate and package names still use `flux-*` for now.
 
