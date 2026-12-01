@@ -91,7 +91,7 @@ pub fn effective_voice<'a>(
     } else if let Some(v) = &project.voice {
         (Some(v), "project")
     } else {
-        (local, "flux")
+        (local, "xhape")
     }
 }
 
@@ -202,7 +202,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             effective_voice(&project, &project.timelines[0].tracks[0], Some("local")),
-            (Some("local"), "flux")
+            (Some("local"), "xhape")
         );
         project.voice = Some("project".into());
         assert_eq!(

@@ -2,7 +2,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Explicitly unassigned physical audio route; it must never open a default device.
-pub const UNASSIGNED_DEVICE: &str = "__flux_unassigned__";
+pub const UNASSIGNED_DEVICE: &str = "__xhape_unassigned__";
 
 use crate::{OscDestination, OutputConfig, ProjectError, Result};
 

@@ -8,7 +8,7 @@ import type { ActionView } from "../keymap/keys";
 
 export interface AudioChoice { id: string; name: string | null; users: number }
 
-export const UNASSIGNED = "__flux_unassigned__";
+export const UNASSIGNED = "__xhape_unassigned__";
 export const EMPTY_OUTPUT: OutputConfig = { audio: null, ltc: [], mtc: [] };
 export type AnalysisSource =
   | { kind: "off" }
@@ -90,15 +90,6 @@ export function initPreferences(): Promise<void> {
         accept(payload),
       );
       accept(await invoke<Preferences>("preferences_get"));
-      const legacy = localStorage.getItem("flux.locale");
-      if (legacy === "en" || legacy === "es") {
-        await changePreferences({
-          op: "locale",
-          locale: legacy,
-          onlyIfUnset: true,
-        });
-        localStorage.removeItem("flux.locale");
-      }
     } catch (err) {
       fail(err);
     } finally {
