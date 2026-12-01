@@ -4,6 +4,8 @@
 
 Open a [VJ project](./vj-mode.md) and choose **View → Graph editor**. The editor opens in its own window. Open a graph under **Project graphs**, or choose a **Graph template** and click **New graph**.
 
+![The Graph editor with a copy of the Chromatic Drift preset: the node list on the left, the graph of Time, Multiply, Sine, Solid color, Gradient and Mix nodes in the middle with Mix as the graph output, and the Inspector and preview on the right](./screenshots/graph-editor.jpg)
+
 ## Plan the graph
 
 Choose what the graph will produce and where you will use it.
@@ -30,6 +32,8 @@ The **Colour** picker edits the red, green and blue values of a **Solid color** 
 ### Control a graph from the VJ window
 
 Select a node and check **Expose in VJ** beside an unwired numeric input. Give the control a name and apply the graph. The control appears in the clip inspector for a generator, in the effect row for an effect, or in the Composition inspector for the active mixer. Type a value or scrub it to change the picture live.
+
+![A Solid color node selected in the Graph editor: the Inspector shows its colour, Red, Green, Blue and Alpha inputs, with Expose in VJ checked for Blue and the control named Blue](./screenshots/graph-editor-expose.jpg)
 
 Every clip or effect that uses the graph shares that value. Save the VJ project to keep it on disk. Connecting a wire to an exposed input removes its control.
 
