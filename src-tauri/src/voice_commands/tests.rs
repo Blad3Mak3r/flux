@@ -114,7 +114,7 @@ fn recording_round_trip(origin: xhape_project::operator::RecordingOrigin) {
     assert_eq!((orders[0].trim_start, orders[0].trim_end), (0, 0));
     assert_eq!(orders[0].status(None), xhape_project::VoiceStatus::Synced);
     assert_eq!(orders[0].generated.as_ref().unwrap().origin, origin);
-    let archive = dir.path().join("show.flx");
+    let archive = dir.path().join("show.xhape");
     session.save(&restored.project, &archive).unwrap();
     std::fs::remove_file(audio).unwrap();
     let mut reopened = xhape_project::Session::default();

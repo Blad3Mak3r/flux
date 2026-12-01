@@ -648,7 +648,7 @@ mod tests {
 
     #[test]
     fn a_static_text_should_keep_its_index_and_a_changed_one_get_a_new_one() {
-        let block = text(serde_json::json!({ "kind": "text", "text": "FLUX" }));
+        let block = text(serde_json::json!({ "kind": "text", "text": "XHAPE" }));
         let first = index(&block, at(0)).unwrap();
         assert_eq!(
             index(&block, at(9000)),
@@ -660,7 +660,7 @@ mod tests {
             Some(first),
             "beats mean nothing to all lines"
         );
-        let other = text(serde_json::json!({ "kind": "text", "text": "FLUX!" }));
+        let other = text(serde_json::json!({ "kind": "text", "text": "XHAPE!" }));
         assert_ne!(index(&other, at(0)), Some(first));
         let bigger = Moment {
             size: (320, 180),
