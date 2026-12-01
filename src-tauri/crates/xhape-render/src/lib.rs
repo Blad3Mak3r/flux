@@ -632,16 +632,16 @@ impl Screen {
                         // The shader's fourth number: the picture is BC1, opaque whatever it says.
                         effects[slot][3] = f32::from(u8::from(uploaded.block == 8));
                     }
-                    staged.push((binding, first..data.len() as u32));
+                    staged.push((binding, first..data.len() as u32, picture.mixer));
                 }
                 slot += 1;
             }
             match group {
-                None => steps.extend(
-                    staged
-                        .pop()
-                        .map(|(binding, range)| compose::Drawn::Picture(binding, range)),
-                ),
+                None => {
+                    steps.extend(staged.pop().map(|(binding, range, mixer)| {
+                        compose::Drawn::Picture(binding, range, mixer)
+                    }))
+                }
                 Some(group) if !staged.is_empty() && slot < MAX_LAYERS && group.opacity > 0.0 => {
                     // The group's mix is drawn whole, with its own effects in the slot after its
                     // pictures'.
@@ -660,11 +660,13 @@ impl Screen {
                     } else {
                         uses_scratch[MAX_LAYERS] = true;
                     }
-                    steps.push(compose::Drawn::Group(
-                        staged,
-                        first..data.len() as u32,
-                        group.graph_effects,
-                    ));
+                    steps.push(compose::Drawn::Group {
+                        pictures: staged,
+                        range: first..data.len() as u32,
+                        chain: group.graph_effects,
+                        mixer: group.mixer,
+                        transition: group.transition,
+                    });
                 }
                 Some(_) => {}
             }

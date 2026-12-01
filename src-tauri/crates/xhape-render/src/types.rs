@@ -79,11 +79,24 @@ pub struct Picture<'a> {
     pub opacity: f32,
     /// How it mixes with what is below, at its opacity.
     pub blend: Blend,
+    /// A mixer graph that mixes it with what is below in place of `blend`.
+    pub mixer: Option<MixerSource<'a>>,
     /// What is done to its colours and shape before it is drawn.
     pub effects: Effects,
     /// Read texel by texel with no smoothing, so a one pixel line stays one pixel: a test card's.
     /// The window is then drawn without smoothing too, wherever any picture asks for it.
     pub nearest: bool,
+}
+
+/// A mixer graph that mixes a picture or a group: the graph's InputA is what is drawn below it and
+/// InputB is the picture. The graphs are drawn on the GPU only.
+#[derive(Debug, Clone, Copy)]
+pub struct MixerSource<'a> {
+    pub patch: &'a xhape_project::graph::Patch,
+    /// The mixer's own value of each input the graph exposes, by key.
+    pub values: &'a std::collections::BTreeMap<String, f32>,
+    /// What the graph's Transition node gives: 1 for a layer's mixer, how far a transition is.
+    pub progress: f32,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -118,6 +131,11 @@ pub struct Group<'a> {
     /// How much the mix covers what is below, 0 to 1.
     pub opacity: f32,
     pub blend: Blend,
+    /// A mixer graph that mixes it with what is below in place of `blend`.
+    pub mixer: Option<MixerSource<'a>>,
+    /// Makes the group a transition: its last picture is the one arriving, which this mixer mixes
+    /// with the one before it (the one leaving; none when it comes in from nothing).
+    pub transition: Option<MixerSource<'a>>,
     /// What is done to the mix before it is drawn.
     pub effects: Effects,
 }

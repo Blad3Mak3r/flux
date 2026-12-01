@@ -11,6 +11,7 @@ fn picture(rgba: &[u8], place: [f32; 4], opacity: f32, blend: Blend) -> Picture<
         place,
         opacity,
         blend,
+        mixer: None,
         effects: Default::default(),
         graph: None,
         graph_effects: None,
@@ -715,6 +716,8 @@ fn group<'a>(pictures: &[Picture<'a>], opacity: f32, blend: Blend) -> Item<'a> {
         pictures: pictures.to_vec(),
         opacity,
         blend,
+        mixer: None,
+        transition: None,
         effects: Default::default(),
     })
 }
@@ -849,6 +852,8 @@ fn a_group_should_draw_its_effects_on_the_mix_of_its_layers() {
         pictures: layers.to_vec(),
         opacity: 1.0,
         blend: Blend::Alpha,
+        mixer: None,
+        transition: None,
         effects,
     });
     let plain = mix(&[group(&layers, 1.0, Blend::Alpha)], 4);

@@ -92,6 +92,8 @@ pub(super) struct MixerTargets {
     pub(super) layer: Image,
     pub(super) clear_picture: wgpu::BindGroup,
     pub(super) with_layer: [wgpu::BindGroup; 2],
+    /// A group's work texture and the mixer's input B, for a mixer inside a group.
+    pub(super) inner_with_layer: [wgpu::BindGroup; 2],
 }
 
 /// What a draw of a frame with effects needs from the screen.
@@ -111,13 +113,20 @@ pub(crate) struct Inputs<'a> {
 /// What one step of the first pass draws: a picture (its texture's group and the vertices that
 /// draw it), or a group of pictures (the same for each) with the vertices that draw their mix.
 pub(crate) enum Drawn<'a> {
-    Picture(wgpu::BindGroup, Range<u32>),
-    Group(
-        Vec<(wgpu::BindGroup, Range<u32>)>,
-        Range<u32>,
-        Option<crate::GraphEffects<'a>>,
-    ),
+    /// With the mixer graph that mixes it in place of its blend, if any.
+    Picture(wgpu::BindGroup, Range<u32>, Option<crate::MixerSource<'a>>),
+    Group {
+        pictures: Vec<DrawnPicture<'a>>,
+        range: Range<u32>,
+        chain: Option<crate::GraphEffects<'a>>,
+        /// Mixes the group's mix with what is below.
+        mixer: Option<crate::MixerSource<'a>>,
+        /// Mixes the last picture (arriving) with the one before it (leaving), a transition.
+        transition: Option<crate::MixerSource<'a>>,
+    },
 }
+
+pub(crate) type DrawnPicture<'a> = (wgpu::BindGroup, Range<u32>, Option<crate::MixerSource<'a>>);
 
 /// The textures a picture is drawn between: it is drawn into `to` over a copy of `from`, which the
 /// shader reads (as `backdrop`) for the light below.
@@ -130,6 +139,9 @@ pub(super) struct Pair<'a> {
 pub(crate) struct Compose {
     pub(super) graph_programs: Option<crate::graph::Programs>,
     pub(super) graph_pipeline: Option<wgpu::RenderPipeline>,
+    /// The pipeline of each mixer graph pictures and groups are mixed with, by graph id.
+    pub(super) mixers:
+        std::collections::HashMap<String, (crate::graph::Programs, Option<wgpu::RenderPipeline>)>,
     pub(super) format: wgpu::TextureFormat,
     pub(super) post_layout: wgpu::BindGroupLayout,
     pub(super) feedback: wgpu::RenderPipeline,

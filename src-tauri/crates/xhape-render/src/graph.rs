@@ -216,6 +216,8 @@ impl PictureProgram {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct Programs {
     pub blend: bool,
+    /// For a mixer drawn per picture or group: the result keeps the transparency of what is mixed.
+    pub keep_alpha: bool,
     generator: Option<Patch>,
     mixer: Option<Patch>,
     effect: Option<Patch>,
@@ -223,11 +225,13 @@ pub(crate) struct Programs {
 
 impl Programs {
     pub(crate) fn same_control_layout(&self, other: &Self) -> bool {
-        self.blend == other.blend && Self::same_patches(self, other, same_controls)
+        (self.blend, self.keep_alpha) == (other.blend, other.keep_alpha)
+            && Self::same_patches(self, other, same_controls)
     }
 
     pub(crate) fn same_program(&self, other: &Self) -> bool {
-        self.blend == other.blend && Self::same_patches(self, other, same_program)
+        (self.blend, self.keep_alpha) == (other.blend, other.keep_alpha)
+            && Self::same_patches(self, other, same_program)
     }
 
     fn same_patches(&self, other: &Self, compare: impl Fn(&Patch, &Patch) -> bool) -> bool {
@@ -258,6 +262,16 @@ impl Programs {
         }
     }
 
+    /// `patch` as the mixer of a picture or a group.
+    pub(crate) fn for_mixer(patch: &Patch) -> Self {
+        Self {
+            blend: true,
+            keep_alpha: true,
+            mixer: Some(patch.clone()),
+            ..Default::default()
+        }
+    }
+
     fn active(library: &Library) -> Self {
         let find = |kind| {
             let id = library.active.get(&kind)?;
@@ -265,6 +279,7 @@ impl Programs {
         };
         Self {
             blend: false,
+            keep_alpha: false,
             generator: find(PatchKind::Generator),
             mixer: find(PatchKind::Mixer),
             effect: find(PatchKind::Effect),
@@ -283,9 +298,10 @@ impl Programs {
                 .as_ref()
                 .ok_or_else(|| invalid("missing mixer"))?;
             let (output, _) = stage(&mut shader, patch, 0, "scene", "layer_image")?;
+            let alpha = if self.keep_alpha { "color.a" } else { "1.0" };
             let _ = writeln!(
                 shader,
-                "@fragment fn fs(in: Out) -> @location(0) vec4f {{ let color = {output}(in.uv); return vec4f(clamp(color.rgb, vec3f(0.0), vec3f(1.0)), 1.0); }}"
+                "@fragment fn fs(in: Out) -> @location(0) vec4f {{ let color = {output}(in.uv); return vec4f(clamp(color.rgb, vec3f(0.0), vec3f(1.0)), clamp({alpha}, 0.0, 1.0)); }}"
             );
             return Ok(shader);
         }
@@ -433,16 +449,21 @@ impl Graph {
         }
         (!programs.is_empty()).then_some(Self {
             programs,
-            values: [
-                time.seconds as f32,
-                time.beats as f32,
-                bpm as f32,
-                bands.low,
-                bands.mid,
-                bands.high,
-                bands.level,
-            ],
+            values: Self::signals(time, bpm, bands),
         })
+    }
+
+    /// What the signal nodes give: seconds, beats, tempo, bass, mid, treble and level.
+    pub fn signals(time: Time, bpm: f64, bands: Bands) -> [f32; 7] {
+        [
+            time.seconds as f32,
+            time.beats as f32,
+            bpm as f32,
+            bands.low,
+            bands.mid,
+            bands.high,
+            bands.level,
+        ]
     }
 }
 
@@ -544,6 +565,7 @@ pub(crate) fn emit<'a>(
             Mid => "return p.b.x;".into(),
             Treble => "return p.b.y;".into(),
             Level => "return p.b.z;".into(),
+            Transition => "return p.c.y;".into(),
             Add => format!(
                 "return clamp({} + {}, -1e6, 1e6);",
                 scalar("a"),
@@ -1005,6 +1027,7 @@ pub fn time_generator(patch: &Patch, size: (u32, u32)) -> Option<std::time::Dura
             place: [0.0, 0.0, 1.0, 1.0],
             opacity: 1.0,
             blend: Blend::Alpha,
+            mixer: None,
             effects: Effects::default(),
             nearest: false,
         };
@@ -1119,6 +1142,7 @@ mod tests {
         let effect = patch(PatchKind::Effect, &[InputA, Tint], &[(0, 1, "image")]);
         validate(&Programs {
             blend: false,
+            keep_alpha: false,
             generator: Some(generator),
             mixer: Some(mixer),
             effect: Some(effect),
@@ -1246,6 +1270,7 @@ mod tests {
                 place: [0.0, 0.0, 1.0, 1.0],
                 opacity: 1.0,
                 blend: Blend::Alpha,
+                mixer: None,
                 effects: Effects::default(),
                 nearest: false,
             };
@@ -1346,6 +1371,7 @@ mod tests {
             place: [0.0, 0.0, 1.0, 1.0],
             opacity: 1.0,
             blend: Blend::Alpha,
+            mixer: None,
             effects: Effects::default(),
             nearest: false,
         };
@@ -1369,6 +1395,8 @@ mod tests {
                             graph_effects: chain,
                             opacity: 1.0,
                             blend: Blend::Alpha,
+                            mixer: None,
+                            transition: None,
                             effects: Effects::default(),
                         }),
                         Post::default(),
@@ -1425,6 +1453,7 @@ mod tests {
                 place: [0.0, 0.0, 1.0, 1.0],
                 opacity: 1.0,
                 blend: Blend::Alpha,
+                mixer: None,
                 effects: Effects::default(),
                 graph: None,
                 graph_effects: None,
@@ -1452,6 +1481,216 @@ mod tests {
         assert_eq!(&frames.first().unwrap().rgba[..4], &[0, 0, 255, 255]);
     }
 
+    /// A mixer that shows InputA and InputB mixed by `amount`, wired from the Transition node when
+    /// `transition`, else exposed as a control.
+    fn mixing(transition: bool) -> (Patch, String) {
+        use NodeKind::*;
+        let mut mixer = if transition {
+            patch(
+                PatchKind::Mixer,
+                &[InputA, InputB, Transition, Mix],
+                &[(0, 3, "a"), (1, 3, "b"), (2, 3, "amount")],
+            )
+        } else {
+            patch(
+                PatchKind::Mixer,
+                &[InputA, InputB, Mix],
+                &[(0, 2, "a"), (1, 2, "b")],
+            )
+        };
+        let last = mixer.nodes.len() - 1;
+        mixer.id = if transition { "fade" } else { "amount" }.into();
+        let node = mixer.nodes[last].id.clone();
+        if !transition {
+            mixer.nodes[last].values.insert("amount".into(), 0.5);
+            mixer.exposed.push(xhape_project::graph::ExposedInput {
+                node: node.clone(),
+                input: "amount".into(),
+                name: "Amount".into(),
+                control: Control::Number { min: 0.0, max: 1.0 },
+            });
+        }
+        (mixer, format!("{node}.amount"))
+    }
+
+    fn solid<'a>(
+        id: u64,
+        colour: &'a [u8; 4],
+        mixer: Option<crate::MixerSource<'a>>,
+    ) -> crate::Picture<'a> {
+        crate::Picture {
+            id,
+            width: 1,
+            height: 1,
+            pixels: Pixels::Rgba(colour),
+            place: [0.0, 0.0, 1.0, 1.0],
+            opacity: 1.0,
+            blend: crate::Blend::Alpha,
+            mixer,
+            effects: crate::Effects::default(),
+            graph: None,
+            graph_effects: None,
+            nearest: false,
+        }
+    }
+
+    /// The first pixel of what `screen` draws of `items` through `post`.
+    fn first_pixel(
+        screen: &mut crate::Screen,
+        items: &[crate::Item<'_>],
+        post: &crate::Post,
+        tag: u64,
+    ) -> [u8; 4] {
+        let _ = screen.capture(items, (32, 32), post, tag);
+        let frames = screen.capture_finish();
+        frames.first().unwrap().rgba[..4].try_into().unwrap()
+    }
+
+    #[test]
+    fn gpu_mixes_each_item_with_its_own_mixer_or_its_blend() {
+        use crate::Item;
+        let Ok(mut screen) = crate::Screen::offscreen() else {
+            return;
+        };
+        let (mixer, key) = mixing(false);
+        let values = |amount: f32| BTreeMap::from([(key.clone(), amount)]);
+        let (red, blue, green) = ([255, 0, 0, 255], [0, 0, 255, 255], [0, 255, 0, 255]);
+        let post = crate::Post::default().with_mixer_clock(
+            crate::Time::default(),
+            120.0,
+            Bands::default(),
+        );
+        let (half, none, all) = (values(0.5), values(0.0), values(1.0));
+        let mixer = &mixer;
+        fn mix<'a>(patch: &'a Patch, values: &'a BTreeMap<String, f32>) -> crate::MixerSource<'a> {
+            crate::MixerSource {
+                patch,
+                values,
+                progress: 1.0,
+            }
+        }
+        let draw = |screen: &mut crate::Screen, tag, top: crate::MixerSource<'_>| {
+            let items = [
+                Item::Picture(solid(1, &red, None)),
+                Item::Picture(solid(2, &blue, Some(mix(mixer, &half)))),
+                Item::Picture(solid(3, &green, Some(top))),
+            ];
+            first_pixel(screen, &items, &post, tag)
+        };
+        // The blue is half over the red (the red has no mixer: it covers); the green is mixed in
+        // by the same graph with its own values: none of it, then all of it.
+        let kept = draw(&mut screen, 1, mix(mixer, &none));
+        assert!(
+            kept[0].abs_diff(187) <= 2 && kept[1] == 0 && kept[2].abs_diff(187) <= 2,
+            "{kept:?}"
+        );
+        assert_eq!(draw(&mut screen, 2, mix(mixer, &all)), [0, 255, 0, 255]);
+        // One with a mixer over one with a blend: the blend of the other is the plain cover.
+        let items = [
+            Item::Picture(solid(1, &red, None)),
+            Item::Picture(solid(2, &blue, None)),
+        ];
+        assert_eq!(first_pixel(&mut screen, &items, &post, 3), blue);
+    }
+
+    #[test]
+    fn gpu_mixes_the_two_pictures_of_a_transition_by_how_far_it_is() {
+        use crate::{Group, Item};
+        let Ok(mut screen) = crate::Screen::offscreen() else {
+            return;
+        };
+        let (fade, _) = mixing(true);
+        let wipe = xhape_project::graph::mixer_presets()[0].clone();
+        let values = BTreeMap::new();
+        let (red, blue) = ([255, 0, 0, 255], [0, 0, 255, 255]);
+        let post = crate::Post::default().with_mixer_clock(
+            crate::Time::default(),
+            120.0,
+            Bands::default(),
+        );
+        let draw = |screen: &mut crate::Screen, tag, patch: &Patch, progress, leaving: bool| {
+            let transition = Some(crate::MixerSource {
+                patch,
+                values: &values,
+                progress,
+            });
+            let mut pictures = vec![solid(2, &blue, None)];
+            if leaving {
+                pictures.insert(0, solid(1, &red, None));
+            }
+            let group = Group {
+                pictures,
+                graph_effects: None,
+                opacity: 1.0,
+                blend: crate::Blend::Alpha,
+                mixer: None,
+                transition,
+                effects: crate::Effects::default(),
+            };
+            first_pixel(screen, &[Item::Group(group)], &post, tag)
+        };
+        let (start, middle, end) = (
+            draw(&mut screen, 1, &fade, 0.0, true),
+            draw(&mut screen, 2, &fade, 0.5, true),
+            draw(&mut screen, 3, &fade, 1.0, true),
+        );
+        assert_eq!(start, [255, 0, 0, 255]);
+        assert!(
+            middle[0].abs_diff(187) <= 2 && middle[1] == 0 && middle[2].abs_diff(187) <= 2,
+            "{middle:?}"
+        );
+        assert_eq!(end, [0, 0, 255, 255]);
+        // Coming in from nothing, the first pictures is the arriving one: nothing, then it.
+        let from_nothing = draw(&mut screen, 4, &fade, 0.0, false);
+        assert_eq!(from_nothing[..3], [0, 0, 0]);
+        assert_eq!(draw(&mut screen, 5, &fade, 1.0, false), [0, 0, 255, 255]);
+        // A built-in graph runs on the device as well: the wipe has shown none, then all.
+        assert_eq!(draw(&mut screen, 6, &wipe, 0.0, true), [255, 0, 0, 255]);
+        assert_eq!(draw(&mut screen, 7, &wipe, 1.0, true), [0, 0, 255, 255]);
+    }
+
+    #[test]
+    fn every_built_in_mixer_is_a_graph_the_renderer_accepts() {
+        for preset in xhape_project::graph::mixer_presets() {
+            validate_graph(preset).unwrap_or_else(|err| panic!("{}: {err}", preset.id));
+        }
+    }
+
+    #[test]
+    fn gpu_mixes_a_layer_inside_a_group_with_its_own_mixer() {
+        use crate::{Group, Item};
+        let Ok(mut screen) = crate::Screen::offscreen() else {
+            return;
+        };
+        let (mixer, key) = mixing(false);
+        let values = BTreeMap::from([(key, 0.5)]);
+        let (red, blue) = ([255, 0, 0, 255], [0, 0, 255, 255]);
+        let own = crate::MixerSource {
+            patch: &mixer,
+            values: &values,
+            progress: 1.0,
+        };
+        let group = Group {
+            pictures: vec![solid(1, &red, None), solid(2, &blue, Some(own))],
+            graph_effects: None,
+            opacity: 1.0,
+            blend: crate::Blend::Alpha,
+            mixer: None,
+            transition: None,
+            effects: crate::Effects::default(),
+        };
+        let post = crate::Post::default().with_mixer_clock(
+            crate::Time::default(),
+            120.0,
+            Bands::default(),
+        );
+        let pixel = first_pixel(&mut screen, &[Item::Group(group)], &post, 1);
+        assert!(
+            pixel[0].abs_diff(187) <= 2 && pixel[1] == 0 && pixel[2].abs_diff(187) <= 2,
+            "{pixel:?}"
+        );
+    }
+
     /// What a generator graph draws, 8 by 8 pixels of RGBA.
     fn graph_frame(screen: &mut crate::Screen, patch: &Patch) -> Vec<u8> {
         use crate::{Blend, Effects, GraphSource, Item, Picture, Post};
@@ -1470,6 +1709,7 @@ mod tests {
             place: [0.0, 0.0, 1.0, 1.0],
             opacity: 1.0,
             blend: Blend::Alpha,
+            mixer: None,
             effects: Effects::default(),
             nearest: false,
         };
@@ -1539,6 +1779,7 @@ mod tests {
                     place: [0.0, 0.0, 1.0, 1.0],
                     opacity: 1.0,
                     blend,
+                    mixer: None,
                     effects: Effects::default(),
                     nearest: false,
                 })
@@ -1722,6 +1963,7 @@ mod tests {
             place: [0.0, 0.0, 1.0, 1.0],
             opacity: 1.0,
             blend: Blend::Alpha,
+            mixer: None,
             effects: Effects::default(),
             nearest: false,
         };
@@ -1968,6 +2210,7 @@ mod tests {
             place: [0.0, 0.0, 1.0, 1.0],
             opacity: 1.0,
             blend: Blend::Alpha,
+            mixer: None,
             effects: Effects::default(),
             nearest: true,
         };
@@ -2126,6 +2369,7 @@ mod tests {
             place: [0.0, 0.0, 1.0, 1.0],
             opacity: 1.0,
             blend: Blend::Alpha,
+            mixer: None,
             effects: Effects::default(),
             nearest: false,
         };

@@ -101,6 +101,7 @@ pub fn composite_items(
                         place: [0.0, 0.0, 1.0, 1.0],
                         opacity: group.opacity,
                         blend: group.blend,
+                        mixer: None,
                         effects: group.effects,
                         graph: None,
                         graph_effects: None,
