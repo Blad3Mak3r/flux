@@ -16,7 +16,7 @@ Code: `src-tauri/src/diagnostics/`. A bundled app has no console, so the backend
 - **Size limit**: at 1 MiB the file moves to `xhape.1.log` (older ones to `xhape.2.log` ... `xhape.4.log`, the oldest is
   dropped), so the logs never take more than about 5 MiB.
 - **Age limit**: rotated files older than 14 days are deleted when the app starts.
-- Level `info`; `XHAPE_LOG=debug` (or `warn`, ...) before starting the app changes it (`FLUX_LOG` still works). Libraries only log warnings and errors.
+- Level `info`; `XHAPE_LOG=debug` (or `warn`, ...) before starting the app changes it. Libraries only log warnings and errors.
 - If the folder cannot be used the app runs without a log and prints one line to stderr.
 
 ## What is logged
