@@ -3,7 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import symbol from "../assets/fxtc-symbol.svg";
+import symbol from "../assets/xhape-symbol.svg";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { UnsavedDialog } from "../components/UnsavedDialog";
 import { WindowControls, hasNativeWindow } from "../components/WindowControls";
