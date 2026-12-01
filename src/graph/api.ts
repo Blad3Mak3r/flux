@@ -14,7 +14,7 @@ export interface GraphInput {
   options?: string[];
 }
 
-export type GraphCategory = "signals" | "math" | "shapes" | "patterns" | "colour" | "uv" | "compose" | "inputs";
+export type GraphCategory = "signals" | "math" | "shapes" | "patterns" | "colour" | "uv" | "compose" | "filters" | "history" | "inputs";
 
 export interface GraphNodeType {
   kind: string;
