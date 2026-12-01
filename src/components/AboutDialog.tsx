@@ -75,6 +75,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
           {version ? <span className="about-version">{t("about.version", { version })}</span> : null}
           <span>{t("about.developer", { name: "BladeMaker" })}</span>
         </p>
+        <p className="about-meta about-trademark">{t("about.trademark", { name: "Juan Luis Caro Benito" })}</p>
       </header>
 
       <section className="about-update" aria-labelledby="about-update-legend" data-step={update.step} aria-busy={busy}>

@@ -130,6 +130,10 @@
   color: var(--ink-faint);
 }
 
+.dialog.about .about-trademark {
+  font-size: 11px;
+}
+
 .about-version {
   padding: 2px 8px;
   border: 1px solid var(--rule-strong);
