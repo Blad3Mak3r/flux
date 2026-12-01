@@ -112,6 +112,7 @@ pub fn run() {
             graph_commands::graph_template,
             graph_commands::graph_project,
             graph_commands::graph_patches,
+            graph_commands::graph_media_assets,
             graph_commands::graph_active,
             graph_commands::graph_validate,
             graph_commands::graph_canvas_edit,

@@ -25,7 +25,7 @@ use xhape_engine::output::PositionReader;
 use xhape_engine::transport::TransportState;
 use xhape_project::Timeline;
 use xhape_render::pattern::{CardSlice, Logo};
-use xhape_render::{Mask, Picture, Pixels, Quad, Screen};
+use xhape_render::{GraphMedia, Mask, Picture, Pixels, Quad, Screen};
 use xhape_video::{Cue, VideoDeck};
 
 pub(crate) mod card;
@@ -41,7 +41,9 @@ mod window;
 
 use self::card::*;
 use self::grid::*;
-pub(crate) use self::grid::{GridSources, composition_size, grid_frame, items, outlines};
+pub(crate) use self::grid::{
+    GridSources, composition_size, graph_media, grid_frame, items, media_pictures, outlines,
+};
 pub use self::outputs::{restore, window_gone};
 pub(crate) use self::preview::ensure_deck;
 use self::preview::*;

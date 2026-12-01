@@ -52,6 +52,7 @@ pub fn graph_template(kind: PatchKind) -> Patch {
         y: 48.0,
         values: BTreeMap::new(),
         code: None,
+        media: None,
     };
     Patch {
         id: Uuid::new_v4().to_string(),
@@ -82,6 +83,33 @@ pub async fn graph_patches(session: State<'_, SharedSession>) -> Result<Vec<Patc
     run(&session, |s| {
         Ok(s.project_state()
             .map(|s| s.project.vj.graphs.patches)
+            .unwrap_or_default())
+    })
+    .await
+}
+
+/// A video or image of the project's media, which a media node can show.
+#[derive(Serialize)]
+pub struct MediaAsset {
+    id: String,
+    name: String,
+}
+
+/// The project's videos and images, for the picker of a media node.
+#[tauri::command]
+pub async fn graph_media_assets(session: State<'_, SharedSession>) -> Result<Vec<MediaAsset>> {
+    run(&session, |s| {
+        Ok(s.project_state()
+            .map(|s| {
+                s.project
+                    .videos
+                    .into_iter()
+                    .map(|asset| MediaAsset {
+                        id: asset.id,
+                        name: asset.name,
+                    })
+                    .collect()
+            })
             .unwrap_or_default())
     })
     .await
@@ -167,6 +195,38 @@ pub async fn graph_export(path: PathBuf, patch: Patch) -> Result<()> {
     .await
 }
 
+/// The size a graph with a Shader node is timed at: the editor preview's, never the composition's.
+const PROBE: (u32, u32) = (384, 216);
+/// The longest a frame of the composition may take to draw, estimated from the probe, and the
+/// longest the probe itself may take, in milliseconds.
+const MAX_FRAME_MS: f64 = 40.0;
+const MAX_PROBE_MS: f64 = 20.0;
+
+/// Refuses a graph with a shader too slow to draw at video rate: `time` draws it once at [`PROBE`]
+/// size (`None` without a GPU, which passes), and the time is scaled by the pixels of `size`, the
+/// composition. The error holds its numbers as `shader too slow (N ms a frame at WxH, limit L ms)`,
+/// which the editor words in the user's language.
+fn cost_gate(
+    patch: &Patch,
+    size: (u32, u32),
+    time: impl Fn(&Patch) -> Option<std::time::Duration>,
+) -> Result<()> {
+    let Some(probe) = time(patch).map(|took| took.as_secs_f64() * 1000.0) else {
+        return Ok(());
+    };
+    let scale = f64::from(size.0) * f64::from(size.1) / (f64::from(PROBE.0) * f64::from(PROBE.1));
+    let estimate = probe * scale;
+    if estimate <= MAX_FRAME_MS && probe <= MAX_PROBE_MS {
+        return Ok(());
+    }
+    Err(invalid(format!(
+        "shader too slow ({:.0} ms a frame at {}x{}, limit {MAX_FRAME_MS:.0} ms)",
+        estimate.max(probe),
+        size.0,
+        size.1
+    )))
+}
+
 async fn file_job<T: Send + 'static>(op: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     tauri::async_runtime::spawn_blocking(op)
         .await
@@ -202,8 +262,20 @@ pub async fn graph_save(
     expected: Option<Patch>,
     project_id: Option<String>,
 ) -> Result<Patch> {
+    xhape_render::validate_graph(&patch)?;
+    // Timed off the session's lock, which a save holds, and before it: a refused save changes
+    // nothing, so the clips keep drawing the graph they had.
+    if patch.nodes.iter().any(|node| node.kind == NodeKind::Shader) {
+        let size = crate::video_output::composition_size(&session);
+        let patch = patch.clone();
+        file_job(move || {
+            cost_gate(&patch, size, |patch| {
+                xhape_render::time_generator(patch, PROBE)
+            })
+        })
+        .await?;
+    }
     run(&session, move |session| {
-        xhape_render::validate_graph(&patch)?;
         change(session, &app, project_id, |library| {
             let current = library.patches.iter_mut().find(|p| p.id == patch.id);
             if current.as_deref() != expected.as_ref() {
@@ -297,4 +369,31 @@ pub async fn graph_preview(
     show_input: bool,
 ) -> Result<tauri::ipc::Response> {
     file_job(move || preview::draw(&app, patch, show_input)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    fn gate(probe: Option<u64>, size: (u32, u32)) -> Result<()> {
+        let patch = graph_template(PatchKind::Generator);
+        cost_gate(&patch, size, |_| probe.map(Duration::from_millis))
+    }
+
+    #[test]
+    fn a_shader_is_refused_when_its_estimate_at_the_composition_is_over_the_limit() {
+        // 384 x 216 is 1/25 of 1920 x 1080: 5 ms there is 125 ms here.
+        let error = gate(Some(5), (1920, 1080)).unwrap_err().to_string();
+        assert!(
+            error.contains("shader too slow (125 ms a frame at 1920x1080, limit 40 ms)"),
+            "{error}"
+        );
+        gate(Some(1), (1920, 1080)).unwrap();
+        // The probe alone over 20 ms is refused, even for a small composition.
+        assert!(gate(Some(21), (384, 216)).is_err());
+        gate(Some(20), (384, 216)).unwrap();
+        // No GPU, nothing to time.
+        gate(None, (1920, 1080)).unwrap();
+    }
 }

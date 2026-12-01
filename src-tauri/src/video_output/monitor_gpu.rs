@@ -39,6 +39,12 @@ impl MonitorGpu {
         if self.unavailable {
             return None;
         }
+        if let Some(screen) = &mut self.screen
+            && screen.device_lost()
+            && screen.recover().is_err()
+        {
+            self.screen = None;
+        }
         if self.screen.is_none() {
             match Screen::offscreen() {
                 Ok(screen) => self.screen = Some(screen),
