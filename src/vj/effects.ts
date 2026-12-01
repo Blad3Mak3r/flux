@@ -7,6 +7,7 @@ import { vjEffectCatalog } from "./api";
 import type { VjEffectCatalog, VjEffectSpec } from "./api";
 import type { MessageKey, Translate } from "../i18n";
 import type { VjEffect, VjGrid } from "../project/types";
+import { graphPresetLabel } from "./generators";
 
 export const useEffectCatalog = create<{ catalog: VjEffectCatalog | null }>(() => ({ catalog: null }));
 
@@ -31,7 +32,7 @@ export const effectKey = (name: string, part?: "hint") =>
   (part ? `vj.effect.${name}.${part}` : `vj.effect.${name}`) as MessageKey;
 export const effectName = (t: Translate, effect: VjEffect, graphs: VjGrid["graphs"]) =>
   effect.effect === "graph"
-    ? graphs?.patches.find((patch) => patch.id === effect.patch && patch.kind === "effect")?.name ?? t("vj.effect.graphMissing")
+    ? graphPresetLabel(t, String(effect.patch)) ?? graphs?.patches.find((patch) => patch.id === effect.patch && patch.kind === "effect")?.name ?? t("vj.effect.graphMissing")
     : t(effectKey(effect.effect));
 export const categoryKey = (category: string) => `vj.effect.cat.${category}` as MessageKey;
 export const paramKey = (effect: string, key: string) => `vj.effect.${effect}.${key}` as MessageKey;
