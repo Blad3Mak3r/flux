@@ -4,10 +4,10 @@ The public site is published to GitHub Pages from one workflow, `.github/workflo
 
 | URL | Source | Built with |
 | --- | --- | --- |
-| `https://blad3mak3r.github.io/flux/` | `site/` | Astro, static HTML with bundled CSS and JavaScript. |
-| `https://blad3mak3r.github.io/flux/docs/` | `docs/` | VitePress, from the guides in this folder. |
+| `https://xhape.app/` | `site/` | Astro, static HTML with bundled CSS and JavaScript. |
+| `https://xhape.app/docs/` | `docs/` | VitePress, from the guides in this folder. |
 
-Astro uses base /flux/; VitePress uses /flux/docs/. Each has isolated dependencies and builds independently.
+Astro uses base /; VitePress uses /docs/. Each has isolated dependencies and builds independently.
 One assembly publishes the documentation under the landing's docs path. The Xhape website link in the docs returns
 to the landing on the same origin. This guide and the release/process documents stay excluded from the docs site.
 
@@ -97,6 +97,6 @@ Install the isolated packages with npm --prefix site ci and npm --prefix docs ci
 - Run npm run pages:build for the production builds and combined artifact.
 - Run npm run site:preview for the built landing page.
 
-Astro's URLs end in /flux/; VitePress uses /flux/docs/. The default landing preview serves only site/dist/.
+Astro's URLs live at the root; VitePress uses /docs/. The default landing preview serves only site/dist/.
 To inspect the assembled site with its documentation, run Astro preview from site/ with --outDir ../_site.
-Both the documentation home and clean guide URLs such as /flux/docs/setlists must work on direct navigation.
+Both the documentation home and clean guide URLs such as /docs/setlists must work on direct navigation.

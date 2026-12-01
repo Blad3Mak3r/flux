@@ -9,7 +9,7 @@ const ES = {
   lang_label: "Idioma", nav_label: "Navegación principal",
   h1a: "Control del show.", h1b: "Visuales en directo.",
   lead: "Crea líneas de tiempo y ejecuta cues con timecode en CUE. Lanza y mezcla visuales sobre la marcha en VJ. Dos modos en una app de escritorio para espectáculos en directo.",
-  download_flux: "Descargar Xhape", explore: "Explorar los modos",
+  download_xhape: "Descargar Xhape", explore: "Explorar los modos",
   hero_alt: "Vista Edit de Xhape con audio, vídeo, notas, MIDI y OSC en una línea de tiempo",
   hero_vj_alt: "Interfaz VJ de Xhape con clips visuales, capas, monitores y efectos",
   hero_compare_label: "Comparar las vistas CUE y VJ",
@@ -130,7 +130,7 @@ function store(get, set) {
     set(v) { try { set(v); } catch { /* storage blocked: the page works without it */ } },
   };
 }
-const saved = store(() => localStorage.getItem("flux-site-lang"), (v) => localStorage.setItem("flux-site-lang", v));
+const saved = store(() => localStorage.getItem("xhape-site-lang"), (v) => localStorage.setItem("xhape-site-lang", v));
 
 // ---------------------------------------------------------------- language
 const original = {

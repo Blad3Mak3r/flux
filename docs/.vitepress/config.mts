@@ -1,30 +1,30 @@
 import { defineConfig } from "vitepress";
 
-// The docs site is published next to the landing page: https://blad3mak3r.github.io/flux/docs/
+// The docs site is published next to the landing page: https://xhape.app/docs/
 // The markdown stays in docs/ so the README and GitHub keep linking to the same files.
 // A new user-facing guide needs a sidebar entry below.
 export default defineConfig({
   title: "Xhape Docs",
   description: "Guides and reference for Xhape: setlists, remote control, OSC, audio routing, the project file and timecode signals.",
   lang: "en-US",
-  base: "/flux/docs/",
+  base: "/docs/",
   cleanUrls: true,
   appearance: "force-dark", // dark only, as DESIGN.md requires
   srcExclude: ["releasing.md", "landing-page.md", "superpowers/**", "README.md"],
   head: [
-    ["link", { rel: "icon", type: "image/svg+xml", href: "/flux/docs/flux-symbol.svg" }],
-    ["link", { rel: "preload", href: "/flux/docs/fonts/archivo-latin-wdth-normal.woff2", as: "font", type: "font/woff2", crossorigin: "" }],
+    ["link", { rel: "icon", type: "image/svg+xml", href: "/docs/xhape-symbol.svg" }],
+    ["link", { rel: "preload", href: "/docs/fonts/archivo-latin-wdth-normal.woff2", as: "font", type: "font/woff2", crossorigin: "" }],
     ["meta", { name: "theme-color", content: "#1f2328" }],
   ],
   themeConfig: {
-    logo: "/flux-symbol.svg",
+    logo: "/xhape-symbol.svg",
     siteTitle: "Xhape",
     nav: [
       { text: "Xhape website", link: "../", target: "_self" },
       { text: "Use Xhape", link: "/setlists", activeMatch: "/(timeline-editing|setlists|video-output|dmx-lighting|remote-control|audio-routing|voice-operator|diagnostics)" },
       { text: "VJ mode", link: "/vj-mode", activeMatch: "/vj-" },
       { text: "Integrate", link: "/osc-api", activeMatch: "/(osc-api|fxtc-format|timecode-signals)" },
-      { text: "Download", link: "https://github.com/Blad3Mak3r/flux/releases/latest" },
+      { text: "Download", link: "https://github.com/Blad3Mak3r/xhape/releases/latest" },
     ],
     sidebar: [
       {
@@ -60,10 +60,10 @@ export default defineConfig({
         ],
       },
     ],
-    socialLinks: [{ icon: "github", link: "https://github.com/Blad3Mak3r/flux" }],
+    socialLinks: [{ icon: "github", link: "https://github.com/Blad3Mak3r/xhape" }],
     search: { provider: "local" },
     editLink: {
-      pattern: "https://github.com/Blad3Mak3r/flux/edit/main/docs/:path",
+      pattern: "https://github.com/Blad3Mak3r/xhape/edit/main/docs/:path",
       text: "Edit this page on GitHub",
     },
     outline: { level: [2, 3], label: "On this page" },
