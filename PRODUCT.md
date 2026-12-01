@@ -49,7 +49,7 @@ QLab's cue and show-control model combined with a REAPER-style timeline and trac
 
 ## Brand Commitments
 
-The product name is **Xhape**, written with that casing in user-facing copy. Xhape prepares and runs shows with audio, MIDI/OSC cues and a shared master timecode clock. Timecode is a core capability rather than part of the name. The look stays modern and dark-first, with a REAPER-like timeline and track interface. The projected X symbol (a heavy X pinned onto a skewed quad with four square handles) lives in `branding/` and `src/assets/`; the app pairs it with the drawn XHAPE wordmark, never with typed lettering.
+The product name is **Xhape**, written with that casing in user-facing copy. Xhape prepares and runs shows with audio, MIDI/OSC cues and a shared master timecode clock. Timecode is a core capability rather than part of the name. The look stays modern and dark-first, with a REAPER-like timeline and track interface. The projected X symbol (a heavy X pinned onto a skewed quad with four square handles) lives in `branding/` and `src/assets/`; the app pairs it with the Xhape wordmark.
 
 ## Evidence on Hand
 
