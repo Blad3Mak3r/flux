@@ -470,7 +470,6 @@ figcaption { margin-top: 14px; font-size: 0.875rem; line-height: 1.5; color: var
 
 /* Footer */
 .foot { width: min(calc(100% - 2 * var(--gutter)), var(--width)); margin-inline: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 24px 0; border-top: 1px solid var(--stage-rule); font-size: 0.875rem; color: var(--ink-dim); }
-.foot .brand-t { color: var(--ink); font-weight: 700; letter-spacing: 0.16em; }
 .foot .sp { flex: 1; }
 .foot a { color: var(--ink-dim); }
 

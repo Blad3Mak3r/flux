@@ -2,6 +2,7 @@ import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useRef, useState } from "react";
 import symbol from "../assets/xhape-symbol.svg";
+import wordmark from "../assets/xhape-wordmark.svg";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n";
 import { CloseIcon, RefreshIcon } from "./icons";
@@ -69,7 +70,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
 
       <header className="about-head">
         <img src={symbol} alt="" draggable={false} />
-        <h2 id="about-title">{t("app.title")}</h2>
+        <h2 id="about-title"><img src={wordmark} alt={t("app.title")} draggable={false} /></h2>
         <p className="about-tagline">{t("about.tagline")}</p>
         <p className="about-meta">
           {version ? <span className="about-version">{t("about.version", { version })}</span> : null}
