@@ -37,6 +37,7 @@ fn node(id: &str, kind: NodeKind, x: f32, y: f32, values: &[(&str, f32)]) -> Nod
             .map(|&(key, value)| (key.into(), value))
             .collect(),
         code: None,
+        media: None,
     }
 }
 

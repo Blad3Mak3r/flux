@@ -363,6 +363,7 @@ mod tests {
             y: 15.0,
             values: BTreeMap::new(),
             code: None,
+            media: None,
         };
         let edge = |from: &str, to: &str, input: &str| Edge {
             from: from.into(),
