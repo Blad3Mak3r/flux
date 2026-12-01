@@ -32,7 +32,7 @@ launching clips and mixing visuals on the fly. Each section links to its corresp
 | `site/src/pages/index.astro` | The page and English strings, including the mode sections, download links and the inline signal path diagram. |
 | `site/src/styles/site.css` | The landing layout, dark palette, grid background and screenshot frames. |
 | `site/src/scripts/site.js` | Spanish translations, the EN/ES selector, the CUE/VJ image comparison and the demo clock. |
-| `site/public/img/` | Xhape screenshots and the F symbol. The video guide uses copies of some screenshots in `docs/screenshots/`. |
+| `site/public/img/` | Xhape screenshots and the Xhape symbol. The video guide uses copies of some screenshots in `docs/screenshots/`. |
 | `site/public/fonts/` | Archivo (variable, latin), self-hosted, with its OFL licence. |
 
 The three version labels read the root package.json at build time. scripts/set-version.mjs updates that source
@@ -77,6 +77,9 @@ for the sample show.
 They are taken at twice the pixel density (on Linux, `GDK_SCALE=2`, with the editor at 1440 × 900 points, so 2880 ×
 1800 pixels) and saved as JPEG at full size plus a half-size copy for `srcset` (the mapping editor is cropped to the
 Preferences dialog, 1560 pixels wide; the output windows are captured at their own size and put side by side).
+The VJ screenshots use the sample VJ show *Club night*, built only from generators (no media), with the same
+density; the test card is the 1600 × 1000 top-left of a 1920 × 1080 LED wall output window with two slices and the
+Xhape symbol as the slice logo. Audio ran through a dummy JACK server, so the clock and meters behave as on stage.
 Use sample media you can redistribute and match the pixel density when adding a screenshot.
 
 | File | Shows |
@@ -86,7 +89,7 @@ Use sample media you can redistribute and match the pixel density when adding a 
 | `outputs-*.jpg` | Two projector windows side by side. |
 | `mapping-*.jpg` | Preferences > Outputs > Video with a slice selected. |
 | `vj-test-card.webp` | VJ LED slice test output. A WebP copy of `docs/screenshots/test-card-led.png`. |
-| `vj-workspace.webp` | VJ workspace screenshot supplied by the project owner, converted to WebP. |
+| `vj-workspace.webp` | The VJ workspace playing *Club night*, resized to 1920 × 1200 and converted to WebP. |
 
 ## Preview locally
 

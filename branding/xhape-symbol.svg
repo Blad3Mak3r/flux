@@ -1,11 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 100 100" role="img" aria-labelledby="title desc">
   <title id="title">Xhape symbol</title>
-  <desc id="desc">A heavy X cut horizontally through the middle, the top half shifted left and the bottom half shifted right, in flat phosphor green with sharp straight edges.</desc>
-  <g fill="#B4E966">
-    <path d="M40 80H210L450 450H280Z"/>
-    <path d="M880 80H710L470 450H640Z"/>
-    <path d="M360 550H530L290 920H120Z"/>
-    <path d="M720 550H550L790 920H960Z"/>
-  </g>
+  <desc id="desc">A heavy X projected onto a corner-pinned quad: the X follows the quad's perspective, the quad is outlined in dim phosphor and each corner carries a square handle.</desc>
+  <path d="M20 16 L86 6 L94 92 L8 80Z" fill="none" stroke="#6B8D38" stroke-width="3.5" stroke-linejoin="miter"/><path d="M26.8 22.8 L39.1 21.5 L83 80.6 L68 78.9Z" fill="#B4E966"/><path d="M78.8 17.2 L66.4 18.5 L19.5 73.4 L34.5 75.1Z" fill="#B4E966"/><rect x="15" y="11" width="10" height="10" fill="#EBE7DF"/><rect x="81" y="1" width="10" height="10" fill="#EBE7DF"/><rect x="89" y="87" width="10" height="10" fill="#EBE7DF"/><rect x="3" y="75" width="10" height="10" fill="#EBE7DF"/>
 </svg>

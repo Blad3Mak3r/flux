@@ -8,6 +8,8 @@ lang: es
 
 Abre un [proyecto VJ](./vj-mode.md) y elige **Ver → Editor de grafos**. El editor se abre en su propia ventana. Abre un grafo en **Grafos del proyecto**, o elige una **Plantilla de grafo** y pulsa **Nuevo grafo**.
 
+![El editor de grafos con una copia del preset Chromatic Drift: la lista de nodos a la izquierda, el grafo de nodos Time, Multiply, Sine, Solid color, Gradient y Mix en el centro con Mix como salida del grafo, y el inspector y la vista previa a la derecha](./screenshots/graph-editor.jpg)
+
 ## Planifica el grafo
 
 Decide qué imagen debe producir el grafo y dónde la vas a usar.
@@ -34,6 +36,8 @@ El selector **Color** cambia los valores rojo, verde y azul de un nodo **Color u
 ### Controla un grafo desde la ventana VJ
 
 Selecciona un nodo y marca **Mostrar en VJ** junto a una entrada numérica sin conectar. Dale un nombre al control y aplica el grafo. El control aparece en el inspector del clip para un generador, en la fila del efecto para un efecto o en el inspector de Composición para el mezclador activo. Escribe un valor o arrástralo para cambiar la imagen en directo.
+
+![Un nodo Solid color seleccionado en el editor de grafos: el inspector muestra su color y las entradas Red, Green, Blue y Alpha, con la opción de mostrar en VJ marcada para Blue y el control llamado Blue](./screenshots/graph-editor-expose.jpg)
 
 Todos los clips o efectos que usan ese grafo comparten el valor. Guarda el proyecto VJ para conservarlo en disco. Si conectas un cable a una entrada expuesta, su control desaparece.
 

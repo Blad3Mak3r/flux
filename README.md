@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="branding/app-icon.png" alt="Xhape app icon: a green X cut through the middle, its top half shifted left and its bottom half right, on a dark rounded square" width="132">
+<img src="branding/app-icon.png" alt="Xhape app icon: a green X projected onto a skewed quad with a square handle on each corner, on a dark rounded square" width="132">
 
 # Xhape
 
@@ -230,5 +230,7 @@ request, and every user-facing string goes through `src/i18n`.
 
 Xhape is licensed under the GNU General Public License, version 3 or (at your option) any later version.
 See [LICENSE](LICENSE).
+
+Xhape™ and the Xhape logo are trademarks of Juan Luis Caro Benito. See [TRADEMARKS.md](TRADEMARKS.md).
 
 The Windows build includes the Steinberg ASIO SDK (`third_party/asiosdk`), used under its GPLv3 option. ASIO is a trademark of Steinberg Media Technologies GmbH.

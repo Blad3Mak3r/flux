@@ -611,9 +611,13 @@ screens with their slices and masks on the left, the composition with each slice
 properties of the selected item on the right. It is the same mapping described in
 [Video and projection mapping](video-output.md).
 
+![Advanced Output in Input selection: the LED wall screen with two slices on the left, the 1920 x 1080 composition with each slice's rectangle over the picture in the middle, and the selected slice's picture and corners in pixels on the right](./screenshots/vj-advanced-output-input.jpg)
+
 The switch in front of each screen turns the output to it on or off, as in Resolume: a screen that is off keeps its window
 open (it does not jump around) but shows black, and its row is dimmed. The main screen can be turned off too. It is also in
 the screen's properties, and it is part of the show, so it is undone like any other edit.
+
+![Advanced Output in Output transformation: the same two slices placed on the 2880 x 1800 screen, the first one corner-pinned into a keystone with its four corner handles and the rotate handle above it](./screenshots/vj-advanced-output-transform.jpg)
 
 ### Grid, snapping and selection
 

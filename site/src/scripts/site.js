@@ -105,6 +105,7 @@ const ES = {
   order_p: "Xhape está en desarrollo temprano. Elige el instalador para tu sistema en la página de la última versión: el instalador de Windows, o el AppImage, DEB o RPM de Linux.",
   source: "Ejecútalo desde el código", docs_all: "Lee la documentación", issues: "Informa de un problema",
   license: "Con licencia GNU General Public License v3.0 o posterior.",
+  trademark: "Xhape™ y el logotipo de Xhape son marcas de Juan Luis Caro Benito.",
   // Used by the demo clock
   w_stopped: "PARADO", w_playing: "REPRODUCIENDO", w_paused: "EN PAUSA",
   rn_24: "Sin drop: se cuentan todos los números de fotograma, 24 por segundo.",

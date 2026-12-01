@@ -54,6 +54,8 @@ File names are the ones Tauri gives them, so the exact spelling can differ.
 | `*.sig` | Signatures of the files the updater downloads. |
 | `latest.json` | What the app reads: the newest version and, per platform, the file to download and its signature. |
 
+The Windows installer's sidebar and header pictures are `src-tauri/installer/nsis-*.bmp`, drawn by `python3 branding/installer/nsis-images.py`.
+
 ## How each platform updates
 
 - **Windows**: downloads the installer and runs it in passive mode (a progress bar, no questions), then Xhape restarts.

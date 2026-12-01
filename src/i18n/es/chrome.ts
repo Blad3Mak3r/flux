@@ -160,6 +160,7 @@ export const chrome = {
   "about.open": "Acerca de Xhape",
   "about.version": "Versión {version}",
   "about.developer": "Desarrollado por {name}",
+  "about.trademark": "Xhape™ y el logotipo de Xhape son marcas de {name}.",
   "about.close": "Cerrar",
   "about.update.check": "Buscar actualizaciones",
   "about.update.checking": "Buscando actualizaciones…",

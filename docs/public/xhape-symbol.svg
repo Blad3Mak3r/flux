@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><title>Xhape symbol</title><g fill="#B4E966"><path d="M4 8H21L45 45H28Z"/><path d="M88 8H71L47 45H64Z"/><path d="M36 55H53L29 92H12Z"/><path d="M72 55H55L79 92H96Z"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 100 100" role="img" aria-labelledby="title desc">
+  <title id="title">Xhape symbol</title>
+  <desc id="desc">A heavy X projected onto a corner-pinned quad: the X follows the quad's perspective, the quad is outlined in dim phosphor and each corner carries a square handle.</desc>
+  <path d="M20 16 L86 6 L94 92 L8 80Z" fill="none" stroke="#6B8D38" stroke-width="3.5" stroke-linejoin="miter"/><path d="M26.8 22.8 L39.1 21.5 L83 80.6 L68 78.9Z" fill="#B4E966"/><path d="M78.8 17.2 L66.4 18.5 L19.5 73.4 L34.5 75.1Z" fill="#B4E966"/><rect x="15" y="11" width="10" height="10" fill="#EBE7DF"/><rect x="81" y="1" width="10" height="10" fill="#EBE7DF"/><rect x="89" y="87" width="10" height="10" fill="#EBE7DF"/><rect x="3" y="75" width="10" height="10" fill="#EBE7DF"/>
+</svg>
