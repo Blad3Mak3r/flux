@@ -5,7 +5,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
 use xhape_project::graph::{
-    Library, Node, NodeKind, Patch, PatchKind, Spec, generator_presets, invalid, mixer_presets,
+    Library, Node, NodeKind, Patch, PatchKind, Spec, effect_presets, generator_presets, invalid,
+    mixer_presets,
 };
 use xhape_project::{ProjectMode, Result, Session};
 
@@ -18,6 +19,9 @@ pub struct Catalog {
     /// The mixer graphs built in, which a layer, a group or a transition is mixed with.
     #[serde(rename = "mixerPresets")]
     mixer_presets: &'static [Patch],
+    /// The effect graphs built in, which an effects stack can hold.
+    #[serde(rename = "effectPresets")]
+    effect_presets: &'static [Patch],
     /// The code a Shader node runs until it is given its own.
     #[serde(rename = "defaultShader")]
     default_shader: &'static str,
@@ -29,6 +33,7 @@ pub fn graph_catalog() -> Catalog {
         nodes: NodeKind::catalog().collect(),
         presets: generator_presets(),
         mixer_presets: mixer_presets(),
+        effect_presets: effect_presets(),
         default_shader: xhape_project::graph::shader::DEFAULT_SHADER,
     }
 }
@@ -38,6 +43,7 @@ pub fn graph_copy_preset(id: String) -> Result<Patch> {
     let mut patch = generator_presets()
         .iter()
         .chain(mixer_presets())
+        .chain(effect_presets())
         .find(|patch| patch.id == id)
         .cloned()
         .ok_or_else(|| invalid("the built-in graph preset is missing"))?;
@@ -144,6 +150,13 @@ pub fn graph_canvas_edit(
     edit: xhape_project::graph::CanvasEdit,
 ) -> Result<xhape_project::graph::CanvasEditResult> {
     patch.edit_canvas(selected, edit)
+}
+
+/// The kinds of node that can be added with the output of `from` wired into them, for the search
+/// a wire dropped on empty canvas opens.
+#[tauri::command]
+pub fn graph_connectable(patch: Patch, from: String) -> Result<Vec<NodeKind>> {
+    patch.connectable(&from)
 }
 
 #[tauri::command]
@@ -365,7 +378,7 @@ pub async fn graph_deactivate(
 }
 
 mod preview;
-pub use preview::Preview;
+pub use preview::{Preview, Thumbnails};
 
 #[tauri::command]
 pub async fn graph_preview(
@@ -373,7 +386,19 @@ pub async fn graph_preview(
     patch: Patch,
     show_input: bool,
 ) -> Result<tauri::ipc::Response> {
-    file_job(move || preview::draw(&app, patch, show_input)).await
+    file_job(move || preview::preview(&app, patch, show_input)).await
+}
+
+/// A small picture of one node of the draft, as the preview would show it with that node as the
+/// output: the thumbnails on the canvas. The picture is as `graph_preview` gives it.
+#[tauri::command]
+pub async fn graph_thumbnail(
+    app: AppHandle,
+    patch: Patch,
+    node: String,
+    show_input: bool,
+) -> Result<tauri::ipc::Response> {
+    file_job(move || preview::thumbnail(&app, patch, node, show_input)).await
 }
 
 #[cfg(test)]

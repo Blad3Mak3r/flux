@@ -12,6 +12,11 @@ use crate::video_output::{self, SharedVideoOutput};
 #[derive(Default)]
 pub struct Preview(Mutex<Renderer>);
 
+/// The renderer of the node thumbnails on the canvas, a screen of its own so the preview's frames
+/// and its history are never disturbed.
+#[derive(Default)]
+pub struct Thumbnails(Mutex<Renderer>);
+
 #[derive(Default)]
 struct Renderer {
     screen: Option<Screen>,
@@ -24,11 +29,59 @@ struct Renderer {
     first_tag: u64,
     /// The pictures of files its media nodes showed, so they are not decoded on every tick.
     stills: xhape_video::Stills,
+    /// The nodes whose thumbnails each have a picture slot of the screen, which keeps the node's
+    /// compiled pipeline between draws; a slot of a node that is gone is free again.
+    thumbnail_slots: [Option<String>; xhape_render::MAX_LAYERS],
 }
 
 const WIDTH: u32 = 384;
+/// The width of a node thumbnail; its picture is 16:9. Twice what the canvas shows, for a dense screen.
+const THUMBNAIL_WIDTH: u32 = 192;
 
-pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Result<Response> {
+pub(super) fn preview(app: &AppHandle, patch: Patch, show_input: bool) -> Result<Response> {
+    draw(
+        app,
+        &app.state::<Preview>().0,
+        patch,
+        show_input,
+        WIDTH,
+        None,
+    )
+}
+
+/// The picture of `node` in `patch`, small: the patch is drawn with that node as its output, for
+/// this one picture only (the patch the caller holds is not changed).
+pub(super) fn thumbnail(
+    app: &AppHandle,
+    mut patch: Patch,
+    node: String,
+    show_input: bool,
+) -> Result<Response> {
+    if !patch.nodes.iter().any(|n| n.id == node) {
+        return Err(invalid("the graph node is missing"));
+    }
+    patch.output.clone_from(&node);
+    draw(
+        app,
+        &app.state::<Thumbnails>().0,
+        patch,
+        show_input,
+        THUMBNAIL_WIDTH,
+        Some(&node),
+    )
+}
+
+fn draw(
+    app: &AppHandle,
+    renderer: &Mutex<Renderer>,
+    mut patch: Patch,
+    show_input: bool,
+    width: u32,
+    thumbnail: Option<&str>,
+) -> Result<Response> {
+    // A thumbnail is read back before it answers: the next one may be of another node.
+    let wait = thumbnail.is_some();
+    let live: Vec<String> = patch.nodes.iter().map(|node| node.id.clone()).collect();
     let kind = patch.kind;
     let show_input = show_input && kind != PatchKind::Generator;
     let (bpm, revision) = {
@@ -46,8 +99,7 @@ pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Resul
                 .any(|layer| layer.frame.is_some() || layer.graph.is_some())
         });
     let bands = app.state::<crate::modulation::SharedModulation>().bands();
-    let preview = app.state::<Preview>();
-    let mut renderer = preview.0.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut renderer = renderer.lock().unwrap_or_else(PoisonError::into_inner);
     let switched = renderer
         .patch
         .as_ref()
@@ -57,10 +109,15 @@ pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Resul
         xhape_render::validate_graph(&patch)?;
         renderer.patch = Some(patch.clone());
         // A show layer and the preview can reference two versions of the same graph.
-        patch.id = renderer.draft.patches.first().map_or_else(
-            || uuid::Uuid::new_v4().to_string(),
-            |draft| draft.id.clone(),
-        );
+        // A thumbnail's graph has an ID of its node, so the renderer keeps one compiled program
+        // for each node and builds it again only when that node's graph changes.
+        patch.id = match thumbnail {
+            Some(node) => format!("thumbnail:{node}"),
+            None => renderer.draft.patches.first().map_or_else(
+                || uuid::Uuid::new_v4().to_string(),
+                |draft| draft.id.clone(),
+            ),
+        };
         let mut draft = Library {
             active: [(kind, patch.id.clone())].into_iter().collect(),
             patches: vec![patch],
@@ -82,7 +139,7 @@ pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Resul
         renderer.draft = draft;
     }
     let source = (show_input, if show_input { revision } else { 0 });
-    if switched || renderer.source != Some(source) || (show_input && show.is_none()) {
+    if switched || wait || renderer.source != Some(source) || (show_input && show.is_none()) {
         renderer.first_tag = renderer.tag + 1;
         renderer.progress = None;
         renderer.source = Some(source);
@@ -118,7 +175,7 @@ pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Resul
                 post = post.with_graph_mixer(frame.graphs(), time, bpm, bands);
             }
             let effect = xhape_project::vj_effects::Effect {
-                id: String::new(),
+                id: draft.patches[0].id.clone(),
                 bypass: false,
                 modulation: Default::default(),
                 kind: xhape_project::vj_effects::EffectKind::Graph {
@@ -144,21 +201,39 @@ pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Resul
             time,
             post.has_graph_mixer(),
         );
-        let height = (WIDTH * frame.size.1 / frame.size.0.max(1)).max(1);
-        (&items[..], (WIDTH, height))
+        let height = (width * frame.size.1 / frame.size.0.max(1)).max(1);
+        (&items[..], (width, height))
     } else {
-        let size = (WIDTH, 216);
+        let size = (width, width * 9 / 16);
         match &generator {
             Some(patch) => {
                 stills = preview_media(app, patch, size, &mut renderer.stills);
                 drawn = video_output::media_pictures("preview", &stills);
-                items = vec![generator_item(patch, time, size, &drawn)];
+                // Placed in the picture slot of its node, behind pictures that are not drawn.
+                let slot = thumbnail.map_or(0, |node| {
+                    let slots = &mut renderer.thumbnail_slots;
+                    for held in slots.iter_mut() {
+                        if held.as_ref().is_some_and(|id| !live.contains(id)) {
+                            *held = None;
+                        }
+                    }
+                    let at = slots.iter().position(|held| held.as_deref() == Some(node));
+                    let at = at
+                        .or_else(|| slots.iter().position(Option::is_none))
+                        .unwrap_or(0);
+                    slots[at] = Some(node.to_owned());
+                    at
+                });
+                items = (0..slot)
+                    .map(|_| hidden())
+                    .chain([generator_item(patch, time, size, &drawn)])
+                    .collect();
                 (&items[..], size)
             }
             None => (&samples[..], size),
         }
     };
-    renderer.capture(pictures, size, &post)
+    renderer.capture(pictures, size, &post, wait)
 }
 
 impl Renderer {
@@ -167,6 +242,7 @@ impl Renderer {
         pictures: &[Item<'_>],
         size: (u32, u32),
         post: &Post,
+        wait: bool,
     ) -> Result<Response> {
         // A lost device is replaced; if that fails the next call starts a screen again.
         if let Some(screen) = &mut self.screen
@@ -183,8 +259,11 @@ impl Renderer {
             .as_mut()
             .ok_or_else(|| invalid("graph preview GPU unavailable"))?;
         self.tag += 1;
-        let frame = screen
-            .capture(pictures, size, post, self.tag)
+        let mut frames = screen.capture(pictures, size, post, self.tag);
+        if wait {
+            frames.extend(screen.capture_finish());
+        }
+        let frame = frames
             .into_iter()
             .rev()
             .find(|frame| frame.tag >= self.first_tag);
@@ -242,6 +321,15 @@ fn generator_item<'a>(
         graph_effects: None,
         nearest: false,
     })
+}
+
+/// A picture that takes a slot and is not drawn.
+fn hidden() -> Item<'static> {
+    let mut item = sample();
+    if let Item::Picture(picture) = &mut item {
+        picture.opacity = 0.0;
+    }
+    item
 }
 
 fn sample() -> Item<'static> {
