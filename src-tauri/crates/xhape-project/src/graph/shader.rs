@@ -1,8 +1,19 @@
 //! The WGSL of a Shader node: checked when a graph is validated, and renamed when it is drawn so
-//! that any number of Shader nodes can share one module.
+//! that any number of Shader nodes can share one module. Its loops are bounded as it is renamed.
+
+use std::fmt::Write as _;
 
 /// The most bytes of code a Shader node holds.
 pub const MAX_CODE_BYTES: usize = 32 * 1024;
+
+/// The most loop iterations one pixel of a Shader node runs, all its loops together (nested ones
+/// included): every loop body counts into one shared counter and leaves the loop once it passes
+/// this, so no code can hang the GPU. Recursion cannot loop either: WGSL forbids a function that
+/// calls itself, directly or not, and the validator refuses it.
+pub const LOOP_GUARD: u32 = 1024;
+
+/// The name, after the node's prefix, of the counter the loops of a Shader node share.
+pub const GUARD: &str = "xhape_guard";
 
 /// What a Shader node runs until it is given code: a moving gradient.
 pub const DEFAULT_SHADER: &str = "\
@@ -140,6 +151,12 @@ pub fn check(code: &str) -> Result<(), String> {
     }
     if tokens
         .iter()
+        .any(|t| t.kind == Kind::Word && t.text == GUARD)
+    {
+        return Err(format!("`{GUARD}` is reserved for the loop guard"));
+    }
+    if tokens
+        .iter()
         .any(|t| t.kind == Kind::Word && t.text == "override")
     {
         return Err("override declarations are not allowed in shader code".into());
@@ -160,17 +177,55 @@ pub fn check(code: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The tokens that open the body of a `loop`, `for` or `while`: the first brace after the keyword
+/// that is outside any parentheses (a condition holds none).
+fn loop_bodies(tokens: &[Token<'_>]) -> Vec<usize> {
+    let mut bodies = Vec::new();
+    let mut pending = false;
+    let mut depth = 0usize;
+    for (at, token) in tokens.iter().enumerate() {
+        match (token.kind, token.text) {
+            (Kind::Space, _) => {}
+            (Kind::Word, "loop" | "for" | "while") => {
+                pending = true;
+                depth = 0;
+            }
+            (Kind::Punct, "(" | "[") if pending => depth += 1,
+            (Kind::Punct, ")" | "]") if pending => depth = depth.saturating_sub(1),
+            (Kind::Punct, "{") if pending && depth == 0 => {
+                bodies.push(at);
+                pending = false;
+            }
+            _ => {}
+        }
+    }
+    bodies
+}
+
 /// `code` with every name it declares at the top level, and `source`, made unique to one node:
 /// the first get `prefix`, and `source` becomes the function `source` that reads the image input.
+///
+/// Every loop body starts by counting into the node's one counter (`{prefix}xhape_guard`, which
+/// the caller sets to 0 before each call of `shade`) and leaving the loop past [`LOOP_GUARD`].
 pub fn rename(code: &str, prefix: &str, source: &str) -> String {
     let tokens = lex(code);
+    let bodies = loop_bodies(&tokens);
     let names: Vec<&str> = declared(&tokens)
         .into_iter()
         .map(|(_, name)| name)
         .collect();
     let mut out = String::with_capacity(code.len() + 64);
+    // On the code's first line, so the lines of an error stay the user's.
+    let _ = write!(out, "var<private> {prefix}{GUARD}: u32; ");
     let mut after_dot = false;
-    for token in &tokens {
+    for (at, token) in tokens.iter().enumerate() {
+        if bodies.contains(&at) {
+            let _ = write!(
+                out,
+                "{{ {prefix}{GUARD} += 1u; if {prefix}{GUARD} > {LOOP_GUARD}u {{ break; }} "
+            );
+            continue;
+        }
         match token.kind {
             Kind::Space => {}
             Kind::Word if !after_dot && token.text == "source" => {
@@ -194,6 +249,22 @@ pub fn rename(code: &str, prefix: &str, source: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_loop_body_counts_into_the_guard_of_its_node() {
+        let code = "fn shade() { var i = 0; loop { if i > 3 { break; } continuing { i += 1; } }\n\
+            for (var j = 0; j < (2 + 1); j++) { while true { } } }";
+        let out = rename(code, "p_", "src");
+        let guard = "p_xhape_guard += 1u; if p_xhape_guard > 1024u { break; }";
+        assert_eq!(out.matches(guard).count(), 3, "{out}");
+        assert!(out.starts_with("var<private> p_xhape_guard: u32;"));
+        // The body opens after the condition's parentheses, and `continuing` is not a loop.
+        assert!(
+            out.contains("(var j = 0; j < (2 + 1); j++) { p_xhape_guard"),
+            "{out}"
+        );
+        assert!(check("var<private> xhape_guard: u32; fn shade() {}").is_err());
+    }
 
     #[test]
     fn the_default_shader_is_valid_code() {
