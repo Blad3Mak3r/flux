@@ -19,7 +19,7 @@ pub mod post;
 pub use capture::Captured;
 pub use composite::{composite, composite_items, composite_post};
 pub use effects::{Effects, Time};
-pub use graph::{validate_graph, validate_graph_library};
+pub use graph::{time_generator, validate_graph, validate_graph_library};
 pub use mapped::map_screen;
 pub use post::{History, Post};
 mod graph;
@@ -178,6 +178,18 @@ pub struct Screen {
     /// What reads the composition back, made by the first [`Screen::capture`].
     capture: Option<capture::Capture>,
     adapter: Adapter,
+    instance: wgpu::Instance,
+    /// Set when the device is lost (the driver reset or the GPU went away); see [`Screen::recover`].
+    lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+/// How many times a lost graphics device was replaced, for the app to log: the render crate never
+/// logs.
+static DEVICE_RESETS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How many lost graphics devices [`Screen::recover`] has replaced since the app started.
+pub fn device_resets() -> u64 {
+    DEVICE_RESETS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// The graphics adapter a screen draws through, without exposing wgpu to the app crate.
@@ -215,7 +227,13 @@ impl Screen {
             compatible_surface: Some(&surface),
             ..Default::default()
         }))?;
-        Self::start(&adapter, Some(surface), width, height)
+        Self::start(
+            &instance,
+            &adapter,
+            Some(surface),
+            (width, height),
+            Errors::default(),
+        )
     }
 
     /// Starts the GPU with no window, to draw the composition with [`Screen::capture`].
@@ -225,14 +243,44 @@ impl Screen {
             power_preference: wgpu::PowerPreference::HighPerformance,
             ..Default::default()
         }))?;
-        Self::start(&adapter, None, 1, 1)
+        Self::start(&instance, &adapter, None, (1, 1), Errors::default())
+    }
+
+    /// Whether the graphics device was lost, which leaves the screen drawing nothing until
+    /// [`Screen::recover`] makes a new one.
+    pub fn device_lost(&self) -> bool {
+        self.lost.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// Replaces a lost device by a new one on the same window, keeping the surface and the place
+    /// the errors are reported to. Everything drawn so far (textures, programs, histories) starts
+    /// again with the next frame. On failure the screen stays as it was, lost, to try again later.
+    pub fn recover(&mut self) -> Result<(), RenderError> {
+        let instance = self.instance.clone();
+        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: self.surface.as_ref(),
+            ..Default::default()
+        }))?;
+        let size = (self.config.width, self.config.height);
+        let mut fresh = Self::start(
+            &instance,
+            &adapter,
+            self.surface.take(),
+            size,
+            self.errors(),
+        )?;
+        std::mem::swap(self, &mut fresh);
+        DEVICE_RESETS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
     }
 
     fn start(
+        instance: &wgpu::Instance,
         adapter: &wgpu::Adapter,
         surface: Option<wgpu::Surface<'static>>,
-        width: u32,
-        height: u32,
+        (width, height): (u32, u32),
+        errors: Errors,
     ) -> Result<Self, RenderError> {
         let info = adapter.get_info();
         let bc_textures = adapter
@@ -257,9 +305,20 @@ impl Screen {
         let features = adapter.get_texture_format_features(wgpu::TextureFormat::Rgba16Float);
         let composition_format =
             compose::composition_format(features.allowed_usages, features.flags);
-        let errors = Errors::default();
+        let lost = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = std::sync::Arc::clone(&lost);
+        // Dropping a device reports it as destroyed, which is not a loss.
+        device.set_device_lost_callback(move |reason, _| {
+            if reason == wgpu::DeviceLostReason::Unknown {
+                flag.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+        });
+        let flag = std::sync::Arc::clone(&lost);
         let sink = std::sync::Arc::clone(&errors);
         device.on_uncaptured_error(std::sync::Arc::new(move |error: wgpu::Error| {
+            if matches!(error, wgpu::Error::OutOfMemory { .. }) {
+                flag.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
             *sink
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(error.to_string());
@@ -369,6 +428,8 @@ impl Screen {
                 vendor: info.vendor,
                 device: info.device,
             },
+            instance: instance.clone(),
+            lost,
         })
     }
 
@@ -920,7 +981,15 @@ impl Screen {
                 encoder,
                 &picture.view,
                 (size, clip),
-                source,
+                (
+                    source,
+                    // A graph's media nodes take places of their own in the converter, after the layers'.
+                    graph_passes::Upload {
+                        yuv: Some(&mut self.yuv),
+                        wide: self.wide_textures,
+                        slot: MAX_LAYERS + slot * xhape_project::graph::MAX_MEDIA_NODES,
+                    },
+                ),
                 post.graph_signals,
             )
         });

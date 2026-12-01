@@ -4,11 +4,11 @@ use std::fmt::Write as _;
 use xhape_project::Result;
 use xhape_project::graph::shader;
 use xhape_project::graph::{
-    Library, MAX_EXPOSED_INPUTS, NodeKind, Patch, PatchKind, ValueType, invalid,
+    Library, MAX_EXPOSED_INPUTS, Node, NodeKind, Patch, PatchKind, ValueType, invalid,
 };
 use xhape_project::vj_modulation::Bands;
 
-use crate::graph_passes::{self as passes, Frame, Program, Role, State, has_filters};
+use crate::graph_passes::{self as passes, Frame, Program, Role, State, Upload, needs_passes};
 use crate::{GraphSource, Time};
 
 /// The graph helpers and the layer blend functions they share with the picture shader.
@@ -107,7 +107,7 @@ impl PictureProgram {
                 resource: uniform.as_entire_binding(),
             }],
         });
-        let filters = has_filters(patch);
+        let filters = needs_passes(patch);
         Self {
             patch: patch.clone(),
             pipeline: if filters {
@@ -135,7 +135,7 @@ impl PictureProgram {
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
         (size, clip): ((u32, u32), u64),
-        source: GraphSource<'_>,
+        (source, mut upload): (GraphSource<'_>, Upload<'_>),
         signals: (f32, Bands),
     ) -> bool {
         if let Some((program, state)) = &mut self.filters {
@@ -159,6 +159,7 @@ impl PictureProgram {
                         signals,
                         clip,
                     },
+                    &mut upload,
                 )
             });
         }
@@ -166,6 +167,7 @@ impl PictureProgram {
             patch,
             values,
             time,
+            ..
         } = source;
         let (bpm, bands) = signals;
         let Some(pipeline) = &self.pipeline else {
@@ -823,8 +825,16 @@ pub(crate) fn emit<'a>(
                 let numbers = ["a", "b", "c", "d", "e", "f", "g", "h"]
                     .map(scalar)
                     .join(", ");
-                format!("return {name}_shade(uv, graph_size(), p.a.x, {numbers});")
+                format!(
+                    "{name}_{} = 0u; return {name}_shade(uv, graph_size(), p.a.x, {numbers});",
+                    shader::GUARD
+                )
             }
+            // Their picture is a texture the pass holds (see `graph_passes`).
+            Media | LiveInput | Text => format!(
+                "return {name}_pixel(uv) * clamp({}, 0.0, 1.0);",
+                scalar("opacity")
+            ),
             Blur | Bloom | Edges | Sharpen | Feedback | Trails => match filter {
                 Some((id, step)) if id == node.id => {
                     crate::graph_passes::filter_body(node.kind, step, &scalar)
@@ -923,7 +933,7 @@ pub fn validate_graph(patch: &Patch) -> Result<()> {
         PatchKind::Effect => Some(Role::Effect),
         PatchKind::Mixer => None,
     };
-    if let Some(role) = role.filter(|_| has_filters(patch)) {
+    if let Some(role) = role.filter(|_| needs_passes(patch)) {
         return passes::validate(patch, role);
     }
     let mut programs = Programs::default();
@@ -933,6 +943,91 @@ pub fn validate_graph(patch: &Patch) -> Result<()> {
         PatchKind::Mixer => &mut programs.mixer,
     } = Some(patch.clone());
     validate(&programs)
+}
+
+/// How many copies of a graph [`time_generator`] draws in one submission.
+const TIMED_DRAWS: u32 = 8;
+/// How many times each submission is timed; the quickest counts.
+const TIMED_RUNS: u32 = 2;
+
+/// What `draws` draws of a graph cost beyond those of a trivial one, each: the fixed cost of a
+/// submission and of reading the picture back, which both pay, is taken away.
+fn net_per_draw(
+    graph: std::time::Duration,
+    baseline: std::time::Duration,
+    draws: u32,
+) -> std::time::Duration {
+    graph.saturating_sub(baseline) / draws.max(1)
+}
+
+/// How long the GPU takes to draw the generator graph `patch` once at `size` pixels, beyond what
+/// a plain colour costs: the shaders are compiled first, then [`TIMED_DRAWS`] copies of the graph
+/// are drawn in one submission, with no read back between them, and the same of a solid colour is
+/// taken away, so the fixed cost of a submission is not counted. `None` when there is no GPU or
+/// the graph cannot be drawn. It uses a screen of its own, so it can run beside the outputs; it
+/// is for judging a graph at a small size, never a full one.
+pub fn time_generator(patch: &Patch, size: (u32, u32)) -> Option<std::time::Duration> {
+    use crate::{Blend, Effects, Item, Picture, Post, Screen};
+    if patch.kind != PatchKind::Generator {
+        return None;
+    }
+    let mut screen = Screen::offscreen().ok()?;
+    let mut plain = patch.clone();
+    plain.nodes = vec![Node {
+        id: "plain".into(),
+        kind: NodeKind::Color,
+        x: 0.0,
+        y: 0.0,
+        values: BTreeMap::new(),
+        code: None,
+        media: None,
+    }];
+    plain.edges.clear();
+    plain.exposed.clear();
+    plain.comments.clear();
+    plain.output = "plain".into();
+    let values = BTreeMap::new();
+    let mut tag = 0;
+    let mut run = |graph: &Patch| {
+        tag += 1;
+        let picture = |id| Picture {
+            id,
+            width: size.0,
+            height: size.1,
+            pixels: crate::Pixels::Rgba(&[]),
+            graph: Some(GraphSource {
+                patch: graph,
+                values: &values,
+                time: Time::default(),
+                media: &[],
+            }),
+            graph_effects: None,
+            place: [0.0, 0.0, 1.0, 1.0],
+            opacity: 1.0,
+            blend: Blend::Alpha,
+            effects: Effects::default(),
+            nearest: false,
+        };
+        let items: Vec<Item<'_>> = (0..u64::from(TIMED_DRAWS))
+            .map(|id| Item::Picture(picture(id)))
+            .collect();
+        let start = std::time::Instant::now();
+        let _ = screen.capture(&items, size, &Post::default(), tag);
+        // Waits for the GPU to be done.
+        let done = screen.capture_finish().into_iter().any(|f| f.tag == tag);
+        done.then(|| start.elapsed())
+    };
+    // The first run of each compiles its shaders.
+    run(patch)?;
+    run(&plain)?;
+    let mut quickest = |graph: &Patch| {
+        (0..TIMED_RUNS)
+            .map(|_| run(graph))
+            .collect::<Option<Vec<_>>>()
+            .and_then(|times| times.into_iter().min())
+    };
+    let (graph, baseline) = (quickest(patch)?, quickest(&plain)?);
+    Some(net_per_draw(graph, baseline, TIMED_DRAWS))
 }
 
 pub fn validate_graph_library(library: &Library) -> Result<()> {
@@ -967,6 +1062,7 @@ mod tests {
                     y: 0.0,
                     values: Default::default(),
                     code: None,
+                    media: None,
                 })
                 .collect(),
             edges: edges
@@ -1138,6 +1234,7 @@ mod tests {
                     seconds,
                     beats: 0.0,
                 },
+                media: &[],
             };
             let source = Picture {
                 id: 0,
@@ -1367,6 +1464,7 @@ mod tests {
                 patch,
                 values: &BTreeMap::new(),
                 time: Time::default(),
+                media: &[],
             }),
             graph_effects: None,
             place: [0.0, 0.0, 1.0, 1.0],
@@ -1533,6 +1631,7 @@ mod tests {
                         .into_iter()
                         .collect(),
                     code: None,
+                    media: None,
                 });
                 graph.edges.push(Edge {
                     from: "map".into(),
@@ -1617,6 +1716,7 @@ mod tests {
                     seconds,
                     beats: 0.0,
                 },
+                media: &[],
             }),
             graph_effects: None,
             place: [0.0, 0.0, 1.0, 1.0],
@@ -1636,7 +1736,7 @@ mod tests {
     #[test]
     fn a_graph_without_filters_is_one_pass_with_no_textures() {
         let plain = white_bar(None);
-        assert!(!has_filters(&plain));
+        assert!(!needs_passes(&plain));
         let plan = passes::compile(&plain, Role::Generator).unwrap();
         assert_eq!(plan.steps.len(), 1);
         assert!(plan.textures.is_empty() && plan.histories == 0);
@@ -1683,6 +1783,7 @@ mod tests {
                 y: 0.0,
                 values: Default::default(),
                 code: None,
+                media: None,
             });
             chain.edges.push(Edge {
                 from: (at - 1).to_string(),
@@ -1720,6 +1821,7 @@ mod tests {
                 y: 0.0,
                 values: Default::default(),
                 code: None,
+                media: None,
             });
             too_many.edges.push(Edge {
                 from: (at - 1).to_string(),
@@ -2000,5 +2102,176 @@ mod tests {
             "{:?}",
             at(&frame, 3, 3)
         );
+    }
+
+    /// What a generator graph draws, 8 pixels square, with the pictures of its media nodes.
+    fn media_frame(
+        screen: &mut crate::Screen,
+        patch: &Patch,
+        media: &[crate::GraphMedia<'_>],
+    ) -> Vec<u8> {
+        use crate::{Blend, Effects, GraphSource, Item, Picture, Post};
+        let picture = Picture {
+            id: 0,
+            width: 8,
+            height: 8,
+            pixels: Pixels::Rgba(&[]),
+            graph: Some(GraphSource {
+                patch,
+                values: &BTreeMap::new(),
+                time: Time::default(),
+                media,
+            }),
+            graph_effects: None,
+            place: [0.0, 0.0, 1.0, 1.0],
+            opacity: 1.0,
+            blend: Blend::Alpha,
+            effects: Effects::default(),
+            nearest: false,
+        };
+        let _ = screen.capture(&[Item::Picture(picture)], (8, 8), &Post::default(), 1);
+        screen.capture_finish().pop().unwrap().rgba
+    }
+
+    #[test]
+    fn a_graph_with_media_nodes_compiles_and_a_mixer_refuses_them() {
+        use NodeKind::*;
+        let mut graph = patch(
+            PatchKind::Generator,
+            &[Media, LiveInput, Text, Over],
+            &[(0, 3, "a"), (1, 3, "b")],
+        );
+        validate_graph(&graph).unwrap();
+        assert!(needs_passes(&graph));
+        // A media node with a text block of its own, and an opacity wired from a signal.
+        graph.nodes[2].media = Some(xhape_project::graph::NodeMedia::Text {
+            text: "Hi".into(),
+            font: "Inter".into(),
+            size: 0.2,
+            colour: "#ff0000".into(),
+            align: Default::default(),
+        });
+        validate_graph(&graph).unwrap();
+        let mut mixer = patch(PatchKind::Mixer, &[Media], &[]);
+        assert!(validate_graph(&mixer).is_err());
+        mixer.kind = PatchKind::Effect;
+        assert!(validate_graph(&mixer).is_err());
+    }
+
+    #[test]
+    fn gpu_a_media_node_shows_its_picture_fitted_and_nothing_without_one() {
+        let Ok(mut screen) = crate::Screen::offscreen() else {
+            return;
+        };
+        let mut graph = patch(PatchKind::Generator, &[NodeKind::Media], &[]);
+        graph.nodes[0].media = Some(xhape_project::graph::NodeMedia::Asset {
+            asset: "clip".into(),
+        });
+        let red: Vec<u8> = [255, 0, 0, 255].repeat(4 * 2);
+        let picture = |id| crate::GraphMedia {
+            node: "0",
+            id,
+            width: 4,
+            height: 2,
+            pixels: Pixels::Rgba(&red),
+        };
+        // A wide picture in a square output keeps its shape: bars of nothing above and below.
+        let frame = media_frame(&mut screen, &graph, &[picture(1)]);
+        assert!(
+            near(at(&frame, 3, 3), [255, 0, 0, 255]),
+            "{:?}",
+            at(&frame, 3, 3)
+        );
+        assert!(
+            !near(at(&frame, 3, 0), [255, 0, 0, 255]),
+            "{:?}",
+            at(&frame, 3, 0)
+        );
+        // Half its opacity.
+        graph.nodes[0].values.insert("opacity".into(), 0.5);
+        let half = at(&media_frame(&mut screen, &graph, &[picture(2)]), 3, 3);
+        assert!((120..=136).contains(&half[0]), "{half:?}");
+        // No picture, or one for another node: nothing.
+        let none = media_frame(&mut screen, &graph, &[]);
+        assert!(
+            !near(at(&none, 3, 3), [255, 0, 0, 255]),
+            "{:?}",
+            at(&none, 3, 3)
+        );
+    }
+
+    const SHADE: &str = "fn shade(uv: vec2f, size: vec2f, time: f32, a: f32, b: f32, c: f32, d: f32, e: f32, f: f32, g: f32, h: f32) -> vec4f {\n";
+
+    fn shader_frame(screen: &mut crate::Screen, body: &str) -> [u8; 4] {
+        let mut graph = patch(PatchKind::Generator, &[NodeKind::Shader], &[]);
+        graph.nodes[0].code = Some(format!("{SHADE}{body}\n}}"));
+        validate_graph(&graph).unwrap();
+        at(&graph_frame(screen, &graph), 3, 3)
+    }
+
+    #[test]
+    fn gpu_loops_that_never_end_are_cut_short_and_the_others_run_as_written() {
+        let Ok(mut screen) = crate::Screen::offscreen() else {
+            return;
+        };
+        let red = [255, 0, 0, 255];
+        let green = [0, 255, 0, 255];
+        for endless in [
+            "loop {}",
+            "while true {}",
+            "for (var i = 0u; true; i += 0u) {}",
+        ] {
+            let body = format!("{endless}\nreturn vec4f(1.0, 0.0, 0.0, 1.0);");
+            assert!(near(shader_frame(&mut screen, &body), red), "{endless}");
+        }
+        // Nested loops share one count: about the guard's worth of passes, not 100000 squared.
+        let nested = "var n = 0.0;\n\
+            for (var i = 0; i < 100000; i++) { for (var j = 0; j < 100000; j++) { n += 1.0; } }\n\
+            return vec4f(step(1000.0, n) * step(n, 1024.0), 0.0, 0.0, 1.0);";
+        assert!(near(shader_frame(&mut screen, nested), red));
+        // A loop under the guard, `continue` and a `continuing` block behave as written.
+        let ordinary = "var n = 0.0; var k = 0;\n\
+            for (var i = 0; i < 10; i++) { if i % 2 == 0 { continue; } n += 1.0; }\n\
+            loop { if k >= 3 { break; } n += 10.0; continuing { k += 1; } }\n\
+            return vec4f(0.0, step(34.5, n) * step(n, 35.5), 0.0, 1.0);";
+        assert!(near(shader_frame(&mut screen, ordinary), green));
+    }
+
+    #[test]
+    fn recursion_is_refused_so_loops_are_the_only_way_to_run_long() {
+        let mut graph = patch(PatchKind::Generator, &[NodeKind::Shader], &[]);
+        graph.nodes[0].code = Some(format!(
+            "fn ping(x: f32) -> f32 {{ return pong(x); }}\nfn pong(x: f32) -> f32 {{ return ping(x); }}\n{SHADE}return vec4f(ping(a));\n}}"
+        ));
+        assert!(validate_graph(&graph).is_err());
+    }
+
+    #[test]
+    fn the_fixed_cost_of_a_submission_is_taken_away_before_dividing() {
+        use std::time::Duration;
+        let ms = Duration::from_millis;
+        // 8 draws and a baseline of 10 ms (submission, readback, compositing): 50 ms is 5 ms a draw.
+        assert_eq!(net_per_draw(ms(50), ms(10), 8), ms(5));
+        assert_eq!(
+            net_per_draw(ms(10), ms(14), 8),
+            Duration::ZERO,
+            "never below nothing"
+        );
+    }
+
+    /// Prints the time, to compare a graph with a known one; run with `--nocapture`.
+    #[test]
+    fn gpu_a_loop_that_never_ends_times_far_above_a_plain_graph() {
+        let plasma = xhape_project::graph::generator_presets().last().unwrap();
+        let Some(plasma_time) = time_generator(plasma, (384, 216)) else {
+            return;
+        };
+        let mut endless = patch(PatchKind::Generator, &[NodeKind::Shader], &[]);
+        endless.nodes[0].code = Some(format!(
+            "{SHADE}var x = uv.x;\nloop {{ x = fract(sin(x * 12.9898 + time) * 43758.5453); }}\nreturn vec4f(x);\n}}"
+        ));
+        let endless_time = time_generator(&endless, (384, 216)).unwrap();
+        println!("plasma {plasma_time:?}, endless loop {endless_time:?}");
+        assert!(endless_time > plasma_time * 3);
     }
 }

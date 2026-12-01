@@ -132,3 +132,36 @@ fn a_vertex_should_carry_its_place_in_the_quad() {
     assert_eq!(vertex_bytes(&v).len(), 6 * 19 * 4);
     assert_eq!(VERTEX_SIZE, 19 * 4);
 }
+
+#[test]
+fn a_lost_device_is_replaced_and_the_screen_draws_again() {
+    use super::{Blend, Effects, Item, Picture, Pixels, Post, Screen, device_resets};
+    use std::sync::atomic::Ordering;
+    let Ok(mut screen) = Screen::offscreen() else {
+        return;
+    };
+    assert!(!screen.device_lost());
+    // The flag the device's lost callback sets.
+    screen.lost.store(true, Ordering::Relaxed);
+    assert!(screen.device_lost());
+    let before = device_resets();
+    screen.recover().unwrap();
+    assert!(!screen.device_lost(), "a new device is not lost");
+    assert!(device_resets() > before);
+    let red = Picture {
+        id: 1,
+        width: 1,
+        height: 1,
+        pixels: Pixels::Rgba(&[255, 0, 0, 255]),
+        graph: None,
+        graph_effects: None,
+        place: [0.0, 0.0, 1.0, 1.0],
+        opacity: 1.0,
+        blend: Blend::Alpha,
+        effects: Effects::default(),
+        nearest: false,
+    };
+    let _ = screen.capture(&[Item::Picture(red)], (4, 4), &Post::default(), 1);
+    let frame = screen.capture_finish().pop().unwrap();
+    assert_eq!(&frame.rgba[..4], [255, 0, 0, 255]);
+}

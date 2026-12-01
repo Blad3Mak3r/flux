@@ -29,6 +29,13 @@ fn inside(uv: vec2f) -> bool {
     return all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0));
 }
 
+/// Where a picture of `size` pixels, fitted into the output with its shape kept, is read for `uv`.
+fn fit_uv(uv: vec2f, size: vec2f) -> vec2f {
+    let picture = size.x / max(size.y, 1.0);
+    let scale = select(vec2f(p.b.w / picture, 1.0), vec2f(1.0, picture / p.b.w), picture > p.b.w);
+    return (uv - vec2f(0.5)) * scale + vec2f(0.5);
+}
+
 fn scene(uv: vec2f) -> vec4f {
     if !inside(uv) { return vec4f(0.0); }
     let sample = textureSampleLevel(composition, linear_sampler, uv, 0.0);

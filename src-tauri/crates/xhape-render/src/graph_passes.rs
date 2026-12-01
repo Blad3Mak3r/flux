@@ -17,6 +17,11 @@
 //! prefiltered taps. Feedback and trails keep their last picture in a texture of their own,
 //! copied from the pass that made it; it is cleared when the clip starts again (its time runs
 //! backwards), is another clip, or the output changes size (a new state).
+//!
+//! A **media node** (a video or image, a live input, a text block) shows a picture that is made
+//! outside the graph. The state keeps a texture for each, which [`State::draw`] fills with the
+//! picture of the frame (nothing is a transparent one), and the passes that hold the node read it
+//! like any other picture, fitted into the output with its shape kept.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -26,8 +31,9 @@ use xhape_project::Result;
 use xhape_project::graph::{Node, NodeKind, Patch, ValueType, invalid};
 use xhape_project::vj_modulation::Bands;
 
-use crate::GraphSource;
 use crate::graph::{PRELUDE, UNIFORM_BYTES, UNIFORM_VALUES, check_wgsl, emit, fill_controls};
+use crate::yuv;
+use crate::{GraphMedia, GraphSource, Pixels};
 
 const FILTERS: &str = include_str!("graph_filters.wgsl");
 /// Mip levels a picture has below its own: a blur of a tenth of the height reads the one about as
@@ -37,6 +43,8 @@ const MAX_MIPS: u32 = 6;
 const MAX_DT: f32 = 0.25;
 /// Where the bind group of a pass has its first picture: before it the input, sampler and uniform.
 const FIRST_PICTURE: u32 = 4;
+/// What a media node's picture is kept as: the format of every picture the screen uploads.
+const MEDIA_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 const DOWN: &str = "
 struct Out { @builtin(position) pos: vec4f, @location(0) uv: vec2f };
 @group(0) @binding(0) var src: texture_2d<f32>;
@@ -69,6 +77,8 @@ impl Role {
 pub(crate) enum Read {
     Texture(usize),
     History(usize),
+    /// The picture of a media node, by its place in [`Plan::media`].
+    Media(usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +110,8 @@ pub(crate) struct Plan {
     /// The textures the steps use, each with whether it has mip levels.
     pub textures: Vec<bool>,
     pub histories: usize,
+    /// The id of each media node whose picture the passes read.
+    pub media: Vec<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -122,16 +134,20 @@ struct Builder<'a> {
     /// The texture holding the picture of each filter drawn so far.
     ready: BTreeMap<&'a str, usize>,
     histories: usize,
+    /// The place in [`Plan::media`] of each media node.
+    media: BTreeMap<&'a str, usize>,
 }
 
-/// Whether the part of `patch` that makes its picture has a filter.
-pub(crate) fn has_filters(patch: &Patch) -> bool {
-    patch
-        .order()
-        .is_ok_and(|order| order.iter().any(|node| node.kind.is_filter()))
+/// Whether the part of `patch` that makes its picture needs passes: it has a filter or a media node.
+pub(crate) fn needs_passes(patch: &Patch) -> bool {
+    patch.order().is_ok_and(|order| {
+        order
+            .iter()
+            .any(|node| node.kind.is_filter() || node.kind.is_media())
+    })
 }
 
-/// The passes of `patch`, which has filters, as the steps over textures a frame is made of.
+/// The passes of `patch`, which has filters or media, as the steps over textures a frame is made of.
 pub(crate) fn compile(patch: &Patch, role: Role) -> Result<Plan> {
     let mut builder = Builder {
         patch,
@@ -147,8 +163,13 @@ pub(crate) fn compile(patch: &Patch, role: Role) -> Result<Plan> {
         mipped: BTreeSet::new(),
         ready: BTreeMap::new(),
         histories: 0,
+        media: BTreeMap::new(),
     };
     for node in builder.order.clone() {
+        if node.kind.is_media() {
+            let at = builder.media.len();
+            builder.media.insert(node.id.as_str(), at);
+        }
         if node.kind.is_filter() {
             builder.filter(node)?;
         }
@@ -156,10 +177,15 @@ pub(crate) fn compile(patch: &Patch, role: Role) -> Result<Plan> {
     let output = patch.output.as_str();
     builder.pass(&[output], None, output, Ending::Picture, Target::Output)?;
     let textures = allocate(&mut builder.steps, &builder.mips);
+    let mut media = vec![String::new(); builder.media.len()];
+    for (id, at) in &builder.media {
+        media[*at] = (*id).to_owned();
+    }
     Ok(Plan {
         steps: builder.steps,
         textures,
         histories: builder.histories,
+        media,
     })
 }
 
@@ -286,6 +312,20 @@ impl<'a> Builder<'a> {
             included.insert(node.id.as_str());
             reads.extend(own);
         }
+        let nodes: Vec<&Node> = self
+            .order
+            .iter()
+            .copied()
+            .filter(|node| included.contains(node.id.as_str()))
+            .collect();
+        // The media nodes' pictures come after the others, each read by a function of its node.
+        let mut pixels = Vec::new();
+        for (index, node) in nodes.iter().enumerate() {
+            if let Some(&media) = self.media.get(node.id.as_str()) {
+                pixels.push((index, reads.len()));
+                reads.push(Read::Media(media));
+            }
+        }
         let mut shader = String::from(PRELUDE);
         shader.push_str(FILTERS);
         for (at, _) in reads.iter().enumerate() {
@@ -301,12 +341,12 @@ impl<'a> Builder<'a> {
                 "fn graph_t{at}(uv: vec2f) -> vec4f {{ if !inside(uv) {{ return vec4f(0.0); }} return textureSampleLevel(pass_{at}, linear_sampler, uv, 0.0); }}"
             );
         }
-        let nodes: Vec<&Node> = self
-            .order
-            .iter()
-            .copied()
-            .filter(|node| included.contains(node.id.as_str()))
-            .collect();
+        for (index, at) in pixels {
+            let _ = writeln!(
+                shader,
+                "fn graph_0_{index}_pixel(uv: vec2f) -> vec4f {{ let st = fit_uv(uv, vec2f(textureDimensions(pass_{at}))); if !inside(st) {{ return vec4f(0.0); }} let c = textureSampleLevel(pass_{at}, linear_sampler, st, 0.0); return vec4f(c.rgb * c.a, c.a); }}"
+            );
+        }
         let start = shader.len();
         let (names, _) = emit(
             &mut shader,
@@ -564,6 +604,34 @@ enum Prepared {
     Mips(Vec<wgpu::BindGroup>),
 }
 
+/// What fills the texture of a media node: the GPU converts YUV pictures when `yuv` is given.
+pub(crate) struct Upload<'a> {
+    pub yuv: Option<&'a mut Option<yuv::Converter>>,
+    /// Whether the GPU takes 16-bit textures, which P010 pictures need.
+    pub wide: bool,
+    /// The first of the converter's places for this graph's media nodes.
+    pub slot: usize,
+}
+
+impl Upload<'_> {
+    /// Nothing converts on the GPU: the pictures are decoded on the CPU.
+    pub fn cpu() -> Upload<'static> {
+        Upload {
+            yuv: None,
+            wide: false,
+            slot: 0,
+        }
+    }
+}
+
+/// The picture of a media node, kept while it does not change.
+struct MediaTexture {
+    id: u64,
+    size: (u32, u32),
+    texture: wgpu::Texture,
+    view: wgpu::TextureView,
+}
+
 /// What one clip or effect keeps between frames: the textures its passes use at one size, their bind
 /// groups and the history of its feedback and trails.
 pub(crate) struct State {
@@ -577,6 +645,10 @@ pub(crate) struct State {
     pictures: Vec<Picture>,
     histories: Vec<Picture>,
     prepared: Vec<Prepared>,
+    /// The picture of each media node of the plan, `None` while it has none.
+    media: Vec<Option<MediaTexture>>,
+    /// A transparent texel, what a media node without a picture reads.
+    blank: wgpu::TextureView,
     /// The levels of a picture with mips, 1 for one without.
     levels: u32,
 }
@@ -656,6 +728,19 @@ impl State {
                 .map(|_| picture(false, wgpu::TextureUsages::COPY_DST))
                 .collect(),
             prepared: Vec::new(),
+            media: program.plan.media.iter().map(|_| None).collect(),
+            blank: device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some("graph blank"),
+                    size: wgpu::Extent3d::default(),
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: MEDIA_FORMAT,
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                })
+                .create_view(&Default::default()),
             levels,
         };
         state.prepared = program
@@ -664,7 +749,12 @@ impl State {
             .iter()
             .enumerate()
             .map(|(at, step)| match step {
-                Step::Draw { input: false, .. } => {
+                // A media picture can change between frames, so its pass makes its group then.
+                Step::Draw {
+                    input: false,
+                    reads,
+                    ..
+                } if !reads.iter().any(|read| matches!(read, Read::Media(_))) => {
                     Prepared::Draw(Some(state.group(program, at, None)))
                 }
                 Step::Draw { .. } => Prepared::Draw(None),
@@ -717,6 +807,13 @@ impl State {
             let picture = match *read {
                 Read::Texture(texture) => &self.pictures[texture],
                 Read::History(history) => &self.histories[history],
+                Read::Media(media) => {
+                    let view = self.media[media].as_ref().map_or(&self.blank, |m| &m.view);
+                    return binding(
+                        FIRST_PICTURE + n as u32,
+                        wgpu::BindingResource::TextureView(view),
+                    );
+                }
             };
             binding(
                 FIRST_PICTURE + n as u32,
@@ -730,6 +827,91 @@ impl State {
         })
     }
 
+    /// Puts the picture of each media node `names` in its texture, when it is not already there;
+    /// a node with no picture, or one the GPU cannot take, reads nothing.
+    fn fill_media(&mut self, names: &[String], media: &[GraphMedia<'_>], upload: &mut Upload<'_>) {
+        let limit = self.device.limits().max_texture_dimension_2d;
+        for (at, name) in names.iter().enumerate() {
+            let Some(picture) = media.iter().find(|m| m.node == name).filter(|m| {
+                (1..=limit).contains(&m.width)
+                    && (1..=limit).contains(&m.height)
+                    && m.pixels.fits(m.width, m.height)
+            }) else {
+                self.media[at] = None;
+                continue;
+            };
+            let size = (picture.width, picture.height);
+            let mut kept = self.media[at].take().filter(|kept| kept.size == size);
+            if kept.as_ref().is_some_and(|kept| kept.id == picture.id) {
+                self.media[at] = kept;
+                continue;
+            }
+            let media = kept.get_or_insert_with(|| {
+                let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("graph media"),
+                    size: wgpu::Extent3d {
+                        width: size.0,
+                        height: size.1,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: MEDIA_FORMAT,
+                    // Also drawn into, when its picture is YUV (see [`crate::yuv`]).
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING
+                        | wgpu::TextureUsages::COPY_DST
+                        | wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    view_formats: &[],
+                });
+                MediaTexture {
+                    id: 0,
+                    size,
+                    view: texture.create_view(&Default::default()),
+                    texture,
+                }
+            });
+            media.id = picture.id;
+            let converter = upload.yuv.as_deref_mut();
+            match (picture.pixels, converter) {
+                (Pixels::Yuv(planes, format), Some(converter)) if upload.wide || !format.wide => {
+                    converter
+                        .get_or_insert_with(|| yuv::Converter::new(&self.device))
+                        .convert(
+                            (&self.device, &self.queue),
+                            upload.slot + at,
+                            &media.view,
+                            size,
+                            planes,
+                            format,
+                        );
+                }
+                (pixels, _) => {
+                    self.queue.write_texture(
+                        wgpu::TexelCopyTextureInfo {
+                            texture: &media.texture,
+                            mip_level: 0,
+                            origin: wgpu::Origin3d::ZERO,
+                            aspect: wgpu::TextureAspect::All,
+                        },
+                        &pixels.rgba(size.0, size.1),
+                        wgpu::TexelCopyBufferLayout {
+                            offset: 0,
+                            bytes_per_row: Some(size.0 * 4),
+                            rows_per_image: Some(size.1),
+                        },
+                        wgpu::Extent3d {
+                            width: size.0,
+                            height: size.1,
+                            depth_or_array_layers: 1,
+                        },
+                    );
+                }
+            }
+            self.media[at] = kept;
+        }
+    }
+
     /// Draws a frame of `program` into `target`; `false` when it cannot be drawn. `input` is the
     /// picture an effect processes.
     pub fn draw(
@@ -738,6 +920,7 @@ impl State {
         encoder: &mut wgpu::CommandEncoder,
         (target, input): (&wgpu::TextureView, Option<&wgpu::TextureView>),
         frame: Frame<'_>,
+        upload: &mut Upload<'_>,
     ) -> bool {
         let Frame {
             source:
@@ -745,6 +928,7 @@ impl State {
                     patch,
                     values,
                     time,
+                    media,
                 },
             size,
             signals: (bpm, bands),
@@ -776,6 +960,7 @@ impl State {
             dt,
         ]);
         fill_controls(&mut settings, patch, values, 0);
+        self.fill_media(&program.plan.media, media, upload);
         self.queue.write_buffer(
             &self.uniform,
             0,
@@ -800,10 +985,11 @@ impl State {
                     let group = match &self.prepared[at] {
                         Prepared::Draw(Some(group)) => group,
                         _ => {
-                            let Some(view) = input.filter(|_| *reads_input) else {
+                            let view = input.filter(|_| *reads_input);
+                            if *reads_input && view.is_none() {
                                 return false;
-                            };
-                            made = self.group(program, at, Some(view));
+                            }
+                            made = self.group(program, at, view);
                             &made
                         }
                     };

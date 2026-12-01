@@ -74,6 +74,7 @@ pub fn import(source: &str, file_stem: &str) -> Result<Patch, String> {
         y: 48.0,
         values: Default::default(),
         code: Some(code),
+        media: None,
     };
     let mut exposed = Vec::new();
     for input in &inputs {
@@ -112,6 +113,7 @@ pub fn import(source: &str, file_stem: &str) -> Result<Patch, String> {
             y: 48.0,
             values: Default::default(),
             code: None,
+            media: None,
         });
         edges.push(Edge {
             from: "input".into(),
@@ -442,6 +444,19 @@ mod tests {
             (control.name.as_str(), control.range()),
             ("Speed", (0.0, 4.0))
         );
+    }
+
+    #[test]
+    fn an_isf_loop_is_imported_with_its_guard_and_validates() {
+        let patch = imported(
+            "/*{}*/ void main() { float v = 0.0; for (int i = 0; i < 8; i++) { v += 0.1; } \
+             gl_FragColor = vec4(v, v, v, 1.0); }",
+        );
+        let code = patch.nodes[0].code.as_deref().unwrap();
+        // naga writes a `for` as a `loop` with a `continuing` block.
+        assert!(code.contains("loop {"), "{code}");
+        let drawn = xhape_project::graph::shader::rename(code, "p_", "src");
+        assert!(drawn.contains("p_xhape_guard += 1u"), "{drawn}");
     }
 
     #[test]
