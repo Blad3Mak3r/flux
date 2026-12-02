@@ -584,7 +584,7 @@ pub async fn vj_edit(
 ) -> Result<ProjectState> {
     if let xhape_project::VjOp::SetVideoBpm { asset, .. } = &op {
         let mut prepared = project.clone();
-        xhape_project::vj::apply(&mut prepared, op.clone(), || String::new())?;
+        xhape_project::vj::apply(&mut prepared, op.clone(), String::new)?;
         if let Some(video) = prepared.videos.iter().find(|video| video.id == *asset) {
             crate::vj_media_tempos::remember(&app, video)?;
         }
