@@ -119,9 +119,32 @@ export function Tempo() {
       <button type="button" className="vj-tap vj-hold" {...mappable({ kind: "bpmPause" })} aria-pressed={paused} title={t("vj.beat.pauseNote")} onClick={() => void beatClock({ op: "pause", on: !paused })}>
         {t("vj.beat.pause")}
       </button>
+      <LaunchQuantization />
       <LinkToggle />
       <RecordIndicator />
     </div>
+  );
+}
+
+/** The shared clock boundary at which manual launches take effect. */
+function LaunchQuantization() {
+  const t = useT();
+  const quantum = useVj((vj) => vj.play.quantum);
+  const [bars, setBars] = useState<string | null>(null);
+  const commitBars = () => {
+    if (bars !== null && bars.trim() !== "") void beatClock({ op: "quantum", beats: Number(bars) * 4 });
+    setBars(null);
+  };
+  return (
+    <label className="vj-lbl vj-quantize">
+      {t("vj.quantize.label")}
+      <select aria-label={t("vj.quantize.label")} value={quantum > 1 ? "bars" : String(quantum)} onChange={(event) => void beatClock({ op: "quantum", beats: event.target.value === "bars" ? 4 : Number(event.target.value) })}>
+        <option value="0">{t("vj.quantize.off")}</option>
+        <option value="1">{t("vj.quantize.beat")}</option>
+        <option value="bars">{t("vj.quantize.bars")}</option>
+      </select>
+      {quantum > 1 && <input type="number" min="1" max="64" step="1" aria-label={t("vj.quantize.bars")} value={bars ?? quantum / 4} onChange={(event) => setBars(event.target.value)} onBlur={commitBars} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { setBars(null); event.currentTarget.blur(); } }} />}
+    </label>
   );
 }
 

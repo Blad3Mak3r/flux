@@ -178,6 +178,9 @@ pub(super) fn state(
     playing.sort_by(|a, b| a.layer.cmp(&b.layer));
     GridState {
         playing,
+        pending: grid.play.pending_clips(),
+        has_pending: grid.play.has_pending(),
+        quantum: grid.play.quantum(),
         column: grid.play.column().map(str::to_owned),
         crossfader: grid.play.crossfader(),
         master: grid.play.master(),

@@ -5,6 +5,9 @@ use super::*;
 fn idle(beats: f64) -> GridState {
     GridState {
         playing: Vec::new(),
+        pending: Vec::new(),
+        has_pending: false,
+        quantum: 0,
         column: None,
         crossfader: 0.5,
         master: 1.0,

@@ -140,6 +140,7 @@ mod tests {
     fn video(id: &str, frames: u64) -> Staged {
         Staged {
             media: Dropped::Video(VideoAsset {
+                bpm: None,
                 id: id.into(),
                 name: id.into(),
                 file: format!("video/{id}.mp4"),

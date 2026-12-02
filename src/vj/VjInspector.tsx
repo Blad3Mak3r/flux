@@ -177,6 +177,10 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
             <NameField value={clip.name ?? ""} placeholder={generator ? generatorName(t, generator, grid.graphs) : video?.name ?? ""} label={t("vj.clip.name")}
               onCommit={(name) => edit({ op: "renameClip", clip: clip.id, name })} />
           </label>
+          {video && !generator && !probe?.still && <label className="vj-f" title={t("vj.clip.sourceBpmHint")}><span>{t("vj.clip.sourceBpm")}</span>
+            <NameField value={video.bpm?.toString() ?? ""} placeholder="—" label={t("vj.clip.sourceBpm")}
+              onCommit={(value) => edit({ op: "setVideoBpm", asset: video.id, value })} />
+          </label>}
           <div className="vj-f"><span>{t("vj.clip.trigger")}</span>
             <Segments options={TRIGGERS} value={clip.trigger ?? "normal"} label={(o) => t(`vj.trigger.${o}`)}
               onPick={(trigger) => void edit({ op: "clipTrigger", clip: clip.id, trigger })} />

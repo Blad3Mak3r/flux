@@ -152,6 +152,15 @@ impl Project {
             check_link(video.link.as_ref())?;
             ensure_unique(&mut asset_ids, "asset id", &video.id)?;
             ensure_unique(&mut asset_files, "asset file", &video.file)?;
+            if video
+                .bpm
+                .is_some_and(|bpm| !(MIN_BPM..=MAX_BPM).contains(&bpm))
+            {
+                return Err(ProjectError::Invalid(format!(
+                    "video {} has a tempo outside {MIN_BPM} to {MAX_BPM} BPM",
+                    video.id
+                )));
+            }
             video_ids.insert(video.id.as_str());
         }
         // Audio clips must not play a video, so they check against the audio ids only.
