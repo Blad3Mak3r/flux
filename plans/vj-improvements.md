@@ -1,0 +1,109 @@
+# VJ mode improvement plan
+
+Audit of the VJ mode on 2026-12-02 (code read only; costs are inferred from the code, not measured). This file is the
+working plan for VJ improvements: every agent (Claude Code, Codex) and every contributor follows it.
+
+## Rules for working from this plan
+
+- Work in the order of [Order of work](#order-of-work) unless the owner picks other items. Name the item ids (`P1`,
+  `F2`…) in the branch description, the commits' body and the PR.
+- Re-check the evidence first: file and line references were true on 2026-12-02 and may have moved.
+- When an item lands, set its **Status** to `done (#PR)`; when the owner drops it, `dropped` with one line of why.
+  Add new findings at the end of their section with the next free id.
+- Describe features by what Xhape does or lacks. Never describe or justify them by comparison with another product.
+- Everything in AGENTS.md still applies (backend owns the logic, i18n, docs for every effect/generator/blend, git rules).
+
+## Already done (do not propose again)
+
+Graph Editor phases A–G (macros and subgraphs still open, see F17), the grid clip loader (PR #214), streamed clip
+sound, clip context menu, SVG media, Outline and Chaser generators, NV12/P010 textures on d3d11va (zero-copy D3D12
+postponed). Workers/OffscreenCanvas for monitors were studied and rejected.
+
+## 1. Stability on stage
+
+| Id | Issue | Evidence | Proposal | Status |
+| --- | --- | --- | --- | --- |
+| P1 | Launching a grid clip opens its decoder cold, inside the deck mutex, on the render thread; stopped clips are closed (thread join) under the same lock; the first frame arrives one or two ticks late. No grid preload. | `xhape-video/src/deck.rs:676-720`, `player.rs:96`, `player.rs:163-170`, `decode.rs:812`, `deck.rs:400-403` | Open and close players on a worker outside the lock; keep the visible deck's clips (or the N most recent, with a memory budget) open; hold the previous frame until the new one is decoded. | open |
+| P2 | One deck mutex shared by every output window, monitors, preview, recorder and the status call; each window evaluates the whole grid every frame; heavy work (opens, joins, Text Block rasterising) runs inside it. | `src-tauri/src/video_output/render.rs:97-111`, `video_output/grid.rs:46-90`, `outputs.rs:102-106`, `deck.rs:608` | Evaluate the grid once per tick and share the result; no heavy work under the lock. | open |
+| P3 | A lost wgpu surface is never recovered: the output stays black, nothing is logged. | `xhape-render/src/lib.rs:490`, `video_output/render.rs:198-201` | Reconfigure or recreate the surface; count the event for the log lane. Check the wgpu version's semantics. | open |
+| P4 | Streamed clip sound keeps each voice's reading in 8 slots indexed `key % 8`; two voices in one slot overwrite each other and one plays silence. | `xhape-engine/src/streamed.rs:23`, `:222` | One slot per voice, assigned when the voice is created (at most 32). | open |
+| P5 | Grid sound resyncs to the wall clock with an unramped jump when drift reaches 30 ms: periodic clicks with a drifting device clock. | `xhape-engine/src/grid_audio.rs:28-30`, `:349-353` | Correct drift gradually (tiny rate change) or with a short crossfade. | open |
+| P6 | The GPU monitor path falls back to the CPU for the whole session after one readback over 1 s (e.g. first shader compile). | `video_output/monitor_gpu.rs:86-103` | Retry after a while; do not count the first draw. | open |
+| P7 | A MIDI input is not reopened after the controller is unplugged and plugged back (the LED output is). | `src-tauri/src/control/open.rs:78-99`, `control/commands.rs:19-32`, `control/lights.rs:104-131` | Let the 1 s port watch reopen the input. | open |
+| P8 | Performance controls are project edits: deck select, layer bypass/solo, BPM, tap, Link, clock source enter undo and mark the project unsaved; a MIDI BPM sweep adds one undo step per batch (history limit 200). | `src/vj/DeckPanel.tsx:45`, `LayerHeader.tsx:70,72`, `CompositionBar.tsx:75,80,136,183`, `xhape-project/src/vj_mapping/react.rs:173-175`, `vj/op.rs:516-537` | Owner decides: treat them as live state like the crossfader, or at least make BPM a preview op. | open (needs decision) |
+| P9 | During a MIDI gesture the backend emits the whole project to the window every 33 ms and the window sends it back through `project_sync`; a window edit during the gesture overwrites the controller's value with the window's older copy. | `src-tauri/src/vj_control.rs:45,68-84`, `src/state/persist.ts:49-51`, `commands.rs:577` | Push only the changed values and do not echo them back. | open |
+| P10 | Live commands are synchronous Tauri commands (main thread) waiting on the session lock: `vj_launch`, `vj_preview`, crossfader, and `timecode_in_status` (polled every 30 ms, opens devices on retry). | `src-tauri/src/vj_commands/launch.rs`, `commands.rs:667`, `timecode_in.rs:62-111` | Make them `async` or run them off the main thread (confirm against the pinned Tauri). | open |
+
+## 2. Missing features
+
+| Id | Feature | Today | Note | Status |
+| --- | --- | --- | --- | --- |
+| F1 | Quantized launch: start a clip or column on the next beat, bar or N bars. | Every launch starts immediately (`xhape-video/src/grid.rs:148-155`). | Uses the existing BPM clock and Link. | open |
+| F2 | Full transform: rotation, anchor point and crop on clips; a transform on layers. | Clips have fit, scale and position only (`xhape-project/src/vj/clip.rs:54-63`). | | open |
+| F3 | Toggle trigger and "ignore column launch" per clip. | Triggers are Normal and Piano (`vj/layer.rs:294`). | | open |
+| F4 | Fade or transition per clip. | Transitions are per layer only. | | open |
+| F5 | Parameter envelopes: one-shot and timeline curves with keyframes. | LFO and audio modulation only. | | open |
+| F6 | More audio analysis bands (FFT). | Low, mid, high and level. | | open |
+| F7 | Effect solo and a dry/wet amount for a stack. | Bypass per effect only. | | open |
+| F8 | Mask layer, and a layer used as the source of another (router). | Alpha Cut / Luma Key exist as blends only. | | open |
+| F9 | Mesh/bezier warping and edge blending with an overlap zone and gamma. | Four-corner keystone and a soft edge to black. | Large. | open |
+| F10 | DMX output and pixel mapping (Art-Net out). | Art-Net is an input for mapping only. | Large. | open |
+| F11 | Clip triggering from timecode (LTC/MTC). | Timecode in is display only; `vj.clock` is stored and never read. | | open |
+| F12 | Media browser search, favourites and preview on hover. | Filter All/Video/Image only (`src/vj/BrowserPanels.tsx:25`). | | open |
+| F13 | Image sequences as clips. | Not supported. | | open |
+| F14 | Nested groups, moving a group, modulating a group. | Not supported (`docs/vj-mode.md:187`). | | open |
+| F15 | Random play direction for a clip. | Forward, reverse, pause. | | open |
+| F16 | Controller preset library. | APC40 / APC mini colours only. | | open |
+| F17 | Graph Editor macros and subgraphs. | Pending from the Graph Editor phases. | | open |
+
+## 3. Performance
+
+| Id | Issue | Evidence | Status |
+| --- | --- | --- | --- |
+| R1 | Full-frame copies per decoded frame (software path: pack + `last` clone; DXV: three copies of each packet). | `xhape-video/src/decode.rs:358,378,458,474,657-663`, `dxv.rs:131` | open |
+| R2 | One wgpu device per output window plus monitor, preview and recorder devices; each uploads its own copy of every frame. | `xhape-render/src/lib.rs:216-246`, `:813-844` | open |
+| R3 | BC/YUV decoded on the CPU, with a new allocation per frame, when the GPU lacks BC textures. | `xhape-render/src/lib.rs:803-843` | open |
+| R4 | Every VJ edit sends the whole project three times over IPC and clones and validates it; the play watcher clones the whole grid every 33 ms; each fader preview rebuilds the audio mix. | `src/vj/store.ts:105`, `commands.rs:568-582,667-678`, `session/mod.rs:123-130`, `vj_commands/beat.rs:49`, `play.rs:19-25` | open |
+| R5 | UI polls: timecode in every 30 ms, modulated values at 30 Hz, meters at 15 Hz. Use push channels like play state. | `src/vj/timecodeIn.ts:18`, `store.ts:330-356`, `CompositionBar.tsx:278-300` | open |
+| R6 | React re-renders: the clip transport strip redraws ~20×/s (subscribes to a changing object); every cell subscribes to the whole thumbnails map and no cell is memoised. | `src/vj/Transport.tsx:65`, `Cell.tsx:34` | open |
+| R7 | Legacy embedded media (format < 16) is copied whole to disk under the session lock on first use, from the render path. | `xhape-project/src/session/assets.rs:51-59` | open |
+
+## 4. UX, accessibility and language
+
+| Id | Issue | Evidence | Status |
+| --- | --- | --- | --- |
+| U1 | Mapping labels built in English in the UI (`Key`, `Note`, `CC`, `ch`, `Pitch bend`, `DMX`, modifiers) and parsed again; `aria-label="Crossfader"`; dialog filter `"Xhape mappings"`. Breaks the i18n rule. | `src/vj/mapTarget.ts:22-46`, `MapLayer.tsx:62-65`, `DeckPanel.tsx:83`, `mapFile.ts:13` | open |
+| U2 | Keyboard: cells are not focusable or launchable unless folded; group launch buttons are pointer-only; the crossfader slider has no keys; one-letter buttons are announced as the letter. | `src/vj/Cell.tsx:89-123`, `DeckPanel.tsx:78-97,199` | open |
+| U3 | Logic in the UI that belongs in the backend: video state derived from four stores, on-air clips joined by spaces and split again, duplicated limits. | `src/vj/VideoThumb.tsx:14-23`, `BrowserPanels.tsx:39-41`, `LayerHeader.tsx:28`, `Transport.tsx:19-20` | open |
+| U4 | Small hit targets (9–16 px), MIDI/OSC/DMX lamps read "off" while loading, `NO_VIDEOS` redeclared in 6 files, `menus.ts`/`store.ts` mix concerns. | `src/vj/styles/clip-transport.css:29`, `MapLayer.tsx:131`, `shared.ts:6` | open |
+
+Deleting clips, layers, columns and decks without confirmation is kept as is: every delete enters undo.
+
+## 5. Robustness against files and network
+
+| Id | Issue | Evidence | Status |
+| --- | --- | --- | --- |
+| S1 | `Session::update` stores the window's project without validation; `preview_vj` does not validate either. | `xhape-project/src/session/lifecycle.rs:235-258`, `edits.rs:340-358` | open |
+| S2 | `project.json`, preview entries and `.xhapemap` files are read with no size cap. | `xhape-project/src/archive/read.rs:30,147,205`, `src-tauri/src/commands.rs:628,646` | open |
+| S3 | No rate limit on OSC/Art-Net/MIDI input; one OSC datagram can carry thousands of messages; Art-Net keeps every universe it sees. | `src-tauri/src/control/open.rs:75`, `xhape-engine/src/control/osc.rs:15-19`, `artnet.rs:82-93` | open |
+| S4 | OSC subscriptions reply to the sender's IP on a port the sender picks (reflection on an open network). OSC is off by default. | `src-tauri/src/osc_api.rs:412-430` | open |
+| S5 | The DXV LZF decoder does not bound its output. | `xhape-video/src/dxv.rs:138-166` | open |
+| S6 | The recorder's audio queue has no bound. | `xhape-video/src/record.rs:156-158` | open |
+| S7 | `caps.formats[0]` / `caps.alpha_modes[0]` can panic and end an output thread silently. | `xhape-render/src/lib.rs:336,345` | open |
+| S8 | A panic on a decode thread freezes the clip with no report. | `xhape-video/src/player.rs:137` | open |
+
+## 6. Tests and docs
+
+| Id | Issue | Status |
+| --- | --- | --- |
+| T1 | No tests for the `edit`/`preview`/`played` routing of `src/vj/store.ts` (what enters undo), `VjRunner` in `vj_control.rs` beyond gestures, `vj_link.rs`, `timecode_in.rs`, `vj_audio.rs`, `osc_api.rs`. | open |
+| T2 | `docs/video.md:210-211` says clip sound is not played yet; stale. | open |
+| T3 | Graph shared-parameter edits cannot be undone but do mark the project unsaved (`src/vj/store.ts:106`); undocumented. | open |
+
+## Order of work
+
+1. Stability: P1 + P2, P3, P4, P5, P7.
+2. Live: P8 (owner decision first), P9, P10, R4, R5.
+3. Features: F1, F2, F3 + F4.
+4. UI: U1, R6, U2.
+5. Then R1–R3, S1–S8, T1–T3 and the large features (F5, F9, F10, F11, F12).

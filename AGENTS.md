@@ -128,6 +128,15 @@ For Codex and ChatGPT Work, use the same roles with the following model choices 
 In hosted sessions, specify the model explicitly when spawning a subagent. These choices guide delegation in
 Codex and ChatGPT Work; the Claude agent definitions continue to select their own Claude models.
 
+## Plans
+
+Agreed work plans live in `plans/`, one file per area. Before working on an area that has a plan, read it and follow
+its rules, ids and order; when an item lands or is dropped, update its status in the same pull request.
+
+- VJ mode: [plans/vj-improvements.md](plans/vj-improvements.md).
+
+A plan describes features by what Xhape does or lacks, never by comparison with another product.
+
 ## Conventions
 
 - English for code, comments, docs, commit messages and PR text.
