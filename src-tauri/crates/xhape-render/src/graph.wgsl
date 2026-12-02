@@ -451,3 +451,9 @@ fn line_distance(uv: vec2f, angle: f32, thickness: f32, span: f32) -> f32 {
     let q = shape_coords(uv);
     return box_distance(vec2f(c * q.x - s * q.y, s * q.x + c * q.y), 0.5 * abs(vec2f(span, thickness)), 0.0);
 }
+
+// The picture's size in pixels, from its aspect ratio and the height, which `p.c.x` is the reciprocal of.
+fn graph_size() -> vec2f {
+    let height = 1.0 / max(p.c.x, 0.000001);
+    return vec2f(p.b.w * height, height);
+}

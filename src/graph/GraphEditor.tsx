@@ -51,6 +51,7 @@ export function GraphEditor() {
   const [types, setTypes] = useState<Map<string, GraphNodeType>>(new Map());
   const [presets, setPresets] = useState<GraphPatch[]>([]);
   const [presetId, setPresetId] = useState("");
+  const [defaultShader, setDefaultShader] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [selection, setSelected] = useState<string[]>([]);
   const [clipboard, setClipboard] = useState<GraphClipboard | null>(null);
@@ -99,8 +100,9 @@ export function GraphEditor() {
     };
     window.addEventListener("keydown", onKeyDown);
     void Promise.allSettled(subscriptions).then(refresh);
-    void graphCatalog().then(({ nodes, presets }) => {
+    void graphCatalog().then(({ nodes, presets, defaultShader }) => {
       if (disposed) return;
+      setDefaultShader(defaultShader);
       setTypes(new Map(nodes.map((node) => [node.kind, node])));
       setPresets(presets);
     }).catch((err) => { if (!disposed) setError(String(err)); });
@@ -257,6 +259,7 @@ export function GraphEditor() {
   }
 
   const filter = { name: t("graph.exportFilter"), extensions: ["xhapegraph"] };
+  const importFilter = { name: t("graph.importFilter"), extensions: ["xhapegraph", "fs", "frag", "isf"] };
   const catalog = [...types.values()].filter(({ kind, patchKinds }) =>
     patch && (!patchKinds?.length || patchKinds.includes(patch.kind))
     && nodeLabel(t, kind).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
@@ -312,7 +315,7 @@ export function GraphEditor() {
                 openDraft(patchDraft({ ...item, name: t(`graph.${template}`) }, null, library?.id ?? null));
               })}>{t("graph.new")}</button>
               <button className="button" type="button" disabled={busy} onClick={() => protect(async () => {
-                const path = await open({ multiple: false, filters: [filter] });
+                const path = await open({ multiple: false, filters: [importFilter] });
                 if (path) openDraft(patchDraft(await graphImport(path), null, library?.id ?? null));
               })}>{t("graph.import")}</button>
             </div>
@@ -422,7 +425,11 @@ export function GraphEditor() {
                   }} />
               </label>
             ) : selected.length > 1 ? <p role="status">{t("graph.selectionCount", { count: selected.length })}</p> : (
-            <GraphInspector patch={patch} node={node} definition={node && types.get(node.kind)}
+            <GraphInspector patch={patch} node={node} definition={node && types.get(node.kind)} defaultShader={defaultShader}
+              setCode={(code) => {
+                if (!node || working.current) return;
+                update({ nodes: patch.nodes.map((item) => item.id === node.id ? { ...item, code } : item) });
+              }}
               setColour={(channels) => {
                 if (!node || working.current) return;
                 update({ nodes: patch.nodes.map((item) => item === node ? { ...node, values: { ...node.values, ...channels } } : item) });

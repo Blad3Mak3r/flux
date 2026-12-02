@@ -7,6 +7,7 @@ use crate::{ProjectError, Result};
 
 mod edit;
 mod presets;
+pub mod shader;
 pub use edit::{CanvasEdit, CanvasEditResult};
 pub use presets::generator_presets;
 
@@ -255,6 +256,16 @@ pub struct Node {
     pub y: f32,
     #[serde(default)]
     pub values: BTreeMap<String, f32>,
+    /// The WGSL of a Shader node; `None` runs [`shader::DEFAULT_SHADER`]. Only a Shader node has it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+}
+
+impl Node {
+    /// The code a Shader node runs.
+    pub fn shader_code(&self) -> &str {
+        self.code.as_deref().unwrap_or(shader::DEFAULT_SHADER)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -337,6 +348,7 @@ pub enum NodeKind {
     Sharpen,
     Feedback,
     Trails,
+    Shader,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -905,6 +917,22 @@ impl NodeKind {
                 },
             ),
             Trails => (Image, const { &[image("image"), unit("decay", 0.95)] }),
+            Shader => (
+                Image,
+                const {
+                    &[
+                        image("source"),
+                        scalar("a", 0.0),
+                        scalar("b", 0.0),
+                        scalar("c", 0.0),
+                        scalar("d", 0.0),
+                        scalar("e", 0.0),
+                        scalar("f", 0.0),
+                        scalar("g", 0.0),
+                        scalar("h", 0.0),
+                    ]
+                },
+            ),
             InputA | InputB => (Image, const { &[] }),
         };
         let patch_kinds: &'static [PatchKind] = match self {
@@ -939,7 +967,7 @@ impl NodeKind {
             Tint | Hsv | Levels | BrightnessContrast | Invert | Threshold | LumaKey | ChromaKey
             | GradientMap => Category::Colour,
             Transform | Instances | Polar | Mirror | Kaleidoscope | Tile | Displace => Category::Uv,
-            Over | Mix | Blend => Category::Compose,
+            Over | Mix | Blend | Shader => Category::Compose,
             Blur | Bloom | Edges | Sharpen => Category::Filters,
             Feedback | Trails => Category::History,
             InputA | InputB => Category::Inputs,
@@ -1025,6 +1053,7 @@ impl NodeKind {
             Over,
             Mix,
             Blend,
+            Shader,
             Blur,
             Bloom,
             Edges,
@@ -1105,6 +1134,17 @@ impl Patch {
                     "invalid or duplicate graph node {}",
                     node.id
                 )));
+            }
+            match (&node.code, node.kind) {
+                (Some(code), NodeKind::Shader) => shader::check(code)
+                    .map_err(|why| invalid(format!("shader node {}: {why}", node.id)))?,
+                (Some(_), _) => {
+                    return Err(invalid(format!(
+                        "only a shader node holds code (node {})",
+                        node.id
+                    )));
+                }
+                _ => {}
             }
             if !spec.patch_kinds.is_empty() && !spec.patch_kinds.contains(&self.kind) {
                 return Err(invalid(if node.kind.is_filter() {
@@ -1235,7 +1275,8 @@ fn visit<'a>(
             if let Some(source) = nodes.get(from) {
                 visit(source, nodes, inputs, visiting, done, ordered, complete)?;
             }
-        } else if complete && port.default.is_none() {
+        } else if complete && port.default.is_none() && !(node.kind == NodeKind::Shader) {
+            // A shader's image is optional: a generator has none to give it.
             return Err(invalid(format!("connect {}.{}", node.id, port.name)));
         }
     }
@@ -1345,6 +1386,7 @@ mod tests {
             x: 0.0,
             y: 0.0,
             values: Default::default(),
+            code: None,
         };
         let mut nodes = vec![node("0".into(), NodeKind::Color)];
         let mut edges = Vec::new();
@@ -1410,6 +1452,27 @@ mod tests {
         for preset in generator_presets() {
             preset.order().unwrap();
         }
-        assert_eq!(generator_presets().len(), 14);
+        assert_eq!(generator_presets().len(), 15);
+    }
+
+    #[test]
+    fn code_belongs_to_shader_nodes_and_must_define_shade() {
+        let mut patch = generator_presets()[0].clone();
+        patch.nodes[0].code = Some(shader::DEFAULT_SHADER.into());
+        assert!(
+            patch
+                .order()
+                .unwrap_err()
+                .to_string()
+                .contains("only a shader node")
+        );
+        let mut patch = generator_presets().last().unwrap().clone();
+        patch.nodes[0].code = Some("fn other() {}".into());
+        let error = patch.order().unwrap_err().to_string();
+        assert!(error.contains("shader node output"), "{error}");
+        patch.nodes[0].code = Some(shader::DEFAULT_SHADER.into());
+        patch.order().unwrap();
+        patch.nodes[0].code = None;
+        patch.order().unwrap();
     }
 }

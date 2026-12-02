@@ -66,6 +66,31 @@ Un grafo sin filtros se dibuja en un solo paso, en el que cada nodo trabaja sobr
 
 Prueba **Aros luminosos** (aros hacia **Resplandor**) y **Túnel de retroalimentación** (una estrella que destella con el pulso hacia **Retroalimentación** con zoom y rotación).
 
+### Código de shader
+
+El nodo **Shader** dibuja su imagen con código que escribes en [WGSL](https://www.w3.org/TR/WGSL/). Selecciónalo y edita **Código del shader (WGSL)** en el Inspector; el código se aplica al salir del cuadro o con **Ctrl+Intro** (**Comando+Intro** en macOS), y la vista previa muestra el resultado o el error. Un nodo nuevo empieza con un ejemplo breve, un degradado en movimiento. El código se guarda en el nodo (el campo `code`), así que viaja con el grafo, su archivo `.xhapegraph` y el proyecto.
+
+El código es un conjunto de declaraciones de nivel de módulo: `fn`, `const`, `var<private>`, `alias` y `struct` auxiliares. Debe definir:
+
+```wgsl
+fn shade(uv: vec2f, size: vec2f, time: f32,
+         a: f32, b: f32, c: f32, d: f32, e: f32, f: f32, g: f32, h: f32) -> vec4f
+```
+
+- `uv` es el punto de la imagen, de 0 a 1 desde la esquina superior izquierda. `size` es la imagen en píxeles y `time` los segundos de reproducción, como en el nodo **Tiempo**.
+- `a` a `h` son los ocho números del nodo. Funcionan como cualquier entrada numérica: puedes conectarlos, escribirlos o exponerlos a la ventana VJ.
+- Devuelve luz con su transparencia ya multiplicada, `vec4f(rgb * alpha, alpha)`, como hacen los demás nodos.
+- `source(uv)` devuelve la imagen de **Origen** en `uv` (también con la transparencia multiplicada). Sin conectar es transparente, así que un shader también puede ser un generador.
+- Todo lo que el grafo puede hacer en un píxel está a mano, por ejemplo `over_image(arriba, abajo)`.
+
+Xhape renombra, para cada nodo Shader, todos los nombres de nivel superior que declara tu código y `source`, de modo que dos nodos pueden usar los mismos nombres auxiliares, en el mismo grafo, en un generador, un mezclador o un efecto. Se rechazan los atributos `@` (`@group`, `@fragment`…) y `override`, igual que declarar `source`, y el código está limitado a 32 KB. Un error aparece en la vista previa y al aplicar, con el nodo y la línea de su código, por ejemplo `shader node 3d5e (line 12): no definition in scope for identifier: 'colr'`. Un nodo Shader cuenta como 8 muestras para el límite de muestras repetidas.
+
+::: warning Un bucle que nunca termina cuelga la GPU
+Xhape no puede detener un shader que no termina. Mantén cada `loop`, `while` y `for` acotado por un contador, y el trabajo de un píxel pequeño: la salida se dibuja a la velocidad del vídeo.
+:::
+
+Prueba **Plasma de shader**, un generador que es un único nodo Shader con dos controles expuestos.
+
 ## Referencia de nodos
 
 Todos los nodos por categoría. Las entradas de cada nodo van en el orden del Inspector; una entrada numérica también puede recibir un cable de un nodo numérico. Las entradas de imagen sin cable ven negro transparente. Los colores son luz, como en el resto de Xhape. Los nodos de color trabajan sobre el color sin su transparencia y se la devuelven después. **Umbral**, **Clave de luma** y **Mapa de degradado** leen el brillo del color como las claves de luma de las capas. Una entrada con opciones (una forma de **LFO**, un modo de **Fusión**, un eje de **Espejo**) es un menú en el Inspector; si recibe un cable numérico, se redondea a la opción más cercana.
@@ -166,6 +191,7 @@ Todos los nodos por categoría. Las entradas de cada nodo van en el orden del In
 | **Composición** | `over` | A, B | A delante de B, según su transparencia. |
 | **Mezcla** | `mix` | A, B, Cantidad | Una mezcla de A a B. |
 | **Fusión** | `blend` | Superior, Base, Modo, Cantidad | Fusiona Superior sobre Base con uno de los modos de fusión de capa (de Alpha a Luminosity), igual que una capa, con la Cantidad indicada. Consulta los [modos de fusión](./vj-blend-modes.md). |
+| **Shader** | `shader` | Origen, A a H | Dibuja cada píxel con tu propia función WGSL `shade`. Origen es opcional; de A a H son números que lee el código. Consulta [Código de shader](#codigo-de-shader). |
 
 ### Filtros
 
@@ -208,7 +234,24 @@ Estos dos recuerdan lo que dibujaron en el fotograma anterior. Consulta [Filtros
 2. Selecciona **Instancias** y cambia **Columnas** de `16` a `8` para duplicar el espacio entre líneas. Comprueba el resultado en la previsualización.
 3. Cambia el nombre del borrador y pulsa **Aplicar grafo**. Tanto el original como tu generador aparecen en **Generadores → Generadores de grafo**. Arrastra tu versión a una celda para usarla.
 
-Prueba **Deriva cromática** para experimentar con el color. Sus cuatro nodos de **Color uniforme** alimentan dos nodos de **Degradado**. Cambia un color para verlo enseguida en la mezcla. La [referencia de generadores](./vj-generators.md#graph-graph) recoge los catorce presets incluidos.
+Prueba **Deriva cromática** para experimentar con el color. Sus cuatro nodos de **Color uniforme** alimentan dos nodos de **Degradado**. Cambia un color para verlo enseguida en la mezcla. La [referencia de generadores](./vj-generators.md#graph-graph) recoge los quince presets incluidos.
+
+## Importar shaders ISF
+
+**Importar grafo…** también abre un archivo de [Interactive Shader Format](https://isf.video/): `.fs`, `.frag` o `.isf`. Xhape lee su cabecera, convierte su GLSL a WGSL y abre un borrador con un nodo **Shader**. Un shader con una entrada de imagen se convierte en un grafo de **Efecto**, con **Entrada A** conectada a **Origen**; cualquier otro, en un **Generador**. Cada entrada del archivo pasa a ser un control expuesto con su etiqueta, su rango y su valor por defecto. Aplica el borrador para conservarlo.
+
+| Entrada ISF | Se convierte en |
+| --- | --- |
+| `float` | Un control numérico de `MIN` a `MAX` (de 0 a 1 si faltan), un número del nodo. |
+| `bool` | Un interruptor. |
+| `long` | Un número entero del menor al mayor de sus `VALUES` (las etiquetas no se conservan). |
+| `color` | Cuatro números, de rojo a alfa, de 0 a 1. |
+| `point2D` | Dos números, X e Y. |
+| `image` | La imagen de **Origen**. Solo se admite una. |
+
+`TIME`, `RENDERSIZE`, `isf_FragNormCoord`, `gl_FragCoord` y `IMG_PIXEL`, `IMG_NORM_PIXEL`, `IMG_THIS_PIXEL`, `IMG_THIS_NORM_PIXEL` e `IMG_SIZE` funcionan como en ISF, con el origen abajo a la izquierda. `TIMEDELTA` vale 0 y `FRAMEINDEX` cuenta 60 por segundo.
+
+Xhape rechaza, con un mensaje que explica el motivo: más de un paso en `PASSES`, buffers `PERSISTENT`, entradas `audio` y `audioFFT`, más de una entrada de imagen, cualquier otro tipo de entrada, entradas que necesiten más de 8 números en total (un `color` usa 4 y un `point2D` 2) y GLSL que no compila. Un archivo está limitado a 256 KB. El código importado es código Shader normal, así que puedes editarlo; sigue valiendo el aviso sobre bucles que nunca terminan.
 
 ## Deshaz, guarda y comparte
 

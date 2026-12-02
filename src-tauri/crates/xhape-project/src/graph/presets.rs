@@ -1,10 +1,10 @@
 use std::f32::consts::TAU;
 use std::sync::LazyLock;
 
-use super::{Edge, Node, NodeKind, Patch, PatchKind};
+use super::{Control, Edge, ExposedInput, Node, NodeKind, Patch, PatchKind};
 
 pub fn generator_presets() -> &'static [Patch] {
-    static PRESETS: LazyLock<[Patch; 14]> = LazyLock::new(|| {
+    static PRESETS: LazyLock<[Patch; 15]> = LazyLock::new(|| {
         [
             line_weave(),
             chromatic_drift(),
@@ -20,6 +20,7 @@ pub fn generator_presets() -> &'static [Patch] {
             kaleido_bloom(),
             glow_rings(),
             feedback_tunnel(),
+            shader_plasma(),
         ]
     });
     &*PRESETS
@@ -35,6 +36,7 @@ fn node(id: &str, kind: NodeKind, x: f32, y: f32, values: &[(&str, f32)]) -> Nod
             .iter()
             .map(|&(key, value)| (key.into(), value))
             .collect(),
+        code: None,
     }
 }
 
@@ -723,5 +725,58 @@ fn feedback_tunnel() -> Patch {
             edge("echo", "output", "a"),
             edge("ink", "output", "b"),
         ],
+    }
+}
+
+const PLASMA: &str = "\
+// Shader Plasma: four sine waves added into a field, coloured by a cosine palette.
+// a shifts the colours round the wheel; b sets how fine the plasma is.
+const TAU = 6.2831853;
+// Every wave turns a whole number of times in this many seconds, so the clip loops.
+const LOOP = 12.0;
+
+fn palette(t: f32) -> vec3f {
+    return 0.5 + 0.5 * cos(TAU * (vec3f(t) + vec3f(0.0, 0.33, 0.67)));
+}
+
+fn shade(uv: vec2f, size: vec2f, time: f32, a: f32, b: f32, c: f32, d: f32, e: f32, f: f32, g: f32, h: f32) -> vec4f {
+    let p = (uv - 0.5) * vec2f(size.x / size.y, 1.0) * b;
+    let t = TAU * time / LOOP;
+    var v = sin(p.x * 3.0 + t);
+    v += sin((p.y * 2.0 + p.x) * 2.0 - 2.0 * t);
+    v += sin(length(p + vec2f(sin(t), cos(t))) * 4.0 + t);
+    v += sin(length(p) * 3.0 - t);
+    return vec4f(palette(v * 0.25 + a), 1.0);
+}
+";
+
+fn shader_plasma() -> Patch {
+    let mut plasma = node(
+        "output",
+        NodeKind::Shader,
+        48.0,
+        48.0,
+        &[("a", 0.0), ("b", 3.0)],
+    );
+    plasma.code = Some(PLASMA.into());
+    let number = |input: &str, name: &str, min, max| ExposedInput {
+        node: "output".into(),
+        input: input.into(),
+        name: name.into(),
+        control: Control::Number { min, max },
+    };
+    Patch {
+        id: "builtin/shader-plasma".into(),
+        name: "Shader Plasma".into(),
+        kind: PatchKind::Generator,
+        duration: 12.0,
+        output: "output".into(),
+        comments: Vec::new(),
+        exposed: vec![
+            number("a", "Colour shift", 0.0, 1.0),
+            number("b", "Scale", 1.0, 8.0),
+        ],
+        nodes: vec![plasma],
+        edges: Vec::new(),
     }
 }

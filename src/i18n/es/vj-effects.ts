@@ -60,6 +60,7 @@ export const vjEffects = {
   "vj.generator.kaleidoBloom": "Flor caleidoscópica",
   "vj.generator.glowRings": "Aros luminosos",
   "vj.generator.feedbackTunnel": "Túnel de retroalimentación",
+  "vj.generator.shaderPlasma": "Plasma de shader",
   "vj.generator.liveInput": "Entrada en vivo",
   "vj.gen.device": "Dispositivo",
   "vj.gen.deviceDefault": "Cámara predeterminada",

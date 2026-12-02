@@ -62,6 +62,31 @@ A graph without filters is drawn in one pass, where each node works on a single 
 
 Try **Glow Rings** (rings into **Bloom**) and **Feedback Tunnel** (a star, flashing on the beat, into **Feedback** with zoom and rotation).
 
+### Shader code
+
+The **Shader** node draws its picture from code you write in [WGSL](https://www.w3.org/TR/WGSL/). Select it and edit **Shader code** in the Inspector; the code applies when you leave the box or press **Ctrl+Enter** (**Command+Enter** on macOS), and the preview shows the result or the error. A new node starts with a short example, a moving gradient. The code is stored in the node (the `code` field), so it travels with the graph, its `.xhapegraph` file and the project.
+
+The code is a set of module-level declarations: helper `fn`s, `const`s, `var<private>`s, `alias`es and `struct`s. It must define:
+
+```wgsl
+fn shade(uv: vec2f, size: vec2f, time: f32,
+         a: f32, b: f32, c: f32, d: f32, e: f32, f: f32, g: f32, h: f32) -> vec4f
+```
+
+- `uv` is the place in the picture, 0 to 1 from the top left. `size` is the picture in pixels and `time` the seconds of playback, as in the **Time** node.
+- `a` to `h` are the node's eight numbers. They work like any number input: wire them, type them or expose them to the VJ window.
+- Return light with its transparency multiplied in, `vec4f(rgb * alpha, alpha)`, as the other nodes do.
+- `source(uv)` returns the **Source** image at `uv` (also premultiplied). Left unwired it is transparent, so a shader can also be a generator.
+- Everything the graph can do in a pixel is in reach, such as `over_image(top, bottom)`.
+
+Xhape renames every top-level name your code declares, and `source`, for each Shader node, so two nodes may use the same helper names, in the same graph, in a generator, a mixer or an effect. `@` attributes (`@group`, `@fragment`…) and `override` are refused, as is a declaration of `source`, and the code is limited to 32 KB. A mistake shows in the preview and when you apply, naming the node and the line of its code, for example `shader node 3d5e (line 12): no definition in scope for identifier: 'colr'`. A Shader node counts as 8 samples toward the limit of repeated samples.
+
+::: warning A loop that never ends hangs the GPU
+Xhape cannot stop a shader that does not finish. Keep every `loop`, `while` and `for` bounded by a count, and keep the work of one pixel small: the output is drawn at video rate.
+:::
+
+Try **Shader Plasma**, a generator that is one Shader node with two exposed controls.
+
 ## Node reference
 
 Every node by category. A node's own inputs are listed in the order of the Inspector; a number input can instead take a wire from a number node. Image inputs left unwired see transparent black. Colours are light, as in the rest of Xhape. The colour nodes work on the colour without its transparency and put it back afterwards. **Threshold**, **Luma key** and **Gradient map** read the brightness of the colour as the layer luma keys do. An input that offers a choice (an **LFO** shape, a **Blend** mode, a **Mirror** axis) is a menu in the Inspector; wired from a number, it is rounded to the nearest option.
@@ -162,6 +187,7 @@ Every node by category. A node's own inputs are listed in the order of the Inspe
 | **Composite** | `over` | A, B | A in front of B, by their transparency. |
 | **Mix** | `mix` | A, B, Amount | A blend from A to B. |
 | **Blend** | `blend` | Top, Base, Mode, Amount | Blends Top onto Base with one of the layer blend modes (Alpha to Luminosity), exactly as a layer would, at Amount. See the [blend modes](./vj-blend-modes.md). |
+| **Shader** | `shader` | Source, A to H | Draws each pixel with your own WGSL `shade` function. Source is optional; A to H are numbers the code reads. See [Shader code](#shader-code). |
 
 ### Filters
 
@@ -204,7 +230,24 @@ These two remember what they drew in the frame before. See [Filters and feedback
 2. Select **Instances** and change **Columns** from `16` to `8` to double the spacing between lines. Check the result in the preview.
 3. Rename the draft and click **Apply graph**. Both the built-in and your new generator are available under **Generators → Graph generators**. Drag your version to a cell to use it.
 
-Try **Chromatic Drift** to experiment with colour. Its four **Solid color** nodes feed two **Gradient** nodes. Change a colour to see it immediately in the blend. The [generator reference](./vj-generators.md#graph-graph) lists all fourteen built-in presets.
+Try **Chromatic Drift** to experiment with colour. Its four **Solid color** nodes feed two **Gradient** nodes. Change a colour to see it immediately in the blend. The [generator reference](./vj-generators.md#graph-graph) lists all fifteen built-in presets.
+
+## Importing ISF shaders
+
+**Import graph…** also opens an [Interactive Shader Format](https://isf.video/) file: `.fs`, `.frag` or `.isf`. Xhape reads its header, turns its GLSL into WGSL and opens a draft of one **Shader** node. A shader with an image input becomes an **Effect** graph, with **Input A** wired to **Source**; any other becomes a **Generator**. Each input of the file becomes an exposed control with its label, range and default. Apply the draft to keep it.
+
+| ISF input | Becomes |
+| --- | --- |
+| `float` | A number control from `MIN` to `MAX` (0 to 1 when they are absent), one number of the node. |
+| `bool` | A toggle. |
+| `long` | A whole number from the smallest to the largest of its `VALUES` (the labels are not kept). |
+| `color` | Four numbers, red to alpha, from 0 to 1. |
+| `point2D` | Two numbers, X and Y. |
+| `image` | The **Source** image. Only one is allowed. |
+
+`TIME`, `RENDERSIZE`, `isf_FragNormCoord`, `gl_FragCoord` and `IMG_PIXEL`, `IMG_NORM_PIXEL`, `IMG_THIS_PIXEL`, `IMG_THIS_NORM_PIXEL` and `IMG_SIZE` work as in ISF, with the origin at the bottom left. `TIMEDELTA` is 0 and `FRAMEINDEX` counts 60 a second.
+
+Xhape refuses, with a message that says why: more than one pass in `PASSES`, `PERSISTENT` buffers, `audio` and `audioFFT` inputs, more than one image input, any other input type, inputs that need more than 8 numbers in all (a `color` takes 4 and a `point2D` 2), and GLSL that does not compile. A file is limited to 256 KB. The imported code is ordinary Shader code, so you can edit it; the usual warning about loops that never end applies.
 
 ## Undo, save and share
 
