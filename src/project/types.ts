@@ -532,6 +532,8 @@ export interface AudioAsset {
 }
 
 export interface VideoAsset {
+  /** Original tempo set during preparation. */
+  bpm?: number;
   id: string;
   name: string;
   /** Archive path, `video/<file name>`. */

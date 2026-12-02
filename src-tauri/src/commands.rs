@@ -523,6 +523,7 @@ pub async fn project_import_video(
 /// background probe marks a file FFmpeg cannot read.
 #[tauri::command]
 pub async fn project_import_vj_video(
+    app: AppHandle,
     session: State<'_, SharedSession>,
     project: Project,
     path: PathBuf,
@@ -531,8 +532,10 @@ pub async fn project_import_vj_video(
 ) -> Result<ProjectState> {
     log::info!("importing video {} into the grid", path.display());
     run(&session, move |s| {
-        s.update(project);
-        s.import_vj_video(&path, &layer, column.as_deref())
+        let tempos = crate::vj_media_tempos::load(&app)?;
+        s.update(project.clone());
+        let state = s.import_vj_video(&path, &layer, column.as_deref())?;
+        Ok(crate::vj_media_tempos::restore(&tempos, &project, s, state))
     })
     .await
 }
@@ -579,6 +582,13 @@ pub async fn vj_edit(
     project: Project,
     op: xhape_project::VjOp,
 ) -> Result<ProjectState> {
+    if let xhape_project::VjOp::SetVideoBpm { asset, .. } = &op {
+        let mut prepared = project.clone();
+        xhape_project::vj::apply(&mut prepared, op.clone(), String::new)?;
+        if let Some(video) = prepared.videos.iter().find(|video| video.id == *asset) {
+            crate::vj_media_tempos::remember(&app, video)?;
+        }
+    }
     let graph_app =
         matches!(&op, xhape_project::VjOp::SetGraphParameter { .. }).then(|| app.clone());
     let state = run(&session, move |s| {

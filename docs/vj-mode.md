@@ -69,6 +69,12 @@ each file in the layer's first empty cell. Then drag media from the browser onto
 - Dragging a clip of the grid works the same way: onto a cell it swaps with the clip there, and into a gap or the end zone
   it moves to a new column, leaving its old cell empty.
 
+The **Launch** control beside the tempo selects immediate launches (the default), the next beat, or the next boundary of
+1–64 bars of four beats. Clip, column, group-column and mapped launches use the same beat clock, including Link and
+nudge. Queued clips show **Queued** until the boundary; a later launch on the same layer replaces the queued one. Stopping
+a layer cancels its pending launch, and releasing a Piano clip cancels it if it has not started yet. Holding the beat
+clock holds queued launches too. Switching to immediate cancels all queued launches. This control is live state and returns to immediate when the show is reopened.
+
 Both the picture and the **name strip** of a clip start a drag. The picture also launches the clip; the name strip only
 selects it, so it is the way to move a clip without playing it. A click on the name strip selects, and a double click
 renames the clip in place.
@@ -273,6 +279,8 @@ than soft.
 The Advanced Output canvas shows the cards over the picture while they are on, smaller and with the clock at zero.
 
 ## The BPM bar
+
+The clip inspector can record a video's **Source BPM** (20–400). It is saved in the project on the video asset, so clips using that asset share it. Xhape also remembers it on this computer by the linked file path when the video is imported into another project. Leave it empty to clear it. This records the original tempo; it does not change playback speed.
 
 The composition bar under the grid holds the show's tempo, which the clips' beat-based pacing, the effects set to Beats
 and the modulations all follow.

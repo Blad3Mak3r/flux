@@ -293,6 +293,7 @@ fn save_should_drop_a_video_no_clip_shows() {
     let dir = TempDir::new().unwrap();
     let (mut session, mut project) = imported_project(&dir);
     project.videos.push(crate::VideoAsset {
+        bpm: None,
         id: "v1".into(),
         name: "Intro".into(),
         file: "video/intro.mp4".into(),

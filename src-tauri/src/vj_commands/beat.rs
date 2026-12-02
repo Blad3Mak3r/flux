@@ -8,6 +8,8 @@ pub enum BeatOp {
     Pause { on: bool },
     /// Puts the beats on the first of a bar now.
     Resync,
+    /// Sets the launch interval in beats (0 immediate, 1 beat, or a number of bars).
+    Quantum { beats: u16 },
     /// Runs the beats faster (1), slower (-1) or at the tempo (0) while a nudge is held.
     Nudge { direction: i8 },
 }
@@ -40,6 +42,11 @@ pub(crate) fn beat(
         match op {
             BeatOp::Pause { on } => grid.set_paused(on, bpm),
             BeatOp::Resync => grid.resync(bpm),
+            BeatOp::Quantum { beats } => {
+                if !grid.play.set_quantum(beats) {
+                    return Err(ProjectError::Invalid("invalid launch quantization".into()));
+                }
+            }
             BeatOp::Nudge { direction } => grid.nudge(direction, bpm),
         }
     }

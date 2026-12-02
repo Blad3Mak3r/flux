@@ -147,6 +147,28 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
         VjOp::GroupCollapse { group, on } => vj.group_mut(&group)?.collapsed = on,
         VjOp::SetClock { source } => vj.clock = source,
         VjOp::SetLink { on } => vj.link = on,
+        VjOp::SetVideoBpm { asset, value } => {
+            let value = value.trim();
+            let bpm = if value.is_empty() {
+                None
+            } else {
+                let bpm = value
+                    .replace(',', ".")
+                    .parse::<f64>()
+                    .map_err(|_| ProjectError::Invalid("video tempo is not a number".into()))?;
+                let bpm = (bpm * 100.0).round() / 100.0;
+                if !(MIN_BPM..=MAX_BPM).contains(&bpm) {
+                    return Err(ProjectError::Invalid("video tempo is out of range".into()));
+                }
+                Some(bpm)
+            };
+            project
+                .videos
+                .iter_mut()
+                .find(|video| video.id == asset)
+                .ok_or_else(|| ProjectError::Invalid(format!("no video {asset}")))?
+                .bpm = bpm;
+        }
         VjOp::SetBpm { bpm } => set_bpm(&mut project.timelines, |_| bpm)?,
         VjOp::NudgeBpm { by } => set_bpm(&mut project.timelines, |now| now + by)?,
         VjOp::ScaleBpm { factor } => set_bpm(&mut project.timelines, |now| now * factor)?,

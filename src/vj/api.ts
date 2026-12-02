@@ -85,6 +85,7 @@ export type VjOp =
   | { op: "removeClip"; clip: string }
   /** A copy of the clip in the empty cell to its right, or in a new column after its own. */
   | { op: "duplicateClip"; clip: string }
+  | { op: "setVideoBpm"; asset: string; value: string }
   | { op: "setBpm"; bpm: number }
   | { op: "nudgeBpm"; by: number }
   | { op: "scaleBpm"; factor: number }
@@ -205,6 +206,9 @@ export interface PlayingClip {
 
 export interface GridState {
   playing: PlayingClip[];
+  pending: string[];
+  hasPending: boolean;
+  quantum: number;
   /** The column launched last, while its clips play. */
   column: string | null;
   /** 0 is all side A, 1 all side B. */
@@ -219,7 +223,7 @@ export interface GridState {
 }
 
 /** What the operator does to the beat clock; none of it is saved. */
-export type VjBeatOp = { op: "pause"; on: boolean } | { op: "resync" } | { op: "nudge"; direction: -1 | 0 | 1 };
+export type VjBeatOp = { op: "pause"; on: boolean } | { op: "resync" } | { op: "quantum"; beats: number } | { op: "nudge"; direction: -1 | 0 | 1 };
 export const vjBeat = (op: VjBeatOp) => invoke<GridState>("vj_beat", { op });
 
 export const vjLaunch = (clip: string) => invoke<GridState>("vj_launch", { clip });

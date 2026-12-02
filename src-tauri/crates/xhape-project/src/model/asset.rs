@@ -29,6 +29,9 @@ pub struct VideoAsset {
     /// Where the file lives outside the archive; absent when the archive holds it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub link: Option<MediaLink>,
+    /// Original tempo of the video, set during preparation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bpm: Option<f64>,
 }
 
 /// A media file kept outside the archive, found by path (a project with videos of several GB must

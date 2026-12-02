@@ -167,7 +167,9 @@ impl VideoOutput {
         let pattern = Arc::clone(&self.pattern);
         let controls = Arc::clone(&self.controls);
         let screen_id = self.screen.clone();
+        let app = app.clone();
         let render = move |screen| Render {
+            app,
             screen,
             screen_id,
             deck,

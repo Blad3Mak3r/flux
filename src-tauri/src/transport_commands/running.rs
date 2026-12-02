@@ -127,6 +127,7 @@ impl Running {
         let mut log = LogLane::default();
         let mut streaming = StreamLane::default();
         let mut reset_logged = xhape_render::device_resets();
+        let mut surface_logged = xhape_render::surface_losses();
         let mut previous_routes: Vec<xhape_engine::audio_routing::AudioRouteState> = Vec::new();
         running.spawn_lane("xhape-log", move || {
             for (level, line) in log.next(reader.position(), reader.faults(), Instant::now()) {
@@ -136,6 +137,11 @@ impl Running {
             if resets != reset_logged {
                 log::warn!("video: the graphics device was lost and replaced ({resets} so far)");
                 reset_logged = resets;
+            }
+            let losses = xhape_render::surface_losses();
+            if losses != surface_logged {
+                log::warn!("video output: surface lost, reconfigured ({losses} so far)");
+                surface_logged = losses;
             }
             let stats = crate::vj_stream::stats();
             if let Some((level, line)) = streaming.next(stats.misses, stats.bytes, Instant::now()) {

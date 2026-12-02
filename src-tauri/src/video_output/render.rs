@@ -8,8 +8,27 @@ pub(super) fn unpack(packed: u64) -> (u32, u32) {
     ((packed >> 32) as u32, packed as u32)
 }
 
+/// Makes the window's surface again on the main thread and draws on it from now on. On failure
+/// the screen stays stale and the next refresh tries again.
+fn renew_surface(app: &tauri::AppHandle, screen: &mut Screen) {
+    let Some(maker) = screen.surface_maker() else {
+        return;
+    };
+    let (tx, rx) = std::sync::mpsc::channel();
+    let sent = app.run_on_main_thread(move || {
+        let _ = tx.send(maker.make());
+    });
+    if sent.is_ok()
+        && let Ok(Ok(fresh)) = rx.recv_timeout(Duration::from_secs(2))
+    {
+        screen.replace_surface(fresh);
+    }
+}
+
 /// The render thread's state.
 pub(super) struct Render {
+    /// Runs what the platform wants on the main thread (making the window's surface again).
+    pub(super) app: tauri::AppHandle,
     pub(super) screen: Screen,
     /// The id of the screen it draws, whose slices it shows.
     pub(super) screen_id: String,
@@ -198,7 +217,12 @@ impl Render {
         if self.screen.device_lost() && self.screen.recover().is_err() {
             return false;
         }
-        // A lost surface draws nothing and is tried again on the next refresh.
+        // A lost surface is configured again by the screen (counted by
+        // `xhape_render::surface_losses`, which the log lane writes); if that does not help it is
+        // made anew from the window, on the thread the platform wants.
+        if self.screen.surface_stale() {
+            renew_surface(&self.app, &mut self.screen);
+        }
         let presented = self
             .screen
             .draw(&pictures, self.card_size, &self.quads, &self.masks, post)
