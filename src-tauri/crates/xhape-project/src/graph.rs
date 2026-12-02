@@ -14,6 +14,8 @@ const MAX_NODES: usize = 64;
 const MAX_PATCHES: usize = 64;
 const MAX_COORDINATE: f32 = 100_000.0;
 pub const MAX_EXPOSED_INPUTS: usize = 32;
+/// Most filter nodes a graph can use; each one renders its input in a pass of its own.
+pub const MAX_FILTER_NODES: usize = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -329,6 +331,12 @@ pub enum NodeKind {
     Ring,
     RoundedRect,
     Line,
+    Blur,
+    Bloom,
+    Edges,
+    Sharpen,
+    Feedback,
+    Trails,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -365,6 +373,10 @@ pub enum Category {
     Colour,
     Uv,
     Compose,
+    /// Nodes that read their input at more than one point.
+    Filters,
+    /// Nodes that remember the frames before.
+    History,
     Inputs,
 }
 
@@ -856,11 +868,52 @@ impl NodeKind {
                     ]
                 },
             ),
+            Blur => (
+                Image,
+                const { &[image("image"), bounded("radius", 2.0, 0.0, 10.0)] },
+            ),
+            Bloom => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        unit("threshold", 0.6),
+                        bounded("radius", 3.0, 0.0, 10.0),
+                        bounded("intensity", 1.0, 0.0, 4.0),
+                    ]
+                },
+            ),
+            Edges => (
+                Image,
+                const { &[image("image"), bounded("strength", 1.0, 0.0, 4.0)] },
+            ),
+            Sharpen => (
+                Image,
+                const { &[image("image"), bounded("amount", 1.0, 0.0, 4.0)] },
+            ),
+            Feedback => (
+                Image,
+                const {
+                    &[
+                        image("image"),
+                        unit("amount", 0.97),
+                        bounded("zoom", 1.01, 0.9, 1.1),
+                        bounded("rotation", 0.0, -360.0, 360.0),
+                        bounded("offsetX", 0.0, -1.0, 1.0),
+                        bounded("offsetY", 0.0, -1.0, 1.0),
+                    ]
+                },
+            ),
+            Trails => (Image, const { &[image("image"), unit("decay", 0.95)] }),
             InputA | InputB => (Image, const { &[] }),
         };
         let patch_kinds: &'static [PatchKind] = match self {
             InputA => &[PatchKind::Effect, PatchKind::Mixer],
             InputB => &[PatchKind::Mixer],
+            // Mixers draw in one pass for now.
+            Blur | Bloom | Edges | Sharpen | Feedback | Trails => {
+                &[PatchKind::Generator, PatchKind::Effect]
+            }
             _ => &[],
         };
         Spec {
@@ -887,8 +940,23 @@ impl NodeKind {
             | GradientMap => Category::Colour,
             Transform | Instances | Polar | Mirror | Kaleidoscope | Tile | Displace => Category::Uv,
             Over | Mix | Blend => Category::Compose,
+            Blur | Bloom | Edges | Sharpen => Category::Filters,
+            Feedback | Trails => Category::History,
             InputA | InputB => Category::Inputs,
         }
+    }
+
+    /// A filter: it reads its image at more than one point, or remembers the frames before, so
+    /// the picture it reads is drawn first, in a pass of its own, and it is not part of the
+    /// single shader the other nodes make.
+    pub fn is_filter(self) -> bool {
+        use NodeKind::*;
+        matches!(self, Blur | Bloom | Edges | Sharpen | Feedback | Trails)
+    }
+
+    /// A filter that keeps its last output to draw it again in the next frame.
+    pub fn keeps_history(self) -> bool {
+        matches!(self, NodeKind::Feedback | NodeKind::Trails)
     }
 
     /// Every node, grouped by category in the order the editor lists them.
@@ -957,6 +1025,12 @@ impl NodeKind {
             Over,
             Mix,
             Blend,
+            Blur,
+            Bloom,
+            Edges,
+            Sharpen,
+            Feedback,
+            Trails,
             InputA,
             InputB,
         ]
@@ -1033,10 +1107,14 @@ impl Patch {
                 )));
             }
             if !spec.patch_kinds.is_empty() && !spec.patch_kinds.contains(&self.kind) {
-                return Err(invalid(format!(
-                    "image input is unavailable at node {}",
-                    node.id
-                )));
+                return Err(invalid(if node.kind.is_filter() {
+                    format!(
+                        "filters are not available in mixer graphs yet (node {})",
+                        node.id
+                    )
+                } else {
+                    format!("image input is unavailable at node {}", node.id)
+                }));
             }
         }
         self.validate_comments(&nodes)?;
@@ -1095,6 +1173,16 @@ impl Patch {
             &mut reachable,
             true,
         )?;
+        if reachable
+            .iter()
+            .filter(|node| node.kind.is_filter())
+            .count()
+            > MAX_FILTER_NODES
+        {
+            return Err(invalid(format!(
+                "a graph can use at most {MAX_FILTER_NODES} filter nodes"
+            )));
+        }
         let mut detached = Vec::new();
         for node in &self.nodes {
             visit(
@@ -1249,11 +1337,79 @@ mod tests {
         );
     }
 
+    /// A solid colour through `count` blurs.
+    fn blurred(kind: PatchKind, count: usize) -> Patch {
+        let node = |id: String, kind| Node {
+            id,
+            kind,
+            x: 0.0,
+            y: 0.0,
+            values: Default::default(),
+        };
+        let mut nodes = vec![node("0".into(), NodeKind::Color)];
+        let mut edges = Vec::new();
+        for at in 1..=count {
+            nodes.push(node(at.to_string(), NodeKind::Blur));
+            edges.push(Edge {
+                from: (at - 1).to_string(),
+                to: at.to_string(),
+                input: "image".into(),
+            });
+        }
+        Patch {
+            id: "blurred".into(),
+            name: "Blurred".into(),
+            kind,
+            duration: DEFAULT_DURATION,
+            nodes,
+            edges,
+            output: count.to_string(),
+            comments: Vec::new(),
+            exposed: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_graph_can_use_a_limited_number_of_filters() {
+        blurred(PatchKind::Generator, MAX_FILTER_NODES)
+            .order()
+            .unwrap();
+        let error = blurred(PatchKind::Generator, MAX_FILTER_NODES + 1)
+            .order()
+            .unwrap_err();
+        assert!(
+            error.to_string().contains("at most 8 filter nodes"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn filters_are_refused_in_mixer_graphs() {
+        blurred(PatchKind::Effect, 1).order().unwrap();
+        let error = blurred(PatchKind::Mixer, 1).order().unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("not available in mixer graphs yet"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn only_feedback_and_trails_keep_history() {
+        let kept: Vec<_> = NodeKind::catalog()
+            .filter(|spec| spec.kind.keeps_history())
+            .map(|spec| spec.kind)
+            .collect();
+        assert_eq!(kept, [NodeKind::Feedback, NodeKind::Trails]);
+        assert!(kept.iter().all(|kind| kind.is_filter()));
+    }
+
     #[test]
     fn every_bundled_preset_is_a_valid_graph() {
         for preset in generator_presets() {
             preset.order().unwrap();
         }
-        assert_eq!(generator_presets().len(), 12);
+        assert_eq!(generator_presets().len(), 14);
     }
 }

@@ -53,6 +53,19 @@ Para crear patrones, añade **Anillos**, **Damero**, **Ondas**, **Espiral** o **
 - **Tempo** da el BPM actual del show. **Pulso** da la posición en pulsos. Conecta cualquiera a una entrada numérica y usa **Multiplicación**, **Suma** o **Seno** para dar forma a la señal. Por ejemplo, multiplica **Pulso** por aproximadamente `6.2832` y conecta el resultado a **Seno** para obtener un ciclo por pulso.
 - **Graves**, **Medios**, **Agudos** y **Nivel de audio** proporcionan los niveles del audio analizado. Elige la fuente en **Preferencias → Análisis de audio** y deja abierto el medidor de nivel durante la prueba. El análisis se mantiene activo mientras el medidor está abierto o un parámetro de la cuadrícula tiene modulación de audio. Por ejemplo, conecta **Graves** a **Multiplicación** y su salida a **Tinte → Rojo** para que el canal rojo varíe con las frecuencias graves. Consulta [Modulación](./vj-mode.md#modulation).
 
+### Filtros y retroalimentación
+
+Un grafo sin filtros se dibuja en un solo paso, en el que cada nodo trabaja sobre un único píxel. Un **filtro** necesita a sus vecinos (**Desenfoque**, **Resplandor**, **Detección de bordes**, **Enfoque**) o los fotogramas anteriores (**Retroalimentación**, **Estelas**), así que el grafo se corta en cada uno: lo que lo alimenta se dibuja antes en una imagen propia, del tamaño de la salida, el filtro trabaja sobre ella y los nodos siguientes leen su imagen. Cada rama tiene su propio límite de muestras repetidas, así que un filtro también reinicia la cuenta.
+
+- Los filtros funcionan en generadores y efectos. El grafo del mezclador es de un solo paso por ahora, y Xhape rechaza un filtro allí con "filters are not available in mixer graphs yet".
+- Un grafo puede usar hasta 8 filtros que lleguen a su salida. Los nodos sueltos no cuentan.
+- Un grafo sin filtros no tiene pasos ni imágenes extra, así que cuesta lo mismo que antes.
+- **Retroalimentación** y **Estelas** guardan la última imagen que hicieron, por cada clip (o, en un efecto, por cada lugar de la pila). Se borra cuando el clip se lanza de nuevo o vuelve a empezar su bucle (su tiempo retrocede), cuando otro clip ocupa el lugar, cuando cambian los nodos del grafo y cuando la salida cambia de tamaño. Un clip que no se dibuja (su capa está apagada o su opacidad es 0) la libera. Se atenúa y se mueve según el tiempo desde el último fotograma, así que se ve igual a 30 que a 120 fotogramas por segundo, y se queda quieta mientras el clip está en pausa.
+- Un desenfoque o un resplandor amplio lee unas pocas muestras de una cadena de copias más pequeñas de la imagen, así que su coste apenas crece con el radio. Cada filtro añade unos pasos a tamaño completo, por lo que conviene poner pocos en un grafo que corre en una salida grande.
+- La [vista previa del grafo](#construye-el-grafo-y-revisa-la-imagen) dibuja un grafo con filtros como lo hace un clip, incluida la retroalimentación a lo largo del tiempo.
+
+Prueba **Aros luminosos** (aros hacia **Resplandor**) y **Túnel de retroalimentación** (una estrella que destella con el pulso hacia **Retroalimentación** con zoom y rotación).
+
 ## Referencia de nodos
 
 Todos los nodos por categoría. Las entradas de cada nodo van en el orden del Inspector; una entrada numérica también puede recibir un cable de un nodo numérico. Las entradas de imagen sin cable ven negro transparente. Los colores son luz, como en el resto de Xhape. Los nodos de color trabajan sobre el color sin su transparencia y se la devuelven después. **Umbral**, **Clave de luma** y **Mapa de degradado** leen el brillo del color como las claves de luma de las capas. Una entrada con opciones (una forma de **LFO**, un modo de **Fusión**, un eje de **Espejo**) es un menú en el Inspector; si recibe un cable numérico, se redondea a la opción más cercana.
@@ -154,6 +167,26 @@ Todos los nodos por categoría. Las entradas de cada nodo van en el orden del In
 | **Mezcla** | `mix` | A, B, Cantidad | Una mezcla de A a B. |
 | **Fusión** | `blend` | Superior, Base, Modo, Cantidad | Fusiona Superior sobre Base con uno de los modos de fusión de capa (de Alpha a Luminosity), igual que una capa, con la Cantidad indicada. Consulta los [modos de fusión](./vj-blend-modes.md). |
 
+### Filtros
+
+Los filtros no forman parte del grafo del mezclador: úsalos en generadores y efectos. Un grafo puede usar hasta 8 (consulta [Filtros y retroalimentación](#filtros-y-retroalimentacion)). Hay que conectar Imagen.
+
+| Nodo | Nombre en archivo | Entradas | Qué hace |
+| --- | --- | --- | --- |
+| **Desenfoque** | `blur` | Imagen, Radio | Un desenfoque gaussiano. El Radio es un porcentaje de la altura de la imagen, de 0 a 10, y con 0 Imagen queda como está. |
+| **Resplandor** | `bloom` | Imagen, Umbral, Radio, Intensidad | Devuelve a la imagen un brillo de lo que supera el Umbral (en la escala de los pasos de color), desenfocado según el Radio (un porcentaje de la altura, de 0 a 10) y con la Intensidad indicada. |
+| **Detección de bordes** | `edges` | Imagen, Fuerza | Dibuja los contornos de Imagen como luz blanca sobre transparente: un filtro Sobel sobre su brillo y su transparencia. Con Fuerza 1 un borde duro es blanco pleno; hasta 4 resalta los débiles. Usa Tinte o Mapa de degradado para darle color. |
+| **Enfoque** | `sharpen` | Imagen, Cantidad | Suma la diferencia entre Imagen y un desenfoque de un píxel, Cantidad veces. Con 0 Imagen queda como está. |
+
+### Retroalimentación y estelas
+
+Estos dos recuerdan lo que dibujaron en el fotograma anterior. Consulta [Filtros y retroalimentación](#filtros-y-retroalimentacion) para saber cuándo empieza de nuevo esa memoria. Hay que conectar Imagen.
+
+| Nodo | Nombre en archivo | Entradas | Qué hace |
+| --- | --- | --- | --- |
+| **Retroalimentación** | `feedback` | Imagen, Cantidad, Zoom, Rotación, Desfase X, Desfase Y | Dibuja Imagen sobre el fotograma anterior, que se agranda con el Zoom, gira con la Rotación, se mueve con los desfases y se atenúa con la Cantidad. La Cantidad es la parte que se conserva cada 60.º de segundo, el Zoom las veces que se agranda el fotograma viejo en ese tiempo, la Rotación va en grados por segundo y los desfases en fotogramas por segundo, a la derecha y hacia abajo. Túneles y espirales: da a Imagen algo de transparencia o tapará el fotograma viejo. |
+| **Estelas** | `trails` | Imagen, Desvanecimiento | Conserva lo más brillante entre Imagen y el fotograma anterior, atenuado por el Desvanecimiento (la parte que se conserva cada 60.º de segundo): las estelas de todo lo que se mueve. |
+
 ### Entradas
 
 | Nodo | Nombre en archivo | Entradas | Qué hace |
@@ -175,7 +208,7 @@ Todos los nodos por categoría. Las entradas de cada nodo van en el orden del In
 2. Selecciona **Instancias** y cambia **Columnas** de `16` a `8` para duplicar el espacio entre líneas. Comprueba el resultado en la previsualización.
 3. Cambia el nombre del borrador y pulsa **Aplicar grafo**. Tanto el original como tu generador aparecen en **Generadores → Generadores de grafo**. Arrastra tu versión a una celda para usarla.
 
-Prueba **Deriva cromática** para experimentar con el color. Sus cuatro nodos de **Color uniforme** alimentan dos nodos de **Degradado**. Cambia un color para verlo enseguida en la mezcla. La [referencia de generadores](./vj-generators.md#graph-graph) recoge los doce presets incluidos.
+Prueba **Deriva cromática** para experimentar con el color. Sus cuatro nodos de **Color uniforme** alimentan dos nodos de **Degradado**. Cambia un color para verlo enseguida en la mezcla. La [referencia de generadores](./vj-generators.md#graph-graph) recoge los catorce presets incluidos.
 
 ## Deshaz, guarda y comparte
 

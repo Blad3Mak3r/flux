@@ -108,7 +108,9 @@ pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Resul
     let mut post = Post::default().with_graph_signals(bpm, bands);
     match kind {
         PatchKind::Mixer if show_input => post = post.with_graph_mixer(draft, time, bpm, bands),
-        PatchKind::Generator | PatchKind::Mixer => post = post.with_graph(draft, time, bpm, bands),
+        PatchKind::Mixer => post = post.with_graph(draft, time, bpm, bands),
+        // A generator is drawn as a clip is, so a graph with filters runs through its passes.
+        PatchKind::Generator => {}
         PatchKind::Effect => {
             if let Some(frame) = &show {
                 post = post.with_graph_mixer(frame.graphs(), time, bpm, bands);
@@ -127,6 +129,7 @@ pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Resul
     }
 
     let samples = [sample()];
+    let generator = (kind == PatchKind::Generator).then(|| draft.patches[0].clone());
     let items;
     let (pictures, size) = if let Some(frame) = &show {
         items = video_output::items(
@@ -140,12 +143,14 @@ pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Resul
         let height = (WIDTH * frame.size.1 / frame.size.0.max(1)).max(1);
         (&items[..], (WIDTH, height))
     } else {
-        let samples = if kind == PatchKind::Generator {
-            &[][..]
-        } else {
-            &samples[..]
-        };
-        (samples, (WIDTH, 216))
+        let size = (WIDTH, 216);
+        match &generator {
+            Some(patch) => {
+                items = vec![generator_item(patch, time, size)];
+                (&items[..], size)
+            }
+            None => (&samples[..], size),
+        }
     };
     renderer.capture(pictures, size, &post)
 }
@@ -195,6 +200,28 @@ impl Renderer {
             Ok(Response::new(Vec::new()))
         }
     }
+}
+
+/// A clip made of the generator graph `patch`, as the show draws one.
+fn generator_item(patch: &Patch, time: Time, (width, height): (u32, u32)) -> Item<'_> {
+    static NO_VALUES: std::collections::BTreeMap<String, f32> = std::collections::BTreeMap::new();
+    Item::Picture(Picture {
+        id: 1,
+        width,
+        height,
+        pixels: xhape_render::Pixels::Rgba(&[]),
+        place: [0.0, 0.0, 1.0, 1.0],
+        opacity: 1.0,
+        blend: Blend::Alpha,
+        effects: Effects::default(),
+        graph: Some(xhape_render::GraphSource {
+            patch,
+            values: &NO_VALUES,
+            time,
+        }),
+        graph_effects: None,
+        nearest: false,
+    })
 }
 
 fn sample() -> Item<'static> {

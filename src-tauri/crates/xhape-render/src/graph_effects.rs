@@ -1,3 +1,4 @@
+use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
 
 use wgpu::util::DeviceExt;
@@ -5,7 +6,8 @@ use xhape_project::graph::{Library, Patch};
 use xhape_project::vj_effects::{Effect, EffectKind};
 use xhape_project::vj_modulation::Bands;
 
-use crate::{Effects, Time};
+use crate::graph_passes::{Frame, Program, Role, State, has_filters};
+use crate::{Effects, GraphSource, Time};
 
 /// A picture's stack and the project patches it can use.
 #[derive(Clone, Copy, Debug)]
@@ -46,15 +48,46 @@ pub(crate) struct Source {
 struct Scratch {
     size: (u32, u32),
     images: [Source; 2],
+    /// What each graph with filters keeps between frames, by the effect's ID.
+    states: HashMap<String, State>,
+}
+
+/// A graph as the device runs it: one pipeline, or the passes of a graph with filters.
+enum Compiled {
+    Single(Option<wgpu::RenderPipeline>),
+    Filters(Option<Program>),
+}
+
+impl Compiled {
+    fn new(
+        device: &wgpu::Device,
+        bind: &wgpu::BindGroupLayout,
+        format: wgpu::TextureFormat,
+        patch: &Patch,
+    ) -> Self {
+        if has_filters(patch) {
+            Self::Filters(Program::new(device, format, patch, Role::Effect))
+        } else {
+            Self::Single(crate::graph::effect_pipeline(device, bind, format, patch))
+        }
+    }
+
+    fn is_usable(&self) -> bool {
+        match self {
+            Self::Single(pipeline) => pipeline.is_some(),
+            Self::Filters(program) => program.is_some(),
+        }
+    }
 }
 
 struct Cached {
     patch: Patch,
-    pipeline: Option<wgpu::RenderPipeline>,
+    compiled: Compiled,
 }
 
 pub(crate) struct Renderer {
     device: wgpu::Device,
+    queue: wgpu::Queue,
     sampler: wgpu::Sampler,
     format: wgpu::TextureFormat,
     picture: wgpu::BindGroupLayout,
@@ -67,7 +100,7 @@ pub(crate) struct Renderer {
 
 impl Renderer {
     pub fn new(
-        device: &wgpu::Device,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
         sampler: &wgpu::Sampler,
         picture: &wgpu::BindGroupLayout,
         format: wgpu::TextureFormat,
@@ -139,6 +172,7 @@ impl Renderer {
         });
         Self {
             device: device.clone(),
+            queue: queue.clone(),
             sampler: sampler.clone(),
             format,
             picture: picture.clone(),
@@ -199,6 +233,7 @@ impl Renderer {
         ]);
         let mut last = None;
         let mut begin = 0;
+        let mut used = Vec::new();
         for (at, effect) in chain.stack.iter().enumerate() {
             let Some((patch, values)) = chain.patch(effect) else {
                 continue;
@@ -208,28 +243,18 @@ impl Renderer {
                 .entry(patch.id.clone())
                 .or_insert_with(|| Cached {
                     patch: patch.clone(),
-                    pipeline: crate::graph::effect_pipeline(
-                        &self.device,
-                        &self.graph_layout,
-                        self.format,
-                        patch,
-                    ),
+                    compiled: Compiled::new(&self.device, &self.graph_layout, self.format, patch),
                 });
             if !crate::graph::same_program(&cached.patch, patch) {
-                let pipeline = crate::graph::effect_pipeline(
-                    &self.device,
-                    &self.graph_layout,
-                    self.format,
-                    patch,
-                );
-                if pipeline.is_some() || !crate::graph::same_controls(&cached.patch, patch) {
-                    cached.pipeline = pipeline;
+                let compiled = Compiled::new(&self.device, &self.graph_layout, self.format, patch);
+                if compiled.is_usable() || !crate::graph::same_controls(&cached.patch, patch) {
+                    cached.compiled = compiled;
                 }
                 cached.patch = patch.clone();
             }
-            let Some(pipeline) = &cached.pipeline else {
+            if !cached.compiled.is_usable() {
                 continue;
-            };
+            }
             Self::draw_native(
                 (&self.device, &self.native, &self.native_layout),
                 encoder,
@@ -240,21 +265,60 @@ impl Renderer {
             );
             let input = last.map_or(input, |i: usize| &scratch.images[i]);
             let to = last.map_or(0, |i| 1 - i);
-            crate::graph::fill_controls(&mut settings, patch, values, 0);
-            let signals = uniform(&self.device, settings.map(f32::to_le_bytes).as_flattened());
-            let bindings = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("effect graph"),
-                layout: &self.graph_layout,
-                entries: &[
-                    binding(0, wgpu::BindingResource::TextureView(&input.view)),
-                    binding(2, wgpu::BindingResource::Sampler(&self.sampler)),
-                    binding(3, signals.as_entire_binding()),
-                ],
-            });
-            draw(encoder, &scratch.images[to].view, pipeline, &[&bindings]);
+            match &cached.compiled {
+                Compiled::Single(Some(pipeline)) => {
+                    crate::graph::fill_controls(&mut settings, patch, values, 0);
+                    let signals =
+                        uniform(&self.device, settings.map(f32::to_le_bytes).as_flattened());
+                    let bindings = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("effect graph"),
+                        layout: &self.graph_layout,
+                        entries: &[
+                            binding(0, wgpu::BindingResource::TextureView(&input.view)),
+                            binding(2, wgpu::BindingResource::Sampler(&self.sampler)),
+                            binding(3, signals.as_entire_binding()),
+                        ],
+                    });
+                    draw(encoder, &scratch.images[to].view, pipeline, &[&bindings]);
+                }
+                Compiled::Filters(Some(program)) => {
+                    let state = scratch.states.entry(effect.id.clone());
+                    let state = match state {
+                        Entry::Occupied(entry) if entry.get().fits(program, size) => {
+                            entry.into_mut()
+                        }
+                        Entry::Occupied(mut entry) => {
+                            entry.insert(State::new((&self.device, &self.queue), program, size, 0));
+                            entry.into_mut()
+                        }
+                        Entry::Vacant(entry) => {
+                            entry.insert(State::new((&self.device, &self.queue), program, size, 0))
+                        }
+                    };
+                    used.push(effect.id.as_str());
+                    state.draw(
+                        program,
+                        encoder,
+                        (&scratch.images[to].view, Some(&input.view)),
+                        Frame {
+                            source: GraphSource {
+                                patch,
+                                values,
+                                time: chain.time,
+                            },
+                            size,
+                            signals: (bpm, bands),
+                            clip: 0,
+                        },
+                    );
+                }
+                _ => continue,
+            }
             last = Some(to);
             begin = at + 1;
         }
+        // An effect that is not run lets go of what it kept.
+        scratch.states.retain(|id, _| used.contains(&id.as_str()));
         // If a device rejected every graph, apply the full built-in program.
         Self::draw_native(
             (&self.device, &self.native, &self.native_layout),
@@ -337,7 +401,11 @@ impl Scratch {
                 picture: group,
             }
         });
-        Self { size, images }
+        Self {
+            size,
+            images,
+            states: HashMap::new(),
+        }
     }
 }
 

@@ -56,6 +56,8 @@ export const vjEffects = {
   "vj.generator.noiseField": "Noise Field",
   "vj.generator.voronoiCells": "Voronoi Cells",
   "vj.generator.kaleidoBloom": "Kaleido Bloom",
+  "vj.generator.glowRings": "Glow Rings",
+  "vj.generator.feedbackTunnel": "Feedback Tunnel",
   "vj.generator.liveInput": "Live input",
   "vj.gen.device": "Device",
   "vj.gen.deviceDefault": "Default camera",

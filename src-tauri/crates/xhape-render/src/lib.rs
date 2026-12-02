@@ -24,6 +24,7 @@ pub use mapped::map_screen;
 pub use post::{History, Post};
 mod graph;
 mod graph_effects;
+mod graph_passes;
 pub use graph_effects::GraphEffects;
 
 mod geometry;
@@ -495,7 +496,7 @@ impl Screen {
             });
         if has_ordered_effects && self.ordered_effects.is_none() {
             self.ordered_effects = Some(graph_effects::Renderer::new(
-                &self.device,
+                (&self.device, &self.queue),
                 &self.sampler,
                 &self.layout,
                 self.composition_format,
@@ -510,6 +511,7 @@ impl Screen {
             .sum::<usize>()
             .saturating_sub(MAX_LAYERS);
         let mut slot = 0;
+        let mut graph_drawn = [false; MAX_LAYERS];
         for item in items {
             let (pictures, group) = match item {
                 Item::Picture(picture) => (std::slice::from_ref(picture), None),
@@ -525,7 +527,14 @@ impl Screen {
                     && picture.opacity > 0.0
                     && match picture.graph {
                         Some(source) => {
-                            self.draw_graph_picture(slot, source, composition, post, encoder)
+                            graph_drawn[slot] = true;
+                            self.draw_graph_picture(
+                                slot,
+                                (picture.id, source),
+                                composition,
+                                post,
+                                encoder,
+                            )
                         }
                         None => self.upload(slot, *picture),
                     };
@@ -614,6 +623,16 @@ impl Screen {
         }
         if let Some(renderer) = &mut self.ordered_effects {
             renderer.forget_inactive(&uses_scratch);
+        }
+        // A graph that is not drawn lets go of its textures and history.
+        for (picture, drawn) in self.pictures.iter_mut().zip(graph_drawn) {
+            if let Some(program) = picture
+                .as_mut()
+                .filter(|_| !drawn)
+                .and_then(|p| p.graph.as_mut())
+            {
+                program.release();
+            }
         }
         Staged {
             steps,
@@ -853,7 +872,7 @@ impl Screen {
     fn draw_graph_picture(
         &mut self,
         slot: usize,
-        source: GraphSource<'_>,
+        (clip, source): (u64, GraphSource<'_>),
         size: (u32, u32),
         post: &Post,
         encoder: &mut wgpu::CommandEncoder,
@@ -894,12 +913,12 @@ impl Screen {
                 source.patch,
             ));
         }
-        let drawn = picture.graph.as_ref().is_some_and(|program| {
+        let drawn = picture.graph.as_mut().is_some_and(|program| {
             program.draw(
-                &self.queue,
+                (&self.device, &self.queue),
                 encoder,
                 &picture.view,
-                size,
+                (size, clip),
                 source,
                 post.graph_signals,
             )

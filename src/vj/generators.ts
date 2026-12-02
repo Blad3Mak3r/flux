@@ -19,6 +19,8 @@ const GRAPH_PRESET_LABELS = new Map<string, MessageKey>([
   ["builtin/noise-field", "vj.generator.noiseField"],
   ["builtin/voronoi-cells", "vj.generator.voronoiCells"],
   ["builtin/kaleido-bloom", "vj.generator.kaleidoBloom"],
+  ["builtin/glow-rings", "vj.generator.glowRings"],
+  ["builtin/feedback-tunnel", "vj.generator.feedbackTunnel"],
 ]);
 
 export function graphPresetLabel(t: Translate, id: string): string | undefined {
@@ -116,6 +118,10 @@ export function swatch(generator: VjGenerator): CSSProperties {
           return { background: "radial-gradient(circle at 22% 30%, #3b1a9a 0 14%, transparent 15%), radial-gradient(circle at 70% 24%, #3b1a9a 0 12%, transparent 13%), radial-gradient(circle at 46% 74%, #3b1a9a 0 16%, transparent 17%), linear-gradient(125deg, #f0a0a0, #ffd98a)" };
         case "builtin/kaleido-bloom":
           return { background: "repeating-conic-gradient(from 0deg at 50% 50%, #fb5c48 0deg 9deg, transparent 9deg 22deg, #70ebad 22deg 26deg, transparent 26deg 45deg), radial-gradient(circle at center, #04021a, #3b1a9a)" };
+        case "builtin/glow-rings":
+          return { background: "repeating-radial-gradient(circle at center, #01030d 0 5%, #66e0ff 7%, #ff4fb8 10%, #01030d 12% 14%)" };
+        case "builtin/feedback-tunnel":
+          return { background: "radial-gradient(circle at center, #8ae4ff 0 5%, transparent 6%), repeating-radial-gradient(circle at center, #1a0d3a 0 6%, #8a3a9a 9%, #1a0d3a 14%)" };
         default:
           return { background: "repeating-linear-gradient(135deg, #222638 0 10px, #2f3b52 10px 11px, #222638 11px 17px)" };
       }

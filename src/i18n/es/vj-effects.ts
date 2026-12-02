@@ -58,6 +58,8 @@ export const vjEffects = {
   "vj.generator.noiseField": "Campo de ruido",
   "vj.generator.voronoiCells": "Celdas de Voronoi",
   "vj.generator.kaleidoBloom": "Flor caleidoscópica",
+  "vj.generator.glowRings": "Aros luminosos",
+  "vj.generator.feedbackTunnel": "Túnel de retroalimentación",
   "vj.generator.liveInput": "Entrada en vivo",
   "vj.gen.device": "Dispositivo",
   "vj.gen.deviceDefault": "Cámara predeterminada",

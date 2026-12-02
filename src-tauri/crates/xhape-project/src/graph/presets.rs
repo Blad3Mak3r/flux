@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 use super::{Edge, Node, NodeKind, Patch, PatchKind};
 
 pub fn generator_presets() -> &'static [Patch] {
-    static PRESETS: LazyLock<[Patch; 12]> = LazyLock::new(|| {
+    static PRESETS: LazyLock<[Patch; 14]> = LazyLock::new(|| {
         [
             line_weave(),
             chromatic_drift(),
@@ -18,6 +18,8 @@ pub fn generator_presets() -> &'static [Patch] {
             noise_field(),
             voronoi_cells(),
             kaleido_bloom(),
+            glow_rings(),
+            feedback_tunnel(),
         ]
     });
     &*PRESETS
@@ -623,6 +625,103 @@ fn chromatic_drift() -> Patch {
             edge("coral", "daybreak", "b"),
             edge("twilight", "output", "a"),
             edge("daybreak", "output", "b"),
+        ],
+    }
+}
+
+fn glow_rings() -> Patch {
+    use NodeKind::*;
+    cycling(
+        "builtin/glow-rings",
+        "Glow Rings",
+        8.0,
+        vec![
+            color("ink", 250.0, [0.004, 0.012, 0.05]),
+            color("cyan", 445.0, [0.05, 0.75, 1.0]),
+            color("magenta", 640.0, [1.0, 0.12, 0.62]),
+            node("light", Gradient, 256.0, 540.0, &[("angle", 35.0)]),
+            node("rings", Rings, 464.0, 250.0, &[("density", 8.0)]),
+            node(
+                "output",
+                Bloom,
+                672.0,
+                250.0,
+                &[("threshold", 0.35), ("radius", 4.0), ("intensity", 1.4)],
+            ),
+        ],
+        vec![
+            edge("cyan", "light", "a"),
+            edge("magenta", "light", "b"),
+            edge("ink", "rings", "a"),
+            edge("light", "rings", "b"),
+            edge("cycle", "rings", "phase"),
+            edge("rings", "output", "image"),
+        ],
+    )
+}
+
+fn feedback_tunnel() -> Patch {
+    use NodeKind::*;
+    let duration = 20.0;
+    Patch {
+        id: "builtin/feedback-tunnel".into(),
+        name: "Feedback Tunnel".into(),
+        kind: PatchKind::Generator,
+        duration,
+        output: "output".into(),
+        comments: Vec::new(),
+        exposed: Vec::new(),
+        nodes: vec![
+            node("time", Time, 48.0, 48.0, &[]),
+            node(
+                "cycle",
+                Multiply,
+                256.0,
+                48.0,
+                &[("b", TAU / duration * 2.0)],
+            ),
+            node("wave", Sine, 464.0, 48.0, &[]),
+            node("drift", Multiply, 672.0, 48.0, &[("b", 0.4)]),
+            node("spin", Multiply, 464.0, 245.0, &[("b", 36.0)]),
+            color("magenta", 453.0, [1.0, 0.1, 0.5]),
+            color("cyan", 660.0, [0.1, 0.8, 1.0]),
+            color("ink", 868.0, [0.01, 0.005, 0.04]),
+            node("paint", Gradient, 672.0, 540.0, &[]),
+            node(
+                "star",
+                Star,
+                880.0,
+                400.0,
+                &[("points", 5.0), ("outer", 0.14), ("inner", 0.06)],
+            ),
+            node("beat", Lfo, 880.0, 600.0, &[("shape", 3.0)]),
+            node("snap", Power, 1088.0, 600.0, &[("exponent", 6.0)]),
+            node("flash", Tint, 1088.0, 400.0, &[]),
+            node(
+                "echo",
+                Feedback,
+                1296.0,
+                400.0,
+                &[("amount", 0.98), ("zoom", 1.014), ("rotation", 25.0)],
+            ),
+            node("output", Over, 1504.0, 400.0, &[]),
+        ],
+        edges: vec![
+            edge("time", "cycle", "a"),
+            edge("cycle", "wave", "value"),
+            edge("wave", "drift", "a"),
+            edge("drift", "paint", "offset"),
+            edge("time", "spin", "a"),
+            edge("spin", "star", "rotation"),
+            edge("magenta", "paint", "a"),
+            edge("cyan", "paint", "b"),
+            edge("paint", "star", "image"),
+            edge("star", "flash", "image"),
+            edge("beat", "snap", "base"),
+            edge("snap", "flash", "alpha"),
+            edge("flash", "echo", "image"),
+            edge("echo", "output", "a"),
+            edge("ink", "output", "b"),
         ],
     }
 }
