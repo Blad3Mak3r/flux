@@ -2,7 +2,7 @@
 //! crossfader. What plays is the running show's and is never stored; the video output's render
 //! threads read it on every refresh (see `video_output/`).
 
-use crate::commands::SharedSession;
+use crate::commands::{SharedSession, blocking};
 use crate::video_commands::known_probe;
 use crate::watch::Watches;
 use serde::{Deserialize, Serialize};
@@ -22,7 +22,7 @@ mod play;
 
 pub use self::beat::BeatOp;
 pub(crate) use self::beat::beat;
-pub(crate) use self::play::play;
+pub(crate) use self::play::{play, play_off};
 
 /// What the grid plays, and the clock its clips play on.
 pub struct Grid {
