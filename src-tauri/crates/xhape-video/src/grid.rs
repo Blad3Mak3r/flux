@@ -173,7 +173,7 @@ impl GridPlay {
     }
 
     pub fn set_quantum(&mut self, beats: u16) -> bool {
-        if beats != 0 && beats != 1 && (beats > 256 || beats % 4 != 0) {
+        if beats != 0 && beats != 1 && (beats > 256 || !beats.is_multiple_of(4)) {
             return false;
         }
         if beats == 0 {
