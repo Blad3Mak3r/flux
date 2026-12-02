@@ -366,6 +366,21 @@ pub enum VjOp {
         x: f32,
         y: f32,
     },
+    ClipTransform {
+        clip: String,
+        field: TransformField,
+        value: f32,
+    },
+    LayerTransform {
+        layer: String,
+        field: TransformField,
+        value: f32,
+    },
+    ClipCrop {
+        clip: String,
+        edge: CropEdge,
+        value: f32,
+    },
     /// Puts a new effect of the kind called `kind` (see [`crate::vj_effects::catalog`]), with the settings
     /// it starts with, at the end of the stack of a clip, of a layer or of the composition; a stack
     /// holds at most [`MAX_EFFECTS`]. The kinds that are for the composition only are refused on a
@@ -527,6 +542,9 @@ impl VjOp {
                 | Self::GroupMixer { .. }
                 | Self::ClipScale { .. }
                 | Self::ClipPosition { .. }
+                | Self::ClipTransform { .. }
+                | Self::LayerTransform { .. }
+                | Self::ClipCrop { .. }
                 | Self::ClipSpeed { .. }
                 | Self::ClipRegion { .. }
                 | Self::ClipGenerator { .. }

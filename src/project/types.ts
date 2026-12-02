@@ -160,6 +160,15 @@ export interface VjLayerMixer {
   values?: Record<string, number>;
 }
 
+export interface VjTransform {
+  scale?: number;
+  scaleX?: number;
+  scaleY?: number;
+  position?: [number, number];
+  anchor?: [number, number];
+  rotation?: number;
+}
+
 export interface VjLayer {
   id: string;
   /** Absent is the layer's number. */
@@ -193,6 +202,7 @@ export interface VjLayer {
   collapsed?: boolean;
   /** The id of the group the layer is in. */
   group?: string;
+  transform?: VjTransform;
   /** Drawn on each of its clips' pictures after the clip's own effects; the first is applied first. */
   effects?: VjEffect[];
   /** What drives `master`, `opacity` or `volume` by itself. */
@@ -364,7 +374,7 @@ export interface VjCaptureDevice {
 }
 export type VjGeneratorKind =VjGenerator["kind"];
 
-export interface VjClip {
+export interface VjClip extends VjTransform {
   id: string;
   /** On a deck layer: the column it is in. */
   column?: string;
@@ -390,11 +400,8 @@ export interface VjClip {
   /** Places the clip jumps to, as fractions of its length: 8, each empty or set; absent are all empty. */
   cues?: (number | null)[];
   fit?: VideoFit;
-  /** How much larger than its fit it is drawn, about its centre; absent is 1 (100%). */
-  scale?: number;
-  /** How far its centre moves from where its fit puts it, as fractions of the composition, right
-   * and down; absent is not moved. */
-  position?: [number, number];
+  /** Fractions taken off the left, top, right and bottom of the source. */
+  crop?: [number, number, number, number];
   /** Drawn on its picture, the first applied first. */
   effects?: VjEffect[];
   /** What drives `scale`, `positionX` or `positionY` by itself. */

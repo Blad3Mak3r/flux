@@ -294,6 +294,7 @@ mod tests {
             effects: Default::default(),
             graph: None,
             graph_effects: None,
+            projection: None,
             nearest: false,
         };
         let items = [
@@ -311,6 +312,56 @@ mod tests {
         let at = |x: usize| &frame.rgba[(17 * 60 + x) * 4..][..4];
         assert_eq!(at(15), [0, 0, 0, 255], "clear block is opaque black");
         assert_eq!(at(45), [255, 0, 0, 255], "red block");
+    }
+
+    #[test]
+    fn a_rotated_and_cropped_clip_should_follow_its_layer_on_cpu_and_gpu() {
+        use xhape_project::vj::Transform;
+        let size = (8, 4);
+        let full = [0.0, 0.0, 1.0, 1.0];
+        let clip = Transform {
+            rotation: 90.0,
+            ..Default::default()
+        };
+        let layer = Transform {
+            scale_x: 0.5,
+            position: [0.25, 0.0],
+            ..Default::default()
+        };
+        let projection = crate::Projection::new(full, clip, layer, [0.0, 0.0, 0.5, 0.0], size);
+        assert!(projection.is_some());
+        let picture = crate::Picture {
+            id: 1,
+            width: 1,
+            height: 1,
+            pixels: crate::Pixels::Rgba(&[255, 0, 0, 255]),
+            place: full,
+            projection,
+            opacity: 1.0,
+            blend: crate::Blend::Alpha,
+            mixer: None,
+            effects: Default::default(),
+            graph: None,
+            graph_effects: None,
+            nearest: false,
+        };
+        let cpu = crate::composite(&[picture], size.0, size.1);
+        let red_pixels = |rgba: &[u8]| {
+            rgba.as_chunks::<4>()
+                .0
+                .iter()
+                .enumerate()
+                .filter_map(|(at, pixel)| (pixel[0] == 255).then_some(at))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(red_pixels(&cpu), [5, 6, 13, 14]);
+        let Ok(mut screen) = Screen::offscreen() else {
+            eprintln!("no graphics adapter: GPU part skipped");
+            return;
+        };
+        let mut frames = screen.capture(&[Item::Picture(picture)], size, &Post::default(), 1);
+        frames.extend(screen.capture_finish());
+        assert_eq!(red_pixels(&frames[0].rgba), red_pixels(&cpu));
     }
 
     /// BC3 pictures keep their alpha: a red block with alpha 0 leaves the white below, and one with
@@ -339,6 +390,7 @@ mod tests {
             effects: Default::default(),
             graph: None,
             graph_effects: None,
+            projection: None,
             nearest: false,
         };
         let items = [
@@ -424,6 +476,7 @@ mod tests {
                 effects: Default::default(),
                 graph: None,
                 graph_effects: None,
+                projection: None,
                 nearest: true,
             })];
             let mut frames = screen.capture(&items, (width, height), &Post::default(), 1);
@@ -463,6 +516,7 @@ mod tests {
             effects: Default::default(),
             graph: None,
             graph_effects: None,
+            projection: None,
             nearest: false,
         };
         let items = [Item::Picture(picture)];

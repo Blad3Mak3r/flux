@@ -54,13 +54,11 @@ pub struct Clip {
     /// How the video is sized into the composition; absent is [`VideoFit::Fit`].
     #[serde(default, skip_serializing_if = "is_fit")]
     pub fit: VideoFit,
-    /// How much larger than its fit the clip is drawn, about its centre: 1 is 100%. Absent is 1.
-    #[serde(default = "full", skip_serializing_if = "is_full")]
-    pub scale: f32,
-    /// How far its centre is moved from where its fit puts it, as fractions of the composition's
-    /// width and height, right and down. Absent is not moved.
-    #[serde(default, skip_serializing_if = "is_centred")]
-    pub position: [f32; 2],
+    #[serde(flatten)]
+    pub transform: Transform,
+    /// Fractions cut from the left, top, right and bottom of the source.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub crop: [f32; 4],
     /// The clip's effects, first applied first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<Effect>,
@@ -75,10 +73,6 @@ pub struct Clip {
 
 fn is_fit(fit: &VideoFit) -> bool {
     *fit == VideoFit::Fit
-}
-
-fn is_centred(position: &[f32; 2]) -> bool {
-    *position == [0.0, 0.0]
 }
 
 fn default_duration() -> f32 {
@@ -275,8 +269,8 @@ pub(crate) fn new_clip(id: String, asset: String, generator: Option<Generator>) 
         region: Region::default(),
         cues: [None; CUES],
         fit: VideoFit::Fit,
-        scale: 1.0,
-        position: [0.0, 0.0],
+        transform: Transform::default(),
+        crop: [0.0; 4],
         effects: Vec::new(),
         modulation: BTreeMap::new(),
         dashboard: Vec::new(),

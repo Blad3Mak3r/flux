@@ -319,6 +319,7 @@ fn generator_item<'a>(
             media,
         }),
         graph_effects: None,
+        projection: None,
         nearest: false,
     })
 }
@@ -359,6 +360,7 @@ fn sample() -> Item<'static> {
         effects: Effects::default(),
         graph: None,
         graph_effects: None,
+        projection: None,
         nearest: true,
     })
 }

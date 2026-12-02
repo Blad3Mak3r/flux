@@ -86,6 +86,12 @@ pub(crate) fn validate<'a>(
                 layer.id
             )));
         }
+        if !layer.transform.valid() {
+            return Err(ProjectError::Invalid(format!(
+                "layer {} has an invalid transform",
+                layer.id
+            )));
+        }
         crate::vj_effects::validate_stack(&layer.effects, false, item_ids)?;
         crate::vj_modulation::validate_map(&layer.modulation, crate::vj_modulation::layer_range)?;
         let mut cells = HashSet::new();
@@ -132,14 +138,9 @@ pub(crate) fn validate<'a>(
             crate::vj_modulation::validate_map(&clip.modulation, |field| {
                 crate::vj_modulation::clip_field_range(clip, field)
             })?;
-            if !(0.0..=MAX_SCALE).contains(&clip.scale)
-                || clip
-                    .position
-                    .iter()
-                    .any(|v| !(-MAX_OFFSET..=MAX_OFFSET).contains(v))
-            {
+            if !clip.transform.valid() || clip.crop.iter().any(|v| !(0.0..=1.0).contains(v)) {
                 return Err(ProjectError::Invalid(format!(
-                    "clip {} needs a scale of 0 to {MAX_SCALE} and a position of -{MAX_OFFSET} to {MAX_OFFSET}",
+                    "clip {} has an invalid transform or crop",
                     clip.id
                 )));
             }

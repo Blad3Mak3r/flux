@@ -105,6 +105,7 @@ pub fn composite_items(
                         effects: group.effects,
                         graph: None,
                         graph_effects: None,
+                        projection: None,
                         nearest: false,
                     },
                     &tables,
@@ -183,7 +184,6 @@ impl Canvas {
             return;
         }
         let (linear, gamma) = (&tables.linear, &tables.gamma);
-        let columns = taps(w, px, pw, sw);
         // Displace reads the light as it was before this layer, not the pixels it has displaced.
         let before = (picture.blend == Blend::Displace).then(|| self.light.clone());
         let opacity = picture.opacity.min(1.0);
@@ -230,7 +230,8 @@ impl Canvas {
             }
         };
         let fx = &picture.effects;
-        if fx.is_identity() {
+        if fx.is_identity() && picture.projection.is_none() {
+            let columns = taps(w, px, pw, sw);
             for (y, row) in taps(h, py, ph, sh).into_iter().enumerate() {
                 let Some(row) = row else { continue };
                 for (x, column) in columns.iter().enumerate() {
@@ -250,16 +251,24 @@ impl Canvas {
             lerp(top, bottom, row.t)
         };
         let size = [sw as f32, sh as f32];
+        let projection = picture.projection;
         for y in 0..h {
-            let v = ((y as f32 + 0.5) / h as f32 - py) / ph;
-            if !(0.0..1.0).contains(&v) {
-                continue;
-            }
+            let y_at = (y as f32 + 0.5) / h as f32;
             for x in 0..w {
-                let u = ((x as f32 + 0.5) / w as f32 - px) / pw;
-                if !(0.0..1.0).contains(&u) {
-                    continue;
-                }
+                let x_at = (x as f32 + 0.5) / w as f32;
+                let [u, v] = if let Some(projection) = projection {
+                    let [u, v, _] = projection.map([x_at, y_at, 1.0]);
+                    if !projection.contains(u, v) {
+                        continue;
+                    }
+                    [u, v]
+                } else {
+                    let (u, v) = ((x_at - px) / pw, (y_at - py) / ph);
+                    if !(0.0..1.0).contains(&u) || !(0.0..1.0).contains(&v) {
+                        continue;
+                    }
+                    [u, v]
+                };
                 let Some((at, glitch)) = fx.walk([u, v], size) else {
                     continue;
                 };

@@ -34,6 +34,7 @@ mod clip;
 mod grid;
 mod layer;
 mod op;
+mod transform;
 mod validate;
 
 pub use self::apply::apply;
@@ -47,6 +48,7 @@ use self::grid::*;
 pub use self::grid::{ClockSource, Column, Deck, Vj, tapped_bpm};
 pub use self::layer::{Autopilot, Blend, Layer, LayerMixer, Side, Trigger};
 pub use self::op::{DropAt, DropSource, Level, VjOp};
+pub use self::transform::{CropEdge, Transform, TransformField};
 pub(crate) use self::validate::{check_name, validate};
 
 /// Most layers a grid has.

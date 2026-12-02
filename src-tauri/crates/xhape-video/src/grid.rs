@@ -587,8 +587,9 @@ impl GridPlay {
                     opacity,
                     blend,
                     mixer,
-                    scale: clip.scale,
-                    position: clip.position,
+                    clip_transform: clip.transform,
+                    layer_transform: layer.transform,
+                    crop: clip.crop,
                     effects: clip
                         .effects
                         .iter()
@@ -829,8 +830,8 @@ mod tests {
             region: Default::default(),
             cues: Default::default(),
             fit: Default::default(),
-            scale: 1.0,
-            position: [0.0, 0.0],
+            transform: Default::default(),
+            crop: [0.0; 4],
             effects: Vec::new(),
             modulation: Default::default(),
             dashboard: Vec::new(),
@@ -857,6 +858,7 @@ mod tests {
             solo: false,
             collapsed: false,
             group: None,
+            transform: Default::default(),
             effects: Vec::new(),
             modulation: Default::default(),
             dashboard: Vec::new(),
@@ -1515,12 +1517,15 @@ mod tests {
         let shown = play.layers(&drawn, secs(1.0), &probe);
         assert_eq!(shown.len(), 1);
         assert_eq!(shown[0].opacity, 0.5);
-        assert_eq!(shown[0].scale, 2.0);
+        assert_eq!(shown[0].clip_transform.scale, 2.0);
         assert_eq!(shown[0].effects[0].kind, EffectKind::Blur { radius: 0.5 });
         assert_eq!(vj, stored, "what is stored is never changed by modulation");
         // Drawn from the stored grid, the stored values show.
         let plain = play.layers(&vj, secs(1.0), &probe);
-        assert_eq!((plain[0].opacity, plain[0].scale), (1.0, 1.0));
+        assert_eq!(
+            (plain[0].opacity, plain[0].clip_transform.scale),
+            (1.0, 1.0)
+        );
     }
 
     fn frames(play: &GridPlay, vj: &Vj, tick: Tick) -> Vec<(String, u64)> {

@@ -1,6 +1,28 @@
 use super::*;
 
 #[test]
+fn legacy_clip_transform_fields_keep_their_shape_and_default_the_new_settings() {
+    let raw = serde_json::json!({ "id": "clip", "scale": 2.0, "position": [0.25, 0.0] });
+    let mut clip: Clip = serde_json::from_value(raw.clone()).unwrap();
+    assert_eq!(clip.transform.scale, 2.0);
+    assert_eq!(serde_json::to_value(&clip).unwrap(), raw);
+    clip.transform.set(TransformField::Rotation, 90.0).unwrap();
+    CropEdge::Left.set(&mut clip.crop, 0.25).unwrap();
+    let value = serde_json::to_value(&clip).unwrap();
+    assert_eq!(value["rotation"], 90.0);
+    assert_eq!(value["crop"], serde_json::json!([0.25, 0.0, 0.0, 0.0]));
+    assert_eq!(serde_json::from_value::<Clip>(value).unwrap(), clip);
+
+    let layer = Layer::new("layer".into(), false);
+    let mut raw = serde_json::to_value(&layer).unwrap();
+    assert!(raw.get("transform").is_none());
+    raw["transform"] = serde_json::json!({ "scaleX": 1.5 });
+    let restored: Layer = serde_json::from_value(raw).unwrap();
+    assert_eq!(restored.transform.scale_x, 1.5);
+    assert_eq!(restored.transform.scale_y, 1.0);
+}
+
+#[test]
 fn place_video_should_replace_the_clip_of_the_cell() {
     let (mut project, mut new_id) = vj_project();
     place(&mut project, "g1", "g5", &mut new_id);
@@ -242,7 +264,10 @@ fn a_clip_should_scale_and_move_within_its_limits_and_keep_them_in_the_file() {
     place(&mut project, "g1", "g5", &mut new_id); // g13
     let clip = |project: &Project| project.vj.layers[0].clips[0].clone();
     assert_eq!(
-        (clip(&project).scale, clip(&project).position),
+        (
+            clip(&project).transform.scale,
+            clip(&project).transform.position
+        ),
         (1.0, [0.0, 0.0])
     );
     let scale = |value| VjOp::ClipScale {
@@ -250,7 +275,7 @@ fn a_clip_should_scale_and_move_within_its_limits_and_keep_them_in_the_file() {
         value,
     };
     run(&mut project, scale(50.0), &mut new_id);
-    assert_eq!(clip(&project).scale, MAX_SCALE);
+    assert_eq!(clip(&project).transform.scale, MAX_SCALE);
     run(&mut project, scale(0.5), &mut new_id);
     let op = VjOp::ClipPosition {
         clip: "g13".into(),
@@ -258,11 +283,11 @@ fn a_clip_should_scale_and_move_within_its_limits_and_keep_them_in_the_file() {
         y: -9.0,
     };
     run(&mut project, op, &mut new_id);
-    assert_eq!(clip(&project).position, [0.25, -MAX_OFFSET]);
+    assert_eq!(clip(&project).transform.position, [0.25, -MAX_OFFSET]);
     assert!(apply(&mut project, scale(f32::NAN), &mut new_id).is_err());
-    project.vj.layers[0].clips[0].position[1] = f32::NAN;
+    project.vj.layers[0].clips[0].transform.position[1] = f32::NAN;
     assert!(project.validate().is_err(), "a file can carry anything");
-    project.vj.layers[0].clips[0].position[1] = -MAX_OFFSET;
+    project.vj.layers[0].clips[0].transform.position[1] = -MAX_OFFSET;
 
     let json = serde_json::to_value(clip(&project)).unwrap();
     assert_eq!(

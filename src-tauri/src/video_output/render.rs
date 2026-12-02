@@ -185,6 +185,7 @@ impl Render {
                 effects: Default::default(),
                 graph: None,
                 graph_effects: None,
+                projection: None,
                 nearest: true,
             }));
         }

@@ -30,11 +30,13 @@ pub use graph_effects::GraphEffects;
 
 mod geometry;
 mod pipelines;
+mod projection;
 mod types;
 mod yuv;
 
 pub use geometry::*;
 use pipelines::*;
+pub use projection::Projection;
 pub use types::*;
 
 #[cfg(test)]
@@ -110,6 +112,7 @@ pub struct Vertex {
     pub shading: f32,
     /// The picture's place in the layers, which picks its effects.
     pub fx: f32,
+    pub crop: [f32; 4],
 }
 
 const VERTEX_SIZE: u64 = size_of::<Vertex>() as u64;
@@ -620,12 +623,20 @@ impl Screen {
                         });
                     let binding = processed.map_or(source.picture, |image| image.picture.clone());
                     let first = data.len() as u32;
-                    data.extend(into.iter().flat_map(vertices).map(|vertex| Vertex {
-                        place: picture.place,
-                        opacity: picture.opacity.min(1.0),
-                        shading: picture.blend.shading(),
-                        fx: slot as f32,
-                        ..vertex
+                    data.extend(into.iter().flat_map(vertices).map(|vertex| {
+                        let mut vertex = Vertex {
+                            place: picture.place,
+                            opacity: picture.opacity.min(1.0),
+                            shading: picture.blend.shading(),
+                            fx: slot as f32,
+                            ..vertex
+                        };
+                        if let Some(projection) = picture.projection {
+                            vertex.uvq = projection.map(vertex.uvq);
+                            vertex.place = [0.0, 0.0, 1.0, 1.0];
+                            vertex.crop = projection.bounds;
+                        }
+                        vertex
                     }));
                     if processed.is_none() {
                         effects[slot] = picture.effects.pack();

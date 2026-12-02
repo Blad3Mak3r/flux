@@ -31,10 +31,9 @@ pub struct Layer {
     pub blend: xhape_project::vj::Blend,
     /// A mixer graph that mixes it in place of `blend`; none on a timeline.
     pub mixer: Option<xhape_project::vj::LayerMixer>,
-    /// How much larger than its fit it is drawn, about its centre; 1 on a timeline.
-    pub scale: f32,
-    /// How far its centre moves from where its fit puts it, as fractions of the composition.
-    pub position: [f32; 2],
+    pub clip_transform: xhape_project::vj::Transform,
+    pub layer_transform: xhape_project::vj::Transform,
+    pub crop: [f32; 4],
     /// The effects drawn on the picture, the first applied first: the clip's, then its layer's,
     /// without the bypassed ones; none on a timeline.
     pub effects: Vec<xhape_project::vj::Effect>,
@@ -113,8 +112,9 @@ pub fn layers(timeline: &Timeline, cue: Cue, probe: Probe<'_>) -> Vec<Layer> {
                             opacity: opacity(clip, position, length),
                             blend: Default::default(),
                             mixer: None,
-                            scale: 1.0,
-                            position: [0.0, 0.0],
+                            clip_transform: Default::default(),
+                            layer_transform: Default::default(),
+                            crop: [0.0; 4],
                             effects: Vec::new(),
                             elapsed: Default::default(),
                             beats: 0.0,
@@ -174,8 +174,9 @@ pub fn upcoming(timeline: &Timeline, position: u64, ahead: u64, probe: Probe<'_>
                 opacity: 0.0,
                 blend: Default::default(),
                 mixer: None,
-                scale: 1.0,
-                position: [0.0, 0.0],
+                clip_transform: Default::default(),
+                layer_transform: Default::default(),
+                crop: [0.0; 4],
                 effects: Vec::new(),
                 elapsed: Default::default(),
                 beats: 0.0,

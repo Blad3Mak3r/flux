@@ -2,6 +2,61 @@ use super::super::*;
 use xhape_core::FrameRate;
 
 #[test]
+fn vj_transforms_preview_and_commit_to_the_project() {
+    use crate::VjOp;
+    use crate::vj::{CropEdge, TransformField};
+
+    let mut session = Session::default();
+    let project = session.new_project_of("Show", FrameRate::Fps25, crate::ProjectMode::Vj);
+    let layer = project.vj.layers[0].id.clone();
+    let state = session
+        .edit_vj(VjOp::PlaceGenerator {
+            generator: crate::generator::Generator::Bars,
+            layer: layer.clone(),
+            column: project.vj.decks[0].columns[0].id.clone(),
+        })
+        .unwrap();
+    let clip = state.project.vj.layers[0].clips[0].id.clone();
+
+    let turn = |value| VjOp::ClipTransform {
+        clip: clip.clone(),
+        field: TransformField::Rotation,
+        value,
+    };
+    session.preview_vj(turn(45.0)).unwrap();
+    assert_eq!(
+        session.grid_copy().unwrap().layers[0].clips[0]
+            .transform
+            .rotation,
+        45.0
+    );
+    session.update(state.project);
+    assert_eq!(
+        session.edit_vj(turn(90.0)).unwrap().project.vj.layers[0].clips[0]
+            .transform
+            .rotation,
+        90.0
+    );
+    session
+        .preview_vj(VjOp::LayerTransform {
+            layer,
+            field: TransformField::AnchorY,
+            value: 0.5,
+        })
+        .unwrap();
+    session
+        .preview_vj(VjOp::ClipCrop {
+            clip,
+            edge: CropEdge::Right,
+            value: 2.0,
+        })
+        .unwrap();
+    let grid = session.grid_copy().unwrap();
+    assert_eq!(grid.layers[0].transform.anchor, [0.0, 0.5]);
+    assert_eq!(grid.layers[0].clips[0].crop, [0.0, 0.0, 1.0, 0.0]);
+}
+
+#[test]
 fn preview_vj_should_move_a_level_in_place_and_refuse_other_edits() {
     let mut session = Session::default();
     let layer = session
