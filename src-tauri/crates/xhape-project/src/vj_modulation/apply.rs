@@ -198,9 +198,9 @@ pub fn modulate_into(
             for (field, m) in &clip.modulation {
                 let value = modulator.value(&format!("c:{}:{field}", clip.id), m, clock, bands);
                 match field.as_str() {
-                    "scale" => out.scale = value.clamp(0.0, MAX_SCALE),
-                    "positionX" => out.position[0] = value.clamp(-MAX_OFFSET, MAX_OFFSET),
-                    "positionY" => out.position[1] = value.clamp(-MAX_OFFSET, MAX_OFFSET),
+                    "scale" => out.transform.scale = value.clamp(0.0, MAX_SCALE),
+                    "positionX" => out.transform.position[0] = value.clamp(-MAX_OFFSET, MAX_OFFSET),
+                    "positionY" => out.transform.position[1] = value.clamp(-MAX_OFFSET, MAX_OFFSET),
                     other => {
                         let number = other.strip_prefix(GENERATOR_FIELD);
                         if let (Some(name), Some(generator)) = (number, &mut out.generator) {
@@ -346,14 +346,14 @@ mod tests {
         assert_eq!(vj, before, "the stored grid is untouched");
         let layer = &out.layers[0];
         near(layer.opacity, 0.5);
-        near(layer.clips[0].scale, 2.0);
+        near(layer.clips[0].transform.scale, 2.0);
         let EffectKind::Blur { radius } = layer.clips[0].effects[0].kind else {
             panic!("a blur");
         };
         near(radius, 0.5);
         // The stored values are still the ones the user set.
         near(vj.layers[0].opacity, 1.0);
-        near(vj.layers[0].clips[0].scale, 1.0);
+        near(vj.layers[0].clips[0].transform.scale, 1.0);
     }
 
     #[test]

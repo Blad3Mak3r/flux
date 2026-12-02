@@ -24,6 +24,7 @@ import { OutlineFields } from "./OutlineFields";
 import { ChaserFields } from "./ChaserFields";
 import { LiveInputFields } from "./LiveInputFields";
 import { Transport } from "./Transport";
+import { TransformFields } from "./TransformFields";
 import { Select } from "../components/Select";
 import { clock, stripOf, Thumb } from "./VideoThumb";
 import { NO_VIDEOS, AUTOPILOTS } from "./shared";
@@ -151,23 +152,7 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
     const video = videos.find((v) => v.id === clip.asset);
     const probe = clip.asset ? probes[clip.asset] : undefined;
     const deck = grid.decks.find((d) => d.id === grid.deck);
-    const scale = clip.scale ?? 1;
-    const [x, y] = clip.position ?? [0, 0];
     const columnAt = found.layer.global ? clip.slot ?? 0 : deck?.columns.findIndex((c) => c.id === clip.column) ?? -1;
-    // A transform number that can be modulated, with its "~" button; the row of `scale` is drawn here, the two of
-    // `position` by the caller. The sub-rows go under them.
-    const modScrub = (field: string, name: string, tag: string, value: number, reset: number, onMove: (v: number) => void, onSet: (v: number) => void, bare = false) => {
-      const range = fieldRange(modCatalog, "clip", field);
-      const scrub = { label: tag, name, value, shown: 100, reset, onMove, onSet };
-      const control = range
-        ? <ModScrub key={field} {...scrub} target={{ clip: clip.id, field }} modulation={clip.modulation?.[field]} range={range} />
-        : <Scrub key={field} {...scrub} />;
-      return bare ? control : <div className="vj-f"><span>{name}</span><div className="vj-scrubs one">{control}</div></div>;
-    };
-    const modPanel = (field: string) => {
-      const range = fieldRange(modCatalog, "clip", field);
-      return range && <ModPanel key={field} target={{ clip: clip.id, field }} modulation={clip.modulation?.[field]} range={range} />;
-    };
     body = (
       <div className="vj-insp vj-clip-inspector">
         {!endless && <Transport clip={clip} layer={found.layer.id} strip={stripOf(thumbs, clip)} still={probe?.still} />}
@@ -201,18 +186,7 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
                 onPick={(fit) => void edit({ op: "clipFit", clip: clip.id, fit })} />
             </div>
           )}
-          {modScrub("scale", t("vj.clip.scale"), "↔", scale, 1, (v) => preview({ op: "clipScale", clip: clip.id, value: v }),
-            (v) => void edit({ op: "clipScale", clip: clip.id, value: v }))}
-          {modPanel("scale")}
-          <div className="vj-f"><span>{t("vj.clip.position")}</span>
-            <div className="vj-scrubs">
-              {modScrub("positionX", t("vj.clip.x"), "X", x, 0, (v) => preview({ op: "clipPosition", clip: clip.id, x: v, y }),
-                (v) => void edit({ op: "clipPosition", clip: clip.id, x: v, y }), true)}
-              {modScrub("positionY", t("vj.clip.y"), "Y", y, 0, (v) => preview({ op: "clipPosition", clip: clip.id, x, y: v }),
-                (v) => void edit({ op: "clipPosition", clip: clip.id, x, y: v }), true)}
-            </div>
-          </div>
-          {(["positionX", "positionY"] as const).map((field) => modPanel(field))}
+          <TransformFields key={clip.id} clip={clip} catalog={modCatalog} />
         </div>
         <EffectStack target={{ clip: clip.id }} effects={clip.effects ?? NO_EFFECTS} />
         <Dashboard key={clip.id} grid={grid} scope={{ kind: "clip", clip: clip.id }} />
@@ -286,6 +260,7 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
               </Fragment>
             );
           })}
+          <TransformFields key={layer.id} layer={layer} />
         </div>
         <EffectStack target={{ layer: layer.id }} effects={layer.effects ?? NO_EFFECTS} />
         <Dashboard key={layer.id} grid={grid} scope={{ kind: "layer", layer: layer.id }} />

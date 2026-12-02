@@ -392,11 +392,34 @@ fn run_pictures<'a>(
         };
         let mut hash = DefaultHasher::new();
         (&layer.clip, index).hash(&mut hash);
-        let place = xhape_render::transformed(
-            xhape_render::placement(sizing(layer.fit), (width, height), composition),
-            layer.scale,
-            layer.position,
-        );
+        let fit = xhape_render::placement(sizing(layer.fit), (width, height), composition);
+        let clip = layer.clip_transform;
+        let simple = clip.scale_x == 1.0
+            && clip.scale_y == 1.0
+            && clip.rotation == 0.0
+            && clip.anchor == [0.0; 2]
+            && layer.layer_transform == Default::default()
+            && layer.crop == [0.0; 4];
+        let (place, projection) = if simple {
+            if clip.scale == 0.0 {
+                continue;
+            }
+            (
+                xhape_render::transformed(fit, clip.scale, clip.position),
+                None,
+            )
+        } else {
+            let Some(projection) = xhape_render::Projection::new(
+                fit,
+                clip,
+                layer.layer_transform,
+                layer.crop,
+                composition,
+            ) else {
+                continue;
+            };
+            (fit, Some(projection))
+        };
         let time = xhape_render::Time {
             seconds: layer.elapsed.as_secs_f64(),
             beats,
@@ -411,6 +434,7 @@ fn run_pictures<'a>(
             pixels,
             graph,
             graph_effects,
+            projection,
             place,
             opacity: layer.opacity,
             blend: blend(layer.blend),
@@ -426,7 +450,10 @@ fn run_pictures<'a>(
             && mixer.is_none()
             && layer.opacity >= 1.0
             && !alpha
-            && covers(place)
+            && projection.map_or_else(
+                || covers(place),
+                xhape_render::Projection::covers_composition,
+            )
             && effects.is_identity()
             && graph_effects.is_none()
         {

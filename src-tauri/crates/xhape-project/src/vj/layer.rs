@@ -61,6 +61,9 @@ pub struct Layer {
     /// The id of the group the layer is in; the layers of a group are next to each other.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
+    /// Moves and sizes everything this layer shows in composition space.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub transform: Transform,
     /// The layer's effects, drawn on each of its clips' pictures after the clip's own; the first
     /// is applied first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -99,6 +102,7 @@ impl Layer {
             solo: false,
             collapsed: false,
             group: None,
+            transform: Transform::default(),
             effects: Vec::new(),
             modulation: BTreeMap::new(),
             dashboard: Vec::new(),

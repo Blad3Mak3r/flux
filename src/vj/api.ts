@@ -32,6 +32,9 @@ import type {
 
 // Mirrors `VjOp` in src-tauri/crates/xhape-project/src/vj.rs and src-tauri/src/vj_commands.rs.
 
+export type TransformField = "scale" | "scaleX" | "scaleY" | "positionX" | "positionY" | "anchorX" | "anchorY" | "rotation";
+export type CropEdge = "left" | "top" | "right" | "bottom";
+
 /** A fader a layer has; the one `layerLevelReset` brings back to its default. */
 export type VjLevel = "master" | "opacity" | "volume" | "transition";
 
@@ -103,6 +106,9 @@ export type VjOp =
   | { op: "clipFit"; clip: string; fit: VideoFit }
   | { op: "clipScale"; clip: string; value: number }
   | { op: "clipPosition"; clip: string; x: number; y: number }
+  | { op: "clipTransform"; clip: string; field: TransformField; value: number }
+  | { op: "layerTransform"; layer: string; field: TransformField; value: number }
+  | { op: "clipCrop"; clip: string; edge: CropEdge; value: number }
   | { op: "addEffect"; target: { clip: string } | { layer: string } | { group: string } | "composition"; kind: VjEffectName }
   | { op: "addGraphEffect"; target: { clip: string } | { layer: string } | { group: string } | "composition"; patch: string }
   | { op: "compositionBypass"; bypass: boolean }

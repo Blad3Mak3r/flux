@@ -426,7 +426,7 @@ impl VideoDeck {
                         self.generate(&layer.clip, generator, moment)
                     }
                     None => match self.svgs.get_mut(&layer.clip) {
-                        Some(svg) => Some(svg.picture(size, layer.fit, layer.scale)),
+                        Some(svg) => Some(svg.picture(size, layer.fit, layer.clip_transform.scale)),
                         None => self.players.get(&layer.clip).and_then(|player| {
                             player.request(layer.frame);
                             player.latest()
@@ -1053,8 +1053,9 @@ mod tests {
             opacity: 1.0,
             mixer: None,
             blend: Default::default(),
-            scale: 1.0,
-            position: [0.0, 0.0],
+            clip_transform: Default::default(),
+            layer_transform: Default::default(),
+            crop: [0.0; 4],
             effects: Vec::new(),
             elapsed: Duration::ZERO,
             beats: 0.0,

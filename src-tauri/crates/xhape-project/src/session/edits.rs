@@ -334,7 +334,7 @@ impl Session {
         crate::vj_mapfile::export(grid)
     }
 
-    /// Moves a layer's level or a clip's transform while a fader or a drag goes, on the project
+    /// Moves a level or a transform while a fader or a drag goes, on the project
     /// held, without the copy and full check of an edit: what the screens show follows, and the
     /// edit sent when the hand lets go is the one kept. Any other op is refused.
     pub fn preview_vj(&mut self, op: crate::VjOp) -> Result<()> {

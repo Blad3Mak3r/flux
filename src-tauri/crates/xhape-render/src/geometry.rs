@@ -45,6 +45,7 @@ pub fn vertices(quad: &Quad) -> [Vertex; 6] {
         opacity: 1.0,
         shading: 0.0,
         fx: 0.0,
+        crop: [0.0, 0.0, 1.0, 1.0],
     };
     [
         corner(0),
@@ -100,6 +101,7 @@ pub(super) fn vertex_bytes(vertices: &[Vertex]) -> Vec<u8> {
                 .chain([&v.gamma])
                 .chain(&v.place)
                 .chain([&v.opacity, &v.shading, &v.fx])
+                .chain(&v.crop)
                 .flat_map(|f| f.to_ne_bytes())
         })
         .collect()

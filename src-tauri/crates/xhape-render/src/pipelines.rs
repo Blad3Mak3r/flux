@@ -51,7 +51,8 @@ pub(super) fn picture_pipeline(
                     5 => Float32x4,
                     6 => Float32,
                     7 => Float32,
-                    8 => Float32
+                    8 => Float32,
+                    9 => Float32x4
                 ],
             })],
         },

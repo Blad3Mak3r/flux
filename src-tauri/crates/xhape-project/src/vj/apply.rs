@@ -356,11 +356,24 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
         VjOp::ClipTrigger { clip, trigger } => vj.clip_mut(&clip)?.trigger = trigger,
         VjOp::ClipFit { clip, fit } => vj.clip_mut(&clip)?.fit = fit,
         VjOp::ClipScale { clip, value } => {
-            vj.clip_mut(&clip)?.scale = within(value, 0.0, MAX_SCALE)?;
+            vj.clip_mut(&clip)?.transform.scale = within(value, 0.0, MAX_SCALE)?;
         }
         VjOp::ClipPosition { clip, x, y } => {
             let offset = |v| within(v, -MAX_OFFSET, MAX_OFFSET);
-            vj.clip_mut(&clip)?.position = [offset(x)?, offset(y)?];
+            vj.clip_mut(&clip)?.transform.position = [offset(x)?, offset(y)?];
+        }
+        VjOp::ClipTransform { clip, field, value } => {
+            vj.clip_mut(&clip)?.transform.set(field, value)?;
+        }
+        VjOp::LayerTransform {
+            layer,
+            field,
+            value,
+        } => {
+            vj.layer_mut(&layer)?.transform.set(field, value)?;
+        }
+        VjOp::ClipCrop { clip, edge, value } => {
+            edge.set(&mut vj.clip_mut(&clip)?.crop, value)?;
         }
         VjOp::AddEffect { target, kind } => {
             let kind = EffectKind::default_of(&kind)?;

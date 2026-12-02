@@ -129,8 +129,8 @@ fn a_vertex_should_carry_its_place_in_the_quad() {
     );
     // A fade past the whole quad is cut to it.
     assert_eq!((v[0].soft, v[0].gamma), ([0.25, 0.0, 0.0, 1.0], 2.2));
-    assert_eq!(vertex_bytes(&v).len(), 6 * 19 * 4);
-    assert_eq!(VERTEX_SIZE, 19 * 4);
+    assert_eq!(vertex_bytes(&v).len(), 6 * 23 * 4);
+    assert_eq!(VERTEX_SIZE, 23 * 4);
 }
 
 #[test]
@@ -155,6 +155,7 @@ fn a_lost_device_is_replaced_and_the_screen_draws_again() {
         pixels: Pixels::Rgba(&[255, 0, 0, 255]),
         graph: None,
         graph_effects: None,
+        projection: None,
         place: [0.0, 0.0, 1.0, 1.0],
         opacity: 1.0,
         blend: Blend::Alpha,

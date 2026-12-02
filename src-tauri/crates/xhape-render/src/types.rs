@@ -75,6 +75,8 @@ pub struct Picture<'a> {
     /// Where it sits in the composition, `[x, y, width, height]` as fractions of it (see
     /// [`placement`]); outside it, what is below shows.
     pub place: [f32; 4],
+    /// Inverse spatial mapping and the source rectangle left after cropping, when transformed.
+    pub projection: Option<Projection>,
     /// How much of it covers what is below, 0 to 1.
     pub opacity: f32,
     /// How it mixes with what is below, at its opacity.

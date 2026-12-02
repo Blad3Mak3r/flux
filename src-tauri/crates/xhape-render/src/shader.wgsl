@@ -8,6 +8,7 @@ struct Out {
     @location(5) @interpolate(flat) opacity: f32,
     @location(6) @interpolate(flat) shading: f32,
     @location(7) @interpolate(flat) fx: f32,
+    @location(8) @interpolate(flat) crop: vec4f,
 };
 
 @vertex
@@ -21,6 +22,7 @@ fn vs(
     @location(6) opacity: f32,
     @location(7) shading: f32,
     @location(8) fx: f32,
+    @location(9) crop: vec4f,
 ) -> Out {
     var out: Out;
     out.pos = vec4f(pos, 0.0, 1.0);
@@ -32,6 +34,7 @@ fn vs(
     out.opacity = opacity;
     out.shading = shading;
     out.fx = fx;
+    out.crop = crop;
     return out;
 }
 
@@ -469,7 +472,7 @@ fn layer(in: Out) -> Layer {
     let at = (in.uvq.xy / in.uvq.z - in.place.xy) / in.place.zw;
     opaque = effects[u32(in.fx)].info.w > 0.5;
     let colour = shade(u32(in.fx), at);
-    let within = all(at >= vec2f(0.0)) && all(at <= vec2f(1.0));
+    let within = all(at >= in.crop.xy) && all(at <= in.crop.zw);
     let l = in.local / in.uvq.z;
     let edge = ramp(l.x, in.soft.x) * ramp(1.0 - l.x, in.soft.y) * ramp(l.y, in.soft.z)
         * ramp(1.0 - l.y, in.soft.w);

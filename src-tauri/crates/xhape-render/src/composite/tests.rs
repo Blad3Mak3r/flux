@@ -15,6 +15,7 @@ fn picture(rgba: &[u8], place: [f32; 4], opacity: f32, blend: Blend) -> Picture<
         effects: Default::default(),
         graph: None,
         graph_effects: None,
+        projection: None,
         nearest: false,
     }
 }

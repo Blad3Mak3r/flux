@@ -63,8 +63,12 @@ fn clip(id: &str) -> Clip {
         region: Default::default(),
         cues: Default::default(),
         fit: VideoFit::Fill,
-        scale: 0.5,
-        position: [0.1, 0.0],
+        transform: xhape_project::vj::Transform {
+            scale: 0.5,
+            position: [0.1, 0.0],
+            ..Default::default()
+        },
+        crop: [0.0; 4],
         effects: Vec::new(),
         modulation: Default::default(),
         dashboard: Vec::new(),
@@ -91,6 +95,7 @@ fn layer(id: &str, clips: Vec<Clip>) -> Layer {
         solo: false,
         collapsed: false,
         group: None,
+        transform: Default::default(),
         effects: Vec::new(),
         modulation: Default::default(),
         dashboard: Vec::new(),
@@ -141,7 +146,11 @@ fn preview_grid_should_keep_only_the_clip_at_full_strength() {
 fn preview_should_place_a_clip_as_the_output_does() {
     let size = (1920, 1080);
     let tick = Tick::default();
-    let mut on_air = grid();
+    let mut source = grid();
+    source.layers[0].transform.scale_x = 1.5;
+    source.layers[0].clips[0].transform.rotation = 90.0;
+    source.layers[0].clips[0].crop[0] = 0.25;
+    let mut on_air = source.clone();
     on_air.layers[0] = Layer {
         bypass: false,
         crossfade: None,
@@ -155,7 +164,7 @@ fn preview_should_place_a_clip_as_the_output_does() {
     play.launch(&on_air, "a", tick);
     let output = shown(&on_air, &play, tick);
 
-    let cut = preview_grid(&grid(), "a").unwrap();
+    let cut = preview_grid(&source, "a").unwrap();
     let mut preview_play = GridPlay::default();
     preview_play.launch(&cut, "a", tick);
     let preview = shown(&cut, &preview_play, tick);
@@ -166,6 +175,8 @@ fn preview_should_place_a_clip_as_the_output_does() {
         &pictures(&output, size, 0.0)[0],
     );
     assert_eq!(p.place, o.place);
+    assert!(o.projection.is_some());
+    assert_eq!(p.projection, o.projection);
     assert_eq!(p.opacity, 1.0);
 }
 
