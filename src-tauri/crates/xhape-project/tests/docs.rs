@@ -56,6 +56,7 @@ fn every_effect_should_be_documented_in_vj_effects() {
             .map(str::to_owned)
             .chain([serde_name(&EffectKind::Graph {
                 patch: "example".into(),
+                values: Default::default(),
             })]),
     );
 }
@@ -79,6 +80,7 @@ fn generators() -> Vec<Generator> {
     .collect();
     all.push(Generator::Graph {
         patch: "builtin/line-weave".into(),
+        values: Default::default(),
     });
     for generator in &all {
         match generator {

@@ -51,7 +51,9 @@ export type GraphCanvasEdit =
   | { type: "paste"; clipboard: GraphClipboard; x: number; y: number }
   | { type: "move"; dx: number; dy: number }
   | { type: "align"; vertical: boolean }
-  | { type: "addComment"; x: number; y: number };
+  | { type: "addComment"; x: number; y: number }
+  | { type: "expose"; node: string; input: string; name: string }
+  | { type: "setControl"; node: string; input: string; control: GraphControl };
 
 export interface GraphPatch {
   exposed?: GraphParameter[];
@@ -65,11 +67,19 @@ export interface GraphPatch {
   comments?: GraphComment[];
 }
 
+/** How a graph's exposed input is controlled from the VJ window; the value on the patch node is its default. */
+export type GraphControl = { type: "number"; min: number; max: number } | { type: "toggle" };
+
 export interface GraphParameter {
   node: string;
   input: string;
   name: string;
+  /** Absent only in a draft the backend has not answered yet. */
+  control?: GraphControl;
 }
+
+/** The key a clip or an effect holds its own value of an exposed input under, and a mapping or modulation names it by. */
+export const parameterKey = (field: GraphParameter) => `${field.node}.${field.input}`;
 
 export interface GraphLibrary {
   patches: GraphPatch[];

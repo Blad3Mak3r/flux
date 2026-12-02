@@ -84,6 +84,7 @@ fn graph_duration_is_copied_at_placement_and_round_trips_independently() {
     let place = |patch: &str, column: &str| VjOp::PlaceGenerator {
         generator: Generator::Graph {
             patch: patch.into(),
+            values: Default::default(),
         },
         layer: "g1".into(),
         column: column.into(),
@@ -128,6 +129,7 @@ fn exposed_graph_input_changes_the_shared_patch_and_round_trips() {
         node: id.clone(),
         input: "red".into(),
         name: "Red".into(),
+        control: crate::graph::Control::Number { min: 0.0, max: 1.0 },
     });
     project.vj.graphs.patches.push(patch);
     let edit = |input: &str, value| VjOp::SetGraphParameter {
@@ -160,6 +162,7 @@ fn bundled_graph_clips_and_a_custom_copy_survive_reopening_the_show() {
             VjOp::PlaceGenerator {
                 generator: Generator::Graph {
                     patch: preset.id.clone(),
+                    values: Default::default(),
                 },
                 layer: format!("g{}", index / 3 + 1),
                 column: format!("g{}", index % 3 + 5),
@@ -175,6 +178,7 @@ fn bundled_graph_clips_and_a_custom_copy_survive_reopening_the_show() {
         VjOp::PlaceGenerator {
             generator: Generator::Graph {
                 patch: custom.id.clone(),
+                values: Default::default(),
             },
             layer: "g3".into(),
             column: "g8".into(),
@@ -191,7 +195,7 @@ fn bundled_graph_clips_and_a_custom_copy_survive_reopening_the_show() {
     for preset in presets.iter().chain([&custom]) {
         let clip = clips.next().unwrap();
         assert_eq!(clip.duration, preset.duration);
-        let Some(Generator::Graph { patch }) = &clip.generator else {
+        let Some(Generator::Graph { patch, .. }) = &clip.generator else {
             panic!("expected a graph clip");
         };
         assert_eq!(reopened.vj.graphs.generator(patch), Some(preset));

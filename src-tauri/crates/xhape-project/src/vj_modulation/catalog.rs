@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::*;
+use crate::generator::Generator;
 use crate::vj::{Clip, MAX_OFFSET, MAX_SCALE};
 use crate::vj_effects::{BEAT_CYCLES, Pace, Sync};
 use crate::{ProjectError, Result};
@@ -15,9 +16,25 @@ pub fn layer_range(field: &str) -> Option<(f32, f32)> {
 /// The prefix of the fields of a clip that move a number of its generator.
 pub const GENERATOR_FIELD: &str = "generator.";
 
+/// What a stored modulation of a graph's control is checked against: the graph is not at hand, and
+/// editing it must not make a project invalid. The range it was set in is [`graph_range`].
+pub const GRAPH_RANGE: (f32, f32) = (-1_000_000.0, 1_000_000.0);
+
+/// The range a modulation of the graph control of `generator` or an effect can have: its own,
+/// and none for a toggle or an input the graph no longer exposes.
+pub fn graph_range(field: Option<&crate::graph::ExposedInput>) -> Option<(f32, f32)> {
+    field
+        .filter(|field| !field.is_toggle())
+        .map(|field| field.range())
+}
+
 /// The range of the modulatable field `field` of `clip`: its transform, or a number its generator
-/// has.
+/// has. A graph's control is only checked to be a number (see [`GRAPH_RANGE`]).
 pub fn clip_field_range(clip: &Clip, field: &str) -> Option<(f32, f32)> {
+    if matches!(clip.generator, Some(Generator::Graph { .. })) && field.starts_with(GENERATOR_FIELD)
+    {
+        return Some(GRAPH_RANGE);
+    }
     match field.strip_prefix(GENERATOR_FIELD) {
         Some(name) => clip
             .generator

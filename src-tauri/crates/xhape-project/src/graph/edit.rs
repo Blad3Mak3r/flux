@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::{
-    BTreeMap, BTreeSet, Comment, Edge, MAX_COORDINATE, MAX_NODES, Node, Patch, invalid, valid_text,
+    BTreeMap, BTreeSet, Comment, Control, Edge, ExposedInput, MAX_COORDINATE, MAX_EXPOSED_INPUTS,
+    MAX_NODES, Node, Patch, invalid, valid_control, valid_text,
 };
 use crate::Result;
 
@@ -38,11 +39,24 @@ pub enum CanvasEdit {
         x: f32,
         y: f32,
     },
+    /// Exposes a number input of a node to the VJ window as a number control, its value the
+    /// control's default.
+    Expose {
+        node: String,
+        input: String,
+        name: String,
+    },
+    /// Gives an exposed input another type, or range; its default is brought into it.
+    SetControl {
+        node: String,
+        input: String,
+        control: Control,
+    },
 }
 
 #[derive(Debug, Default, Serialize)]
 pub struct CanvasEditResult {
-    patch: Option<Patch>,
+    pub(crate) patch: Option<Patch>,
     selected: Vec<String>,
     clipboard: Option<CanvasClipboard>,
 }
@@ -138,6 +152,33 @@ impl Patch {
                 }
                 result.selected.clear();
             }
+            CanvasEdit::Expose { node, input, name } => self.expose(&node, &input, name)?,
+            CanvasEdit::SetControl {
+                node,
+                input,
+                control,
+            } => {
+                if !valid_control(control) {
+                    return Err(invalid(
+                        "a number control needs a minimum below its maximum",
+                    ));
+                }
+                let field = self
+                    .exposed
+                    .iter_mut()
+                    .find(|field| field.node == node && field.input == input)
+                    .ok_or_else(|| invalid("the graph parameter is not exposed"))?;
+                field.control = control;
+                let field = field.clone();
+                if let Some(value) = self
+                    .nodes
+                    .iter_mut()
+                    .find(|n| n.id == node)
+                    .and_then(|n| n.values.get_mut(&input))
+                {
+                    *value = field.fit(*value);
+                }
+            }
             CanvasEdit::AddComment { x, y } => {
                 let id = Uuid::new_v4().to_string();
                 result.selected = vec![id.clone()];
@@ -164,6 +205,43 @@ impl Patch {
         }
         result.patch = Some(self);
         Ok(result)
+    }
+
+    fn expose(&mut self, node: &str, input: &str, name: String) -> Result<()> {
+        let wired = self.edges.iter().any(|e| e.to == node && e.input == input);
+        let node = self
+            .nodes
+            .iter_mut()
+            .find(|n| n.id == node)
+            .ok_or_else(|| invalid("the graph node is missing"))?;
+        let spec = node
+            .kind
+            .spec()
+            .inputs
+            .iter()
+            .find(|p| p.name == input && p.default.is_some())
+            .ok_or_else(|| invalid("this input is not a number"))?;
+        if wired
+            || !valid_text(&name)
+            || self.exposed.len() >= MAX_EXPOSED_INPUTS
+            || self
+                .exposed
+                .iter()
+                .any(|f| f.node == node.id && f.input == input)
+        {
+            return Err(invalid("this input cannot be exposed"));
+        }
+        let value = *node
+            .values
+            .entry(input.to_owned())
+            .or_insert(spec.default.unwrap_or_default());
+        self.exposed.push(ExposedInput {
+            node: node.id.clone(),
+            input: input.to_owned(),
+            name,
+            control: Control::starting(spec.range, value),
+        });
+        Ok(())
     }
 
     fn selection_positions<'a>(

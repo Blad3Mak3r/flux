@@ -16,7 +16,7 @@ import { mappable } from "./mapModel";
 import { MappingsPanel } from "./Mappings";
 import { ColourField, Scrub, Segments } from "./controls";
 import { EffectStack } from "./EffectStack";
-import { GraphControls } from "./GraphControls";
+import { GraphClipControls, GraphControls } from "./GraphControls";
 import { useEffectCatalog } from "./effects";
 import { GeneratorModPanel, GeneratorScrub, ModPanel, ModScrub, fieldRange, inspectorModulated } from "./Modulation";
 import { TextFields } from "./TextFields";
@@ -180,6 +180,9 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
               onPick={(trigger) => void edit({ op: "clipTrigger", clip: clip.id, trigger })} />
           </div>
           {generator && <GeneratorFields clip={clip.id} generator={generator} modulation={clip.modulation} />}
+          {generator?.kind === "graph" &&
+            <GraphClipControls clip={clip.id} generator={generator} modulation={clip.modulation}
+              patch={grid.graphs?.patches.find((patch) => patch.id === generator.patch && patch.kind === "generator")} />}
           {!endless && (
             <div className="vj-f"><span>{t("vj.clip.playback")}</span>
               <Segments options={PLAYBACKS} value={clip.playback ?? "loop"} label={(o) => t(`vj.playback.${o}`)}
@@ -205,8 +208,6 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
           </div>
           {(["positionX", "positionY"] as const).map((field) => modPanel(field))}
         </div>
-        {generator?.kind === "graph" &&
-          <GraphControls patch={grid.graphs?.patches.find((patch) => patch.id === generator.patch && patch.kind === "generator")} />}
         <EffectStack target={{ clip: clip.id }} effects={clip.effects ?? NO_EFFECTS} />
         <Dashboard key={clip.id} grid={grid} scope={{ kind: "clip", clip: clip.id }} />
         <dl className="vj-meta">

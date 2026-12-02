@@ -218,10 +218,15 @@ fn run_pictures<'a>(
 ) -> (Vec<Picture<'a>>, bool) {
     let mut pictures = Vec::new();
     let mut hides = false;
+    static NO_VALUES: std::collections::BTreeMap<String, f32> = std::collections::BTreeMap::new();
     for shown in shown {
         let layer = &shown.layer;
         let graph = shown.graph.as_ref().map(|patch| xhape_render::GraphSource {
             patch,
+            values: match &layer.generator {
+                Some(xhape_project::generator::Generator::Graph { values, .. }) => values,
+                _ => &NO_VALUES,
+            },
             time: xhape_render::Time {
                 seconds: layer.frame as f64 / 1000.0,
                 beats,

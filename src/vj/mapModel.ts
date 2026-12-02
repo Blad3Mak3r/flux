@@ -32,6 +32,10 @@ function effectOf(grid: VjGrid, id: string): VjEffect | undefined {
   return stacks.flatMap((stack) => stack ?? []).find((effect) => effect.id === id);
 }
 
+/** The name a graph gave to its exposed control `key`, if it has it. */
+const graphControlName = (grid: VjGrid, patch: string, key: string) =>
+  grid.graphs?.patches.find((item) => item.id === patch)?.exposed?.find((field) => `${field.node}.${field.input}` === key)?.name;
+
 const targetName = (kind: VjTarget["kind"]) => `vj.map.target.${kind}` as MessageKey;
 
 /** The knobs of the dashboard of `scope` (the composition's when absent). */
@@ -55,7 +59,11 @@ export function targetLabel(t: Translate, target: VjTarget, grid: VjGrid, videos
       const layer = grid.layers.find((l) => l.clips?.some((c) => c.id === target.clip));
       const name = clip ? clipName(t, clip, videos, grid.graphs) : "?";
       const where = layer ? `${layerName(t, grid, layer)} · ${name}` : name;
-      if (target.kind === "generatorNumber") return `${where} · ${t(`vj.gen.${target.name}` as MessageKey)}`;
+      if (target.kind === "generatorNumber") {
+        const generator = clip?.generator;
+        const exposed = generator?.kind === "graph" ? graphControlName(grid, generator.patch, target.name) : undefined;
+        return `${where} · ${exposed ?? t(`vj.gen.${target.name}` as MessageKey)}`;
+      }
       return target.kind === "clipSpeed" ? `${where} · ${what}` : where;
     }
     case "columnLaunch": {
@@ -72,7 +80,8 @@ export function targetLabel(t: Translate, target: VjTarget, grid: VjGrid, videos
       const effect = effectOf(grid, target.effect);
       const name = effect ? effectName(t, effect, grid.graphs) : "?";
       if (target.kind === "effectBypass") return `${name} · ${what}`;
-      return `${name} · ${t(paramKey(effect?.effect ?? "", target.param)) ?? t(genericParamKey(target.param))}`;
+      const exposed = effect?.effect === "graph" ? graphControlName(grid, String(effect.patch), target.param) : undefined;
+      return `${name} · ${exposed ?? t(paramKey(effect?.effect ?? "", target.param)) ?? t(genericParamKey(target.param))}`;
     }
     case "dashboard":
       return knobName(t, grid.dashboard, target.knob);

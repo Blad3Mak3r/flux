@@ -95,8 +95,14 @@ pub enum EdgeMode {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "effect", rename_all = "camelCase")]
 pub enum EffectKind {
-    /// A patch from the project's Graph library, used as an image effect.
-    Graph { patch: String },
+    /// A patch from the project's Graph library, used as an image effect. `values` holds this
+    /// effect's own value of each input the graph exposes, by [`crate::graph::ExposedInput::key`];
+    /// an input it lacks takes the graph's default.
+    Graph {
+        patch: String,
+        #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        values: std::collections::BTreeMap<String, f32>,
+    },
     /// Adds `amount` to every colour, -1 to 1; 0 is none.
     Brightness { amount: f32 },
     /// Pushes the colours away from (above 1) or towards (below 1) mid grey, 0 to 4; 1 is none.
@@ -366,9 +372,16 @@ impl EffectKind {
     /// The kind with its settings brought into range; a setting that is not a number or a colour
     /// that is not `#rrggbb` is refused.
     pub fn tidy(self) -> Result<Self> {
-        if let Self::Graph { patch } = &self {
-            if patch.is_empty() {
-                return Err(crate::graph::invalid("an effect graph needs a patch ID"));
+        if let Self::Graph { patch, values } = &self {
+            if patch.is_empty()
+                || values.len() > crate::graph::MAX_EXPOSED_INPUTS
+                || values
+                    .iter()
+                    .any(|(key, value)| !crate::graph::valid_text(key) || !value.is_finite())
+            {
+                return Err(crate::graph::invalid(
+                    "an effect graph needs a patch ID and numbers",
+                ));
             }
             return Ok(self);
         }
@@ -426,9 +439,30 @@ impl EffectKind {
             })
     }
 
+    /// The graph control `param` of this effect in `graphs`, if it is a graph that exposes it.
+    pub fn graph_control<'a>(
+        &self,
+        graphs: &'a crate::graph::Library,
+        param: &str,
+    ) -> Option<&'a crate::graph::ExposedInput> {
+        match self {
+            Self::Graph { patch, .. } => graphs.control(patch, param),
+            _ => None,
+        }
+    }
+
     /// The kind with the numeric settings `values` (key and number) set, each brought into range
     /// (and to a whole number where it is one); `None` if a key is not a number of this kind.
     pub fn with_numbers(&self, values: &[(String, f32)]) -> Option<Self> {
+        // A graph's control is kept into its range when it is drawn, which knows the graph.
+        if let Self::Graph { patch, values: own } = self {
+            let mut own = own.clone();
+            own.extend(values.iter().cloned());
+            return Some(Self::Graph {
+                patch: patch.clone(),
+                values: own,
+            });
+        }
         let mut map = self.to_map();
         for (key, value) in values {
             *map.get_mut(key)? = Value::from(f64::from(*value));

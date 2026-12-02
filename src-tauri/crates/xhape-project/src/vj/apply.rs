@@ -326,7 +326,15 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
                     "the effect graph is missing or has changed type",
                 ));
             }
-            add_effect(vj, target, EffectKind::Graph { patch }, new_id)?;
+            add_effect(
+                vj,
+                target,
+                EffectKind::Graph {
+                    patch,
+                    values: BTreeMap::new(),
+                },
+                new_id,
+            )?;
         }
         VjOp::ApplyEffectPreset { effect, preset } => {
             crate::vj_presets::apply_to_effect(vj, &effect, &preset)?;
@@ -346,7 +354,11 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
         }
         VjOp::EffectParams { effect, kind } => {
             let (stack, at) = vj.effect_mut(&effect)?;
-            if matches!(kind, EffectKind::Graph { .. }) || !stack[at].kind.same_kind(&kind) {
+            let other_graph = match (&stack[at].kind, &kind) {
+                (EffectKind::Graph { patch: a, .. }, EffectKind::Graph { patch: b, .. }) => a != b,
+                _ => false,
+            };
+            if other_graph || !stack[at].kind.same_kind(&kind) {
                 return Err(ProjectError::Invalid(format!(
                     "effect {effect} is a {}, not a {}",
                     stack[at].kind.name(),
@@ -374,8 +386,9 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
         }
         VjOp::ResetEffect { effect } => {
             let (stack, at) = vj.effect_mut(&effect)?;
-            if !matches!(stack[at].kind, EffectKind::Graph { .. }) {
-                stack[at].kind = EffectKind::default_of(&stack[at].kind.name())?;
+            match &mut stack[at].kind {
+                EffectKind::Graph { values, .. } => values.clear(),
+                kind => *kind = EffectKind::default_of(&kind.name())?,
             }
             stack[at].modulation.clear();
         }
@@ -431,6 +444,7 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
         }
     }
     project.vj.tidy_groups();
+    crate::vj_graph::tidy(&mut project.vj);
     // Position mappings follow their slot, after whatever moved things.
     crate::vj_mapping::rebind(&mut project.vj);
     if prune {
@@ -680,8 +694,19 @@ fn set_modulation(vj: &mut Vj, target: ModTarget, modulation: Option<Modulation>
     }
     let (map, key, (lo, hi)) = match target {
         ModTarget::Effect { effect, param } => {
+            let graph = vj
+                .find_effect(&effect)
+                .filter(|e| matches!(e.kind, EffectKind::Graph { .. }))
+                .map(|e| {
+                    crate::vj_modulation::graph_range(e.kind.graph_control(&vj.graphs, &param))
+                });
             let (stack, at) = vj.effect_mut(&effect)?;
-            let range = stack[at].kind.modulatable_range(&param)?;
+            let range = match graph {
+                Some(range) => range.ok_or_else(|| {
+                    ProjectError::Invalid(format!("the graph setting {param} cannot be modulated"))
+                })?,
+                None => stack[at].kind.modulatable_range(&param)?,
+            };
             (&mut stack[at].modulation, param, range)
         }
         ModTarget::Layer { layer, field } => {
@@ -690,9 +715,19 @@ fn set_modulation(vj: &mut Vj, target: ModTarget, modulation: Option<Modulation>
             (&mut vj.layer_mut(&layer)?.modulation, field, range)
         }
         ModTarget::Clip { clip, field } => {
+            let graph = vj.find_clip(&clip).and_then(|(_, c)| {
+                let name = field.strip_prefix(crate::vj_modulation::GENERATOR_FIELD)?;
+                let generator = c.generator.as_ref()?;
+                matches!(generator, Generator::Graph { .. })
+                    .then(|| generator.graph_control(&vj.graphs, name))
+            });
+            let graph = graph.map(crate::vj_modulation::graph_range);
             let clip = vj.clip_mut(&clip)?;
-            let range = crate::vj_modulation::clip_field_range(clip, &field)
-                .ok_or_else(|| ProjectError::Invalid(format!("{field} cannot be modulated")))?;
+            let range = match graph {
+                Some(range) => range,
+                None => crate::vj_modulation::clip_field_range(clip, &field),
+            }
+            .ok_or_else(|| ProjectError::Invalid(format!("{field} cannot be modulated")))?;
             (&mut clip.modulation, field, range)
         }
         ModTarget::Knob { .. } | ModTarget::LayerKnob { .. } | ModTarget::ClipKnob { .. } => {
@@ -727,7 +762,7 @@ fn graph_generator<'a>(
     generator: &Generator,
 ) -> Result<Option<&'a crate::graph::Patch>> {
     match generator {
-        Generator::Graph { patch } => vj.graphs.generator(patch).map(Some).ok_or_else(|| {
+        Generator::Graph { patch, .. } => vj.graphs.generator(patch).map(Some).ok_or_else(|| {
             crate::graph::invalid("the generator graph is no longer in the project")
         }),
         _ => Ok(None),

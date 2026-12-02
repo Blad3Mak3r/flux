@@ -47,7 +47,10 @@ pub(crate) fn validate_stack<'a>(
         }
         effect.kind.validate()?;
         for (param, modulation) in &effect.modulation {
-            let (lo, hi) = effect.kind.modulatable_range(param)?;
+            let (lo, hi) = match effect.kind {
+                EffectKind::Graph { .. } => crate::vj_modulation::GRAPH_RANGE,
+                _ => effect.kind.modulatable_range(param)?,
+            };
             modulation.validate(lo, hi)?;
         }
     }

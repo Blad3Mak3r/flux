@@ -603,9 +603,16 @@ A VJ show and a cue show are two apps in one, and their `project.json` files hav
 A generator graph's `duration` gives new clips their initial length in seconds, from 0.1 to 3600. When absent it
 defaults to 10 seconds. A placed clip stores its own duration independently. Effect and mixer patches ignore this field.
 
-A graph generator clip stores `{ "kind": "graph", "patch": "…" }` as its generator. The patch ID names either a
+A graph generator clip stores `{ "kind": "graph", "patch": "…", "values"?: { key: number } }` as its generator. The patch ID names either a
 generator in `graphs.patches` or a bundled preset with an ID under `builtin/`. A missing patch leaves the clip offline
-and the reference intact. Graphs are an optional addition without a format bump. An older build may drop the graph
+and the reference intact. An exposed input of a patch is `{ node, input, name, control }`, where `control` is
+`{ "type": "number", "min", "max" }` (finite, `min` below `max`) or `{ "type": "toggle" }`; the value of the node's
+input is the control's default and lies inside it. A file without `control` loads as a number over the input's own
+range, or 0 to 1 widened to twice the value when that is larger. `values` is the clip's own value of each exposed input,
+by the key `"<node>.<input>"` (input names have no dot); a missing key takes the graph's default, a value is kept in the
+control's range (a toggle is 0 or 1) and a key the graph no longer exposes is dropped. An effect row of the `graph`
+kind has the same `values`. `generatorNumber` and `effectParam` targets, modulations (numbers only) and dashboard
+links name a graph control by the same key. Graphs are an optional addition without a format bump. An older build may drop the graph
 library on save and rejects clips with the `graph` generator kind.
 
 An effect row with `{ "id": "…", "effect": "graph", "patch": "…" }` references an Effect patch in

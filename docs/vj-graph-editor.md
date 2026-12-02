@@ -31,11 +31,15 @@ The **Colour** picker edits the red, green and blue values of a **Solid color** 
 
 ### Control a graph from the VJ window
 
-Select a node and check **Expose in VJ** beside an unwired numeric input. Give the control a name and apply the graph. The control appears in the clip inspector for a generator, in the effect row for an effect, or in the Composition inspector for the active mixer. Type a value or scrub it to change the picture live.
+Select a node and check **Expose in VJ** beside an unwired numeric input. Give the control a name and choose its **Control type**: a **Number** with a **Minimum** and **Maximum**, or a **Toggle** that is off or on. A new number takes the input's own range, or 0 to 1, widened to twice the value when that is larger. Apply the graph. The control appears in the clip inspector for a generator, in the effect row for an effect, or in the Composition inspector for the active mixer. Type a value or scrub it to change the picture live.
 
 ![A Solid color node selected in the Graph editor: the Inspector shows its colour, Red, Green, Blue and Alpha inputs, with Expose in VJ checked for Blue and the control named Blue](./screenshots/graph-editor-expose.jpg)
 
-Every clip or effect that uses the graph shares that value. Save the VJ project to keep it on disk. Connecting a wire to an exposed input removes its control.
+Each clip or effect that uses the graph keeps its own value of every control, so two clips of one graph can differ. The value in the graph is the control's default: a clip or effect that was never changed shows it, and **Reset** on an effect goes back to it. A value is kept inside the control's range, and a toggle is exactly off or on. Changing the type or range in the Graph editor brings every value into it, and removing a control drops the values, mappings and links that used it.
+
+A graph control behaves like a built-in setting. A number has a **~** button for [modulation](./vj-mode.md#modulation) over the control's range, and in map mode it can be [mapped](./remote-control.md) to a MIDI control or an OSC address and linked to a dashboard knob. A toggle can be mapped and linked too, as a number from 0 to 1 that is on from one half, but it cannot be modulated.
+
+The mixer is one for the whole show, so its controls change the graph itself and are shared by every use of it. Save the VJ project to keep the values on disk. Connecting a wire to an exposed input removes its control.
 
 For patterned images, add **Rings**, **Checkerboard**, **Waves**, **Spiral** or **Tunnel**. Connect image sources to **A** and **B**, then adjust the node's numeric controls to shape the pattern.
 

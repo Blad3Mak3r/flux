@@ -440,12 +440,11 @@ export function GraphEditor() {
                   update({ exposed: name === undefined ? fields.filter((field) => field !== current)
                     : fields.map((field) => field === current ? { ...field, name } : field) });
                 } else if (name !== undefined) {
-                  const value = node.values[port] ?? types.get(node.kind)?.inputs.find((input) => input.name === port)?.default ?? 0;
-                  update({
-                    exposed: [...fields, { node: node.id, input: port, name }],
-                    nodes: patch.nodes.map((item) => item === node ? { ...node, values: { ...node.values, [port]: value } } : item),
-                  });
+                  editCanvas({ type: "expose", node: node.id, input: port, name });
                 }
+              }}
+              setControl={(port, control) => {
+                if (node && !working.current) editCanvas({ type: "setControl", node: node.id, input: port, control });
               }}
               disconnect={(edge) => { if (!working.current) update({ edges: patch.edges.filter((item) => item !== edge) }); }}
               makeOutput={() => { if (node && !working.current) update({ output: node.id }); }}

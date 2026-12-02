@@ -145,6 +145,9 @@ fn change(
             return Err(invalid("the VJ project for this graph is no longer open"));
         }
         edit(&mut project.vj.graphs)?;
+        // What clips, effects, mappings and links keep of a graph's controls follows the graph.
+        xhape_project::vj_graph::tidy(&mut project.vj);
+        xhape_project::vj_mapping::prune(&mut project.vj);
         xhape_render::validate_graph_library(&project.vj.graphs)
     })?;
     let _ = app.emit("graph-patches-changed", &state.project.vj.graphs.patches);
