@@ -166,3 +166,15 @@ fn a_lost_device_is_replaced_and_the_screen_draws_again() {
     let frame = screen.capture_finish().pop().unwrap();
     assert_eq!(&frame.rgba[..4], [255, 0, 0, 255]);
 }
+
+#[test]
+fn a_surface_stays_lost_after_three_refreshes_in_a_row() {
+    let mut run = super::LostRun::default();
+    assert!(!run.lost());
+    assert!(!run.lost());
+    run.drawn();
+    assert!(!run.lost(), "a drawn frame starts the count again");
+    assert!(!run.lost());
+    assert!(run.lost());
+    assert!(run.lost());
+}

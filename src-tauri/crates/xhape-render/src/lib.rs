@@ -51,8 +51,6 @@ pub enum RenderError {
     Adapter(#[from] wgpu::RequestAdapterError),
     #[error("the graphics device could not start: {0}")]
     Device(#[from] wgpu::RequestDeviceError),
-    #[error("the window's surface was lost")]
-    Lost,
 }
 
 /// A rectangle of the picture shown between four points of the window: the slice of a mapping.
@@ -136,10 +134,53 @@ struct Staged<'a> {
     result: std::ops::Range<u32>,
 }
 
+/// A window the GPU can draw on.
+trait Window: HasWindowHandle + HasDisplayHandle + Send + Sync {}
+impl<W: HasWindowHandle + HasDisplayHandle + Send + Sync> Window for W {}
+
 /// A window's GPU surface, made before the device that draws on it.
 pub struct Target {
     instance: wgpu::Instance,
     surface: wgpu::Surface<'static>,
+    window: std::sync::Arc<dyn Window>,
+}
+
+/// A new surface for the window of a [`Screen`], to hand to [`Screen::replace_surface`].
+pub struct Fresh(wgpu::Surface<'static>);
+
+/// Makes a new surface of a screen's window. It can be sent to the thread the platform wants
+/// windows touched from (the main thread on macOS).
+pub struct SurfaceMaker {
+    instance: wgpu::Instance,
+    window: std::sync::Arc<dyn Window>,
+}
+
+impl SurfaceMaker {
+    pub fn make(&self) -> Result<Fresh, RenderError> {
+        let window = std::sync::Arc::clone(&self.window);
+        Ok(Fresh(self.instance.create_surface(window)?))
+    }
+}
+
+/// How many refreshes in a row may find the surface lost and be answered by configuring it again
+/// before it is made anew from the window.
+const LOST_BEFORE_NEW: u32 = 3;
+
+/// Counts the refreshes in a row that found the surface lost.
+#[derive(Default)]
+struct LostRun(u32);
+
+impl LostRun {
+    /// A refresh found the surface lost; `true` once configuring it again has failed
+    /// [`LOST_BEFORE_NEW`] times in a row.
+    fn lost(&mut self) -> bool {
+        self.0 = self.0.saturating_add(1);
+        self.0 >= LOST_BEFORE_NEW
+    }
+
+    fn drawn(&mut self) {
+        self.0 = 0;
+    }
 }
 
 /// A window the pictures are drawn on.
@@ -181,6 +222,17 @@ pub struct Screen {
     instance: wgpu::Instance,
     /// Set when the device is lost (the driver reset or the GPU went away); see [`Screen::recover`].
     lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// The window of `surface`, to make the surface again when it stays lost; `None` offscreen.
+    window: Option<std::sync::Arc<dyn Window>>,
+    lost_run: LostRun,
+}
+
+/// How many times the window's surface was found lost and configured again, for the app to log.
+static SURFACE_LOSSES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How many times a lost window surface was found since the app started.
+pub fn surface_losses() -> u64 {
+    SURFACE_LOSSES.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// How many times a lost graphics device was replaced, for the app to log: the render crate never
@@ -214,26 +266,58 @@ impl Screen {
         // Without a display handle: Vulkan, DX12 and Metal take what they need from the window,
         // and the GL backend's handle check refuses some window systems' handles.
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let surface = instance.create_surface(window)?;
-        Ok(Target { instance, surface })
+        let window: std::sync::Arc<dyn Window> = std::sync::Arc::new(window);
+        let surface = instance.create_surface(std::sync::Arc::clone(&window))?;
+        Ok(Target {
+            instance,
+            surface,
+            window,
+        })
     }
 
     /// Starts the GPU on `target`, whose drawable area is `width` x `height` pixels. Blocks until
     /// the device is ready, which can take a moment.
     pub fn new(target: Target, width: u32, height: u32) -> Result<Self, RenderError> {
-        let Target { instance, surface } = target;
+        let Target {
+            instance,
+            surface,
+            window,
+        } = target;
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
             compatible_surface: Some(&surface),
             ..Default::default()
         }))?;
-        Self::start(
+        let mut screen = Self::start(
             &instance,
             &adapter,
             Some(surface),
             (width, height),
             Errors::default(),
-        )
+        )?;
+        screen.window = Some(window);
+        Ok(screen)
+    }
+
+    /// Whether the surface stayed lost after being configured again, so that it must be made
+    /// anew: see [`Screen::surface_maker`].
+    pub fn surface_stale(&self) -> bool {
+        self.lost_run.0 >= LOST_BEFORE_NEW
+    }
+
+    /// What makes a new surface of this screen's window, if it has one.
+    pub fn surface_maker(&self) -> Option<SurfaceMaker> {
+        Some(SurfaceMaker {
+            instance: self.instance.clone(),
+            window: self.window.clone()?,
+        })
+    }
+
+    /// Draws on `fresh` from now on, in place of the lost surface.
+    pub fn replace_surface(&mut self, fresh: Fresh) {
+        fresh.0.configure(&self.device, &self.config);
+        self.surface = Some(fresh.0);
+        self.lost_run = LostRun::default();
     }
 
     /// Starts the GPU with no window, to draw the composition with [`Screen::capture`].
@@ -270,6 +354,7 @@ impl Screen {
             size,
             self.errors(),
         )?;
+        fresh.window = self.window.take();
         std::mem::swap(self, &mut fresh);
         DEVICE_RESETS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         Ok(())
@@ -430,6 +515,8 @@ impl Screen {
             },
             instance: instance.clone(),
             lost,
+            window: None,
+            lost_run: LostRun::default(),
         })
     }
 
@@ -479,7 +566,10 @@ impl Screen {
         };
         let frame = match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(frame)
-            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
+            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
+                self.lost_run.drawn();
+                frame
+            }
             wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
                 return Ok(false);
             }
@@ -487,7 +577,13 @@ impl Screen {
                 surface.configure(&self.device, &self.config);
                 return Ok(false);
             }
-            wgpu::CurrentSurfaceTexture::Lost => return Err(RenderError::Lost),
+            wgpu::CurrentSurfaceTexture::Lost => {
+                // Configuring again often brings it back; if not, the app makes it anew.
+                surface.configure(&self.device, &self.config);
+                SURFACE_LOSSES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                self.lost_run.lost();
+                return Ok(false);
+            }
         };
         let view = frame.texture.create_view(&Default::default());
         let mut encoder = self.device.create_command_encoder(&Default::default());
