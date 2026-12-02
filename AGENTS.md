@@ -134,6 +134,7 @@ Agreed work plans live in `plans/`, one file per area. Before working on an area
 its rules, ids and order; when an item lands or is dropped, update its status in the same pull request.
 
 - VJ mode: [plans/vj-improvements.md](plans/vj-improvements.md).
+- Analytics and telemetry: [plans/analytics.md](plans/analytics.md).
 
 A plan describes features by what Xhape does or lacks, never by comparison with another product.
 
