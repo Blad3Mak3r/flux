@@ -6,7 +6,7 @@ use xhape_project::graph::{Library, Patch};
 use xhape_project::vj_effects::{Effect, EffectKind};
 use xhape_project::vj_modulation::Bands;
 
-use crate::graph_passes::{Frame, Program, Role, State, has_filters};
+use crate::graph_passes::{Frame, Program, Role, State, Upload, needs_passes};
 use crate::{Effects, GraphSource, Time};
 
 /// A picture's stack and the project patches it can use.
@@ -65,7 +65,7 @@ impl Compiled {
         format: wgpu::TextureFormat,
         patch: &Patch,
     ) -> Self {
-        if has_filters(patch) {
+        if needs_passes(patch) {
             Self::Filters(Program::new(device, format, patch, Role::Effect))
         } else {
             Self::Single(crate::graph::effect_pipeline(device, bind, format, patch))
@@ -305,11 +305,13 @@ impl Renderer {
                                 patch,
                                 values,
                                 time: chain.time,
+                                media: &[],
                             },
                             size,
                             signals: (bpm, bands),
                             clip: 0,
                         },
+                        &mut Upload::cpu(),
                     );
                 }
                 _ => continue,

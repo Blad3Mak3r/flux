@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::generator::{Generator, TextAlign, TextLines};
 use crate::vj::{DEFAULT_DURATION, MAX_DURATION, MIN_DURATION};
 use crate::{ProjectError, Result};
 
@@ -17,6 +18,9 @@ const MAX_COORDINATE: f32 = 100_000.0;
 pub const MAX_EXPOSED_INPUTS: usize = 32;
 /// Most filter nodes a graph can use; each one renders its input in a pass of its own.
 pub const MAX_FILTER_NODES: usize = 8;
+/// Most media nodes (a video or image, a live input, a text block) a graph can use; each one's
+/// picture is a texture its passes read.
+pub const MAX_MEDIA_NODES: usize = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -259,6 +263,86 @@ pub struct Node {
     /// The WGSL of a Shader node; `None` runs [`shader::DEFAULT_SHADER`]. Only a Shader node has it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
+    /// What a media node shows; `None` shows nothing. Only a media node has it, and its kind must
+    /// match the node's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media: Option<NodeMedia>,
+}
+
+/// What a media node brings into the graph. A video or image missing from the project, a device
+/// that is not connected: each shows as a transparent picture, never as an error.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum NodeMedia {
+    /// A video, image or SVG of the project's media (`Project::videos`), by asset id.
+    Asset { asset: String },
+    /// The newest picture of a camera or capture card, by device name.
+    Live { device: String },
+    /// A text block; the size is a fraction of the picture's height.
+    Text {
+        text: String,
+        font: String,
+        size: f32,
+        colour: String,
+        #[serde(default)]
+        align: TextAlign,
+    },
+}
+
+impl NodeMedia {
+    /// The text block of a text node as a generator, which draws it; `None` for the others.
+    pub fn text_block(&self) -> Option<Generator> {
+        match self {
+            Self::Text {
+                text,
+                font,
+                size,
+                colour,
+                align,
+            } => Some(Generator::Text {
+                text: text.clone(),
+                font: font.clone(),
+                style: "Bold".into(),
+                size: *size,
+                colour: colour.clone(),
+                opacity: 1.0,
+                align: *align,
+                position_x: 0.5,
+                position_y: 0.5,
+                rotation: 0.0,
+                tracking: 0.0,
+                leading: 0.0,
+                lines: TextLines::All,
+                line: 0,
+                advance: 0,
+            }),
+            _ => None,
+        }
+    }
+
+    /// Whether it is what a node of `kind` shows.
+    fn fits(&self, kind: NodeKind) -> bool {
+        matches!(
+            (self, kind),
+            (Self::Asset { .. }, NodeKind::Media)
+                | (Self::Live { .. }, NodeKind::LiveInput)
+                | (Self::Text { .. }, NodeKind::Text)
+        )
+    }
+
+    fn check(&self) -> Result<()> {
+        match self {
+            Self::Asset { asset } if !valid_text(asset) => {
+                Err(invalid("a media node's asset name is not valid"))
+            }
+            // No device chosen yet is fine: it shows nothing.
+            Self::Live { device } if device.len() > 128 || device.chars().any(char::is_control) => {
+                Err(invalid("a media node's device name is not valid"))
+            }
+            Self::Asset { .. } | Self::Live { .. } => Ok(()),
+            Self::Text { .. } => self.text_block().map_or(Ok(()), |text| text.validate()),
+        }
+    }
 }
 
 impl Node {
@@ -349,6 +433,9 @@ pub enum NodeKind {
     Feedback,
     Trails,
     Shader,
+    Media,
+    LiveInput,
+    Text,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -933,9 +1020,22 @@ impl NodeKind {
                     ]
                 },
             ),
+            Media => (
+                Image,
+                const {
+                    &[
+                        scalar("speed", 1.0),
+                        scalar("offset", 0.0),
+                        unit("opacity", 1.0),
+                    ]
+                },
+            ),
+            LiveInput | Text => (Image, const { &[unit("opacity", 1.0)] }),
             InputA | InputB => (Image, const { &[] }),
         };
         let patch_kinds: &'static [PatchKind] = match self {
+            // Their pictures are uploaded for the passes of a clip's graph.
+            Media | LiveInput | Text => &[PatchKind::Generator],
             InputA => &[PatchKind::Effect, PatchKind::Mixer],
             InputB => &[PatchKind::Mixer],
             // Mixers draw in one pass for now.
@@ -970,8 +1070,13 @@ impl NodeKind {
             Over | Mix | Blend | Shader => Category::Compose,
             Blur | Bloom | Edges | Sharpen => Category::Filters,
             Feedback | Trails => Category::History,
-            InputA | InputB => Category::Inputs,
+            InputA | InputB | Media | LiveInput | Text => Category::Inputs,
         }
+    }
+
+    /// A media node: it shows a picture from outside the graph, which is uploaded for its passes.
+    pub fn is_media(self) -> bool {
+        matches!(self, NodeKind::Media | NodeKind::LiveInput | NodeKind::Text)
     }
 
     /// A filter: it reads its image at more than one point, or remembers the frames before, so
@@ -1062,6 +1167,9 @@ impl NodeKind {
             Trails,
             InputA,
             InputB,
+            Media,
+            LiveInput,
+            Text,
         ]
         .into_iter()
         .map(Self::spec)
@@ -1092,6 +1200,13 @@ impl Patch {
             .ok_or_else(|| invalid("the graph parameter node is missing"))?;
         node.values.insert(input.to_owned(), value);
         Ok(())
+    }
+
+    /// The media nodes that make the picture, in the order the graph draws them.
+    pub fn media_nodes(&self) -> Vec<&Node> {
+        self.order()
+            .map(|order| order.into_iter().filter(|n| n.kind.is_media()).collect())
+            .unwrap_or_default()
     }
 
     /// Validates all connections and returns dependencies before consumers.
@@ -1135,6 +1250,17 @@ impl Patch {
                     node.id
                 )));
             }
+            if let Some(media) = &node.media {
+                if !media.fits(node.kind) {
+                    return Err(invalid(format!(
+                        "node {} cannot show that kind of media",
+                        node.id
+                    )));
+                }
+                media
+                    .check()
+                    .map_err(|why| invalid(format!("media node {}: {why}", node.id)))?;
+            }
             match (&node.code, node.kind) {
                 (Some(code), NodeKind::Shader) => shader::check(code)
                     .map_err(|why| invalid(format!("shader node {}: {why}", node.id)))?,
@@ -1152,6 +1278,11 @@ impl Patch {
                         "filters are not available in mixer graphs yet (node {})",
                         node.id
                     )
+                } else if node.kind.is_media() {
+                    format!(
+                        "media nodes are only available in generator graphs (node {})",
+                        node.id
+                    )
                 } else {
                     format!("image input is unavailable at node {}", node.id)
                 }));
@@ -1162,6 +1293,15 @@ impl Patch {
         for edge in &self.edges {
             let from = nodes.get(edge.from.as_str());
             let to = nodes.get(edge.to.as_str());
+            // The player reads them before the graph is drawn, so they hold numbers, not wires.
+            if to.is_some_and(|to| to.kind == NodeKind::Media)
+                && matches!(edge.input.as_str(), "speed" | "offset")
+            {
+                return Err(invalid(format!(
+                    "set {}.{} on the node: it cannot be wired",
+                    edge.to, edge.input
+                )));
+            }
             let types = from.zip(to).and_then(|(from, to)| {
                 let dest = to
                     .kind
@@ -1221,6 +1361,11 @@ impl Patch {
         {
             return Err(invalid(format!(
                 "a graph can use at most {MAX_FILTER_NODES} filter nodes"
+            )));
+        }
+        if reachable.iter().filter(|node| node.kind.is_media()).count() > MAX_MEDIA_NODES {
+            return Err(invalid(format!(
+                "a graph can use at most {MAX_MEDIA_NODES} media nodes"
             )));
         }
         let mut detached = Vec::new();
@@ -1387,6 +1532,7 @@ mod tests {
             y: 0.0,
             values: Default::default(),
             code: None,
+            media: None,
         };
         let mut nodes = vec![node("0".into(), NodeKind::Color)];
         let mut edges = Vec::new();
@@ -1474,5 +1620,170 @@ mod tests {
         patch.order().unwrap();
         patch.nodes[0].code = None;
         patch.order().unwrap();
+    }
+
+    /// A generator graph of `count` media nodes joined by Over nodes, the last one the output.
+    fn mediated(kind: PatchKind, count: usize) -> Patch {
+        let node = |id: String, kind| Node {
+            id,
+            kind,
+            x: 0.0,
+            y: 0.0,
+            values: BTreeMap::new(),
+            code: None,
+            media: None,
+        };
+        let mut nodes: Vec<Node> = (0..count)
+            .map(|n| node(format!("m{n}"), NodeKind::Media))
+            .collect();
+        let mut edges = Vec::new();
+        let mut last = "m0".to_owned();
+        for n in 1..count {
+            let id = format!("over{n}");
+            nodes.push(node(id.clone(), NodeKind::Over));
+            for (from, input) in [(last.clone(), "a"), (format!("m{n}"), "b")] {
+                edges.push(Edge {
+                    from,
+                    to: id.clone(),
+                    input: input.into(),
+                });
+            }
+            last = id;
+        }
+        Patch {
+            id: "media".into(),
+            name: "Media".into(),
+            kind,
+            duration: DEFAULT_DURATION,
+            nodes,
+            edges,
+            output: last,
+            comments: Vec::new(),
+            exposed: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_graph_can_use_a_limited_number_of_media_nodes() {
+        mediated(PatchKind::Generator, MAX_MEDIA_NODES)
+            .order()
+            .unwrap();
+        let error = mediated(PatchKind::Generator, MAX_MEDIA_NODES + 1)
+            .order()
+            .unwrap_err();
+        assert!(
+            error.to_string().contains("at most 4 media nodes"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn media_nodes_are_refused_outside_generator_graphs() {
+        for kind in [PatchKind::Effect, PatchKind::Mixer] {
+            let error = mediated(kind, 1).order().unwrap_err();
+            assert!(
+                error
+                    .to_string()
+                    .contains("only available in generator graphs"),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_media_node_holds_only_the_media_of_its_kind_and_a_missing_one_is_no_error() {
+        let mut patch = mediated(PatchKind::Generator, 1);
+        // Nothing chosen yet, and an asset the project does not have: both draw nothing.
+        patch.order().unwrap();
+        let asset = NodeMedia::Asset {
+            asset: "not-in-the-project".into(),
+        };
+        patch.nodes[0].media = Some(asset.clone());
+        patch.order().unwrap();
+        for (kind, media) in [
+            (NodeKind::LiveInput, asset.clone()),
+            (
+                NodeKind::Media,
+                NodeMedia::Live {
+                    device: "cam".into(),
+                },
+            ),
+        ] {
+            let mut wrong = patch.clone();
+            wrong.nodes[0].kind = kind;
+            wrong.nodes[0].media = Some(media);
+            assert!(wrong.order().is_err());
+        }
+        patch.nodes[0].kind = NodeKind::Color;
+        assert!(patch.order().is_err(), "only a media node has media");
+        let mut text = mediated(PatchKind::Generator, 1);
+        text.nodes[0].kind = NodeKind::Text;
+        text.nodes[0].media = Some(NodeMedia::Text {
+            text: "Hello".into(),
+            font: "Inter".into(),
+            size: 0.2,
+            colour: "#ff00aa".into(),
+            align: Default::default(),
+        });
+        text.order().unwrap();
+        for bad in [
+            NodeMedia::Text {
+                text: "x".into(),
+                font: "Inter".into(),
+                size: 9.0,
+                colour: "#fff".into(),
+                align: Default::default(),
+            },
+            NodeMedia::Text {
+                text: "x".into(),
+                font: "Inter".into(),
+                size: 0.2,
+                colour: "red".into(),
+                align: Default::default(),
+            },
+        ] {
+            text.nodes[0].media = Some(bad);
+            assert!(text.order().is_err());
+        }
+    }
+
+    #[test]
+    fn a_media_node_reads_and_writes_its_media_and_speed_and_offset_are_not_wired() {
+        let node: Node = serde_json::from_str(
+            r#"{"id":"a","kind":"liveInput","x":0,"y":0,"media":{"type":"live","device":"cam"}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            node.media,
+            Some(NodeMedia::Live {
+                device: "cam".into()
+            })
+        );
+        let written = serde_json::to_value(&node).unwrap();
+        assert_eq!(written["media"]["device"], "cam");
+        let mut patch = mediated(PatchKind::Generator, 1);
+        patch.nodes.push(Node {
+            id: "n".into(),
+            kind: NodeKind::Time,
+            x: 0.0,
+            y: 0.0,
+            values: BTreeMap::new(),
+            code: None,
+            media: None,
+        });
+        patch.edges.push(Edge {
+            from: "n".into(),
+            to: "m0".into(),
+            input: "opacity".into(),
+        });
+        patch.order().unwrap();
+        patch.edges[0].input = "speed".into();
+        assert!(
+            patch
+                .order()
+                .unwrap_err()
+                .to_string()
+                .contains("cannot be wired")
+        );
     }
 }

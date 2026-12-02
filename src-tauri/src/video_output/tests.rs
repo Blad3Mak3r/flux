@@ -111,6 +111,7 @@ fn shown(vj: &Vj, play: &GridPlay, tick: Tick) -> Vec<Shown> {
         .into_iter()
         .map(|layer| Shown {
             graph: None,
+            media: Vec::new(),
             frame: Some(Arc::new(xhape_video::Frame {
                 texture: None,
                 index: layer.frame,

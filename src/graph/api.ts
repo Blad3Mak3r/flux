@@ -32,6 +32,20 @@ export interface GraphNode {
   values: Record<string, number>;
   /** The WGSL of a Shader node; absent runs the default code the catalog gives. */
   code?: string;
+  /** What a media node shows; absent shows nothing. */
+  media?: GraphNodeMedia;
+}
+
+/** What a Media, Live input or Text node shows, by the kind of the node. */
+export type GraphNodeMedia =
+  | { type: "asset"; asset: string }
+  | { type: "live"; device: string }
+  | { type: "text"; text: string; font: string; size: number; colour: string; align: "left" | "center" | "right" };
+
+/** A video or image of the project's media, which a Media node can show. */
+export interface GraphMediaAsset {
+  id: string;
+  name: string;
 }
 
 export interface GraphEdge {
@@ -99,6 +113,7 @@ export const graphCatalog = () => invoke<{ nodes: GraphNodeType[]; presets: Grap
 export const graphCopyPreset = (id: string) => invoke<GraphPatch>("graph_copy_preset", { id });
 export const graphProject = () => invoke<string | null>("graph_project");
 export const graphPatches = () => invoke<GraphPatch[]>("graph_patches");
+export const graphMediaAssets = () => invoke<GraphMediaAsset[]>("graph_media_assets");
 export const graphActive = () => invoke<Partial<Record<GraphKind, string>>>("graph_active");
 export const graphTemplate = (kind: GraphKind) => invoke<GraphPatch>("graph_template", { kind });
 export const graphSave = (patch: GraphPatch, expected: GraphPatch | null, projectId: string) =>

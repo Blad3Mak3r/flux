@@ -409,6 +409,7 @@ fn graph_effects_should_keep_their_patch_reference_after_serialization_and_remov
             y: 0.0,
             values: Default::default(),
             code: None,
+            media: None,
         }],
         edges: Vec::new(),
     });

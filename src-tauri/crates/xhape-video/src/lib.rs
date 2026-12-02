@@ -18,7 +18,10 @@ mod still;
 mod thumbs;
 
 pub use audio::{AudioReader, audio_wav};
-pub use deck::{PRELOAD_FRAMES, PlayerDecoding, PlayerTiming, Shown, VideoDeck};
+pub use deck::{
+    PRELOAD_FRAMES, PlayerDecoding, PlayerTiming, Shown, ShownMedia, StillWanted, Stills,
+    VideoDeck, decode_still,
+};
 pub use decode::{Decoding, Frame, Texture, VideoError, VideoFile, VideoInfo};
 pub use grid::{Fade, GridPlay, Launched, Leaving, frame_at, video_seconds};
 pub use hap::{convert_to_hap, hap_available};

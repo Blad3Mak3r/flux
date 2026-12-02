@@ -63,8 +63,10 @@ fn monitor_picture(
     } else {
         post = post.with_graph_signals(bpm, bands);
     }
+    let media = graph_media(shown);
     let items = items(
         shown,
+        &media,
         looks,
         Some(&vj.graphs),
         size,

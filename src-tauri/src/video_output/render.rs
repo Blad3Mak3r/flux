@@ -131,11 +131,13 @@ impl Render {
         }
         let disabled = self.controls.disabled.load(Ordering::Relaxed) || !self.enabled;
         let forced = self.controls.card.load(Ordering::Relaxed);
+        let media = graph_media(&shown);
         let mut pictures = if disabled || forced {
             Vec::new()
         } else {
             items(
                 &shown,
+                &media,
                 &looks,
                 vj.as_deref().map(|vj| &vj.graphs),
                 self.card_size,
@@ -186,6 +188,11 @@ impl Render {
         } else {
             post
         };
+        // A lost device is replaced at once (counted by `xhape_render::device_resets`, which the
+        // log lane writes); until it is, nothing is drawn and the next refresh tries again.
+        if self.screen.device_lost() && self.screen.recover().is_err() {
+            return false;
+        }
         // A lost surface draws nothing and is tried again on the next refresh.
         let presented = self
             .screen

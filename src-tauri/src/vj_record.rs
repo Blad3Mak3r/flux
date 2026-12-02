@@ -289,8 +289,10 @@ fn record(
             }
             None => Default::default(),
         };
+        let media = video_output::graph_media(&shown);
         let items = video_output::items(
             &shown,
+            &media,
             &looks,
             vj.as_ref().map(|vj| &vj.graphs),
             size,

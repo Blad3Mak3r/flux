@@ -81,11 +81,32 @@ fn shade(uv: vec2f, size: vec2f, time: f32,
 
 Xhape renames every top-level name your code declares, and `source`, for each Shader node, so two nodes may use the same helper names, in the same graph, in a generator, a mixer or an effect. `@` attributes (`@group`, `@fragment`…) and `override` are refused, as is a declaration of `source`, and the code is limited to 32 KB. A mistake shows in the preview and when you apply, naming the node and the line of its code, for example `shader node 3d5e (line 12): no definition in scope for identifier: 'colr'`. A Shader node counts as 8 samples toward the limit of repeated samples.
 
-::: warning A loop that never ends hangs the GPU
-Xhape cannot stop a shader that does not finish. Keep every `loop`, `while` and `for` bounded by a count, and keep the work of one pixel small: the output is drawn at video rate.
-:::
+#### Shader safety
+
+A shader cannot take the show down, in three ways:
+
+- **Loops are bounded.** Xhape adds a counter to every `loop`, `while` and `for` in a Shader node (and in an imported ISF file). All the loops of one node share it, nested ones included, and a loop that has run 1024 times in total for one pixel stops. A loop that never ends therefore ends, with whatever it had computed; an ordinary loop, with `break`, `continue` and `continuing`, is not changed. WGSL has no recursion, so loops are the only way to run long. Write your own count if you need more than 1024 steps.
+- **A slow shader is refused when you apply.** Applying a graph with a Shader node draws it small (384 pixels wide), eight times in one go and again with a plain colour, and takes the difference, so only the cost of the shader counts. The time of one draw is scaled to the size of the composition: over 40 ms a frame, or over 20 ms for the small picture alone, and the graph is not applied, with the estimated time and the size in the message. The clips keep drawing the graph they had. Simplify the shader and apply again. The check is skipped when the computer has no graphics adapter, and covers generator graphs.
+- **A lost GPU is replaced.** If the graphics driver resets or drops the device, the outputs, monitors and previews make a new one and carry on, instead of staying black. Each replacement is written to the log.
+
+Keep the work of one pixel small all the same: the output is drawn at video rate.
 
 Try **Shader Plasma**, a generator that is one Shader node with two exposed controls.
+
+### Media in graphs
+
+A generator graph can bring a picture from outside into the graph with three nodes, and treat it like any other image (tint it, blur it, key it, put it through **Displace**):
+
+- **Media** plays a video, or shows an image or SVG, from the project's media (**File → Media…** lists them). Pick it in the Inspector. **Speed** (1 is normal) and **Offset** (seconds) set where the video is at the clip's time: it plays frame `(time × speed + offset)`, looping at its end. They are numbers you set or expose as controls; they cannot be wired.
+- **Live input** shows the newest picture of a camera or capture card, chosen in the Inspector. It is opened in the device's default format, and a device that two nodes or clips use is opened once.
+- **Text** draws a text block: the text, its size (a share of the picture's height), colour, alignment and font. It is the same block as the **Text** generator, in the middle of the picture, bold.
+
+Each has an **Opacity** input, which you can wire, and the picture is fitted into the output with its shape kept, with nothing around it. A file that is offline, an asset the project no longer has, or a device that is not connected shows nothing (a transparent picture), never an error. The graph stores only the asset's id or the device's name, so a `.xhapegraph` file keeps them as they are and shows nothing in a project that has no such asset.
+
+- Media nodes work in **generator** graphs only. Xhape refuses them in effect and mixer graphs with "media nodes are only available in generator graphs".
+- A graph can use up to 4 media nodes that reach its output.
+- A graph with a media node is drawn in passes, like one with filters, and each node keeps a picture on the GPU the size of its source.
+- The [graph preview](#build-and-preview) in the editor draws the graph by itself, so nothing plays: a **Text** node is drawn, a **Media** node shows its picture (a video at its **Offset**), and a **Live input** shows its picture only while a clip already has that device open. A file that is offline or a device that is not open shows nothing.
 
 ## Node reference
 
@@ -215,6 +236,9 @@ These two remember what they drew in the frame before. See [Filters and feedback
 | --- | --- | --- | --- |
 | **Input A** | `inputA` | – | In an effect, the image coming in; in a mixer, what the layers below show. |
 | **Input B** | `inputB` | – | In a mixer, the layer being blended in. |
+| **Media** | `media` | Speed, Offset, Opacity | A video, image or SVG of the project, fitted into the output. Generator graphs only. See [Media in graphs](#media-in-graphs). |
+| **Live input** | `liveInput` | Opacity | The newest picture of a camera or capture card. Generator graphs only. |
+| **Text** | `text` | Opacity | A block of text. Generator graphs only. |
 
 ## Make a circle generator
 
@@ -247,7 +271,7 @@ Try **Chromatic Drift** to experiment with colour. Its four **Solid color** node
 
 `TIME`, `RENDERSIZE`, `isf_FragNormCoord`, `gl_FragCoord` and `IMG_PIXEL`, `IMG_NORM_PIXEL`, `IMG_THIS_PIXEL`, `IMG_THIS_NORM_PIXEL` and `IMG_SIZE` work as in ISF, with the origin at the bottom left. `TIMEDELTA` is 0 and `FRAMEINDEX` counts 60 a second.
 
-Xhape refuses, with a message that says why: more than one pass in `PASSES`, `PERSISTENT` buffers, `audio` and `audioFFT` inputs, more than one image input, any other input type, inputs that need more than 8 numbers in all (a `color` takes 4 and a `point2D` 2), and GLSL that does not compile. A file is limited to 256 KB. The imported code is ordinary Shader code, so you can edit it; the usual warning about loops that never end applies.
+Xhape refuses, with a message that says why: more than one pass in `PASSES`, `PERSISTENT` buffers, `audio` and `audioFFT` inputs, more than one image input, any other input type, inputs that need more than 8 numbers in all (a `color` takes 4 and a `point2D` 2), and GLSL that does not compile. A file is limited to 256 KB. The imported code is ordinary Shader code, so you can edit it; its loops are bounded like any Shader node's (see [Shader safety](#shader-safety)).
 
 ## Undo, save and share
 

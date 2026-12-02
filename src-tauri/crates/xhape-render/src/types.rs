@@ -92,6 +92,19 @@ pub struct GraphSource<'a> {
     /// The clip's own value of each input the graph exposes, by key.
     pub values: &'a std::collections::BTreeMap<String, f32>,
     pub time: Time,
+    /// The picture of each media node of the graph, by node id; a node with none shows nothing.
+    pub media: &'a [GraphMedia<'a>],
+}
+
+/// The picture a media node of a graph shows in a frame. `id` tells pictures apart, so the same
+/// one is not uploaded again.
+#[derive(Debug, Clone, Copy)]
+pub struct GraphMedia<'a> {
+    pub node: &'a str,
+    pub id: u64,
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Pixels<'a>,
 }
 
 /// A group of pictures, as Resolume's layer groups: the pictures are mixed together over a clear

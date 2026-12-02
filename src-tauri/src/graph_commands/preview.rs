@@ -22,6 +22,8 @@ struct Renderer {
     progress: Option<Instant>,
     tag: u64,
     first_tag: u64,
+    /// The pictures of files its media nodes showed, so they are not decoded on every tick.
+    stills: xhape_video::Stills,
 }
 
 const WIDTH: u32 = 384;
@@ -130,10 +132,12 @@ pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Resul
 
     let samples = [sample()];
     let generator = (kind == PatchKind::Generator).then(|| draft.patches[0].clone());
-    let items;
+    let (items, media, stills, drawn);
     let (pictures, size) = if let Some(frame) = &show {
+        media = video_output::graph_media(&frame.shown);
         items = video_output::items(
             &frame.shown,
+            &media,
             &frame.looks,
             Some(frame.graphs()),
             frame.size,
@@ -146,7 +150,9 @@ pub(super) fn draw(app: &AppHandle, mut patch: Patch, show_input: bool) -> Resul
         let size = (WIDTH, 216);
         match &generator {
             Some(patch) => {
-                items = vec![generator_item(patch, time, size)];
+                stills = preview_media(app, patch, size, &mut renderer.stills);
+                drawn = video_output::media_pictures("preview", &stills);
+                items = vec![generator_item(patch, time, size, &drawn)];
                 (&items[..], size)
             }
             None => (&samples[..], size),
@@ -162,6 +168,13 @@ impl Renderer {
         size: (u32, u32),
         post: &Post,
     ) -> Result<Response> {
+        // A lost device is replaced; if that fails the next call starts a screen again.
+        if let Some(screen) = &mut self.screen
+            && screen.device_lost()
+            && screen.recover().is_err()
+        {
+            self.screen = None;
+        }
         if self.screen.is_none() {
             self.screen = Some(Screen::offscreen().map_err(|err| invalid(err.to_string()))?);
         }
@@ -203,7 +216,12 @@ impl Renderer {
 }
 
 /// A clip made of the generator graph `patch`, as the show draws one.
-fn generator_item(patch: &Patch, time: Time, (width, height): (u32, u32)) -> Item<'_> {
+fn generator_item<'a>(
+    patch: &'a Patch,
+    time: Time,
+    (width, height): (u32, u32),
+    media: &'a [xhape_render::GraphMedia<'a>],
+) -> Item<'a> {
     static NO_VALUES: std::collections::BTreeMap<String, f32> = std::collections::BTreeMap::new();
     Item::Picture(Picture {
         id: 1,
@@ -218,6 +236,7 @@ fn generator_item(patch: &Patch, time: Time, (width, height): (u32, u32)) -> Ite
             patch,
             values: &NO_VALUES,
             time,
+            media,
         }),
         graph_effects: None,
         nearest: false,
@@ -252,4 +271,45 @@ fn sample() -> Item<'static> {
         graph_effects: None,
         nearest: true,
     })
+}
+
+/// The pictures of the media nodes of `patch` for the editor's preview, from the deck the outputs
+/// draw from: a text block, the picture of a file, and a device only when a clip has it open.
+/// The files are decoded here, off the deck's lock, and kept in `stills`.
+fn preview_media(
+    app: &AppHandle,
+    patch: &Patch,
+    size: (u32, u32),
+    stills: &mut xhape_video::Stills,
+) -> Vec<xhape_video::ShownMedia> {
+    if patch.media_nodes().is_empty() {
+        return Vec::new();
+    }
+    let outputs = app.state::<SharedVideoOutput>();
+    if video_output::ensure_deck(outputs.deck(), app).is_err() {
+        return Vec::new();
+    }
+    let (mut media, wanted) = {
+        let mut deck = outputs
+            .deck()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        deck.as_mut()
+            .map(|deck| deck.preview_media(patch, size, stills))
+            .unwrap_or_default()
+    };
+    for want in wanted {
+        let Some(frame) = xhape_video::decode_still(&want.path, want.offset) else {
+            continue;
+        };
+        let frame = std::sync::Arc::new(frame);
+        if stills.len() >= 16 {
+            stills.clear();
+        }
+        stills.insert((want.asset, want.offset.to_bits()), frame.clone());
+        if let Some(shown) = media.iter_mut().find(|m| m.node == want.node) {
+            shown.frame = Some(frame);
+        }
+    }
+    media
 }

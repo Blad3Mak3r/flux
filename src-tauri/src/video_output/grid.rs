@@ -151,6 +151,7 @@ pub(crate) fn composition_size(session: &SharedSession) -> (u32, u32) {
 /// bypassed or left out by the solos) shows nothing.
 pub(crate) fn items<'a>(
     shown: &'a [xhape_video::Shown],
+    media: &'a [Vec<GraphMedia<'a>>],
     looks: &'a [xhape_video::GroupLook],
     library: Option<&'a xhape_project::graph::Library>,
     composition: (u32, u32),
@@ -159,14 +160,17 @@ pub(crate) fn items<'a>(
 ) -> Vec<xhape_render::Item<'a>> {
     use xhape_render::{Group, Item};
     let mut items = Vec::new();
+    let mut first = 0;
     for run in shown.chunk_by(|a, b| a.layer.group == b.layer.group) {
         let (inner, mut hides) = run_pictures(
             run,
+            media.get(first..).unwrap_or_default(),
             composition,
             library,
             time.beats,
             keep_underlay && run[0].layer.group.is_none(),
         );
+        first += run.len();
         match &run[0].layer.group {
             None => items.extend(inner.into_iter().rev().map(Item::Picture)),
             Some(id) => {
@@ -206,11 +210,52 @@ pub(super) fn pictures(
     composition: (u32, u32),
     beats: f64,
 ) -> Vec<Picture<'_>> {
-    run_pictures(shown, composition, None, beats, false).0
+    run_pictures(shown, &[], composition, None, beats, false).0
+}
+
+/// The pictures of the media nodes of each of `shown`'s graphs, which [`items`] draws them with:
+/// built first, because the pictures borrow them.
+pub(crate) fn graph_media(shown: &[xhape_video::Shown]) -> Vec<Vec<GraphMedia<'_>>> {
+    shown
+        .iter()
+        .map(|shown| media_pictures(&shown.layer.clip, &shown.media))
+        .collect()
+}
+
+/// The pictures of `media`, the media nodes of the graph clip `clip`.
+pub(crate) fn media_pictures<'a>(
+    clip: &str,
+    media: &'a [xhape_video::ShownMedia],
+) -> Vec<GraphMedia<'a>> {
+    media
+        .iter()
+        .filter_map(|media| {
+            let frame = media.frame.as_ref()?;
+            let mut hash = DefaultHasher::new();
+            (clip, &media.node, frame.index).hash(&mut hash);
+            Some(GraphMedia {
+                node: &media.node,
+                id: hash.finish(),
+                width: frame.width,
+                height: frame.height,
+                pixels: frame_pixels(frame),
+            })
+        })
+        .collect()
+}
+
+fn frame_pixels(frame: &xhape_video::Frame) -> Pixels<'_> {
+    match &frame.texture {
+        Some((xhape_video::Texture::Bc1, blocks)) => Pixels::Bc1(blocks),
+        Some((xhape_video::Texture::Bc3, blocks)) => Pixels::Bc3(blocks),
+        Some((xhape_video::Texture::Yuv(format), planes)) => Pixels::Yuv(planes, *format),
+        None => Pixels::Rgba(&frame.rgba),
+    }
 }
 
 fn run_pictures<'a>(
     shown: &'a [xhape_video::Shown],
+    media: &'a [Vec<GraphMedia<'a>>],
     composition: (u32, u32),
     library: Option<&'a xhape_project::graph::Library>,
     beats: f64,
@@ -219,9 +264,10 @@ fn run_pictures<'a>(
     let mut pictures = Vec::new();
     let mut hides = false;
     static NO_VALUES: std::collections::BTreeMap<String, f32> = std::collections::BTreeMap::new();
-    for shown in shown {
+    for (at, shown) in shown.iter().enumerate() {
         let layer = &shown.layer;
         let graph = shown.graph.as_ref().map(|patch| xhape_render::GraphSource {
+            media: media.get(at).map_or(&[], Vec::as_slice),
             patch,
             values: match &layer.generator {
                 Some(xhape_project::generator::Generator::Graph { values, .. }) => values,
@@ -237,14 +283,7 @@ fn run_pictures<'a>(
                 frame.index,
                 frame.width,
                 frame.height,
-                match &frame.texture {
-                    Some((xhape_video::Texture::Bc1, blocks)) => Pixels::Bc1(blocks),
-                    Some((xhape_video::Texture::Bc3, blocks)) => Pixels::Bc3(blocks),
-                    Some((xhape_video::Texture::Yuv(format), planes)) => {
-                        Pixels::Yuv(planes, *format)
-                    }
-                    None => Pixels::Rgba(&frame.rgba),
-                },
+                frame_pixels(frame),
                 frame.alpha,
             ),
             (None, Some(_)) => (0, composition.0, composition.1, Pixels::Rgba(&[]), true),
