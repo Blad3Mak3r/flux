@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use xhape_engine::chase::{Latest, LtcReader, MtcReader, Reading};
 use xhape_engine::control_in::ListenError;
 
@@ -108,13 +108,16 @@ fn status<K, R>(open: Option<&Open<K, R>>, failed: impl Fn(&R) -> bool) -> Input
 
 /// Where the external timecode of `source` is, opening its input first if it is not open yet.
 #[tauri::command]
-pub fn timecode_in_status(
-    app: AppHandle,
-    prefs: State<'_, preferences::Store>,
-    inputs: State<'_, SharedTimecodeIn>,
-    source: Source,
-) -> Result<InputStatus, String> {
-    let prefs = preferences::preferences_get(app, prefs)?;
+pub async fn timecode_in_status(app: AppHandle, source: Source) -> Result<InputStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || status_of(&app, source))
+        .await
+        .map_err(|err| err.to_string())?
+}
+
+/// The body of [`timecode_in_status`], which opens devices and so runs off the main thread.
+fn status_of(app: &AppHandle, source: Source) -> Result<InputStatus, String> {
+    let prefs = preferences::preferences_get(app.clone(), app.state::<preferences::Store>())?;
+    let inputs = app.state::<SharedTimecodeIn>();
     let mut inputs = inputs.lock().unwrap_or_else(PoisonError::into_inner);
     Ok(match source {
         Source::Ltc => {

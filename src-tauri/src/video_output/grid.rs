@@ -5,10 +5,40 @@ pub(crate) struct GridSources<'a> {
     pub grid: &'a crate::vj_commands::SharedGrid,
     pub modulation: &'a crate::modulation::SharedModulation,
     pub deck: &'a SharedDeck,
+    /// The last frame the output windows made, shared among them; `None` evaluates every time.
+    /// With the session revision the grid was copied at.
+    pub shared: Option<(&'a SharedFrame, u64)>,
+}
+
+/// How long a frame evaluated for one window is reused by the others: windows on the same refresh
+/// ask a few milliseconds apart, and a refresh is 16.7 ms at 60 Hz.
+pub(super) const SHARED_FRAME: Duration = Duration::from_millis(4);
+
+/// The grid frame evaluated last, by the window that came first.
+pub(crate) type SharedFrame = Mutex<Option<SharedGrid>>;
+
+/// A [`GridFrame`] with what it was evaluated for and when.
+pub(crate) struct SharedGrid {
+    pub(super) at: Instant,
+    /// The session revision it was evaluated for: every window copies the grid at the same revisions.
+    pub(super) revision: u64,
+    pub(super) size: (u32, u32),
+    pub(super) frame: Arc<GridFrame>,
+}
+
+impl SharedGrid {
+    /// Whether `frame` is young enough to show again for the grid at `revision` in a
+    /// composition of `size`.
+    pub(super) fn serves(&self, revision: u64, size: (u32, u32), now: Instant) -> bool {
+        self.revision == revision
+            && self.size == size
+            && now.saturating_duration_since(self.at) < SHARED_FRAME
+    }
 }
 
 /// The grid at one frame: the pictures the deck shows, how the groups look, the clock and the
 /// composition's effects. The output windows and the recorder both draw from it.
+#[derive(Default)]
 pub(crate) struct GridFrame {
     pub shown: Vec<xhape_video::Shown>,
     pub looks: Vec<xhape_video::GroupLook>,
@@ -39,11 +69,47 @@ pub(super) fn tick_grid(
     (play, now, clock)
 }
 
+/// The frame of the grid for one window: the one another window made less than [`SHARED_FRAME`]
+/// ago for the same `vj` and `size` when `sources` shares them, else a new one (see
+/// [`evaluate`]). Windows on the same refresh so evaluate the grid once, not once each.
+pub(crate) fn grid_frame(
+    vj: &xhape_project::vj::Vj,
+    bpm: f64,
+    sources: &GridSources<'_>,
+    drawn: &mut Option<xhape_project::vj::Vj>,
+    size: (u32, u32),
+    outlines: &[(String, xhape_project::mapping::Rect)],
+    dt: f32,
+) -> Arc<GridFrame> {
+    // Held while evaluating, so a window that comes meanwhile waits for this frame and uses it.
+    let mut shared = sources.shared.map(|(shared, revision)| {
+        (
+            shared.lock().unwrap_or_else(PoisonError::into_inner),
+            revision,
+        )
+    });
+    if let Some((Some(last), revision)) = shared.as_ref().map(|(g, r)| (g.as_ref(), *r))
+        && last.serves(revision, size, Instant::now())
+    {
+        return Arc::clone(&last.frame);
+    }
+    let frame = Arc::new(evaluate(vj, bpm, sources, drawn, size, outlines, dt));
+    if let Some((shared, revision)) = shared.as_mut() {
+        **shared = Some(SharedGrid {
+            at: Instant::now(),
+            revision: *revision,
+            size,
+            frame: Arc::clone(&frame),
+        });
+    }
+    frame
+}
+
 /// Moves the grid's clock on and gathers what `vj` shows at `bpm` beats a minute, `dt` seconds after
 /// the frame before, in a composition of `size`. `drawn` is the grid with its modulated values,
 /// kept between frames and patched; it is reset when `vj` changes. `outlines` are the slices an
 /// outline generator draws.
-pub(crate) fn grid_frame(
+fn evaluate(
     vj: &xhape_project::vj::Vj,
     bpm: f64,
     sources: &GridSources<'_>,

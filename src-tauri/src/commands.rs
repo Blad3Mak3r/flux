@@ -24,17 +24,25 @@ use xhape_project::{
 
 pub type SharedSession = Arc<Mutex<Session>>;
 
+/// Runs `op` on the blocking pool, so a command that waits on a lock or a device leaves the main thread free.
+pub(crate) async fn blocking<T, F>(op: F) -> Result<T>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Result<T> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(op)
+        .await
+        .map_err(|err| ProjectError::Io(io::Error::other(err)))?
+}
+
 pub(crate) async fn run<T, F>(session: &SharedSession, op: F) -> Result<T>
 where
     T: Send + 'static,
     F: FnOnce(&mut Session) -> Result<T> + Send + 'static,
 {
     let session = Arc::clone(session);
-    let result = tauri::async_runtime::spawn_blocking(move || {
-        op(&mut session.lock().unwrap_or_else(PoisonError::into_inner))
-    })
-    .await
-    .map_err(|err| ProjectError::Io(io::Error::other(err)))?;
+    let result =
+        blocking(move || op(&mut session.lock().unwrap_or_else(PoisonError::into_inner))).await;
     if let Err(err) = &result {
         log::warn!("project command failed: {err}");
     }
@@ -674,17 +682,21 @@ pub async fn vj_mappings_import(
 /// Moves a level or a clip's transform as a fader or a drag goes, without the project going back
 /// and forth; `vj_edit` keeps the value when the hand lets go.
 #[tauri::command]
-pub fn vj_preview(
+pub async fn vj_preview(
     app: AppHandle,
     session: State<'_, SharedSession>,
     op: xhape_project::VjOp,
 ) -> Result<()> {
-    session
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .preview_vj(op)?;
-    crate::vj_audio::refresh(&app);
-    Ok(())
+    let session = Arc::clone(&session);
+    blocking(move || {
+        session
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .preview_vj(op)?;
+        crate::vj_audio::refresh(&app);
+        Ok(())
+    })
+    .await
 }
 
 /// What the inspector and the effects browser are drawn from: how many effects a stack holds, the

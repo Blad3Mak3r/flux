@@ -154,6 +154,7 @@ impl VideoOutput {
         let cache = crate::video_commands::video_cache(app).map_err(|err| err.to_string())?;
         ensure_deck(&self.deck, app)?;
         let deck = Arc::clone(&self.deck);
+        let shared_frame = Arc::clone(&self.frame);
         let (ready_tx, ready_rx) = std::sync::mpsc::channel();
         let (width, height) = unpack(size.load(Ordering::Relaxed));
         let transport = Arc::clone(&app.state::<SharedOutput>());
@@ -166,10 +167,13 @@ impl VideoOutput {
         let pattern = Arc::clone(&self.pattern);
         let controls = Arc::clone(&self.controls);
         let screen_id = self.screen.clone();
+        let app = app.clone();
         let render = move |screen| Render {
+            app,
             screen,
             screen_id,
             deck,
+            shared_frame,
             session,
             cache,
             transport,

@@ -16,13 +16,14 @@ pub enum BeatOp {
 
 /// Pauses, resyncs or nudges the beat clock, and answers with what the grid plays.
 #[tauri::command]
-pub fn vj_beat(
+pub async fn vj_beat(
     app: AppHandle,
     session: State<'_, SharedSession>,
     grid: State<'_, SharedGrid>,
     op: BeatOp,
 ) -> Result<GridState> {
-    beat(&app, &session, &grid, op)
+    let (session, grid) = (Arc::clone(&session), Arc::clone(&grid));
+    blocking(move || beat(&app, &session, &grid, op)).await
 }
 
 /// Does `op` to the beat clock, as [`vj_beat`] and a controller mapped to a tempo button do.

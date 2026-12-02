@@ -289,3 +289,25 @@ fn items_should_mix_a_layer_and_a_transition_with_their_graphs_and_keep_what_is_
     };
     assert!(top.mixer.is_none());
 }
+
+#[test]
+fn a_grid_frame_is_shared_only_while_young_and_for_the_same_revision_and_size() {
+    let made = Instant::now();
+    let last = SharedGrid {
+        at: made,
+        revision: 7,
+        size: (1920, 1080),
+        frame: Arc::default(),
+    };
+    let soon = made + SHARED_FRAME / 2;
+    // Each window copies the grid for itself: the copies are different `Arc`s of one revision.
+    let (a, b) = (
+        Arc::new(xhape_project::vj::Vj::default()),
+        Arc::new(xhape_project::vj::Vj::default()),
+    );
+    assert!(!Arc::ptr_eq(&a, &b));
+    assert!(last.serves(7, (1920, 1080), soon));
+    assert!(!last.serves(7, (1920, 1080), made + SHARED_FRAME * 2));
+    assert!(!last.serves(7, (1280, 720), soon), "another size");
+    assert!(!last.serves(8, (1920, 1080), soon), "another revision");
+}

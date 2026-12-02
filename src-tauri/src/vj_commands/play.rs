@@ -8,6 +8,17 @@ fn grid_of(session: &SharedSession) -> Result<Vj> {
         .ok_or_else(|| ProjectError::Invalid("only a VJ project has a grid".into()))
 }
 
+/// [`play`] on the blocking pool, for the commands of the window.
+pub(crate) async fn play_off(
+    app: AppHandle,
+    session: &SharedSession,
+    grid: &SharedGrid,
+    change: impl FnOnce(&mut GridPlay, &Vj, Tick) -> Result<()> + Send + 'static,
+) -> Result<GridState> {
+    let (session, grid) = (Arc::clone(session), Arc::clone(grid));
+    blocking(move || play(&app, &session, &grid, change)).await
+}
+
 /// Applies `change` to what the grid plays, with the grid as the project has it, and answers with
 /// the new state.
 pub(crate) fn play(
