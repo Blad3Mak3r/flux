@@ -32,6 +32,7 @@ mod vj_control;
 mod vj_hardware;
 mod vj_layout_commands;
 mod vj_link;
+mod vj_media_tempos;
 mod vj_osc_feedback;
 mod vj_presets_commands;
 mod vj_record;

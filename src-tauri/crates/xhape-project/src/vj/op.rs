@@ -199,6 +199,11 @@ pub enum VjOp {
         group: String,
         on: bool,
     },
+    /// Records or clears the original tempo of a video asset.
+    SetVideoBpm {
+        asset: String,
+        value: String,
+    },
     /// The tempo of the show, in beats a minute.
     SetBpm {
         bpm: f64,

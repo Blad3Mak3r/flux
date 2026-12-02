@@ -9,7 +9,7 @@ pub async fn vj_launch(
     clip: String,
 ) -> Result<GridState> {
     play_off(app, &session, &grid, move |play, vj, now| {
-        if play.launch(vj, &clip, now) {
+        if play.request_clip(vj, &clip, now) {
             Ok(())
         } else {
             Err(ProjectError::Invalid(format!("no clip {clip}")))
@@ -85,7 +85,7 @@ pub async fn vj_launch_column(
     column: String,
 ) -> Result<GridState> {
     play_off(app, &session, &grid, move |play, vj, now| {
-        if play.launch_column(vj, &column, now) {
+        if play.request_column(vj, &column, None, now) {
             Ok(())
         } else {
             Err(ProjectError::Invalid(format!("no column {column}")))
@@ -104,7 +104,7 @@ pub async fn vj_launch_group_column(
     column: String,
 ) -> Result<GridState> {
     play_off(app, &session, &grid, move |play, vj, now| {
-        if play.launch_group_column(vj, &group, &column, now) {
+        if play.request_column(vj, &column, Some(&group), now) {
             Ok(())
         } else {
             Err(ProjectError::Invalid(format!(

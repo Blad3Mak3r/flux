@@ -36,6 +36,7 @@ fn video_asset(file: &Path) -> Result<VideoAsset> {
         .ok_or_else(|| ProjectError::Invalid("video file name is not valid UTF-8".into()))?;
     let id = Uuid::new_v4().to_string();
     let asset = VideoAsset {
+        bpm: None,
         name: file.file_stem().map_or_else(
             || file_name.to_owned(),
             |stem| stem.to_string_lossy().into_owned(),
@@ -269,6 +270,7 @@ impl Session {
                 .unwrap_or(&slot.name)
                 .to_owned();
             *slot = VideoAsset {
+                bpm: None,
                 id: id.clone(),
                 name: slot.name.clone(),
                 file: format!("{VIDEO_DIR}{id}_{stem}.{extension}"),

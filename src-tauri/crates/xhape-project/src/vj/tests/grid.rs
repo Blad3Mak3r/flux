@@ -571,3 +571,21 @@ fn duplicate_should_work_on_a_global_layer() {
     run(&mut project, VjOp::DuplicateClip { clip: id }, &mut new_id);
     assert_eq!(filled(&project, 3), [0, 1]);
 }
+
+#[test]
+fn video_bpm_is_validated_and_saved_with_the_asset() {
+    let (mut project, mut new_id) = vj_project();
+    let op = |value: &str| VjOp::SetVideoBpm {
+        asset: "v1".into(),
+        value: value.into(),
+    };
+    run(&mut project, op("127.456"), &mut new_id);
+    assert_eq!(project.videos[0].bpm, Some(127.46));
+    let json = serde_json::to_string(&project).unwrap();
+    let restored: Project = serde_json::from_str(&json).unwrap();
+    assert_eq!(restored.videos[0].bpm, Some(127.46));
+    assert!(apply(&mut project, op("NaN"), &mut new_id).is_err());
+    assert!(apply(&mut project, op("10"), &mut new_id).is_err());
+    run(&mut project, op(""), &mut new_id);
+    assert_eq!(project.videos[0].bpm, None);
+}

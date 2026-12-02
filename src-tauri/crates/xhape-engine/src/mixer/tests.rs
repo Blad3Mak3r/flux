@@ -5,6 +5,7 @@ use xhape_project::{AudioClip, ClipOp, FrameRate, Track, apply_clip_op};
 fn video_clips_should_sound_through_their_track_like_audio_clips() {
     let mut project = Project::new("Show", FrameRate::Fps25);
     project.videos.push(VideoAsset {
+        bpm: None,
         id: "v1".into(),
         name: "Intro".into(),
         file: "video/intro.mp4".into(),

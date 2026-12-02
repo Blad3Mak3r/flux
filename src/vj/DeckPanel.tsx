@@ -209,7 +209,7 @@ function MasterBar() {
   const t = useT();
   const master = useVj((vj) => vj.play.master);
   const blackout = useVj((vj) => vj.play.blackout);
-  const canStop = useVj((vj) => vj.play.playing.some((clip) => !clip.stopping));
+  const canStop = useVj((vj) => vj.play.hasPending || vj.play.playing.some((clip) => !clip.stopping));
   const hasClips = useVj((vj) => vj.play.playing.length > 0);
   return (
     <div className="vj-master-bar">

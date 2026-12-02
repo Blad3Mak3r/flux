@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, PoisonError};
 
 use serde::Serialize;
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use crate::commands::{SharedSession, run};
 use crate::live_commands::samples_of;
@@ -104,6 +104,7 @@ fn stage(
 /// not media, or does not open, is counted as left out.
 #[tauri::command]
 pub async fn project_drop_vj(
+    app: AppHandle,
     session: State<'_, SharedSession>,
     project: Project,
     paths: Vec<PathBuf>,
@@ -113,8 +114,10 @@ pub async fn project_drop_vj(
     log::info!("{} files dropped on the grid", paths.len());
     run(&session, move |s| {
         let files = grid_media(&paths);
-        s.update(project);
+        let tempos = crate::vj_media_tempos::load(&app)?;
+        s.update(project.clone());
         let state = s.drop_on_grid(&files, &layer, at)?;
+        let state = crate::vj_media_tempos::restore(&tempos, &project, s, state);
         Ok(DropPlaced {
             state,
             skipped: paths.len() - files.len(),
@@ -127,6 +130,7 @@ pub async fn project_drop_vj(
 /// step. What is not media is counted as left out.
 #[tauri::command]
 pub async fn project_add_vj_media(
+    app: AppHandle,
     session: State<'_, SharedSession>,
     project: Project,
     paths: Vec<PathBuf>,
@@ -134,8 +138,10 @@ pub async fn project_add_vj_media(
     log::info!("{} files added to the media", paths.len());
     run(&session, move |s| {
         let files = grid_media(&paths);
-        s.update(project);
+        let tempos = crate::vj_media_tempos::load(&app)?;
+        s.update(project.clone());
         let state = s.add_vj_media(&files)?;
+        let state = crate::vj_media_tempos::restore(&tempos, &project, s, state);
         Ok(DropPlaced {
             state,
             skipped: paths.len() - files.len(),

@@ -593,7 +593,7 @@ A VJ show and a cue show are two apps in one, and their `project.json` files hav
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `videos` | as above | The videos and images the grid plays, linked by path (`link`) or, in an older show, bundled under `video/`. |
+| `videos` | as above, plus `bpm?: number` | The videos and images the grid plays, linked by path (`link`) or, in an older show, bundled under `video/`. An optional original tempo (20–400 BPM) belongs to the video asset and is shared by clips referring to it. |
 | `tempo` | `{ bpm, beatsPerBar, click }` | The show's tempo. |
 | `timecode` | `{ frameRate, start }` | The timecode of the show's internal clock. |
 | `screens`, `composition` | as `output.screens` / `output.composition` | Where the picture goes (Advanced Output). |
