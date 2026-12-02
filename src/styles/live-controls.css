@@ -3,7 +3,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
+  margin-inline-start: auto;
   flex: none;
 }
 
@@ -11,23 +11,23 @@
   position: relative;
   overflow: hidden;
   user-select: none;
-}
 
-/* The bar that fills while a hold button is held: letting go early empties it again. */
-.hold-button::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 3px;
-  background: var(--signal);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 120ms var(--ease);
-}
+  /* The bar that fills while a hold button is held: letting go early empties it again. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: var(--signal);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 120ms var(--ease);
+  }
 
-.hold-button[data-holding="true"]::after {
-  transform: scaleX(1);
-  transition: transform 700ms linear;
+  &[data-holding="true"]::after {
+    transform: scaleX(1);
+    transition: transform 700ms linear;
+  }
 }
 
 .show-lock .icon {
@@ -38,82 +38,82 @@
   background: var(--signal);
   border-color: var(--signal);
   color: var(--panel-lo);
-}
 
-.show-lock.hold-button::after {
-  background: var(--panel-lo);
+  &::after {
+    background: var(--panel-lo);
+  }
 }
 
 .live[data-locked="true"] > .screen-bar {
-  border-bottom: 2px solid var(--signal);
+  border-block-end: 2px solid var(--signal);
 }
 
 .button.panic {
   background: transparent;
   border-color: var(--signal);
   color: var(--signal);
-}
 
-.button.panic:hover:not(:disabled) {
-  background: oklch(0.3 0.09 32);
+  &:hover:not(:disabled) {
+    background: oklch(0.3 0.09 32);
+  }
 }
 
 .dialog.ltc-dialog {
   min-width: 340px;
-}
 
-.dialog.ltc-dialog .field {
-  margin-bottom: 14px;
-}
+  & .field {
+    margin-block-end: 14px;
+  }
 
-.dialog.ltc-dialog .field input[type="number"] {
-  width: 100%;
-  height: 32px;
-  padding: 0 8px;
-  background: var(--screen);
-  border: 1px solid var(--rule-strong);
-  border-radius: 2px;
+  & .field input[type="number"] {
+    width: 100%;
+    height: 32px;
+    padding: 0 8px;
+    background: var(--screen);
+    border: 1px solid var(--rule-strong);
+    border-radius: 2px;
+  }
 }
 
 .live-search {
   position: relative;
   flex: none;
   padding: 6px 16px;
-  border-bottom: 1px solid var(--rule);
-}
+  border-block-end: 1px solid var(--rule);
 
-.live-search input {
-  width: 100%;
-  height: 28px;
-  padding: 0 8px;
-  background: var(--screen);
-  border: 1px solid var(--rule-strong);
-  border-radius: 2px;
+  & input {
+    width: 100%;
+    height: 28px;
+    padding: 0 8px;
+    background: var(--screen);
+    border: 1px solid var(--rule-strong);
+    border-radius: 2px;
+  }
 }
 
 .live-search-results {
   position: absolute;
   z-index: 5;
-  inset: 100% 16px auto 16px;
+  inset: 100% 16px auto;
   max-height: 260px;
   overflow-y: auto;
   background: var(--panel-hi);
   border: 1px solid var(--rule-strong);
   box-shadow: 0 8px 20px oklch(0 0 0 / 0.4);
-}
 
-.live-search-results button {
-  display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 8px;
-  text-align: left;
-}
+  & button {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 8px;
+    text-align: start;
+  }
 
-.live-search-results button[data-active="true"] {
-  background: oklch(0.35 0.016 250);
+  & button[data-active="true"] {
+    background: oklch(0.35 0.016 250);
+  }
 }
 
 .live-search-name {

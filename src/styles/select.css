@@ -12,7 +12,7 @@
   background: var(--screen);
   border: 1px solid var(--rule-strong);
   border-radius: 2px;
-  text-align: left;
+  text-align: start;
   white-space: nowrap;
 }
 
@@ -26,11 +26,11 @@
   display: grid;
   flex: none;
   color: var(--ink-dim);
-}
 
-.select-chevron svg {
-  width: 12px;
-  height: 12px;
+  & svg {
+    width: 12px;
+    height: 12px;
+  }
 }
 
 .select[aria-expanded="true"] {
@@ -78,11 +78,11 @@ input:disabled {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-dim);
-}
 
-.legend::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--rule);
+  &::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--rule);
+  }
 }

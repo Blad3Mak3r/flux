@@ -9,8 +9,38 @@
   height: 44px;
   padding: 0 0 0 14px;
   background: var(--panel-lo);
-  border-bottom: 2px solid var(--rule);
+  border-block-end: 2px solid var(--rule);
   transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+
+  /* Live is the show on stage: the whole bar takes a vermilion ground, so the mode is never in doubt. */
+  &[data-view="live"] {
+    background: oklch(0.3 0.09 32);
+    border-block-end-color: var(--signal);
+  }
+
+  &[data-view="live"] button:hover:not(:disabled),
+  &[data-view="live"] button[aria-expanded="true"] {
+    background: oklch(1 0 0 / 0.1);
+    border-color: oklch(1 0 0 / 0.16);
+  }
+
+  & .window-button:hover:not(:disabled) {
+    background: var(--panel-hi);
+    border: 0;
+    color: var(--ink);
+  }
+
+  /* Close is the one irreversible button: inverted to ink on hover, never vermilion. */
+  & .window-button[data-role="close"]:hover:not(:disabled) {
+    background: var(--ink);
+    color: var(--panel-lo);
+  }
+
+  & button:hover:not(:disabled),
+  & button[aria-expanded="true"] {
+    background: var(--panel-hi);
+    border-color: var(--rule);
+  }
 }
 
 .menubar-start {
@@ -27,18 +57,6 @@
   min-width: 0;
 }
 
-/* Live is the show on stage: the whole bar takes a vermilion ground, so the mode is never in doubt. */
-.menubar[data-view="live"] {
-  background: oklch(0.3 0.09 32);
-  border-bottom-color: var(--signal);
-}
-
-.menubar[data-view="live"] button:hover:not(:disabled),
-.menubar[data-view="live"] button[aria-expanded="true"] {
-  background: oklch(1 0 0 / 0.1);
-  border-color: oklch(1 0 0 / 0.16);
-}
-
 .brand {
   display: flex;
   align-items: center;
@@ -47,12 +65,12 @@
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.16em;
-}
 
-.brand img {
-  display: block;
-  height: 18px;
-  width: auto;
+  & img {
+    display: block;
+    height: 18px;
+    width: auto;
+  }
 }
 
 .brand-button {
@@ -64,13 +82,13 @@
   padding: 0;
   background: none;
   border: 0;
-}
 
-/* The menu bar's own button rule gives every button 10px of padding: the symbol would sit that far
-   in from the bar's edge. Pull the hover box out so the symbol itself lines up with the bar. */
-.menubar .brand-button {
-  margin-left: -6px;
-  padding: 0 6px;
+  /* The menu bar's own button rule gives every button 10px of padding: the symbol would sit that far
+     in from the bar's edge. Pull the hover box out so the symbol itself lines up with the bar. */
+  .menubar & {
+    margin-inline-start: -6px;
+    padding: 0 6px;
+  }
 }
 
 .dialog.about {
@@ -78,14 +96,58 @@
   width: 380px;
   max-width: 92vw;
   padding: 0;
-}
 
-.dialog.about[open] {
-  display: grid;
-}
+  &[open] {
+    display: grid;
+  }
 
-.dialog.about p {
-  margin-bottom: 0;
+  & p {
+    margin-block-end: 0;
+  }
+
+  & .about-head h2 {
+    margin: 0;
+    font-size: 20px;
+    letter-spacing: 0.18em;
+  }
+
+  & .about-tagline {
+    color: var(--ink-dim);
+  }
+
+  & .about-meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin-block-start: 6px;
+    font-size: 12px;
+    color: var(--ink-faint);
+  }
+
+  & .about-trademark {
+    font-size: 11px;
+  }
+
+  & .about-update-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 2.8em;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  & .about-update-detail {
+    margin-block-start: -6px;
+    padding-inline-start: 20px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 11px var(--font-measure);
+    color: var(--ink-faint);
+  }
 }
 
 .about-close {
@@ -101,37 +163,12 @@
   gap: 6px;
   padding: 32px 28px 24px;
   text-align: center;
-}
 
-.about-head img {
-  height: 40px;
-  width: auto;
-  margin-bottom: 8px;
-}
-
-.dialog.about .about-head h2 {
-  margin: 0;
-  font-size: 20px;
-  letter-spacing: 0.18em;
-}
-
-.dialog.about .about-tagline {
-  color: var(--ink-dim);
-}
-
-.dialog.about .about-meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--ink-faint);
-}
-
-.dialog.about .about-trademark {
-  font-size: 11px;
+  & img {
+    height: 40px;
+    width: auto;
+    margin-block-end: 8px;
+  }
 }
 
 .about-version {
@@ -150,29 +187,27 @@
   padding: 18px 28px 22px;
   background: var(--panel-lo);
   border-block: 1px solid var(--rule);
-}
 
-.dialog.about .about-update-status {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  min-height: 2.8em;
-  color: var(--ink);
-  overflow-wrap: anywhere;
+  & .lamp[data-state="cue"] {
+    background: var(--amber);
+    border-color: var(--amber);
+  }
+
+  &[data-step="checking"] .lamp {
+    animation: about-lamp 900ms steps(2, jump-none) infinite;
+  }
+
+  & progress {
+    display: block;
+    width: 100%;
+    height: 4px;
+    accent-color: var(--amber);
+  }
 }
 
 .about-update-status .lamp {
   flex: none;
-  margin-top: 4px;
-}
-
-.about-update .lamp[data-state="cue"] {
-  background: var(--amber);
-  border-color: var(--amber);
-}
-
-.about-update[data-step="checking"] .lamp {
-  animation: about-lamp 900ms steps(2, jump-none) infinite;
+  margin-block-start: 4px;
 }
 
 @keyframes about-lamp {
@@ -180,23 +215,6 @@
     background: var(--amber-dim);
     border-color: var(--amber-dim);
   }
-}
-
-.dialog.about .about-update-detail {
-  margin-top: -6px;
-  padding-left: 20px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 11px var(--font-measure);
-  color: var(--ink-faint);
-}
-
-.about-update progress {
-  display: block;
-  width: 100%;
-  height: 4px;
-  accent-color: var(--amber);
 }
 
 .about-update-actions,
@@ -255,57 +273,39 @@
 /* The menu bar doubles as the title bar: text and gaps drag the window, controls do not. */
 .menubar {
   user-select: none;
+
+  & .window-button {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 100%;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    color: var(--ink-dim);
+  }
+
+  & button {
+    white-space: nowrap;
+    height: 28px;
+    padding: 0 10px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 2px;
+  }
+
+  & .icon-button {
+    width: 28px;
+    padding: 0;
+  }
 }
 
 .menu-end {
-  padding-right: 12px;
+  padding-inline-end: 12px;
 }
 
 .window-controls {
   display: flex;
   align-self: stretch;
-}
-
-.menubar .window-button {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 100%;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  color: var(--ink-dim);
-}
-
-.menubar .window-button:hover:not(:disabled) {
-  background: var(--panel-hi);
-  border: 0;
-  color: var(--ink);
-}
-
-/* Close is the one irreversible button: inverted to ink on hover, never vermilion. */
-.menubar .window-button[data-role="close"]:hover:not(:disabled) {
-  background: var(--ink);
-  color: var(--panel-lo);
-}
-
-.menubar button {
-  white-space: nowrap;
-  height: 28px;
-  padding: 0 10px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 2px;
-}
-
-.menubar button:hover:not(:disabled),
-.menubar button[aria-expanded="true"] {
-  background: var(--panel-hi);
-  border-color: var(--rule);
-}
-
-.menubar .icon-button {
-  width: 28px;
-  padding: 0;
 }

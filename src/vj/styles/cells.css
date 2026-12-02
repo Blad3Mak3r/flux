@@ -7,14 +7,17 @@
   gap: 0;
   background: var(--vj-well);
   border-radius: 2px;
+
+  & .vj-pick { position: static; flex: none; height: 24px; background: var(--vj-row); }
+  &::after { content: ""; position: absolute; inset: 0; border-radius: 2px; pointer-events: none; }
+  &.over::after { box-shadow: inset 0 0 0 2px var(--ink-dim); }
+  &.sel::after { box-shadow: inset 0 0 0 2px var(--phosphor); }
 }
 
-.vj-slot-pic { flex: 1; min-height: 0; background: var(--vj-black); border-radius: 2px 2px 0 0; }
-.vj-slot .vj-pick { position: static; flex: none; height: 24px; background: var(--vj-row); }
-.vj-slot-pic:hover { background: var(--vj-well); box-shadow: inset 0 0 0 1px var(--rule-strong); }
-.vj-slot::after { content: ""; position: absolute; inset: 0; border-radius: 2px; pointer-events: none; }
-.vj-slot.over::after { box-shadow: inset 0 0 0 2px var(--ink-dim); }
-.vj-slot.sel::after { box-shadow: inset 0 0 0 2px var(--phosphor); }
+.vj-slot-pic {
+  flex: 1; min-height: 0; background: var(--vj-black); border-radius: 2px 2px 0 0;
+  &:hover { background: var(--vj-well); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+}
 
 .vj-clip {
   position: relative;
@@ -22,18 +25,27 @@
   background: var(--vj-black);
   border-radius: 2px;
   user-select: none;
+
+  /* The picture fits inside the area, at 16:9, on black. */
+  & .vj-thumb { position: absolute; inset-inline: 0; top: 50%; aspect-ratio: 16 / 9; transform: translateY(-50%); filter: saturate(0.92) brightness(0.9); }
+  &.on-air .vj-thumb { filter: none; }
+  & .vj-pick { cursor: grab; }
+  &.on-air .vj-pick { color: oklch(0.16 0.03 32); background: var(--signal); box-shadow: none; }
+  &.on-air .vj-cn, &.on-air .vj-cm { color: oklch(0.16 0.03 32); }
+  &::after { content: ""; position: absolute; inset: 0; border-radius: 2px; pointer-events: none; box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.06); }
+  &.sel::after { box-shadow: inset 0 0 0 2px var(--phosphor); }
+  &.on-air::after { box-shadow: inset 0 0 0 1px var(--signal); }
+  &.on-air.sel::after { box-shadow: inset 0 0 0 2px var(--phosphor); }
+  &.over::after { box-shadow: inset 0 0 0 2px var(--ink-dim); }
 }
 
 .vj-pic { position: absolute; inset: 0 0 24px; overflow: hidden; }
-/* The picture fits inside the area, at 16:9, on black. */
-.vj-clip .vj-thumb { position: absolute; left: 0; right: 0; top: 50%; aspect-ratio: 16 / 9; transform: translateY(-50%); filter: saturate(0.92) brightness(0.9); }
-.vj-clip.on-air .vj-thumb { filter: none; }
 .vj-shade { display: none; }
-.vj-pick { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 6px; padding: 0 6px; height: 24px; background: var(--vj-row); cursor: default; }
-.vj-clip .vj-pick { cursor: grab; }
-.vj-pick .inline-name { height: 18px; font-size: 11px; }
-.vj-pick:hover { background: var(--vj-ctl); box-shadow: inset 0 1px 0 var(--phosphor); }
-.vj-clip.on-air .vj-pick { color: oklch(0.16 0.03 32); background: var(--signal); box-shadow: none; }
+.vj-pick {
+  position: absolute; inset-inline: 0; bottom: 0; display: flex; align-items: center; gap: 6px; padding: 0 6px; height: 24px; background: var(--vj-row); cursor: default;
+  & .inline-name { height: 18px; font-size: 11px; }
+  &:hover { background: var(--vj-ctl); box-shadow: inset 0 1px 0 var(--phosphor); }
+}
 
 .vj-cn {
   flex: 1;
@@ -46,13 +58,7 @@
   white-space: nowrap;
 }
 
-.vj-clip.on-air .vj-cn, .vj-clip.on-air .vj-cm { color: oklch(0.16 0.03 32); }
 .vj-cm { flex: none; color: var(--ink-faint); font: 10px var(--font-measure); }
-.vj-clip::after { content: ""; position: absolute; inset: 0; border-radius: 2px; pointer-events: none; box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.06); }
-.vj-clip.sel::after { box-shadow: inset 0 0 0 2px var(--phosphor); }
-.vj-clip.on-air::after { box-shadow: inset 0 0 0 1px var(--signal); }
-.vj-clip.on-air.sel::after { box-shadow: inset 0 0 0 2px var(--phosphor); }
-.vj-clip.over::after { box-shadow: inset 0 0 0 2px var(--ink-dim); }
 
 .vj-air {
   position: absolute;
@@ -67,9 +73,10 @@
   font: 600 10.5px var(--font-measure);
   background: var(--signal);
   border-radius: 2px;
+
+  & .icon { width: 12px; height: 12px; }
 }
 
-.vj-air .icon { width: 12px; height: 12px; }
 .vj-clip .vj-bar { height: 3px; }
 
 /* Decks */
@@ -88,25 +95,28 @@
   background: var(--vj-well);
   border: 0;
   border-radius: 2px;
+
+  &.on { color: var(--ink); font-weight: 600; background: var(--vj-ctl-hi); }
+  &.add { padding: 0 8px; color: var(--ink-faint); }
+  & .icon { width: 12px; height: 12px; }
 }
 
-.vj-deck.on { color: var(--ink); font-weight: 600; background: var(--vj-ctl-hi); }
-.vj-deck.add { padding: 0 8px; color: var(--ink-faint); }
-.vj-deck .icon { width: 12px; height: 12px; }
 .vj-count { color: var(--ink-faint); font-size: 10.5px; font-weight: 400; }
 .vj-tips { color: var(--ink-faint); white-space: nowrap; }
 /* A tip is a nicety: below this width the status bar keeps its room for the real messages. */
-@media (max-width: 1399px) { .vj-tips { display: none; } }
+@media (width <= 1399px) { .vj-tips { display: none; } }
 
 .app[data-vj] .statusbar .message { flex: 1; min-width: 0; }
 .app[data-vj] .statusbar .measure { gap: 12px; }
-.vj-stats { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
-.vj-stats > span { display: inline-flex; align-items: baseline; gap: 4px; }
-.vj-stats > span > span { color: var(--ink-faint); font-size: 10px; font-weight: 600; letter-spacing: 0.06em; }
-.vj-stats b { min-width: 3ch; color: var(--ink); text-align: right; }
-.vj-stats i { color: var(--rule-strong); font-style: normal; }
+.vj-stats {
+  display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+  & > span { display: inline-flex; align-items: baseline; gap: 4px; }
+  & > span > span { color: var(--ink-faint); font-size: 10px; font-weight: 600; letter-spacing: 0.06em; }
+  & b { min-width: 3ch; color: var(--ink); text-align: end; }
+  & i { color: var(--rule-strong); font-style: normal; }
+}
 
-@media (max-width: 1100px) {
+@media (width <= 1100px) {
   .app[data-vj] .statusbar { gap: 10px; padding-inline: 10px; }
   .vj-stats { gap: 4px; }
 }
@@ -115,5 +125,7 @@
 .vj-clip.ins-before, .vj-slot.ins-before { box-shadow: -3px 0 0 var(--phosphor); }
 .vj-clip.ins-after, .vj-slot.ins-after { box-shadow: 3px 0 0 var(--phosphor); }
 /* After the last column of a layer: it shows only while a drag is over it. */
-.vj-end { border-radius: 2px; }
-.vj-end.over { box-shadow: inset 0 0 0 2px var(--phosphor); background: oklch(0.87 0.17 128 / 0.08); }
+.vj-end {
+  border-radius: 2px;
+  &.over { box-shadow: inset 0 0 0 2px var(--phosphor); background: oklch(0.87 0.17 128 / 0.08); }
+}

@@ -16,30 +16,50 @@
   background: var(--screen);
   border: 2px solid var(--rule-strong);
   user-select: none;
-}
 
-.launcher::before,
-.launcher::after {
-  content: "";
-  position: absolute;
-  inset: -60%;
-  z-index: -2;
-  pointer-events: none;
-  will-change: transform;
-}
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -60%;
+    z-index: -2;
+    pointer-events: none;
+    will-change: transform;
+  }
 
-.launcher::before {
-  background:
+  &::before {
+    background:
     radial-gradient(closest-side at 72% 64%, oklch(0.87 0.17 128 / 0.26), transparent),
     radial-gradient(closest-side at 30% 34%, oklch(0.36 0.05 205 / 0.85), transparent);
-  animation: launcher-drift-a 14s ease-in-out infinite alternate;
-}
+    animation: launcher-drift-a 14s ease-in-out infinite alternate;
+  }
 
-.launcher::after {
-  background:
+  &::after {
+    background:
     radial-gradient(closest-side at 62% 30%, oklch(0.82 0.15 78 / 0.18), transparent),
     radial-gradient(closest-side at 40% 72%, oklch(0.6 0.12 128 / 0.16), transparent);
-  animation: launcher-drift-b 21s ease-in-out infinite alternate;
+    animation: launcher-drift-b 21s ease-in-out infinite alternate;
+  }
+
+  & .brand img {
+    height: 30px;
+  }
+
+  & .brand {
+    font-size: 22px;
+    gap: 12px;
+  }
+
+  & .dot-matrix {
+    padding: 10px 14px;
+    background: var(--screen);
+    border: 1px solid var(--rule-strong);
+  }
+
+  & .message {
+    max-width: 100%;
+    white-space: normal;
+  }
 }
 
 @keyframes launcher-drift-a {
@@ -74,14 +94,14 @@
 .launcher-sweep {
   position: absolute;
   inset: 0;
-  border-right: 2px solid var(--phosphor);
+  border-inline-end: 2px solid var(--phosphor);
   opacity: 0.55;
   animation: launcher-sweep 2.4s linear infinite;
   transition: opacity 400ms var(--ease);
-}
 
-.launcher[data-finished] .launcher-sweep {
-  opacity: 0;
+  .launcher[data-finished] & {
+    opacity: 0;
+  }
 }
 
 @keyframes launcher-sweep {
@@ -93,38 +113,18 @@
   }
 }
 
-.launcher .brand img {
-  height: 30px;
-}
-
-.launcher .brand {
-  font-size: 22px;
-  gap: 12px;
-}
-
-.launcher .dot-matrix {
-  padding: 10px 14px;
-  background: var(--screen);
-  border: 1px solid var(--rule-strong);
-}
-
 .startup {
   display: grid;
   gap: 8px;
   width: 100%;
-}
 
-.startup li {
-  display: grid;
-  grid-template-columns: 10px 9em 6em minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-}
-
-.launcher .message {
-  max-width: 100%;
-  white-space: normal;
+  & li {
+    display: grid;
+    grid-template-columns: 10px 9em 6em minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+  }
 }
 
 .welcome {
@@ -132,6 +132,11 @@
   grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
   border: 2px solid var(--rule-strong);
+
+  /* The menu bar's last column is as wide as its first: the window buttons go to its far end. */
+  & .menubar .window-controls {
+    justify-self: end;
+  }
 }
 
 .welcome-body {
@@ -141,17 +146,17 @@
   min-height: 0;
   padding: 24px;
   overflow-y: auto;
-}
 
-.welcome-body section {
-  display: grid;
-  gap: 10px;
-}
+  & section {
+    display: grid;
+    gap: 10px;
+  }
 
-.welcome-body > .message {
-  overflow: visible;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  & > .message {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .recents {
@@ -165,7 +170,7 @@
   align-items: center;
   gap: 12px 24px;
   padding: 12px 0;
-  border-bottom: 1px solid var(--rule);
+  border-block-end: 1px solid var(--rule);
 }
 
 .recovery-detail {
@@ -173,16 +178,16 @@
   gap: 4px;
   min-width: 0;
   flex: 1 1 240px;
+
+  & time {
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-dim);
+    font-size: 12px;
+  }
 }
 
 .recovery-path {
   overflow-wrap: anywhere;
-  color: var(--ink-dim);
-  font-size: 12px;
-}
-
-.recovery-detail time {
-  font-variant-numeric: tabular-nums;
   color: var(--ink-dim);
   font-size: 12px;
 }
@@ -207,18 +212,22 @@
   background: var(--panel-hi);
   border: 1px solid var(--rule);
   border-radius: 2px;
-  text-align: left;
+  text-align: start;
   transition: background-color 120ms var(--ease);
+
+  &:hover:not(:disabled) {
+    background: oklch(0.35 0.016 250);
+    border-color: var(--rule-strong);
+  }
+
+  &:disabled {
+    color: var(--ink-dim);
+  }
 }
 
 .welcome-titlebar-spacer {
   flex: 1 1 0;
   align-self: stretch;
-}
-
-/* The menu bar's last column is as wide as its first: the window buttons go to its far end. */
-.welcome .menubar .window-controls {
-  justify-self: end;
 }
 
 .project-badge {
@@ -233,15 +242,6 @@
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
-}
-
-.recent-open:hover:not(:disabled) {
-  background: oklch(0.35 0.016 250);
-  border-color: var(--rule-strong);
-}
-
-.recent-open:disabled {
-  color: var(--ink-dim);
 }
 
 .recent-name,
@@ -288,16 +288,16 @@
   border: 1px solid transparent;
   border-radius: 2px;
   color: var(--ink-dim);
-}
 
-.icon-button:hover:not(:disabled) {
-  background: var(--panel-hi);
-  border-color: var(--rule-strong);
-  color: var(--ink);
+  &:hover:not(:disabled) {
+    background: var(--panel-hi);
+    border-color: var(--rule-strong);
+    color: var(--ink);
+  }
 }
 
 .dialog-detail {
-  margin-bottom: 8px;
+  margin-block-end: 8px;
   overflow-wrap: anywhere;
   color: var(--ink);
 }

@@ -86,8 +86,10 @@
 }
 .vp-doc div[class*="language-"] { border: 1px solid var(--xhape-rule); }
 .vp-doc :not(pre) > code { color: var(--xhape-ink); border: 1px solid var(--xhape-rule); padding: 1px 5px; }
-.vp-doc a { text-underline-offset: 0.22em; text-decoration-thickness: 1px; text-decoration-color: var(--xhape-phosphor-dim); }
-.vp-doc a:hover { text-decoration-color: var(--xhape-phosphor); }
+.vp-doc a {
+  text-underline-offset: 0.22em; text-decoration-thickness: 1px; text-decoration-color: var(--xhape-phosphor-dim);
+  &:hover { text-decoration-color: var(--xhape-phosphor); }
+}
 
 /* Headings: the same wide, heavy display voice as the landing page. */
 .vp-doc h1, .vp-doc h2, .VPNavBarTitle .title {
@@ -98,17 +100,17 @@
   text-wrap: balance;
 }
 .vp-doc h1 { line-height: 1.08; }
-.vp-doc h2 { border-top: 1px solid var(--xhape-rule); }
+.vp-doc h2 { border-block-start: 1px solid var(--xhape-rule); }
 .vp-doc h3 { font-weight: 700; }
 .VPNavBarTitle .title { font-size: 15px; letter-spacing: 0.16em; font-stretch: 100%; }
 
 /* Tables: 1px rules, no zebra fill, legend-style header row; wide ones scroll inside their box. */
 .vp-doc table { display: block; overflow-x: auto; border-collapse: collapse; width: 100%; }
-.vp-doc th, .vp-doc td { border: 0; border-bottom: 1px solid var(--xhape-rule); padding: 10px 14px 10px 0; }
-.vp-doc tr, .vp-doc tr:nth-child(2n) { background: transparent; border-top: 0; }
+.vp-doc th, .vp-doc td { border: 0; border-block-end: 1px solid var(--xhape-rule); padding: 10px 14px 10px 0; }
+.vp-doc tr, .vp-doc tr:nth-child(2n) { background: transparent; border-block-start: 0; }
 .vp-doc th {
   background: transparent;
-  border-top: 1px solid var(--xhape-rule);
+  border-block-start: 1px solid var(--xhape-rule);
   font-size: 12px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -123,7 +125,7 @@ html { scrollbar-color: var(--xhape-rule-strong) var(--xhape-panel-lo); }
 .VPSidebarItem.is-active > .item > .link > .text,
 .VPSidebarItem.is-active > .item .text { color: var(--xhape-ink); font-weight: 700; }
 .VPSidebarItem.level-0.is-active > .item .indicator { background-color: var(--xhape-phosphor); }
-.VPFooter { background: var(--xhape-panel-lo); border-top: 1px solid var(--xhape-rule); }
+.VPFooter { background: var(--xhape-panel-lo); border-block-start: 1px solid var(--xhape-rule); }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }

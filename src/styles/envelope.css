@@ -1,4 +1,5 @@
-/* ---- Volume envelope: the line over a clip, and on the selected one its square points ---- */.envelope-line {
+/* ---- Volume envelope: the line over a clip, and on the selected one its square points ---- */
+.envelope-line {
   fill: none;
   stroke: var(--phosphor);
   stroke-width: 1.5;
@@ -7,10 +8,20 @@
 
 .envelope-point {
   pointer-events: none;
-}
 
-.clip-envelope[data-active="true"] .envelope-point {
-  pointer-events: all;
+  .clip-envelope[data-active="true"] & {
+    pointer-events: all;
+  }
+
+  &[data-active="true"],
+  &:focus-visible {
+    fill: var(--phosphor);
+    outline: none;
+  }
+
+  &:focus-visible {
+    stroke: var(--ink);
+  }
 }
 
 .envelope-point {
@@ -18,16 +29,6 @@
   stroke: var(--phosphor);
   stroke-width: 1.5;
   cursor: ns-resize;
-}
-
-.envelope-point[data-active="true"],
-.envelope-point:focus-visible {
-  fill: var(--phosphor);
-  outline: none;
-}
-
-.envelope-point:focus-visible {
-  stroke: var(--ink);
 }
 
 .envelope-readout {

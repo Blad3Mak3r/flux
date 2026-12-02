@@ -28,10 +28,10 @@
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-}
 
-.cue-head .cue-cue {
-  grid-column: span 2;
+  & .cue-cue {
+    grid-column: span 2;
+  }
 }
 
 .cue-list {
@@ -46,21 +46,55 @@
   height: 38px;
   background-color: transparent;
   border: 0;
-  border-bottom: 1px solid var(--grat-minor);
+  border-block-end: 1px solid var(--grat-minor);
   border-radius: 0;
   color: var(--ink);
   font: inherit;
   font-size: 14px;
-  text-align: left;
-}
+  text-align: start;
 
-.cue-row:hover {
-  background-color: var(--ghost);
-}
+  &:hover {
+    background-color: var(--ghost);
+  }
 
-.cue-row .cue-number {
-  font-size: 15px;
-  font-weight: 700;
+  & .cue-number {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  & .cue-track {
+    color: var(--ink-dim);
+    font-size: 13px;
+  }
+
+  & .cue-time,
+  & .cue-length {
+    color: var(--ink-dim);
+    font-size: 14px;
+  }
+
+  & .cue-time {
+    color: var(--ink);
+  }
+
+  &[data-status="next"] {
+    outline: 1px solid var(--amber);
+    outline-offset: -1px;
+  }
+
+  &[data-status="next"] .cue-name,
+  &[data-status="running"] .cue-name {
+    font-weight: 700;
+  }
+
+  &[data-status="muted"] {
+    outline: 1px dashed var(--rule-strong);
+    outline-offset: -1px;
+  }
+
+  &[data-status="muted"] .cue-name {
+    text-decoration: line-through;
+  }
 }
 
 .cue-state {
@@ -73,6 +107,15 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
+
+  /* Lamps say the state by shape as well as colour: filled, hollow or dashed, beside a printed word. */
+  & .lamp {
+    flex: none;
+  }
+
+  .cue-row[data-status="next"] & {
+    color: var(--amber);
+  }
 }
 
 .cue-title.marquee {
@@ -86,59 +129,44 @@
   white-space: nowrap;
 }
 
-.cue-row .cue-track {
-  color: var(--ink-dim);
-  font-size: 13px;
-}
-
-.cue-row .cue-time,
-.cue-row .cue-length {
-  color: var(--ink-dim);
-  font-size: 14px;
-}
-
-.cue-row .cue-time {
-  color: var(--ink);
-}
-
 /* The kind is told by the fill, as on the timeline: solid audio, hatched note. */
 .cue-kind {
   height: 14px;
   border: 1px solid var(--cue-c-dim);
   background-color: color-mix(in oklch, var(--cue-c) 40%, var(--screen));
-}
 
-.cue-kind[data-kind="note"] {
-  background-color: var(--screen);
-  background-image: repeating-linear-gradient(
+  &[data-kind="note"] {
+    background-color: var(--screen);
+    background-image: repeating-linear-gradient(
     135deg,
     color-mix(in oklch, var(--cue-c) 55%, transparent) 0 2px,
     transparent 2px 5px
   );
-}
+  }
 
-.cue-kind[data-kind="midi"] {
-  background-color: var(--cue-c-dim);
-}
+  &[data-kind="midi"] {
+    background-color: var(--cue-c-dim);
+  }
 
-.cue-kind[data-kind="osc"] {
-  background-color: var(--screen);
-  border-style: dashed;
-}
+  &[data-kind="osc"] {
+    background-color: var(--screen);
+    border-style: dashed;
+  }
 
-/* Upright bars, like the frames of a film strip. */
-.cue-kind[data-kind="video"] {
-  background-color: var(--screen);
-  background-image: repeating-linear-gradient(
+  /* Upright bars, like the frames of a film strip. */
+  &[data-kind="video"] {
+    background-color: var(--screen);
+    background-image: repeating-linear-gradient(
     90deg,
     color-mix(in oklch, var(--cue-c) 55%, transparent) 0 3px,
     transparent 3px 5px
   );
-}
+  }
 
-/* Lamps say the state by shape as well as colour: filled, hollow or dashed, beside a printed word. */
-.cue-state .lamp {
-  flex: none;
+  .cue-row[data-status="done"] &,
+  .cue-row[data-status="muted"] & {
+    opacity: 0.55;
+  }
 }
 
 .lamp[data-status="next"] {
@@ -149,11 +177,11 @@
 .lamp[data-status="running"] {
   background: var(--phosphor);
   border-color: var(--phosphor);
-}
 
-.live[data-playing="true"] .lamp[data-status="running"] {
-  background: var(--signal);
-  border-color: var(--signal);
+  .live[data-playing="true"] & {
+    background: var(--signal);
+    border-color: var(--signal);
+  }
 }
 
 .lamp[data-status="done"] {
@@ -164,20 +192,6 @@
 .lamp[data-status="muted"] {
   background: transparent;
   border: 1px dashed var(--ink-faint);
-}
-
-.cue-row[data-status="next"] {
-  outline: 1px solid var(--amber);
-  outline-offset: -1px;
-}
-
-.cue-row[data-status="next"] .cue-state {
-  color: var(--amber);
-}
-
-.cue-row[data-status="next"] .cue-name,
-.cue-row[data-status="running"] .cue-name {
-  font-weight: 700;
 }
 
 .cue-row[data-status="running"] {
@@ -195,20 +209,6 @@
   color: var(--ink-faint);
 }
 
-.cue-row[data-status="muted"] {
-  outline: 1px dashed var(--rule-strong);
-  outline-offset: -1px;
-}
-
-.cue-row[data-status="muted"] .cue-name {
-  text-decoration: line-through;
-}
-
-.cue-row[data-status="done"] .cue-kind,
-.cue-row[data-status="muted"] .cue-kind {
-  opacity: 0.55;
-}
-
 /* One quiet, thin scrollbar for every Live scroller, so nested lists do not stack heavy bars. */
 .live-ops-scroll, .cue-scroll, .show-running-order ol, .show-run-notes, .live-running-list, .live-notes-list { scrollbar-width: thin; }
 
@@ -217,61 +217,60 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  border-left: 1px solid var(--rule-strong);
-}
+  border-inline-start: 1px solid var(--rule-strong);
 
-.live-cues[data-layout="sidebar"] .live-cues-bar {
-  flex: none;
-  height: auto;
-  min-height: 32px;
-  padding: 6px 16px;
-  border-bottom: 1px solid var(--rule-strong);
-  background: var(--panel-lo);
-}
+  & .live-cues-bar {
+    flex: none;
+    height: auto;
+    min-height: 32px;
+    padding: 6px 16px;
+    border-block-end: 1px solid var(--rule-strong);
+    background: var(--panel-lo);
+  }
 
-.live-cues[data-layout="sidebar"] .live-hint {
-  min-width: 0;
-  text-align: right;
-}
+  & .live-hint {
+    min-width: 0;
+    text-align: end;
+  }
 
-.live-cues[data-layout="sidebar"] .cue-scroll {
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-}
+  & .cue-scroll {
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+  }
 
-.live-cues[data-layout="sidebar"] .cue-row {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  grid-template-areas:
+  & .cue-row {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-areas:
     "number name name"
     ". state time"
     "kind track length";
-  align-items: center;
-  column-gap: 12px;
-  row-gap: 3px;
-  height: auto;
-  min-height: 72px;
-  padding-block: 8px;
-  line-height: 1.25;
-}
+    align-items: center;
+    gap: 3px 12px;
+    height: auto;
+    min-height: 72px;
+    padding-block: 8px;
+    line-height: 1.25;
+  }
 
-.live-cues[data-layout="sidebar"] .cue-number { grid-area: number; }
-.live-cues[data-layout="sidebar"] .cue-name { grid-area: name; display: grid; gap: 2px; min-width: 0; white-space: normal; line-height: 1.25; }
-.live-cues[data-layout="sidebar"] .cue-state { grid-area: state; }
-.live-cues[data-layout="sidebar"] .cue-time { grid-area: time; white-space: nowrap; }
-.live-cues[data-layout="sidebar"] .cue-kind { grid-area: kind; width: 28px; height: 12px; }
-.live-cues[data-layout="sidebar"] .cue-track { grid-area: track; min-width: 0; }
-.live-cues[data-layout="sidebar"] .cue-length { grid-area: length; white-space: nowrap; }
+  & .cue-number { grid-area: number; }
+  & .cue-name { grid-area: name; display: grid; gap: 2px; min-width: 0; white-space: normal; line-height: 1.25; }
+  & .cue-state { grid-area: state; }
+  & .cue-time { grid-area: time; white-space: nowrap; }
+  & .cue-kind { grid-area: kind; width: 28px; height: 12px; }
+  & .cue-track { grid-area: track; min-width: 0; }
+  & .cue-length { grid-area: length; white-space: nowrap; }
 
-.live-cues[data-layout="sidebar"] .cue-row[data-status="done"] .cue-track,
-.live-cues[data-layout="sidebar"] .cue-row[data-status="done"] .cue-length,
-.live-cues[data-layout="sidebar"] .cue-row[data-status="muted"] .cue-track,
-.live-cues[data-layout="sidebar"] .cue-row[data-status="muted"] .cue-length {
-  color: var(--ink-faint);
-}
+  & .cue-row[data-status="done"] .cue-track,
+  & .cue-row[data-status="done"] .cue-length,
+  & .cue-row[data-status="muted"] .cue-track,
+  & .cue-row[data-status="muted"] .cue-length {
+    color: var(--ink-faint);
+  }
 
-.live-cues[data-layout="sidebar"] .voice-live-state {
-  overflow: visible;
+  & .voice-live-state {
+    overflow: visible;
+  }
 }
 
 .cue-empty {
@@ -283,11 +282,11 @@
 }
 
 /* A short window gives the list the room: the panels and the countdown shrink first. */
-@media (max-height: 700px) {
+@media (height <= 700px) {
   .live-panel {
     min-height: 0;
     gap: 6px;
-    padding-block: 8px 8px;
+    padding-block: 8px;
   }
 
   .live-running-list {
@@ -325,7 +324,7 @@
   }
 }
 
-@media (max-width: 1179px) {
+@media (width <= 1179px) {
   .live-panel {
     padding-inline: 12px;
   }

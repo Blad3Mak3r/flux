@@ -21,7 +21,7 @@
   flex: none;
   width: 100%;
   background-image: linear-gradient(to bottom, transparent calc(50% - 0.5px), var(--grat-minor) calc(50% - 0.5px) calc(50% + 0.5px), transparent calc(50% + 0.5px));
-  border-bottom: 1px solid var(--grat-major);
+  border-block-end: 1px solid var(--grat-major);
 }
 
 /* Audio clips are traces: a filled waveform in phosphor. */
@@ -35,10 +35,10 @@
   cursor: grab;
   touch-action: none;
   user-select: none;
-}
 
-.clip:active {
-  cursor: grabbing;
+  &:active {
+    cursor: grabbing;
+  }
 }
 
 .clip-wave {
@@ -71,6 +71,11 @@
   overflow: hidden;
   pointer-events: none;
   opacity: 0.85;
+
+  & > span {
+    flex: none;
+    background-repeat: no-repeat;
+  }
 }
 
 /* The waveform of a video's sound, under its thumbnails. */
@@ -80,22 +85,17 @@
   bottom: 0;
   left: 0;
   pointer-events: none;
-}
 
-.clip-video-wave .clip-wave {
-  inset: auto;
-  top: 0;
-  left: 0;
-}
-
-.clip-thumbs > span {
-  flex: none;
-  background-repeat: no-repeat;
+  & .clip-wave {
+    inset: auto;
+    top: 0;
+    left: 0;
+  }
 }
 
 .clip-bpm,
 .clip-gain {
-  margin-left: 8px;
+  margin-inline-start: 8px;
   color: var(--ink-dim);
   font-family: var(--font-measure);
   font-weight: 400;
@@ -106,10 +106,9 @@
 .note,
 .cue-event {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  inset-block: 0;
   width: 0;
-  border-left: 1px solid var(--trace-c);
+  border-inline-start: 1px solid var(--trace-c);
   cursor: grab;
   touch-action: none;
   user-select: none;
@@ -132,27 +131,27 @@
     transparent 2px 6px
   );
   border: 1px solid var(--trace-c-dim);
-  border-left: 0;
+  border-inline-start: 0;
   color: var(--ink);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.35;
-}
 
-/* With a length the box is as wide as the note lasts (its width is set inline) and holds two lines. */
-.note[data-timed="true"] .note-body {
-  max-width: none;
-  max-height: calc(100% - 16px);
-  white-space: pre-line;
-  text-overflow: clip;
-  background-image: none;
-  background-color: color-mix(in oklch, var(--trace-c) 12%, oklch(0.2 0.03 205));
-}
+  /* With a length the box is as wide as the note lasts (its width is set inline) and holds two lines. */
+  .note[data-timed="true"] & {
+    max-width: none;
+    max-height: calc(100% - 16px);
+    white-space: pre-line;
+    text-overflow: clip;
+    background-image: none;
+    background-color: color-mix(in oklch, var(--trace-c) 12%, oklch(0.2 0.03 205));
+  }
 
-.note-body[data-empty="true"] {
-  color: var(--ink-faint);
-  font-style: italic;
-  font-weight: 400;
+  &[data-empty="true"] {
+    color: var(--ink-faint);
+    font-style: italic;
+    font-weight: 400;
+  }
 }
 
 /* Selection is an outline in ink, never a colour change alone. */
@@ -163,7 +162,7 @@
 }
 
 .note[data-selected="true"] {
-  border-left-width: 2px;
+  border-inline-start-width: 2px;
 }
 
 /* A MIDI or OSC event is a line at its frame with a tag that names what it sends. MIDI tags are
@@ -182,16 +181,26 @@
   white-space: nowrap;
   background-color: color-mix(in oklch, var(--trace-c) 18%, oklch(0.2 0.03 205));
   border: 1px solid var(--trace-c-dim);
-  border-left: 0;
+  border-inline-start: 0;
   color: var(--ink);
   font-size: 11px;
   line-height: 1.35;
-}
 
-.cue-event[data-kind="osc"] .cue-event-body {
-  background-image: none;
-  background-color: oklch(0.2 0.03 205);
-  border-style: dashed;
+  .cue-event[data-kind="osc"] & {
+    background-image: none;
+    background-color: oklch(0.2 0.03 205);
+    border-style: dashed;
+  }
+
+  .cue-event[data-selected="true"] & {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+  }
+
+  .cue-event:focus-visible & {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+  }
 }
 
 .cue-event-tag {
@@ -206,22 +215,12 @@
   font-family: var(--font-measure);
 }
 
-.cue-event[data-selected="true"] .cue-event-body {
-  outline: 2px solid var(--ink);
-  outline-offset: 1px;
-}
-
 .cue-event[data-selected="true"] {
-  border-left-width: 2px;
-}
-
-.cue-event:focus-visible .cue-event-body {
-  outline: 2px solid var(--ink);
-  outline-offset: 1px;
+  border-inline-start-width: 2px;
 }
 
 .lane[data-muted="true"] .cue-event {
-  border-left-style: dashed;
+  border-inline-start-style: dashed;
   opacity: 0.7;
 }
 
@@ -237,7 +236,7 @@
 .osc-args legend,
 .dmx-channels legend {
   padding: 0;
-  margin-bottom: 4px;
+  margin-block-end: 4px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -259,10 +258,10 @@
   grid-template-columns: 96px minmax(0, 1fr) auto;
   gap: 6px;
   align-items: center;
-}
 
-.osc-arg input {
-  min-width: 0;
+  & input {
+    min-width: 0;
+  }
 }
 
 /* A DMX scene: the line and tag of an event, and a bar as long as the fade it takes to get there. */
@@ -276,7 +275,7 @@
   bottom: 8px;
   height: 6px;
   background: linear-gradient(to right, transparent, var(--trace-c-dim));
-  border-right: 1px solid var(--trace-c);
+  border-inline-end: 1px solid var(--trace-c);
   pointer-events: none;
 }
 
@@ -294,10 +293,10 @@
   grid-template-columns: repeat(3, minmax(0, 1fr)) 28px;
   gap: 6px;
   align-items: center;
-}
 
-.dmx-channel input {
-  min-width: 0;
+  & input {
+    min-width: 0;
+  }
 }
 
 .dmx-channel-head {
@@ -317,6 +316,6 @@
 }
 
 .lane[data-muted="true"] .note {
-  border-left-style: dashed;
+  border-inline-start-style: dashed;
   opacity: 0.7;
 }
