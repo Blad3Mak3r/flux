@@ -39,7 +39,7 @@ postponed). Workers/OffscreenCanvas for monitors were studied and rejected.
 | Id | Feature | Today | Note | Status |
 | --- | --- | --- | --- | --- |
 | F1 | Quantized launch: start a clip or column on the next beat, bar or N bars. | Every launch starts immediately (`xhape-video/src/grid.rs:148-155`). | Uses the existing BPM clock and Link. | open |
-| F2 | Full transform: rotation, anchor point and crop on clips; a transform on layers. | Clips had fit, scale and position only. | The clip and layer inspectors edit position, proportional and per-axis scale, rotation and anchor. Clips also crop each edge. The renderer applies the layer transform after the clip transform. | done (#240) |
+| F2 | Full transform: rotation, anchor point and crop on clips; a transform on layers. | Clips had fit, scale and position only. | The clip and layer inspectors edit position, proportional and per-axis scale, rotation and anchor. Clips also crop each edge. The renderer applies the layer transform after the clip transform. | done ([#240](https://github.com/Blad3Mak3r/xhape/pull/240)) |
 | F3 | Toggle trigger and "ignore column launch" per clip. | Triggers are Normal and Piano (`vj/layer.rs:294`). | | open |
 | F4 | Fade or transition per clip. | Transitions are per layer only. | | open |
 | F5 | Parameter envelopes: one-shot and timeline curves with keyframes. | LFO and audio modulation only. | | open |
