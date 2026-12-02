@@ -45,9 +45,11 @@ fn settle(deck: &mut VideoDeck, timeline: &Timeline, cue: Cue) -> Vec<Shown> {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         let shown = deck.show(timeline, cue);
-        let ready = shown
-            .iter()
-            .all(|s| s.frame.as_ref().is_some_and(|f| f.index == s.layer.frame));
+        // A clip's file opens in the background: until it has, there is no layer.
+        let ready = !shown.is_empty()
+            && shown
+                .iter()
+                .all(|s| s.frame.as_ref().is_some_and(|f| f.index == s.layer.frame));
         if ready {
             return shown;
         }

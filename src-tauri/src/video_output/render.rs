@@ -14,6 +14,7 @@ pub(super) struct Render {
     /// The id of the screen it draws, whose slices it shows.
     pub(super) screen_id: String,
     pub(super) deck: SharedDeck,
+    pub(super) shared_frame: Arc<SharedFrame>,
     pub(super) session: SharedSession,
     /// Where the project's media is unpacked to be read.
     pub(super) cache: PathBuf,
@@ -94,7 +95,7 @@ impl Render {
             .replace(at)
             .map_or(1.0 / 60.0, |last| at.duration_since(last).as_secs_f32());
         let vj = self.vj.clone();
-        let (shown, looks, time, post) = match &vj {
+        let frame = match &vj {
             Some(vj) => {
                 let frame = grid_frame(
                     vj,
@@ -103,6 +104,7 @@ impl Render {
                         grid: &self.grid,
                         modulation: &self.modulation,
                         deck: &self.deck,
+                        shared: Some((&self.shared_frame, self.seen.0)),
                     },
                     &mut self.drawn,
                     self.card_size,
@@ -117,31 +119,35 @@ impl Render {
                         time: frame.time,
                         size: self.card_size,
                     });
-                (frame.shown, frame.looks, frame.time, frame.post)
+                frame
             }
-            None => (
-                self.timeline_pictures(),
-                Vec::new(),
-                xhape_render::Time::default(),
-                xhape_render::Post::default(),
-            ),
+            None => Arc::new(GridFrame {
+                shown: self.timeline_pictures(),
+                ..Default::default()
+            }),
         };
+        let GridFrame {
+            shown,
+            looks,
+            time,
+            post,
+        } = &*frame;
         if self.screen_id == xhape_project::mapping::MAIN_SCREEN {
             self.note_decoding();
         }
         let disabled = self.controls.disabled.load(Ordering::Relaxed) || !self.enabled;
         let forced = self.controls.card.load(Ordering::Relaxed);
-        let media = graph_media(&shown);
+        let media = graph_media(shown);
         let mut pictures = if disabled || forced {
             Vec::new()
         } else {
             items(
-                &shown,
+                shown,
                 &media,
-                &looks,
+                looks,
                 vj.as_deref().map(|vj| &vj.graphs),
                 self.card_size,
-                time,
+                *time,
                 post.has_graph_mixer(),
             )
         };
@@ -184,11 +190,8 @@ impl Render {
         }
         let drawn = !pictures.is_empty();
         // The test card is what the slices are lined up with: nothing changes it.
-        let post = if card || disabled {
-            xhape_render::Post::default()
-        } else {
-            post
-        };
+        let plain = xhape_render::Post::default();
+        let post = if card || disabled { &plain } else { post };
         // A lost device is replaced at once (counted by `xhape_render::device_resets`, which the
         // log lane writes); until it is, nothing is drawn and the next refresh tries again.
         if self.screen.device_lost() && self.screen.recover().is_err() {
@@ -197,7 +200,7 @@ impl Render {
         // A lost surface draws nothing and is tried again on the next refresh.
         let presented = self
             .screen
-            .draw(&pictures, self.card_size, &self.quads, &self.masks, &post)
+            .draw(&pictures, self.card_size, &self.quads, &self.masks, post)
             .unwrap_or(false);
         if presented {
             self.frames.fetch_add(1, Ordering::Relaxed);

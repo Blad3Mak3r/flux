@@ -205,10 +205,15 @@ A VJ project ([project format](project-format.md#vj-grid-version-14)) shows its 
 on a clock of their own, not the transport's: `xhape_video::GridPlay` holds which clip plays on each layer and when it was
 launched, with a playhead for each (see [Clip transport](#clip-transport)), and `frame_at` maps the playhead to a frame of the video, looping, stopping after one pass or
 going back and forth (`playback`) inside the clip's region. The output's render threads ask `VideoDeck::show_grid` for the pictures on every
-refresh, so a launched clip has a player only while it plays. A layer's picture is its `master` times its `opacity`
+refresh, so a launched clip has a player while it plays. The file opens on the player's own thread: the render
+path never waits for FFmpeg, and a clip whose file is still opening has no probe, so its layer holds the last picture it
+showed until the first frame of the new clip is decoded (a clip that fails to open is not waited for). A clip that stops
+keeps its player open in a pool of the 8 most recently stopped (`WARM_PLAYERS`), so launching it again is instant; beyond
+that the oldest is closed, and so is every idle player when media is relinked. Players are closed by a thread of the
+deck, so a stop never waits for a decoder to end. The output windows share one evaluation of the grid per refresh
+(`grid_frame`): a frame made less than 4 ms before, for the same grid and size, is reused. A layer's picture is its `master` times its `opacity`
 times its crossfader side: each side shows fully from its end to the middle and fades out over the other half. `bypass`
-hides a layer and a `solo` layer hides every layer that is not soloed. Clip sound is not played yet, so `volume` does
-nothing for now.
+hides a layer and a `solo` layer hides every layer that is not soloed.
 
 A layer with a `transition` time keeps drawing the clip it replaces until the new one has faded in: with the `alpha`
 effect the new clip fades in over the old one, with `add` the old one fades out while the new one fades in. Launching the

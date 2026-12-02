@@ -23,8 +23,8 @@ postponed). Workers/OffscreenCanvas for monitors were studied and rejected.
 
 | Id | Issue | Evidence | Proposal | Status |
 | --- | --- | --- | --- | --- |
-| P1 | Launching a grid clip opens its decoder cold, inside the deck mutex, on the render thread; stopped clips are closed (thread join) under the same lock; the first frame arrives one or two ticks late. No grid preload. | `xhape-video/src/deck.rs:676-720`, `player.rs:96`, `player.rs:163-170`, `decode.rs:812`, `deck.rs:400-403` | Open and close players on a worker outside the lock; keep the visible deck's clips (or the N most recent, with a memory budget) open; hold the previous frame until the new one is decoded. | open |
-| P2 | One deck mutex shared by every output window, monitors, preview, recorder and the status call; each window evaluates the whole grid every frame; heavy work (opens, joins, Text Block rasterising) runs inside it. | `src-tauri/src/video_output/render.rs:97-111`, `video_output/grid.rs:46-90`, `outputs.rs:102-106`, `deck.rs:608` | Evaluate the grid once per tick and share the result; no heavy work under the lock. | open |
+| P1 | Launching a grid clip opens its decoder cold, inside the deck mutex, on the render thread; stopped clips are closed (thread join) under the same lock; the first frame arrives one or two ticks late. No grid preload. | `xhape-video/src/deck.rs:676-720`, `player.rs:96`, `player.rs:163-170`, `decode.rs:812`, `deck.rs:400-403` | Open and close players on a worker outside the lock; keep the visible deck's clips (or the N most recent, with a memory budget) open; hold the previous frame until the new one is decoded. | done (this PR) |
+| P2 | One deck mutex shared by every output window, monitors, preview, recorder and the status call; each window evaluates the whole grid every frame; heavy work (opens, joins, Text Block rasterising) runs inside it. | `src-tauri/src/video_output/render.rs:97-111`, `video_output/grid.rs:46-90`, `outputs.rs:102-106`, `deck.rs:608` | Evaluate the grid once per tick and share the result; no heavy work under the lock. | done (this PR) |
 | P3 | A lost wgpu surface is never recovered: the output stays black, nothing is logged. | `xhape-render/src/lib.rs:490`, `video_output/render.rs:198-201` | Reconfigure or recreate the surface; count the event for the log lane. Check the wgpu version's semantics. | open |
 | P4 | Streamed clip sound keeps each voice's reading in 8 slots indexed `key % 8`; two voices in one slot overwrite each other and one plays silence. | `xhape-engine/src/streamed.rs:23`, `:222` | One slot per voice, assigned when the voice is created (at most 32). | open |
 | P5 | Grid sound resyncs to the wall clock with an unramped jump when drift reaches 30 ms: periodic clicks with a drifting device clock. | `xhape-engine/src/grid_audio.rs:28-30`, `:349-353` | Correct drift gradually (tiny rate change) or with a short crossfade. | open |
@@ -97,7 +97,7 @@ Deleting clips, layers, columns and decks without confirmation is kept as is: ev
 | Id | Issue | Status |
 | --- | --- | --- |
 | T1 | No tests for the `edit`/`preview`/`played` routing of `src/vj/store.ts` (what enters undo), `VjRunner` in `vj_control.rs` beyond gestures, `vj_link.rs`, `timecode_in.rs`, `vj_audio.rs`, `osc_api.rs`. | open |
-| T2 | `docs/video.md:210-211` says clip sound is not played yet; stale. | open |
+| T2 | `docs/video.md:210-211` says clip sound is not played yet; stale. | done (this PR) |
 | T3 | Graph shared-parameter edits cannot be undone but do mark the project unsaved (`src/vj/store.ts:106`); undocumented. | open |
 
 ## Order of work

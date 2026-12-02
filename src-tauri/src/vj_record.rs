@@ -270,36 +270,36 @@ fn record(
         let now = Instant::now();
         let dt = now.duration_since(last).as_secs_f32();
         last = now;
-        let (shown, looks, time, post) = match &vj {
-            Some(vj) => {
-                let frame = video_output::grid_frame(
-                    vj,
-                    bpm,
-                    &GridSources {
-                        grid: &sources.grid,
-                        modulation: &sources.modulation,
-                        deck: &sources.deck,
-                    },
-                    &mut drawn,
-                    size,
-                    &outlines,
-                    dt,
-                );
-                (frame.shown, frame.looks, frame.time, frame.post)
-            }
+        let frame = match &vj {
+            Some(vj) => video_output::grid_frame(
+                vj,
+                bpm,
+                &GridSources {
+                    grid: &sources.grid,
+                    modulation: &sources.modulation,
+                    deck: &sources.deck,
+                    // Its size and pace are its own: no other window's frame fits.
+                    shared: None,
+                },
+                &mut drawn,
+                size,
+                &outlines,
+                dt,
+            ),
             None => Default::default(),
         };
-        let media = video_output::graph_media(&shown);
+        let (shown, looks, time, post) = (&frame.shown, &frame.looks, frame.time, &frame.post);
+        let media = video_output::graph_media(shown);
         let items = video_output::items(
-            &shown,
+            shown,
             &media,
-            &looks,
+            looks,
             vj.as_ref().map(|vj| &vj.graphs),
             size,
             time,
             post.has_graph_mixer(),
         );
-        for frame in screen.capture(&items, size, &post, tick) {
+        for frame in screen.capture(&items, size, post, tick) {
             recorder.push_frame(frame.tag, frame.rgba);
         }
         tick += 1;
