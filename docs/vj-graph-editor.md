@@ -18,7 +18,7 @@ Choose what the graph will produce and where you will use it.
 
 ## Build and preview
 
-1. Use **Add node** to find a node by name. Drag its title to position it on the canvas. Select a node to edit its numeric inputs in the **Inspector**. An empty numeric field uses the default shown in the field.
+1. Use **Add node** to find a node by name; the list is grouped by category and described in the [node reference](#node-reference). Drag its title to position it on the canvas. Select a node to edit its numeric inputs in the **Inspector**. An empty numeric field uses the default shown in the field.
 2. Click a node's **Output**, then click a compatible input on another node. Connect **Image** to **Image** and **Number** to **Number**. To remove a wire, select the receiving node and click **Disconnect** next to the input in the Inspector.
 3. Select the image-producing node that should supply the final picture and click **Use as graph output**. The graph needs an image output and connections without loops.
 4. The **Preview** updates as you edit the draft. Use **Pause** to hold the picture and **Resume** to continue.
@@ -31,7 +31,7 @@ The **Colour** picker edits the red, green and blue values of a **Solid color** 
 
 ### Control a graph from the VJ window
 
-Select a node and check **Expose in VJ** beside an unwired numeric input. Give the control a name and choose its **Control type**: a **Number** with a **Minimum** and **Maximum**, or a **Toggle** that is off or on. A new number takes the input's own range, or 0 to 1, widened to twice the value when that is larger. Apply the graph. The control appears in the clip inspector for a generator, in the effect row for an effect, or in the Composition inspector for the active mixer. Type a value or scrub it to change the picture live.
+Select a node and check **Expose in VJ** beside an unwired numeric input. Give the control a name and choose its **Control type**: a **Number** with a **Minimum** and **Maximum**, or a **Toggle** that is off or on. A new number takes the input's own range, or 0 to 1, widened to twice the value when that is larger. An input that offers a choice, such as a **Blend** mode, is exposed as a number: its range runs from the first option, 0, to the last. Apply the graph. The control appears in the clip inspector for a generator, in the effect row for an effect, or in the Composition inspector for the active mixer. Type a value or scrub it to change the picture live.
 
 ![A Solid color node selected in the Graph editor: the Inspector shows its colour, Red, Green, Blue and Alpha inputs, with Expose in VJ checked for Blue and the control named Blue](./screenshots/graph-editor-expose.jpg)
 
@@ -49,6 +49,114 @@ For patterned images, add **Rings**, **Checkerboard**, **Waves**, **Spiral** or 
 - **Tempo** gives the current show BPM. **Beat** gives the running beat position. Connect either to a numeric input, using **Multiply**, **Add** or **Sine** to shape the signal. For example, multiply **Beat** by about `6.2832` and send that to **Sine** for one cycle per beat.
 - **Bass**, **Mid**, **Treble** and **Audio level** supply the analysed audio levels. Set the source in **Preferences → Audio analysis** and keep the level meter open while testing. The analysis stays running while the meter is open or a grid parameter has an audio modulation. For example, connect **Bass** through **Multiply** to **Tint → Red** to vary the red channel with the low frequencies. See [Modulation](./vj-mode.md#modulation).
 
+## Node reference
+
+Every node by category. A node's own inputs are listed in the order of the Inspector; a number input can instead take a wire from a number node. Image inputs left unwired see transparent black. Colours are light, as in the rest of Xhape. The colour nodes work on the colour without its transparency and put it back afterwards. **Threshold**, **Luma key** and **Gradient map** read the brightness of the colour as the layer luma keys do. An input that offers a choice (an **LFO** shape, a **Blend** mode, a **Mirror** axis) is a menu in the Inspector; wired from a number, it is rounded to the nearest option.
+
+### Signals
+
+| Node | File name | Inputs | What it does |
+| --- | --- | --- | --- |
+| **Number** | `scalar` | Value | A constant number. |
+| **Time** | `time` | – | Seconds of playback. |
+| **Tempo** | `tempo` | – | The show BPM. |
+| **Beat** | `beat` | – | The running beat position. |
+| **Bass** | `bass` | – | The analysed low-frequency level. |
+| **Mid** | `mid` | – | The analysed mid-frequency level. |
+| **Treble** | `treble` | – | The analysed high-frequency level. |
+| **Audio level** | `level` | – | The analysed overall level. |
+| **LFO** | `lfo` | Shape, Beats, Phase | A wave from 0 to 1 that repeats every Beats beats, so it stays locked to the BPM. Shape is sine, triangle, saw up, saw down or square; Phase shifts it by a share of a cycle. |
+| **Random** | `random` | Beats, Seed | A number from 0 to 1 that changes at each step of Beats beats and holds between steps. Another Seed gives another sequence. |
+
+### Math
+
+| Node | File name | Inputs | What it does |
+| --- | --- | --- | --- |
+| **Add** | `add` | A, B | A plus B. |
+| **Subtract** | `subtract` | A, B | A minus B. |
+| **Multiply** | `multiply` | A, B | A times B. |
+| **Divide** | `divide` | A, B | A divided by B; 0 when B is 0. |
+| **Minimum** | `min` | A, B | The smaller of A and B. |
+| **Maximum** | `max` | A, B | The larger of A and B. |
+| **Clamp** | `clamp` | Value, Minimum, Maximum | Keeps Value between Minimum and Maximum. |
+| **Remap** | `remap` | Value, Input minimum, Input maximum, Output minimum, Output maximum | Moves Value from the input range to the output range (not clamped). An empty input range gives the output minimum. |
+| **Absolute value** | `abs` | Value | Value without its sign. |
+| **Fraction** | `fract` | Value | The part of Value after the decimal point. |
+| **Floor** | `floor` | Value | Value rounded down to a whole number. |
+| **Step** | `step` | Edge, Value | 0 below Edge, 1 from Edge up. |
+| **Smoothstep** | `smoothstep` | Edge 0, Edge 1, Value | 0 below Edge 0, 1 above Edge 1, and a smooth rise between. |
+| **Power** | `power` | Base, Exponent | Base raised to Exponent; the sign of Base is kept and the result never becomes invalid. |
+| **Sine** | `sine` | Value | The sine of Value in radians. |
+
+### Shapes
+
+| Node | File name | Inputs | What it does |
+| --- | --- | --- | --- |
+| **Circle** | `circle` | Image, Radius | Keeps Image inside a circle and clears the rest. |
+| **Rectangle** | `rectangle` | Image, Width, Height | Keeps Image inside a rectangle. |
+| **Rounded rectangle** | `roundedRect` | Image, Width, Height, Radius | Keeps Image inside a rectangle with rounded corners. |
+| **Polygon** | `polygon` | Image, Sides, Radius, Rotation | Keeps Image inside a regular polygon of 3 to 32 sides, with a corner pointing up at rotation 0; Rotation is in degrees. |
+| **Star** | `star` | Image, Points, Outer radius, Inner radius, Rotation | Keeps Image inside a star of 3 to 32 points; a smaller inner radius makes sharper points. |
+| **Ring** | `ring` | Image, Radius, Width | Keeps Image on a ring: a circle outline of the given width. |
+| **Line** | `line` | Image, Angle, Thickness, Length | Keeps Image on a straight bar through the centre, at Angle degrees. |
+
+### Patterns and noise
+
+| Node | File name | Inputs | What it does |
+| --- | --- | --- | --- |
+| **Solid color** | `color` | Red, Green, Blue, Alpha | One colour over the whole picture. |
+| **Gradient** | `gradient` | A, B, Angle, Offset | A straight blend from A to B along Angle. |
+| **Rings** | `rings` | A, B, Density, Phase | Concentric rings of B on A; Phase moves them outwards. |
+| **Checkerboard** | `checkerboard` | A, B, Density, Phase | A chequered pattern of A and B; Phase slides it. |
+| **Waves** | `waves` | A, B, Density, Phase, Amplitude | Wavy bands of B on A; Amplitude sets how much they bend. |
+| **Spiral** | `spiral` | A, B, Density, Phase | Spiral arms of B on A winding round the centre. |
+| **Tunnel** | `tunnel` | A, B, Density, Phase | Ribs of B receding into the centre over A. |
+| **Noise** | `noise` | A, B, Density, Phase | Mixes A and B by smooth value noise. Density sets the grain; Phase moves the noise round a loop, so a Phase of 1 is the picture of 0. |
+| **Simplex noise** | `simplex` | A, B, Density, Phase | Mixes A and B by 2D simplex noise: rounder and less grid-like than Noise. Phase loops like Noise. |
+| **Fractal noise** | `fbm` | A, B, Density, Phase, Octaves | Mixes A and B by layers of noise, each twice as fine as the last (Octaves 1 to 6): clouds and marble. Phase loops like Noise. |
+| **Voronoi** | `voronoi` | A, B, Density, Phase, Edges | Mixes A and B by cells round drifting points. Edges 0 shades each cell by its distance from its point; 1 draws only the borders between cells. Phase loops. |
+
+### Colour
+
+| Node | File name | Inputs | What it does |
+| --- | --- | --- | --- |
+| **Tint** | `tint` | Image, Red, Green, Blue, Alpha | Multiplies Image by a colour. |
+| **Hue, saturation, value** | `hsv` | Image, Hue shift, Saturation, Value | Turns the hue by degrees and scales saturation and brightness (0 to 2). |
+| **Levels** | `levels` | Image, Black, White, Gamma | Stretches Black to White to the full range, then bends the middle with Gamma. |
+| **Brightness and contrast** | `brightnessContrast` | Image, Brightness, Contrast | Adds Brightness and scales the distance from mid grey by Contrast. |
+| **Invert** | `invert` | Image, Amount | Swaps light and dark colours; Amount blends from the original. |
+| **Threshold** | `threshold` | Image, Level, Softness | Black below Level and white above it, with a soft edge of Softness. |
+| **Luma key** | `lumaKey` | Image, Level, Softness, Invert | Makes dark areas transparent; Invert 1 makes bright areas transparent instead. |
+| **Chroma key** | `chromaKey` | Image, Red, Green, Blue, Tolerance, Softness | Makes the key colour transparent (green by default). Tolerance is how far a colour may differ and still go; Softness feathers it. |
+| **Gradient map** | `gradientMap` | Image, A, B | Replaces Image by a blend from A (where it is dark) to B (where it is bright), keeping its transparency. |
+
+### Distort and repeat
+
+| Node | File name | Inputs | What it does |
+| --- | --- | --- | --- |
+| **Transform** | `transform` | Image, X, Y, Scale, Rotation | Moves, scales and turns Image. |
+| **Instances** | `instances` | Image, Columns, Rows | Repeats a whole copy of Image in each cell of a grid. |
+| **Tile** | `tile` | Image, Columns, Rows, Offset X, Offset Y, Mirror | Repeats Image across a grid. The offsets scroll it (1 is a whole tile); Mirror 1 flips every other tile so the edges meet. |
+| **Mirror** | `mirror` | Image, Axis | Reflects half of Image onto the other: Horizontal copies the left half to the right, Vertical the top half to the bottom, Both does both. |
+| **Kaleidoscope** | `kaleidoscope` | Image, Segments, Rotation | Folds Image round the centre into 2 to 32 mirrored wedges. Only the part of Image near the right of the centre feeds the wedges. |
+| **Polar** | `polar` | Image, Rotation | Wraps Image round the centre: its left-to-right axis becomes the angle and its top-to-bottom axis the distance from the centre. |
+| **Displace** | `displace` | Image, Map, Amount, Angle | Shifts Image along Angle by the brightness of Map: none at mid grey, Amount (a share of the picture) at white and the opposite way at black. A transparent Map shifts nothing. |
+
+### Compose
+
+| Node | File name | Inputs | What it does |
+| --- | --- | --- | --- |
+| **Composite** | `over` | A, B | A in front of B, by their transparency. |
+| **Mix** | `mix` | A, B, Amount | A blend from A to B. |
+| **Blend** | `blend` | Top, Base, Mode, Amount | Blends Top onto Base with one of the layer blend modes (Alpha to Luminosity), exactly as a layer would, at Amount. See the [blend modes](./vj-blend-modes.md). |
+
+### Inputs
+
+| Node | File name | Inputs | What it does |
+| --- | --- | --- | --- |
+| **Input A** | `inputA` | – | In an effect, the image coming in; in a mixer, what the layers below show. |
+| **Input B** | `inputB` | – | In a mixer, the layer being blended in. |
+
 ## Make a circle generator
 
 1. Choose the **Generator** template, click **New graph** and enter a name, such as **Green Circle**.
@@ -63,7 +171,7 @@ For patterned images, add **Rings**, **Checkerboard**, **Waves**, **Spiral** or 
 2. Select **Instances** and change **Columns** from `16` to `8` to double the spacing between lines. Check the result in the preview.
 3. Rename the draft and click **Apply graph**. Both the built-in and your new generator are available under **Generators → Graph generators**. Drag your version to a cell to use it.
 
-Try **Chromatic Drift** to experiment with colour. Its four **Solid color** nodes feed two **Gradient** nodes. Change a colour to see it immediately in the blend. The [generator reference](./vj-generators.md#graph-graph) lists all nine built-in presets.
+Try **Chromatic Drift** to experiment with colour. Its four **Solid color** nodes feed two **Gradient** nodes. Change a colour to see it immediately in the blend. The [generator reference](./vj-generators.md#graph-graph) lists all twelve built-in presets.
 
 ## Undo, save and share
 

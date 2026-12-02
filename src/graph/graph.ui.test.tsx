@@ -259,3 +259,28 @@ it("keeps the draft history after applying and never applies undo or redo itself
   expect(apply.disabled).toBe(true);
   expect(calls("graph_save")).toHaveLength(1);
 });
+
+it("lists nodes under their category and shows a choice input as a menu of named options", async () => {
+  const user = userEvent.setup();
+  const lfo: GraphPatch = {
+    ...generator,
+    nodes: [{ id: "lfo", kind: "lfo", values: { shape: 1 }, x: 48, y: 60 }],
+    output: "lfo",
+  };
+  answer("graph_patches", [lfo]);
+  answer("graph_catalog", { presets: [], nodes: [
+    { kind: "lfo", category: "signals", output: "scalar", inputs: [
+      { name: "shape", type: "scalar", default: 0, step: 1, range: [0, 4], options: ["sine", "triangle", "sawUp", "sawDown", "square"] },
+      { name: "beats", type: "scalar", default: 1, range: [0.0625, 64] },
+    ] },
+    { kind: "color", category: "patterns", output: "image", inputs: [] },
+  ] });
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  expect(screen.getByText("Signals")).toBeTruthy();
+  expect(screen.getByText("Patterns and noise")).toBeTruthy();
+  await user.click(within(screen.getByRole("article", { name: "LFO" })).getByRole("button", { name: "LFO" }));
+  expect(screen.getByText("Triangle").closest("button")?.getAttribute("aria-haspopup")).toBe("listbox");
+  expect(screen.queryByRole("spinbutton", { name: "Shape" })).toBeNull();
+  expect(screen.getByRole("spinbutton", { name: /Beats/ })).toBeTruthy();
+});

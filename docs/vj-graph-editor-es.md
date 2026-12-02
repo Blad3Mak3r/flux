@@ -22,7 +22,7 @@ Decide qué imagen debe producir el grafo y dónde la vas a usar.
 
 ## Construye el grafo y revisa la imagen
 
-1. Usa **Añadir nodo** para buscar un nodo por su nombre. Arrastra el título del nodo para moverlo por el lienzo. Selecciónalo para editar sus entradas numéricas en el **Inspector**. Si dejas un campo numérico vacío, se usa el valor predeterminado que aparece en él.
+1. Usa **Añadir nodo** para buscar un nodo por su nombre; la lista está agrupada por categorías y descrita en la [referencia de nodos](#referencia-de-nodos). Arrastra el título del nodo para moverlo por el lienzo. Selecciónalo para editar sus entradas numéricas en el **Inspector**. Si dejas un campo numérico vacío, se usa el valor predeterminado que aparece en él.
 2. Pulsa la **Salida** de un nodo y luego una entrada compatible de otro nodo. Conecta **Imagen** con **Imagen** y **Número** con **Número**. Para quitar un cable, selecciona el nodo que lo recibe y pulsa **Desconectar** junto a la entrada en el Inspector.
 3. Selecciona el nodo de imagen que debe producir el resultado final y pulsa **Usar como salida del grafo**. El grafo necesita una salida de imagen y conexiones sin ciclos.
 4. La **Previsualización** se actualiza al editar el borrador. Pulsa **Pausar** para congelar la imagen y **Reanudar** para continuar.
@@ -35,7 +35,7 @@ El selector **Color** cambia los valores rojo, verde y azul de un nodo **Color u
 
 ### Controla un grafo desde la ventana VJ
 
-Selecciona un nodo y marca **Mostrar en VJ** junto a una entrada numérica sin conectar. Dale un nombre al control y elige su **Tipo de control**: un **Número** con **Mínimo** y **Máximo**, o un **Interruptor** apagado o encendido. Un número nuevo toma el rango propio de la entrada, o de 0 a 1, ampliado al doble del valor si este es mayor. Aplica el grafo. El control aparece en el inspector del clip para un generador, en la fila del efecto para un efecto o en el inspector de Composición para el mezclador activo. Escribe un valor o arrástralo para cambiar la imagen en directo.
+Selecciona un nodo y marca **Mostrar en VJ** junto a una entrada numérica sin conectar. Dale un nombre al control y elige su **Tipo de control**: un **Número** con **Mínimo** y **Máximo**, o un **Interruptor** apagado o encendido. Un número nuevo toma el rango propio de la entrada, o de 0 a 1, ampliado al doble del valor si este es mayor. Una entrada con opciones, como el modo de **Fusión**, se muestra como un número: su rango va de la primera opción, 0, a la última. Aplica el grafo. El control aparece en el inspector del clip para un generador, en la fila del efecto para un efecto o en el inspector de Composición para el mezclador activo. Escribe un valor o arrástralo para cambiar la imagen en directo.
 
 ![Un nodo Solid color seleccionado en el editor de grafos: el inspector muestra su color y las entradas Red, Green, Blue y Alpha, con la opción de mostrar en VJ marcada para Blue y el control llamado Blue](./screenshots/graph-editor-expose.jpg)
 
@@ -53,6 +53,114 @@ Para crear patrones, añade **Anillos**, **Damero**, **Ondas**, **Espiral** o **
 - **Tempo** da el BPM actual del show. **Pulso** da la posición en pulsos. Conecta cualquiera a una entrada numérica y usa **Multiplicación**, **Suma** o **Seno** para dar forma a la señal. Por ejemplo, multiplica **Pulso** por aproximadamente `6.2832` y conecta el resultado a **Seno** para obtener un ciclo por pulso.
 - **Graves**, **Medios**, **Agudos** y **Nivel de audio** proporcionan los niveles del audio analizado. Elige la fuente en **Preferencias → Análisis de audio** y deja abierto el medidor de nivel durante la prueba. El análisis se mantiene activo mientras el medidor está abierto o un parámetro de la cuadrícula tiene modulación de audio. Por ejemplo, conecta **Graves** a **Multiplicación** y su salida a **Tinte → Rojo** para que el canal rojo varíe con las frecuencias graves. Consulta [Modulación](./vj-mode.md#modulation).
 
+## Referencia de nodos
+
+Todos los nodos por categoría. Las entradas de cada nodo van en el orden del Inspector; una entrada numérica también puede recibir un cable de un nodo numérico. Las entradas de imagen sin cable ven negro transparente. Los colores son luz, como en el resto de Xhape. Los nodos de color trabajan sobre el color sin su transparencia y se la devuelven después. **Umbral**, **Clave de luma** y **Mapa de degradado** leen el brillo del color como las claves de luma de las capas. Una entrada con opciones (una forma de **LFO**, un modo de **Fusión**, un eje de **Espejo**) es un menú en el Inspector; si recibe un cable numérico, se redondea a la opción más cercana.
+
+### Señales
+
+| Nodo | Nombre en archivo | Entradas | Qué hace |
+| --- | --- | --- | --- |
+| **Número** | `scalar` | Valor | Un número constante. |
+| **Tiempo** | `time` | – | Segundos de reproducción. |
+| **Tempo** | `tempo` | – | El BPM del show. |
+| **Pulso** | `beat` | – | La posición en pulsos. |
+| **Graves** | `bass` | – | El nivel analizado de las frecuencias graves. |
+| **Medios** | `mid` | – | El nivel analizado de las frecuencias medias. |
+| **Agudos** | `treble` | – | El nivel analizado de las frecuencias agudas. |
+| **Nivel de audio** | `level` | – | El nivel global analizado. |
+| **LFO** | `lfo` | Forma, Pulsos, Fase | Una onda de 0 a 1 que se repite cada Pulsos pulsos, así que sigue al BPM. Forma es seno, triángulo, sierra ascendente, sierra descendente o cuadrada; Fase la desplaza una fracción del ciclo. |
+| **Aleatorio** | `random` | Pulsos, Semilla | Un número de 0 a 1 que cambia en cada paso de Pulsos pulsos y se mantiene entre pasos. Otra Semilla da otra secuencia. |
+
+### Matemáticas
+
+| Nodo | Nombre en archivo | Entradas | Qué hace |
+| --- | --- | --- | --- |
+| **Suma** | `add` | A, B | A más B. |
+| **Resta** | `subtract` | A, B | A menos B. |
+| **Multiplicación** | `multiply` | A, B | A por B. |
+| **División** | `divide` | A, B | A dividido entre B; 0 cuando B es 0. |
+| **Mínimo** | `min` | A, B | El menor de A y B. |
+| **Máximo** | `max` | A, B | El mayor de A y B. |
+| **Limitar** | `clamp` | Valor, Mínimo, Máximo | Mantiene Valor entre Mínimo y Máximo. |
+| **Reasignar rango** | `remap` | Valor, Mínimo de entrada, Máximo de entrada, Mínimo de salida, Máximo de salida | Lleva Valor del rango de entrada al de salida (sin limitarlo). Un rango de entrada vacío da el mínimo de salida. |
+| **Valor absoluto** | `abs` | Valor | Valor sin signo. |
+| **Fracción** | `fract` | Valor | La parte de Valor tras la coma decimal. |
+| **Redondeo hacia abajo** | `floor` | Valor | Valor redondeado hacia abajo a un entero. |
+| **Escalón** | `step` | Borde, Valor | 0 por debajo de Borde, 1 desde Borde. |
+| **Escalón suave** | `smoothstep` | Borde 0, Borde 1, Valor | 0 por debajo de Borde 0, 1 por encima de Borde 1 y una subida suave entre ambos. |
+| **Potencia** | `power` | Base, Exponente | Base elevada a Exponente; se conserva el signo de Base y el resultado nunca es inválido. |
+| **Seno** | `sine` | Valor | El seno de Valor en radianes. |
+
+### Formas
+
+| Nodo | Nombre en archivo | Entradas | Qué hace |
+| --- | --- | --- | --- |
+| **Círculo** | `circle` | Imagen, Radio | Mantiene Imagen dentro de un círculo y borra el resto. |
+| **Rectángulo** | `rectangle` | Imagen, Anchura, Altura | Mantiene Imagen dentro de un rectángulo. |
+| **Rectángulo redondeado** | `roundedRect` | Imagen, Anchura, Altura, Radio | Mantiene Imagen dentro de un rectángulo de esquinas redondeadas. |
+| **Polígono** | `polygon` | Imagen, Lados, Radio, Rotación | Mantiene Imagen dentro de un polígono regular de 3 a 32 lados, con una esquina hacia arriba con rotación 0; la Rotación va en grados. |
+| **Estrella** | `star` | Imagen, Puntas, Radio exterior, Radio interior, Rotación | Mantiene Imagen dentro de una estrella de 3 a 32 puntas; un radio interior menor afila las puntas. |
+| **Aro** | `ring` | Imagen, Radio, Anchura | Mantiene Imagen sobre un aro: el contorno de un círculo con la anchura dada. |
+| **Línea** | `line` | Imagen, Ángulo, Grosor, Longitud | Mantiene Imagen sobre una barra recta por el centro, a Ángulo grados. |
+
+### Patrones y ruido
+
+| Nodo | Nombre en archivo | Entradas | Qué hace |
+| --- | --- | --- | --- |
+| **Color uniforme** | `color` | Rojo, Verde, Azul, Alfa | Un color sobre toda la imagen. |
+| **Degradado** | `gradient` | A, B, Ángulo, Desplazamiento | Una mezcla lineal de A a B según el Ángulo. |
+| **Anillos** | `rings` | A, B, Densidad, Fase | Anillos concéntricos de B sobre A; la Fase los mueve hacia fuera. |
+| **Damero** | `checkerboard` | A, B, Densidad, Fase | Un damero de A y B; la Fase lo desliza. |
+| **Ondas** | `waves` | A, B, Densidad, Fase, Amplitud | Bandas onduladas de B sobre A; la Amplitud marca cuánto se curvan. |
+| **Espiral** | `spiral` | A, B, Densidad, Fase | Brazos en espiral de B sobre A alrededor del centro. |
+| **Túnel** | `tunnel` | A, B, Densidad, Fase | Nervaduras de B que se alejan hacia el centro sobre A. |
+| **Ruido** | `noise` | A, B, Densidad, Fase | Mezcla A y B según un ruido de valor suave. La Densidad marca el grano; la Fase mueve el ruido en un bucle, así que una Fase de 1 es la imagen de 0. |
+| **Ruido simplex** | `simplex` | A, B, Densidad, Fase | Mezcla A y B según un ruido simplex 2D: más redondeado y menos cuadriculado que Ruido. La Fase hace bucle como en Ruido. |
+| **Ruido fractal** | `fbm` | A, B, Densidad, Fase, Octavas | Mezcla A y B según capas de ruido, cada una el doble de fina que la anterior (Octavas de 1 a 6): nubes y mármol. La Fase hace bucle como en Ruido. |
+| **Voronoi** | `voronoi` | A, B, Densidad, Fase, Bordes | Mezcla A y B según celdas alrededor de puntos que derivan. Con Bordes 0 cada celda se sombrea por su distancia al punto; con 1 solo se dibujan los límites entre celdas. La Fase hace bucle. |
+
+### Color
+
+| Nodo | Nombre en archivo | Entradas | Qué hace |
+| --- | --- | --- | --- |
+| **Tinte** | `tint` | Imagen, Rojo, Verde, Azul, Alfa | Multiplica Imagen por un color. |
+| **Tono, saturación, valor** | `hsv` | Imagen, Cambio de tono, Saturación, Valor | Gira el tono en grados y escala la saturación y el brillo (0 a 2). |
+| **Niveles** | `levels` | Imagen, Negro, Blanco, Gamma | Estira de Negro a Blanco hasta el rango completo y curva los medios con Gamma. |
+| **Brillo y contraste** | `brightnessContrast` | Imagen, Brillo, Contraste | Suma Brillo y escala por Contraste la distancia al gris medio. |
+| **Invertir** | `invert` | Imagen, Cantidad | Cambia colores claros por oscuros; la Cantidad mezcla con el original. |
+| **Umbral** | `threshold` | Imagen, Nivel, Suavidad | Negro por debajo de Nivel y blanco por encima, con un borde suave de Suavidad. |
+| **Clave de luma** | `lumaKey` | Imagen, Nivel, Suavidad, Invertir | Hace transparentes las zonas oscuras; con Invertir 1 son las claras. |
+| **Clave de croma** | `chromaKey` | Imagen, Rojo, Verde, Azul, Tolerancia, Suavidad | Hace transparente el color clave (verde por defecto). La Tolerancia es cuánto puede diferir un color y aun así desaparecer; la Suavidad lo difumina. |
+| **Mapa de degradado** | `gradientMap` | Imagen, A, B | Sustituye Imagen por una mezcla de A (donde es oscura) a B (donde es clara), conservando su transparencia. |
+
+### Distorsión y repetición
+
+| Nodo | Nombre en archivo | Entradas | Qué hace |
+| --- | --- | --- | --- |
+| **Transformación** | `transform` | Imagen, X, Y, Escala, Rotación | Mueve, escala y gira Imagen. |
+| **Instancias** | `instances` | Imagen, Columnas, Filas | Repite una copia completa de Imagen en cada celda de una cuadrícula. |
+| **Mosaico** | `tile` | Imagen, Columnas, Filas, Desplazamiento X, Desplazamiento Y, Espejo | Repite Imagen en una cuadrícula. Los desplazamientos la desplazan (1 es un mosaico entero); con Espejo 1 se voltea un mosaico de cada dos para que los bordes encajen. |
+| **Espejo** | `mirror` | Imagen, Eje | Refleja una mitad de Imagen sobre la otra: Horizontal copia la mitad izquierda a la derecha, Vertical la superior a la inferior y Ambos hace las dos. |
+| **Caleidoscopio** | `kaleidoscope` | Imagen, Segmentos, Rotación | Pliega Imagen alrededor del centro en 2 a 32 cuñas en espejo. Solo la parte de Imagen a la derecha del centro alimenta las cuñas. |
+| **Polar** | `polar` | Imagen, Rotación | Envuelve Imagen alrededor del centro: su eje horizontal pasa a ser el ángulo y el vertical la distancia al centro. |
+| **Desplazar** | `displace` | Imagen, Mapa, Cantidad, Ángulo | Desplaza Imagen en la dirección del Ángulo según el brillo de Mapa: nada en gris medio, Cantidad (una fracción de la imagen) en blanco y en sentido contrario en negro. Un Mapa transparente no desplaza nada. |
+
+### Composición
+
+| Nodo | Nombre en archivo | Entradas | Qué hace |
+| --- | --- | --- | --- |
+| **Composición** | `over` | A, B | A delante de B, según su transparencia. |
+| **Mezcla** | `mix` | A, B, Cantidad | Una mezcla de A a B. |
+| **Fusión** | `blend` | Superior, Base, Modo, Cantidad | Fusiona Superior sobre Base con uno de los modos de fusión de capa (de Alpha a Luminosity), igual que una capa, con la Cantidad indicada. Consulta los [modos de fusión](./vj-blend-modes.md). |
+
+### Entradas
+
+| Nodo | Nombre en archivo | Entradas | Qué hace |
+| --- | --- | --- | --- |
+| **Entrada A** | `inputA` | – | En un efecto, la imagen entrante; en un mezclador, lo que muestran las capas inferiores. |
+| **Entrada B** | `inputB` | – | En un mezclador, la capa que se fusiona. |
+
 ## Crea un generador de círculos
 
 1. Elige la plantilla **Generador**, pulsa **Nuevo grafo** y ponle un nombre, por ejemplo **Círculo verde**.
@@ -67,7 +175,7 @@ Para crear patrones, añade **Anillos**, **Damero**, **Ondas**, **Espiral** o **
 2. Selecciona **Instancias** y cambia **Columnas** de `16` a `8` para duplicar el espacio entre líneas. Comprueba el resultado en la previsualización.
 3. Cambia el nombre del borrador y pulsa **Aplicar grafo**. Tanto el original como tu generador aparecen en **Generadores → Generadores de grafo**. Arrastra tu versión a una celda para usarla.
 
-Prueba **Deriva cromática** para experimentar con el color. Sus cuatro nodos de **Color uniforme** alimentan dos nodos de **Degradado**. Cambia un color para verlo enseguida en la mezcla. La [referencia de generadores](./vj-generators.md#graph-graph) recoge los nueve presets incluidos.
+Prueba **Deriva cromática** para experimentar con el color. Sus cuatro nodos de **Color uniforme** alimentan dos nodos de **Degradado**. Cambia un color para verlo enseguida en la mezcla. La [referencia de generadores](./vj-generators.md#graph-graph) recoge los doce presets incluidos.
 
 ## Deshaz, guarda y comparte
 

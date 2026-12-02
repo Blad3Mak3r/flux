@@ -16,6 +16,9 @@ const GRAPH_PRESET_LABELS = new Map<string, MessageKey>([
   ["builtin/spiral-bloom", "vj.generator.spiralBloom"],
   ["builtin/pulse-tunnel", "vj.generator.pulseTunnel"],
   ["builtin/geometric-tiles", "vj.generator.geometricTiles"],
+  ["builtin/noise-field", "vj.generator.noiseField"],
+  ["builtin/voronoi-cells", "vj.generator.voronoiCells"],
+  ["builtin/kaleido-bloom", "vj.generator.kaleidoBloom"],
 ]);
 
 export function graphPresetLabel(t: Translate, id: string): string | undefined {
@@ -107,6 +110,12 @@ export function swatch(generator: VjGenerator): CSSProperties {
           return { background: "radial-gradient(circle at center, #020a08 0 8%, transparent 55%), repeating-radial-gradient(circle at center, #020a08 0 4%, #048a66 6%, #9ef038 9%, #020a08 10% 12%)" };
         case "builtin/geometric-tiles":
           return { background: "radial-gradient(circle at center, #70ebad 0 2px, transparent 2.5px) center / 16px 14px, conic-gradient(from 45deg, #090a0e 0 25%, #ef752b 25% 50%, #090a0e 50% 75%, #ef752b 75%) center / 16px 14px" };
+        case "builtin/noise-field":
+          return { background: "radial-gradient(ellipse at 28% 62%, #0b8f8a 0, transparent 38%), radial-gradient(ellipse at 74% 30%, #f06a4e 0, transparent 42%), linear-gradient(125deg, #7a1f9a, #2b3b8f 60%, #c64a8a)" };
+        case "builtin/voronoi-cells":
+          return { background: "radial-gradient(circle at 22% 30%, #3b1a9a 0 14%, transparent 15%), radial-gradient(circle at 70% 24%, #3b1a9a 0 12%, transparent 13%), radial-gradient(circle at 46% 74%, #3b1a9a 0 16%, transparent 17%), linear-gradient(125deg, #f0a0a0, #ffd98a)" };
+        case "builtin/kaleido-bloom":
+          return { background: "repeating-conic-gradient(from 0deg at 50% 50%, #fb5c48 0deg 9deg, transparent 9deg 22deg, #70ebad 22deg 26deg, transparent 26deg 45deg), radial-gradient(circle at center, #04021a, #3b1a9a)" };
         default:
           return { background: "repeating-linear-gradient(135deg, #222638 0 10px, #2f3b52 10px 11px, #222638 11px 17px)" };
       }

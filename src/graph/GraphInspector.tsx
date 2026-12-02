@@ -1,7 +1,7 @@
 import { Select } from "../components/Select";
 import { useT } from "../i18n";
 import type { GraphControl, GraphEdge, GraphNode, GraphNodeType, GraphPatch } from "./api";
-import { inputLabel, nodeLabel } from "./GraphCanvas";
+import { inputLabel, nodeLabel, optionLabel } from "./GraphCanvas";
 
 const RGB = ["red", "green", "blue"] as const;
 
@@ -18,7 +18,7 @@ export function GraphInspector({ patch, node, definition, setValue, setColour, s
   removeNode: () => void;
 }) {
   const t = useT();
-  const colour = node && definition && (node.kind === "color" || node.kind === "tint")
+  const colour = node && definition && (node.kind === "color" || node.kind === "tint" || node.kind === "chromaKey")
     && !patch.edges.some((edge) => edge.to === node.id && RGB.some((input) => edge.input === input))
     ? "#" + RGB.map((input) => {
       const value = node.values[input] ?? definition.inputs.find((item) => item.name === input)?.default ?? 1;
@@ -66,6 +66,14 @@ export function GraphInspector({ patch, node, definition, setValue, setColour, s
                       <i />
                     </button>
                   </div>
+                ) : input.options?.length ? (
+                  <label className="graph-field graph-field-stacked">
+                    <span>{label}</span>
+                    <Select className="graph-select" value={String(Math.round(node.values[input.name] ?? input.default ?? 0))}
+                      onChange={(value) => setValue(input.name, Number(value))}>
+                      {input.options.map((option, index) => <option key={option} value={index}>{optionLabel(t, node.kind, option)}</option>)}
+                    </Select>
+                  </label>
                 ) : (
                   <>
                 <label className="graph-field">
@@ -100,7 +108,7 @@ export function GraphInspector({ patch, node, definition, setValue, setColour, s
                 )}
                 {control && (
                   <>
-                    <label className="graph-field">
+                    <label className="graph-field graph-field-stacked">
                       <span>{t("graph.controlType")}</span>
                       <Select className="graph-select" value={control.type}
                         onChange={(value) => setControl(input.name, value === "toggle" ? { type: "toggle" } : { type: "number", min: 0, max: 1 })}>

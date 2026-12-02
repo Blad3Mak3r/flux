@@ -155,7 +155,7 @@ fn bundled_graph_clips_and_a_custom_copy_survive_reopening_the_show() {
     let (mut project, mut new_id) = vj_project();
     project.videos.clear();
     let presets = generator_presets();
-    assert_eq!(presets.len(), 9);
+    assert_eq!(presets.len(), 12);
     for (index, preset) in presets.iter().enumerate() {
         run(
             &mut project,
@@ -164,8 +164,8 @@ fn bundled_graph_clips_and_a_custom_copy_survive_reopening_the_show() {
                     patch: preset.id.clone(),
                     values: Default::default(),
                 },
-                layer: format!("g{}", index / 3 + 1),
-                column: format!("g{}", index % 3 + 5),
+                layer: format!("g{}", index / 4 + 1),
+                column: format!("g{}", index % 4 + 5),
             },
             &mut new_id,
         );
@@ -181,7 +181,7 @@ fn bundled_graph_clips_and_a_custom_copy_survive_reopening_the_show() {
                 values: Default::default(),
             },
             layer: "g3".into(),
-            column: "g8".into(),
+            column: "g9".into(),
         },
         &mut new_id,
     );

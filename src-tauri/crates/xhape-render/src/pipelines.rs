@@ -1,6 +1,7 @@
 use super::*;
 
-pub(super) const SHADER: &str = include_str!("shader.wgsl");
+// The blend functions come first: the VJ graphs include them too (`blend.wgsl`).
+pub(super) const SHADER: &str = concat!(include_str!("blend.wgsl"), include_str!("shader.wgsl"));
 
 /// The layouts of the picture shader's pipelines: the picture and the masks with the effects, and
 /// those with the light below as a third group, which the blends that read it have.

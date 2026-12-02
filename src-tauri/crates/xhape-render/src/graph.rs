@@ -9,6 +9,8 @@ use xhape_project::vj_modulation::Bands;
 
 use crate::{GraphSource, Time};
 
+/// The graph helpers and the layer blend functions they share with the picture shader.
+const PRELUDE: &str = concat!(include_str!("graph.wgsl"), include_str!("blend.wgsl"));
 const SIGNAL_VALUES: usize = 16;
 pub(crate) const UNIFORM_VALUES: usize = SIGNAL_VALUES + 3 * MAX_EXPOSED_INPUTS;
 pub(crate) const UNIFORM_BYTES: u64 = (UNIFORM_VALUES * size_of::<f32>()) as u64;
@@ -226,7 +228,7 @@ impl Programs {
     }
 
     fn source(&self) -> Result<String> {
-        let mut shader = String::from(include_str!("graph.wgsl"));
+        let mut shader = String::from(PRELUDE);
         if self.blend {
             let patch = self
                 .mixer
@@ -314,7 +316,7 @@ fn picture_pipeline(
     patch: &Patch,
     input: &str,
 ) -> Option<wgpu::RenderPipeline> {
-    let mut shader = String::from(include_str!("graph.wgsl"));
+    let mut shader = String::from(PRELUDE);
     let (name, _) = stage(&mut shader, patch, 0, input, "empty_image").ok()?;
     let _ = writeln!(
         shader,
@@ -519,27 +521,217 @@ fn stage(
                 scalar("rows"),
                 image("image", "fract(uv * count)"),
             ),
-            Rings | Checkerboard | Waves | Spiral | Tunnel => {
-                let pattern = match node.kind {
-                    Rings => "rings",
-                    Checkerboard => "checkerboard",
-                    Waves => "waves",
-                    Spiral => "spiral",
-                    _ => "tunnel",
+            Rings | Checkerboard | Waves | Spiral | Tunnel | Noise | Simplex | Fbm | Voronoi => {
+                let (pattern, extra) = match node.kind {
+                    Rings => ("rings", None),
+                    Checkerboard => ("checkerboard", None),
+                    Waves => ("waves", Some("amplitude")),
+                    Spiral => ("spiral", None),
+                    Tunnel => ("tunnel", None),
+                    Noise => ("noise_mask", None),
+                    Simplex => ("simplex_mask", None),
+                    Fbm => ("fbm_mask", Some("octaves")),
+                    _ => ("voronoi_mask", Some("edges")),
                 };
-                let amplitude = if node.kind == Waves {
-                    format!(", {}", scalar("amplitude"))
-                } else {
-                    String::new()
-                };
+                let extra = extra
+                    .map(|port| format!(", {}", scalar(port)))
+                    .unwrap_or_default();
                 format!(
-                    "let mask = {pattern}(uv, {}, {}{amplitude}); return mix({}, {}, mask);",
+                    "let mask = {pattern}(uv, {}, {}{extra}); return mix({}, {}, mask);",
                     scalar("density"),
                     scalar("phase"),
                     image("a", "uv"),
                     image("b", "uv"),
                 )
             }
+            Subtract => format!(
+                "return clamp({} - {}, -1e6, 1e6);",
+                scalar("a"),
+                scalar("b")
+            ),
+            Divide => format!("return safe_div({}, {});", scalar("a"), scalar("b")),
+            Min => format!("return min({}, {});", scalar("a"), scalar("b")),
+            Max => format!("return max({}, {});", scalar("a"), scalar("b")),
+            Clamp => format!(
+                "let low = {}; let high = {}; return clamp({}, min(low, high), max(low, high));",
+                scalar("min"),
+                scalar("max"),
+                scalar("value"),
+            ),
+            Remap => format!(
+                "return remap({}, {}, {}, {}, {});",
+                scalar("value"),
+                scalar("inMin"),
+                scalar("inMax"),
+                scalar("outMin"),
+                scalar("outMax"),
+            ),
+            Abs => format!("return abs({});", scalar("value")),
+            Fract => format!("return fract({});", scalar("value")),
+            Floor => format!("return floor({});", scalar("value")),
+            Step => format!(
+                "let edge = {}; return select(0.0, 1.0, {} >= edge);",
+                scalar("edge"),
+                scalar("value"),
+            ),
+            Smoothstep => format!(
+                "return smooth_between({}, {}, {});",
+                scalar("edge0"),
+                scalar("edge1"),
+                scalar("value"),
+            ),
+            Power => format!("return power({}, {});", scalar("base"), scalar("exponent")),
+            Lfo => format!(
+                "return lfo({}, {}, {});",
+                scalar("shape"),
+                scalar("beats"),
+                scalar("phase"),
+            ),
+            Random => format!(
+                "return random_steps({}, {});",
+                scalar("beats"),
+                scalar("seed")
+            ),
+            Hsv => format!(
+                "return adjust_hsv({}, {}, {}, {});",
+                image("image", "uv"),
+                scalar("hue"),
+                scalar("saturation"),
+                scalar("value"),
+            ),
+            Levels => format!(
+                "return adjust_levels({}, {}, {}, {});",
+                image("image", "uv"),
+                scalar("black"),
+                scalar("white"),
+                scalar("gamma"),
+            ),
+            BrightnessContrast => format!(
+                "return adjust_brightness({}, {}, {});",
+                image("image", "uv"),
+                scalar("brightness"),
+                scalar("contrast"),
+            ),
+            Invert => format!(
+                "return invert_colour({}, {});",
+                image("image", "uv"),
+                scalar("amount")
+            ),
+            Threshold => format!(
+                "return threshold_image({}, {}, {});",
+                image("image", "uv"),
+                scalar("level"),
+                scalar("softness"),
+            ),
+            LumaKey => format!(
+                "return luma_key({}, {}, {}, {});",
+                image("image", "uv"),
+                scalar("level"),
+                scalar("softness"),
+                scalar("invert"),
+            ),
+            ChromaKey => format!(
+                "return chroma_key({}, clamp(vec3f({}, {}, {}), vec3f(0.0), vec3f(1.0)), {}, {});",
+                image("image", "uv"),
+                scalar("red"),
+                scalar("green"),
+                scalar("blue"),
+                scalar("tolerance"),
+                scalar("softness"),
+            ),
+            GradientMap => format!(
+                "return gradient_map({}, {}, {});",
+                image("image", "uv"),
+                image("a", "uv"),
+                image("b", "uv"),
+            ),
+            Blend => format!(
+                "return blend_images({}, {}, {}, {});",
+                image("top", "uv"),
+                image("base", "uv"),
+                scalar("mode"),
+                scalar("amount"),
+            ),
+            Polar => format!(
+                "return {};",
+                image("image", &format!("polar_uv(uv, {})", scalar("rotation")))
+            ),
+            Mirror => format!(
+                "return {};",
+                image("image", &format!("mirror_uv(uv, {})", scalar("axis")))
+            ),
+            Kaleidoscope => format!(
+                "return {};",
+                image(
+                    "image",
+                    &format!(
+                        "kaleidoscope_uv(uv, {}, {})",
+                        scalar("segments"),
+                        scalar("rotation")
+                    )
+                )
+            ),
+            Tile => format!(
+                "return {};",
+                image(
+                    "image",
+                    &format!(
+                        "tile_uv(uv, {}, {}, vec2f({}, {}), {})",
+                        scalar("columns"),
+                        scalar("rows"),
+                        scalar("offsetX"),
+                        scalar("offsetY"),
+                        scalar("mirror"),
+                    )
+                )
+            ),
+            Displace => format!(
+                "let map = {}; return {};",
+                image("map", "uv"),
+                image(
+                    "image",
+                    &format!(
+                        "uv + displace_uv(map, {}, {})",
+                        scalar("amount"),
+                        scalar("angle")
+                    )
+                ),
+            ),
+            Polygon => format!(
+                "return {} * coverage(polygon_distance(uv, {}, {}, {}));",
+                image("image", "uv"),
+                scalar("sides"),
+                scalar("radius"),
+                scalar("rotation"),
+            ),
+            Star => format!(
+                "return {} * coverage(star_distance(uv, {}, {}, {}, {}));",
+                image("image", "uv"),
+                scalar("points"),
+                scalar("outer"),
+                scalar("inner"),
+                scalar("rotation"),
+            ),
+            Ring => format!(
+                "return {} * coverage(ring_distance(uv, {}, {}));",
+                image("image", "uv"),
+                scalar("radius"),
+                scalar("width"),
+            ),
+            RoundedRect => format!(
+                "return {} * coverage(rounded_rect_distance(uv, {}, {}, {}));",
+                image("image", "uv"),
+                scalar("width"),
+                scalar("height"),
+                scalar("radius"),
+            ),
+            Line => format!(
+                "return {} * coverage(line_distance(uv, {}, {}, {}));",
+                image("image", "uv"),
+                scalar("angle"),
+                scalar("thickness"),
+                scalar("length"),
+            ),
             Over => format!(
                 "return over_image({}, {});",
                 image("a", "uv"),
@@ -683,6 +875,49 @@ mod tests {
             effect: Some(effect),
         })
         .unwrap();
+    }
+
+    #[test]
+    fn every_catalog_node_compiles_to_wgsl() {
+        use NodeKind::*;
+        for spec in NodeKind::catalog() {
+            let kind = match spec.patch_kinds {
+                [] => PatchKind::Generator,
+                [first, ..] => *first,
+            };
+            let images: Vec<_> = spec
+                .inputs
+                .iter()
+                .filter(|input| input.ty == ValueType::Image)
+                .map(|input| input.name)
+                .collect();
+            // A node that makes a number feeds a solid colour; one that makes an image is fed by
+            // a solid colour on each image input.
+            let wired = if spec.output == ValueType::Scalar {
+                patch(kind, &[spec.kind, Color], &[(0, 1, "red")])
+            } else {
+                let mut nodes = vec![Color; images.len()];
+                nodes.push(spec.kind);
+                let edges: Vec<_> = images
+                    .iter()
+                    .enumerate()
+                    .map(|(at, name)| (at, images.len(), *name))
+                    .collect();
+                patch(kind, &nodes, &edges)
+            };
+            validate_graph(&wired).unwrap_or_else(|err| panic!("{:?}: {err}", spec.kind));
+        }
+    }
+
+    #[test]
+    fn a_choice_wired_from_a_number_compiles() {
+        use NodeKind::*;
+        let lfo = patch(
+            PatchKind::Generator,
+            &[Beat, Lfo, Color],
+            &[(0, 1, "shape"), (0, 1, "beats"), (1, 2, "alpha")],
+        );
+        validate_graph(&lfo).unwrap();
     }
 
     #[test]
@@ -963,6 +1198,232 @@ mod tests {
         let _ = screen.capture(&layers, (32, 32), &post, 2);
         let frames = screen.capture_finish();
         assert_eq!(&frames.first().unwrap().rgba[..4], &[0, 0, 255, 255]);
+    }
+
+    /// What a generator graph draws, 8 by 8 pixels of RGBA.
+    fn graph_frame(screen: &mut crate::Screen, patch: &Patch) -> Vec<u8> {
+        use crate::{Blend, Effects, GraphSource, Item, Picture, Post};
+        let picture = Picture {
+            id: 0,
+            width: 8,
+            height: 8,
+            pixels: Pixels::Rgba(&[]),
+            graph: Some(GraphSource {
+                patch,
+                values: &BTreeMap::new(),
+                time: Time::default(),
+            }),
+            graph_effects: None,
+            place: [0.0, 0.0, 1.0, 1.0],
+            opacity: 1.0,
+            blend: Blend::Alpha,
+            effects: Effects::default(),
+            nearest: false,
+        };
+        let _ = screen.capture(&[Item::Picture(picture)], (8, 8), &Post::default(), 1);
+        screen.capture_finish().pop().unwrap().rgba
+    }
+
+    /// The first pixel of what a generator graph draws.
+    fn graph_pixel(screen: &mut crate::Screen, patch: &Patch) -> [u8; 4] {
+        graph_frame(screen, patch)[..4].try_into().unwrap()
+    }
+
+    fn at(frame: &[u8], x: usize, y: usize) -> [u8; 4] {
+        frame[(y * 8 + x) * 4..][..4].try_into().unwrap()
+    }
+
+    fn near(a: [u8; 4], b: [u8; 4]) -> bool {
+        a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 2)
+    }
+
+    fn colour_node(patch: &mut Patch, at: usize, [red, green, blue]: [f32; 3]) {
+        patch.nodes[at].values = [
+            ("red".into(), red),
+            ("green".into(), green),
+            ("blue".into(), blue),
+        ]
+        .into_iter()
+        .collect();
+    }
+
+    #[test]
+    fn gpu_blend_node_matches_the_layer_blend_of_the_same_mode() {
+        use crate::{Blend, Effects, Item, Picture, Post};
+        let Ok(mut screen) = crate::Screen::offscreen() else {
+            return;
+        };
+        // A graph colour is light; a picture's bytes are encoded.
+        let linear = |byte: u8| {
+            let v = f32::from(byte) / 255.0;
+            if v <= 0.04045 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        let top = [204, 102, 51];
+        let base = [77, 128, 179];
+        for mode in [3, 4, 9, 10, 12, 16, 19, 20] {
+            let mut graph = patch(
+                PatchKind::Generator,
+                &[NodeKind::Color, NodeKind::Color, NodeKind::Blend],
+                &[(0, 2, "top"), (1, 2, "base")],
+            );
+            colour_node(&mut graph, 0, top.map(linear));
+            colour_node(&mut graph, 1, base.map(linear));
+            graph.nodes[2].values.insert("mode".into(), mode as f32);
+            let made = graph_pixel(&mut screen, &graph);
+
+            let layer = |id, pixels: &'static [u8; 4], blend| {
+                Item::Picture(Picture {
+                    id,
+                    width: 1,
+                    height: 1,
+                    pixels: Pixels::Rgba(pixels),
+                    graph: None,
+                    graph_effects: None,
+                    place: [0.0, 0.0, 1.0, 1.0],
+                    opacity: 1.0,
+                    blend,
+                    effects: Effects::default(),
+                    nearest: false,
+                })
+            };
+            let layers = [
+                layer(1, &[77, 128, 179, 255], Blend::Alpha),
+                layer(2, &[204, 102, 51, 255], Blend::ALL[mode]),
+            ];
+            let _ = screen.capture(&layers, (8, 8), &Post::default(), 2);
+            let expected = &screen.capture_finish().pop().unwrap().rgba[..4];
+            assert!(
+                made.iter().zip(expected).all(|(a, b)| a.abs_diff(*b) <= 3),
+                "{:?}: graph {made:?}, layer {expected:?}",
+                Blend::ALL[mode]
+            );
+            assert_ne!(made[..3], top);
+            assert_ne!(made[..3], base);
+        }
+    }
+
+    /// A red to blue gradient along `angle`, through `node` (Mirror or Displace) with `values`.
+    fn gradient_through(node: NodeKind, angle: f32, values: &[(&str, f32)]) -> Patch {
+        use NodeKind::*;
+        let mut graph = patch(
+            PatchKind::Generator,
+            &[Color, Color, Gradient, node],
+            &[(0, 2, "a"), (1, 2, "b"), (2, 3, "image")],
+        );
+        colour_node(&mut graph, 0, [1.0, 0.0, 0.0]);
+        colour_node(&mut graph, 1, [0.0, 0.0, 1.0]);
+        graph.nodes[2].values.insert("angle".into(), angle);
+        for &(name, value) in values {
+            graph.nodes[3].values.insert(name.into(), value);
+        }
+        graph
+    }
+
+    #[test]
+    fn gpu_mirror_reflects_the_chosen_half_onto_the_other() {
+        let Ok(mut screen) = crate::Screen::offscreen() else {
+            return;
+        };
+        // axis, gradient angle, and two pixels that face each other across the fold
+        for (axis, angle, a, b) in [
+            (0.0, 0.0, (1, 3), (6, 3)),
+            (1.0, 90.0, (3, 1), (3, 6)),
+            (2.0, 45.0, (1, 1), (6, 6)),
+        ] {
+            let unmirrored = graph_frame(&mut screen, &{
+                let mut g = gradient_through(NodeKind::Mirror, angle, &[]);
+                g.output = "2".into();
+                g
+            });
+            let mirrored = graph_frame(
+                &mut screen,
+                &gradient_through(NodeKind::Mirror, angle, &[("axis", axis)]),
+            );
+            assert!(
+                near(at(&mirrored, a.0, a.1), at(&mirrored, b.0, b.1)),
+                "axis {axis}: {:?} vs {:?}",
+                at(&mirrored, a.0, a.1),
+                at(&mirrored, b.0, b.1)
+            );
+            assert!(
+                !near(at(&unmirrored, a.0, a.1), at(&unmirrored, b.0, b.1)),
+                "axis {axis}: the plain gradient should differ across the fold"
+            );
+        }
+    }
+
+    #[test]
+    fn gpu_displace_shifts_by_the_map_brightness_and_leaves_mid_grey() {
+        use NodeKind::*;
+        let Ok(mut screen) = crate::Screen::offscreen() else {
+            return;
+        };
+        let mut plain = gradient_through(Displace, 0.0, &[]);
+        plain.output = "2".into();
+        let plain = graph_frame(&mut screen, &plain);
+        let displaced = |map: Option<f32>| {
+            let mut graph = gradient_through(Displace, 0.0, &[("amount", 0.25)]);
+            if let Some(level) = map {
+                graph.nodes.push(Node {
+                    id: "map".into(),
+                    kind: Color,
+                    x: 0.0,
+                    y: 0.0,
+                    values: [("red", level), ("green", level), ("blue", level)]
+                        .map(|(name, value)| (name.into(), value))
+                        .into_iter()
+                        .collect(),
+                });
+                graph.edges.push(Edge {
+                    from: "map".into(),
+                    to: "3".into(),
+                    input: "map".into(),
+                });
+            }
+            graph
+        };
+        // White moves the picture by `amount` of its width: the pixel at 1 shows what lies at 3.
+        let white = graph_frame(&mut screen, &displaced(Some(1.0)));
+        assert!(
+            near(at(&white, 1, 4), at(&plain, 3, 4)),
+            "{:?}",
+            at(&white, 1, 4)
+        );
+        assert!(!near(at(&white, 1, 4), at(&plain, 1, 4)));
+        // Mid grey (encoded 0.5 is 0.214 as light) leaves it as it is. (An image input must be
+        // wired on the active branch, so a missing map is not a case.)
+        let frame = graph_frame(&mut screen, &displaced(Some(0.2140)));
+        assert!(near(at(&frame, 1, 4), at(&plain, 1, 4)));
+        assert!(near(at(&frame, 6, 4), at(&plain, 6, 4)));
+    }
+
+    #[test]
+    fn gpu_invert_and_hue_shift_change_the_colour_of_a_picture() {
+        use NodeKind::*;
+        let Ok(mut screen) = crate::Screen::offscreen() else {
+            return;
+        };
+        let mut invert = patch(PatchKind::Generator, &[Color, Invert], &[(0, 1, "image")]);
+        colour_node(&mut invert, 0, [0.2, 0.4, 0.8]);
+        let pixel = graph_pixel(&mut screen, &invert);
+        assert!(
+            pixel[0].abs_diff(231) <= 2
+                && pixel[1].abs_diff(203) <= 2
+                && pixel[2].abs_diff(124) <= 2,
+            "{pixel:?}"
+        );
+        let mut hsv = patch(PatchKind::Generator, &[Color, Hsv], &[(0, 1, "image")]);
+        colour_node(&mut hsv, 0, [1.0, 0.0, 0.0]);
+        hsv.nodes[1].values.insert("hue".into(), 120.0);
+        let pixel = graph_pixel(&mut screen, &hsv);
+        assert!(
+            pixel[0] <= 2 && pixel[1] >= 253 && pixel[2] <= 2,
+            "red turned 120 degrees is green, not {pixel:?}"
+        );
     }
 
     #[test]

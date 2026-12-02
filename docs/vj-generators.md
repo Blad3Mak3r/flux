@@ -41,6 +41,9 @@ blends as other sources.
 | Spiral Bloom | Pink and lavender arms winding around a dark centre | 14 s |
 | Pulse Tunnel | Jade ribs passing through a dark green tunnel | 9 s |
 | Geometric Tiles | Repeating amber shapes rotating around mint centres | 16 s |
+| Noise Field | Drifting fractal clouds of teal, orchid and coral that sway through the colour wheel | 20 s |
+| Voronoi Cells | Cells of indigo and violet with glowing rose and gold borders | 12 s |
+| Kaleido Bloom | Coral stars and mint gems folded into an eight-part mandala | 15 s |
 
 In the graph editor, **New clip duration (s)** sets the starting duration of each clip you place from that generator
 graph. New custom graphs and older graphs without a duration use 10 seconds. After placement, edit the clip's own

@@ -10,10 +10,15 @@ export interface GraphInput {
   default?: number | null;
   step?: number;
   range?: [number, number];
+  /** Names of a choice: the input is then the number of one of them, from 0. */
+  options?: string[];
 }
+
+export type GraphCategory = "signals" | "math" | "shapes" | "patterns" | "colour" | "uv" | "compose" | "inputs";
 
 export interface GraphNodeType {
   kind: string;
+  category: GraphCategory;
   output: PortType;
   inputs: GraphInput[];
   patchKinds?: GraphKind[];
