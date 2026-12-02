@@ -140,6 +140,7 @@ A plan describes features by what Xhape does or lacks, never by comparison with 
 ## Conventions
 
 - English for code, comments, docs, commit messages and PR text.
+- CSS uses modern syntax: native nesting with an explicit `&` (never reorder the cascade or change a specificity to nest), oklch colours, logical properties for spacing and sides (`margin-inline`, `padding-block`), `inset` shorthands and range media queries (`width <= 1100px`). Vite's Lightning CSS lowers it for the webview floor (Safari 16 / Chrome 111) declared in `vite.config.ts`; `npm run lint:css` enforces it.
 - Every VJ effect, generator and blend mode is documented in `docs/vj-*.md`, under a heading ending in its serde name in backticks; a test (`xhape-project/tests/docs.rs`) enforces it.
 - Commands (npm, run from the repo root unless noted):
   - `npm install` — install frontend dependencies.
@@ -147,6 +148,7 @@ A plan describes features by what Xhape does or lacks, never by comparison with 
   - `npm run tauri build` — production bundle.
   - `npm run typecheck` — TypeScript check (`tsc --noEmit`).
   - `npm test` — frontend unit tests (`node --test`, no dependencies).
+  - `npm run lint:css` — Stylelint on every stylesheet (`.stylelintrc.json`).
   - `npm --prefix docs ci`, then `npm run docs:dev` / `npm run docs:build` — the docs site (VitePress, its own package in
     `docs/`). A new user-facing guide in `docs/` needs a sidebar entry in `docs/.vitepress/config.mts`; the CI `Docs`
     job fails on a dead link. See [docs/landing-page.md](docs/landing-page.md).

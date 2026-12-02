@@ -2,14 +2,13 @@
    box around it, clipped by `overflow: hidden`, follows the pointer. */
 .clip-wave-shift {
   position: absolute;
-  top: 0;
-  bottom: 0;
-}
+  inset-block: 0;
 
-.clip-wave-shift .clip-wave {
-  inset: auto;
-  top: 0;
-  left: 0;
+  & .clip-wave {
+    inset: auto;
+    top: 0;
+    left: 0;
+  }
 }
 
 .clip-fades,
@@ -30,64 +29,63 @@
 .clip-handle {
   position: absolute;
   opacity: 0;
-}
 
-.clip:hover .clip-handle,
-.clip[data-selected="true"] .clip-handle,
-.clip-handle:focus-visible {
-  opacity: 1;
-}
+  .clip:hover &,
+  .clip[data-selected="true"] &,
+  &:focus-visible {
+    opacity: 1;
+  }
 
-.clip-handle[data-edge="start"],
-.clip-handle[data-edge="end"] {
-  top: 0;
-  bottom: 0;
-  width: 8px;
-  cursor: ew-resize;
-}
+  &[data-edge="start"],
+  &[data-edge="end"] {
+    inset-block: 0;
+    width: 8px;
+    cursor: ew-resize;
+  }
 
-.clip-handle[data-edge="start"] {
-  left: 0;
-}
+  &[data-edge="start"] {
+    left: 0;
+  }
 
-.clip-handle[data-edge="end"] {
-  right: 0;
-}
+  &[data-edge="end"] {
+    right: 0;
+  }
 
-.clip-handle[data-edge="start"]::after,
-.clip-handle[data-edge="end"]::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 3px;
-  width: 2px;
-  height: 16px;
-  margin-top: -8px;
-  background: var(--ink);
-}
+  &[data-edge="start"]::after,
+  &[data-edge="end"]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 3px;
+    width: 2px;
+    height: 16px;
+    margin-block-start: -8px;
+    background: var(--ink);
+  }
 
-.clip-handle[data-edge="fadeIn"],
-.clip-handle[data-edge="fadeOut"] {
-  top: 0;
-  width: 10px;
-  height: 10px;
-  background: oklch(0.175 0.024 205);
-  border: 1px solid var(--ink);
-  cursor: ew-resize;
-}
+  &[data-edge="fadeIn"],
+  &[data-edge="fadeOut"] {
+    top: 0;
+    width: 10px;
+    height: 10px;
+    background: oklch(0.175 0.024 205);
+    border: 1px solid var(--ink);
+    cursor: ew-resize;
+  }
 
-/* The click lands on a square much larger than the one drawn, so a corner is easy to hit with the
-   mouse. It is above the trim grips and the clip, and the clip's edge cuts it where it ends. */
-.clip-handle[data-edge="fadeIn"]::before,
-.clip-handle[data-edge="fadeOut"]::before {
-  content: "";
-  position: absolute;
-  inset: -9px;
-}
+  /* The click lands on a square much larger than the one drawn, so a corner is easy to hit with the
+     mouse. It is above the trim grips and the clip, and the clip's edge cuts it where it ends. */
+  &[data-edge="fadeIn"]::before,
+  &[data-edge="fadeOut"]::before {
+    content: "";
+    position: absolute;
+    inset: -9px;
+  }
 
-.clip-handle[data-edge="fadeIn"]:hover,
-.clip-handle[data-edge="fadeOut"]:hover {
-  background: var(--ink);
+  &[data-edge="fadeIn"]:hover,
+  &[data-edge="fadeOut"]:hover {
+    background: var(--ink);
+  }
 }
 
 /* A track or clip name typed in place: the text keeps its size and weight, on a field of its own. */
@@ -102,11 +100,11 @@
   color: var(--ink);
   font: inherit;
   font-weight: 600;
-}
 
-.clip .inline-name {
-  height: 20px;
-  font-size: 11px;
+  .clip & {
+    height: 20px;
+    font-size: 11px;
+  }
 }
 
 /* ---- Snap: the magnet's control and the guide line it draws while it holds a drag ---- */
@@ -134,6 +132,10 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+
+  &[aria-pressed="true"] {
+    color: var(--ink);
+  }
 }
 
 .snap-options {
@@ -143,10 +145,6 @@
 .snap-toggle:hover,
 .snap-options:hover {
   background: var(--panel-hi);
-}
-
-.snap-toggle[aria-pressed="true"] {
-  color: var(--ink);
 }
 
 .ripple-mode {
@@ -167,15 +165,14 @@
 
 .snap-guide {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  inset-block: 0;
   left: 0;
   z-index: 5;
   width: 0;
-  border-left: 1px solid var(--ink);
+  border-inline-start: 1px solid var(--ink);
   pointer-events: none;
-}
 
-.snap-guide:not([data-kind="grid"]) {
-  border-left-style: dashed;
+  &:not([data-kind="grid"]) {
+    border-inline-start-style: dashed;
+  }
 }

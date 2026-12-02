@@ -8,7 +8,7 @@
   height: 34px;
   padding: 0 18px;
   background: var(--panel-lo);
-  border-top: 1px solid var(--rule);
+  border-block-start: 1px solid var(--rule);
   font-size: 12px;
 }
 .message[data-tone="error"] {
@@ -21,11 +21,11 @@
   gap: 20px;
   flex: none;
   color: var(--ink-dim);
-}
 
-.measure b {
-  color: var(--ink);
-  font-weight: 600;
+  & b {
+    color: var(--ink);
+    font-weight: 600;
+  }
 }
 
 /* ---- Dialog ---- */
@@ -36,20 +36,20 @@
   background: var(--panel);
   border: 1px solid var(--rule-strong);
   color: var(--ink);
-}
 
-.dialog::backdrop {
-  background: oklch(0.1 0.01 250 / 0.7);
-}
+  &::backdrop {
+    background: oklch(0.1 0.01 250 / 0.7);
+  }
 
-.dialog h2 {
-  margin-bottom: 8px;
-  font-size: 15px;
-}
+  & h2 {
+    margin-block-end: 8px;
+    font-size: 15px;
+  }
 
-.dialog p {
-  margin-bottom: 18px;
-  color: var(--ink-dim);
+  & p {
+    margin-block-end: 18px;
+    color: var(--ink-dim);
+  }
 }
 
 .error-dialog {

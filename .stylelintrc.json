@@ -1,0 +1,17 @@
+{
+  "rules": {
+    "color-function-notation": "modern",
+    "alpha-value-notation": "number",
+    "media-feature-range-notation": "context",
+    "selector-not-notation": "complex",
+    "declaration-block-no-redundant-longhand-properties": true,
+    "shorthand-property-no-redundant-values": true,
+    "property-disallowed-list": [
+      "/^(margin|padding)-(left|right|top|bottom)$/",
+      "/^border-(left|right|top|bottom)(-(width|style|color))?$/"
+    ],
+    "declaration-property-value-disallowed-list": {
+      "text-align": ["/^(left|right)$/"]
+    }
+  }
+}

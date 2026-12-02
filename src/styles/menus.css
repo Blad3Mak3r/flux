@@ -22,8 +22,19 @@
   background: transparent;
   border: 0;
   border-radius: 0;
-  text-align: left;
+  text-align: start;
   white-space: nowrap;
+
+  /* Hover moves the focus, so one recessed row shows both. */
+  &:focus {
+    outline: none;
+    background: var(--panel-lo);
+  }
+
+  /* A button does not stretch like a block: the row that opens a submenu spans the menu like the others. */
+  .menu-host > & {
+    width: 100%;
+  }
 }
 
 /* Names the group of rows below it: a silkscreened legend, not a row the focus stops on. */
@@ -37,16 +48,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--ink-faint);
-}
 
-.menu-rule + .menu-heading {
-  padding-top: 4px;
-}
-
-/* Hover moves the focus, so one recessed row shows both. */
-.menu-item:focus {
-  outline: none;
-  background: var(--panel-lo);
+  .menu-rule + & {
+    padding-block-start: 4px;
+  }
 }
 
 .menu-check {
@@ -63,25 +68,25 @@
 }
 
 .menu-keys {
-  margin-left: 24px;
+  margin-inline-start: 24px;
   font: 11px/1 var(--font-measure);
   color: var(--ink-faint);
 }
 
 .menu-host {
   position: relative;
-}
 
-/* A button does not stretch like a block: the row that opens a submenu spans the menu like the others. */
-.menu-host > .menu-item {
-  width: 100%;
+  &:hover > .menu-sub,
+  &[data-open] > .menu-sub {
+    display: grid;
+  }
 }
 
 .menu-arrow {
   display: grid;
   place-items: center;
   flex: none;
-  margin-left: 24px;
+  margin-inline-start: 24px;
 }
 
 /* A submenu hangs off its row: it shows while the row is pointed at or, by keyboard, marked open. */
@@ -90,16 +95,10 @@
   top: -5px;
   left: 100%;
   display: none;
-}
 
-.menu-flip .menu-sub {
-  left: auto;
-  right: 100%;
-}
-
-.menu-host:hover > .menu-sub,
-.menu-host[data-open] > .menu-sub {
-  display: grid;
+  .menu-flip & {
+    inset-inline: auto 100%;
+  }
 }
 
 .menu-rule {

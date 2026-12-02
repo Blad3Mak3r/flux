@@ -14,14 +14,14 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-}
 
-.follow-toggle:hover {
-  background: var(--panel-hi);
-}
+  &:hover {
+    background: var(--panel-hi);
+  }
 
-.follow-toggle[aria-pressed="true"] {
-  color: var(--ink);
+  &[aria-pressed="true"] {
+    color: var(--ink);
+  }
 }
 
 /* ---- Tempo: what the ruler counts, the BPM and the click ---- */
@@ -48,13 +48,13 @@
 
 .bpm-input {
   width: 7ch;
-  text-align: right;
+  text-align: end;
   font-family: var(--font-measure);
   font-variant-numeric: tabular-nums;
-}
 
-.bpm-input[aria-invalid] {
-  border-color: var(--signal);
+  &[aria-invalid] {
+    border-color: var(--signal);
+  }
 }
 
 .tempo-unit {

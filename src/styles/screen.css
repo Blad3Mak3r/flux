@@ -6,7 +6,7 @@
   min-width: 0;
   min-height: 0;
   background: var(--screen);
-  border-right: 1px solid var(--rule-strong);
+  border-inline-end: 1px solid var(--rule-strong);
 }
 
 .screen-bar {
@@ -16,16 +16,18 @@
   height: 42px;
   padding: 0 16px 0 18px;
   background: var(--panel);
-  border-bottom: 1px solid var(--rule);
+  border-block-end: 1px solid var(--rule);
+
+  & .legend {
+    flex: none;
+  }
 }
 
-.screen-bar .legend {
-  flex: none;
+.timeline-bar {
+  flex-wrap: wrap; height: auto; min-height: 42px; flex-shrink: 0; row-gap: 0;
+  & > * { flex-shrink: 0; min-height: 42px; }
+  & .timeline-strip { flex: 1 1 auto; min-width: 100px; min-height: 42px; }
 }
-
-.timeline-bar { flex-wrap: wrap; height: auto; min-height: 42px; flex-shrink: 0; row-gap: 0; }
-.timeline-bar > * { flex-shrink: 0; min-height: 42px; }
-.timeline-bar .timeline-strip { flex: 1 1 auto; min-width: 100px; min-height: 42px; }
 
 .zoom {
   display: flex;
@@ -69,11 +71,11 @@
 
 .marquee[data-scrolling="true"] {
   text-overflow: clip;
-}
 
-.marquee[data-scrolling="true"] .marquee-text {
-  display: inline-block;
-  animation: marquee var(--marquee-time, 3s) ease-in-out 0.5s infinite alternate;
+  & .marquee-text {
+    display: inline-block;
+    animation: marquee var(--marquee-time, 3s) ease-in-out 0.5s infinite alternate;
+  }
 }
 
 @keyframes marquee {
@@ -92,14 +94,13 @@
   flex-direction: column;
   min-height: 0;
   background: var(--panel);
-  border-right: 1px solid var(--rule-strong);
+  border-inline-end: 1px solid var(--rule-strong);
 }
 
 .screen-headers {
   flex: 1;
   min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden auto;
 }
 
 /* The bottom padding is the lanes' scrollbar, so both columns reach the same last scroll position. */
@@ -108,7 +109,7 @@
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  padding-bottom: var(--scrollbar-h);
+  padding-block-end: var(--scrollbar-h);
 }
 
 .screen-scroll {
@@ -125,6 +126,10 @@
   flex-direction: column;
   min-height: 100%;
   background-color: var(--screen);
+
+  &::after {
+    content: "";
+  }
 }
 
 .graticule {
@@ -132,12 +137,12 @@
   top: 0;
   left: 0;
   pointer-events: none;
-}
 
-.graticule path {
-  fill: none;
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
+  & path {
+    fill: none;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
 }
 
 .graticule-minor {
@@ -152,10 +157,6 @@
 .filler,
 .screen-inner::after {
   flex: 1 0 64px;
-}
-
-.screen-inner::after {
-  content: "";
 }
 
 .hint {
@@ -212,7 +213,26 @@
   gap: 4px;
   padding: 8px 12px;
   background: var(--panel);
-  border-bottom: 1px solid var(--rule);
+  border-block-end: 1px solid var(--rule);
+
+  &[data-audio="false"] {
+    gap: 2px;
+    padding-block: 4px;
+  }
+
+  /* Reordering: the header follows the pointer, its lane dims, and a line marks where it will land. */
+  &[data-dragging="true"] {
+    position: relative;
+    z-index: 3;
+    cursor: grabbing;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
+  }
+
+  &[data-muted="true"] .track-name {
+    color: var(--ink-dim);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
 }
 
 .track-head-row {
@@ -222,6 +242,10 @@
   min-height: 28px;
   flex-shrink: 0;
   cursor: grab;
+
+  .track-header[data-dragging="true"] & {
+    cursor: grabbing;
+  }
 }
 
 .track-head-row > .icon-button,
@@ -244,26 +268,9 @@
   font-size: 11px;
 }
 
-.track-header[data-audio="false"] {
-  gap: 2px;
-  padding-block: 4px;
-}
-
 .track-header > .fader,
 .track-header > .meter {
   flex-shrink: 0;
-}
-
-/* Reordering: the header follows the pointer, its lane dims, and a line marks where it will land. */
-.track-header[data-dragging="true"] {
-  position: relative;
-  z-index: 3;
-  cursor: grabbing;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.45);
-}
-
-.track-header[data-dragging="true"] .track-head-row {
-  cursor: grabbing;
 }
 
 .lane[data-dragging="true"] {
@@ -275,7 +282,7 @@
   inset-inline: 0;
   z-index: 4;
   height: 2px;
-  margin-top: -1px;
+  margin-block-start: -1px;
   background: var(--phosphor);
   pointer-events: none;
 }
@@ -287,11 +294,10 @@
 
 .drop-guide {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  inset-block: 0;
   z-index: 5;
   width: 0;
-  border-left: 2px solid var(--phosphor);
+  border-inline-start: 2px solid var(--phosphor);
   pointer-events: none;
 }
 
@@ -331,12 +337,6 @@ body.dragging {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
-}
-
-.track-header[data-muted="true"] .track-name {
-  color: var(--ink-dim);
-  text-decoration: line-through;
-  text-decoration-thickness: 1px;
 }
 
 .track-muted-tag {

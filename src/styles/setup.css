@@ -6,11 +6,19 @@
   height: 580px;
   max-height: 88vh;
   padding: 0;
-}
 
-.dialog.setup[open] {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  &[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  & h2 {
+    margin: 0;
+  }
+
+  & p {
+    margin: 0;
+  }
 }
 
 .setup-head {
@@ -20,11 +28,7 @@
   padding: 0 8px 0 20px;
   height: 44px;
   background: var(--panel-lo);
-  border-bottom: 1px solid var(--rule-strong);
-}
-
-.dialog.setup h2 {
-  margin: 0;
+  border-block-end: 1px solid var(--rule-strong);
 }
 
 .setup-body {
@@ -39,7 +43,7 @@
   gap: 4px;
   padding: 8px 0 12px;
   overflow: auto;
-  border-right: 1px solid var(--rule);
+  border-inline-end: 1px solid var(--rule);
 }
 
 .setup-group-pages {
@@ -63,29 +67,29 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  text-align: left;
-}
+  text-align: start;
 
-.setup-group-head svg {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  transition: transform 120ms ease-out;
-}
+  & svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    transition: transform 120ms ease-out;
+  }
 
-.setup-group-head[aria-expanded="true"] svg {
-  transform: rotate(90deg);
-}
+  &[aria-expanded="true"] svg {
+    transform: rotate(90deg);
+  }
 
-.setup-group-head:hover {
-  color: var(--ink);
+  &:hover {
+    color: var(--ink);
+  }
 }
 
 /* Folded over the open page: the header keeps its lit lamp so the selection is never lost. */
 .setup-group-lamp {
   width: 6px;
   height: 6px;
-  margin-left: auto;
+  margin-inline-start: auto;
   background: var(--phosphor);
 }
 
@@ -101,39 +105,39 @@
   border: 0;
   color: var(--ink-dim);
   font-weight: 600;
-  text-align: left;
-}
+  text-align: start;
 
-/* The marker is a square lamp, as everywhere else on the faceplate. */
-.setup-group-pages button > span:first-child::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 10px;
-  vertical-align: 1px;
-  background: var(--lamp-off);
-}
+  /* The marker is a square lamp, as everywhere else on the faceplate. */
+  & > span:first-child::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-inline-end: 10px;
+    vertical-align: 1px;
+    background: var(--lamp-off);
+  }
 
-.setup-group-pages button:hover:not([aria-disabled="true"]) {
-  background: var(--panel-hi);
-  color: var(--ink);
-}
+  &:hover:not([aria-disabled="true"]) {
+    background: var(--panel-hi);
+    color: var(--ink);
+  }
 
-.setup-group-pages button[aria-current="page"] {
-  background: var(--panel-lo);
-  color: var(--ink);
-  font-weight: 700;
-}
+  &[aria-current="page"] {
+    background: var(--panel-lo);
+    color: var(--ink);
+    font-weight: 700;
+  }
 
-.setup-group-pages button[aria-current="page"] > span:first-child::before {
-  background: var(--phosphor);
-}
+  &[aria-current="page"] > span:first-child::before {
+    background: var(--phosphor);
+  }
 
-/* Planned but not built: dimmed like a disabled control, and it says why in words. */
-.setup-group-pages button[aria-disabled="true"] {
-  opacity: 0.45;
-  cursor: not-allowed;
+  /* Planned but not built: dimmed like a disabled control, and it says why in words. */
+  &[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 }
 
 .tag {
@@ -152,21 +156,17 @@
   gap: 14px;
   padding: 18px 22px 24px;
   overflow: auto;
-}
 
-.setup-page h3 {
-  font-size: 15px;
-  font-weight: 700;
+  & h3 {
+    font-size: 15px;
+    font-weight: 700;
+  }
 }
 
 .setup-fields {
   display: grid;
   gap: 14px;
   max-width: 460px;
-}
-
-.dialog.setup p {
-  margin: 0;
 }
 
 .setup-intro {
@@ -192,15 +192,19 @@
   color: var(--ink-dim);
   font: inherit;
   font-size: 12px;
-}
 
-.screen-tab:hover {
-  color: var(--ink);
-}
+  &:hover {
+    color: var(--ink);
+  }
 
-.screen-tab[aria-pressed="true"] {
-  border-color: var(--phosphor);
-  color: var(--phosphor);
+  &[aria-pressed="true"] {
+    border-color: var(--phosphor);
+    color: var(--phosphor);
+  }
+
+  &[data-open="true"] .screen-dot {
+    background: var(--phosphor);
+  }
 }
 
 .screen-dot {
@@ -208,8 +212,4 @@
   height: 6px;
   border-radius: 50%;
   background: var(--rule-strong);
-}
-
-.screen-tab[data-open="true"] .screen-dot {
-  background: var(--phosphor);
 }

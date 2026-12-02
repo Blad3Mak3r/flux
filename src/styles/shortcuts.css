@@ -11,7 +11,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--rule);
+  border-block-start: 1px solid var(--rule);
 }
 
 .shortcut-row {
@@ -20,7 +20,7 @@
   align-items: center;
   gap: 4px 8px;
   padding: 6px 0;
-  border-bottom: 1px solid var(--rule);
+  border-block-end: 1px solid var(--rule);
 }
 
 .shortcut-keys {
@@ -33,21 +33,21 @@
   background: var(--screen);
   border: 1px solid var(--rule-strong);
   border-radius: 2px;
-}
 
-.shortcut-keys[data-recording] {
-  border-color: var(--amber);
-}
+  &[data-recording] {
+    border-color: var(--amber);
+  }
 
-.shortcut-keys kbd {
-  font: 12px/1 var(--font-measure);
-  color: var(--ink);
-}
+  & kbd {
+    font: 12px/1 var(--font-measure);
+    color: var(--ink);
+  }
 
-.shortcut-keys kbd + kbd::before {
-  content: "/";
-  margin-right: 4px;
-  color: var(--ink-faint);
+  & kbd + kbd::before {
+    content: "/";
+    margin-inline-end: 4px;
+    color: var(--ink-faint);
+  }
 }
 
 .shortcut-hint {

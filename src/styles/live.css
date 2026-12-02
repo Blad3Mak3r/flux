@@ -24,29 +24,28 @@
 .live-ops-scroll {
   min-width: 0;
   min-height: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
-}
 
-.live-ops-scroll > .audio-routing-status { padding: 8px 16px; border-bottom: 1px solid var(--rule); }
-.live-ops-scroll > .live-panel, .live-ops-scroll > .live-notes { border-top: 1px solid var(--rule); }
-.live-ops-scroll > .live-panel:first-child, .live-ops-scroll > .audio-routing-status + .live-panel { border-top: 0; }
-.live-ops-scroll .live-next { border-right: 0; }
-.live-ops-scroll .legend::after { display: none; }
-.live-ops-scroll .live-panel { min-height: 0; gap: 8px; padding-block: 12px; }
-.live-ops-scroll .live-notes { gap: 8px; padding-block: 12px; }
-.live-ops-scroll .live-countdown .measure { font-size: clamp(30px, 3.4vw, 40px); }
-.live-ops-scroll .live-name { font-size: 18px; font-weight: 600; }
-.live-ops-scroll .live-note-text { font-size: 17px; font-weight: 500; }
-.live-ops-scroll .live-left { font-size: 20px; font-weight: 500; }
+  & > .audio-routing-status { padding: 8px 16px; border-block-end: 1px solid var(--rule); }
+  & > .live-panel, & > .live-notes { border-block-start: 1px solid var(--rule); }
+  & > .live-panel:first-child, & > .audio-routing-status + .live-panel { border-block-start: 0; }
+  & .live-next { border-inline-end: 0; }
+  & .legend::after { display: none; }
+  & .live-panel { min-height: 0; gap: 8px; padding-block: 12px; }
+  & .live-notes { gap: 8px; padding-block: 12px; }
+  & .live-countdown .measure { font-size: clamp(30px, 3.4vw, 40px); }
+  & .live-name { font-size: 18px; font-weight: 600; }
+  & .live-note-text { font-size: 17px; font-weight: 500; }
+  & .live-left { font-size: 20px; font-weight: 500; }
+}
 
 /* What the operator reads first. It gives way to the cue list, which keeps room for a few rows. */
 .live-head {
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
-  border-bottom: 1px solid var(--rule-strong);
+  border-block-end: 1px solid var(--rule-strong);
 }
 
 .live-top {
@@ -64,7 +63,7 @@
 }
 
 .live-next {
-  border-right: 1px solid var(--rule-strong);
+  border-inline-end: 1px solid var(--rule-strong);
 }
 
 .live-quiet {
@@ -107,13 +106,12 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  column-gap: 12px;
-  row-gap: 2px;
+  gap: 2px 12px;
   min-width: 0;
-}
 
-.live-next-cue .live-number {
-  grid-row: span 2;
+  & .live-number {
+    grid-row: span 2;
+  }
 }
 
 .live-number {
@@ -142,6 +140,12 @@
   justify-items: end;
   gap: 2px;
   color: var(--amber);
+
+  & .measure {
+    font-size: clamp(36px, 4.6vw, 56px);
+    font-weight: 600;
+    line-height: 1;
+  }
 }
 
 .live-countdown-label {
@@ -150,12 +154,6 @@
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-}
-
-.live-countdown .measure {
-  font-size: clamp(36px, 4.6vw, 56px);
-  font-weight: 600;
-  line-height: 1;
 }
 
 .live-running-list {
@@ -172,8 +170,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: baseline;
-  column-gap: 12px;
-  row-gap: 6px;
+  gap: 6px 12px;
 }
 
 .live-run .live-number,
@@ -193,11 +190,11 @@
   height: 6px;
   background: var(--ghost);
   border: 1px solid var(--grat-major);
-}
 
-.live-bar div {
-  height: 100%;
-  background: var(--cue-c);
+  & div {
+    height: 100%;
+    background: var(--cue-c);
+  }
 }
 
 .live-cues {
@@ -213,10 +210,10 @@
   gap: 16px;
   height: 32px;
   padding: 0 16px;
-}
 
-.live-cues-bar .legend {
-  flex: 1;
+  & .legend {
+    flex: 1;
+  }
 }
 
 .live-hint {
@@ -230,7 +227,7 @@
   display: grid;
   gap: 10px;
   padding: 10px 16px 12px;
-  border-top: 1px solid var(--rule-strong);
+  border-block-start: 1px solid var(--rule-strong);
 }
 
 .live-notes-list {

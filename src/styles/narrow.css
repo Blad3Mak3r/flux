@@ -1,6 +1,6 @@
 /* ---- Narrow windows ---- */
 
-@media (max-width: 1180px) {
+@media (width <= 1180px) {
   .app .brand {
     display: none;
   }
@@ -17,10 +17,10 @@
 
   .work {
     grid-template-columns: minmax(0, 1fr) 264px;
-  }
 
-  .work[data-inspector-collapsed="true"] {
-    grid-template-columns: minmax(0, 1fr) 40px;
+    &[data-inspector-collapsed="true"] {
+      grid-template-columns: minmax(0, 1fr) 40px;
+    }
   }
 
   .faceplate {
