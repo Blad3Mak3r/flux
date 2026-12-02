@@ -52,6 +52,7 @@ impl VideoOutputs {
                             controls: Arc::clone(&self.controls),
                             fullscreen: Mutex::default(),
                             deck: Arc::clone(&self.deck),
+                            frame: Arc::clone(&self.frame),
                         })
                     });
                     let display = prefs.as_ref().and_then(|p| p.video_display_for(&screen.id));

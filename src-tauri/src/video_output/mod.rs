@@ -42,7 +42,8 @@ mod window;
 use self::card::*;
 use self::grid::*;
 pub(crate) use self::grid::{
-    GridSources, composition_size, graph_media, grid_frame, items, media_pictures, outlines,
+    GridSources, SharedFrame, composition_size, graph_media, grid_frame, items, media_pictures,
+    outlines,
 };
 pub use self::outputs::{restore, window_gone};
 pub(crate) use self::preview::ensure_deck;
@@ -118,6 +119,8 @@ struct VideoOutput {
     /// it a window even on another; absent, it is full screen anywhere but the editor's display.
     fullscreen: Mutex<Option<bool>>,
     deck: SharedDeck,
+    /// The grid frame the windows share.
+    frame: Arc<SharedFrame>,
 }
 
 /// What Output > Disable Output and Show Test Card set, for every screen at once.
@@ -142,6 +145,8 @@ pub struct VideoOutputs {
     pattern: Arc<AtomicBool>,
     controls: Arc<Controls>,
     deck: SharedDeck,
+    /// The grid frame the windows share, so each refresh evaluates the grid once.
+    frame: Arc<SharedFrame>,
     /// The app is quitting: no window opens again.
     closing: AtomicBool,
     /// One sync at a time, so two never open the same window.
