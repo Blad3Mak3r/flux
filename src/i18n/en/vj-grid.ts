@@ -48,6 +48,8 @@ export const vjGrid = {
   "vj.clip.resize": "Resize",
   "vj.clip.showInMedia": "Show in media browser",
   "vj.clip.properties": "Properties",
+  "vj.clip.sourceBpm": "Source BPM",
+  "vj.clip.sourceBpmHint": "Original tempo of this video. Remembered for this file on this computer; leave empty to clear.",
   "vj.clip.name": "Name",
   "vj.clip.select": "Select the clip without launching it",
   "vj.clip.launchNamed": "Launch {clip}",

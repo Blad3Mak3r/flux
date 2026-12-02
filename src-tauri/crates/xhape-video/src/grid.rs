@@ -87,9 +87,19 @@ impl Launched {
 
 /// What the grid is playing: at most one clip per layer, and where the crossfader is.
 #[derive(Debug, Clone, PartialEq)]
+struct Pending {
+    layer: String,
+    clip: Option<String>,
+    beat: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct GridPlay {
     /// By layer id.
     playing: HashMap<String, Launched>,
+    pending: Vec<Pending>,
+    quantum: u16,
+    pending_column: Option<(String, f64)>,
     /// 0 is all side A, 1 all side B; in the middle both show fully.
     crossfader: f32,
     master: f32,
@@ -104,6 +114,9 @@ impl Default for GridPlay {
     fn default() -> Self {
         Self {
             playing: HashMap::new(),
+            pending: Vec::new(),
+            quantum: 0,
+            pending_column: None,
             crossfader: Self::CROSSFADER_DEFAULT,
             master: 1.0,
             blackout: false,
@@ -152,6 +165,129 @@ impl GridPlay {
         self.start(vj, &layer.id, Some(clip), now.into());
         self.column = None;
         true
+    }
+
+    /// Launch quantization in beats: zero is immediate, one a beat, multiples of four bars.
+    pub fn quantum(&self) -> u16 {
+        self.quantum
+    }
+
+    pub fn set_quantum(&mut self, beats: u16) -> bool {
+        if beats != 0 && beats != 1 && (beats > 256 || beats % 4 != 0) {
+            return false;
+        }
+        if beats == 0 {
+            self.pending.clear();
+            self.pending_column = None;
+        }
+        self.quantum = beats;
+        true
+    }
+
+    fn queue(&mut self, layer: &str, clip: Option<&str>, tick: Tick) {
+        self.pending.retain(|p| p.layer != layer);
+        self.pending_column = None;
+        let quantum = f64::from(self.quantum);
+        self.pending.push(Pending {
+            layer: layer.to_owned(),
+            clip: clip.map(str::to_owned),
+            beat: (tick.beats / quantum).floor().mul_add(quantum, quantum),
+        });
+    }
+
+    pub fn request_clip(&mut self, vj: &Vj, clip: &str, tick: Tick) -> bool {
+        let Some((layer, _)) = vj.find_clip(clip) else {
+            return false;
+        };
+        if self.quantum == 0 {
+            self.pending_column = None;
+            self.pending.retain(|p| p.layer != layer.id);
+            return self.launch(vj, clip, tick);
+        }
+        self.queue(&layer.id, Some(clip), tick);
+        true
+    }
+
+    pub fn request_column(
+        &mut self,
+        vj: &Vj,
+        column: &str,
+        group: Option<&str>,
+        tick: Tick,
+    ) -> bool {
+        if vj.column_place(column).is_none() || group.is_some_and(|g| vj.group(g).is_none()) {
+            return false;
+        }
+        if self.quantum == 0 {
+            self.pending_column = None;
+            for (layer, _) in vj.column_clips(column) {
+                if group.is_none_or(|g| layer.group.as_deref() == Some(g)) {
+                    self.pending.retain(|p| p.layer != layer.id);
+                }
+            }
+            return match group {
+                Some(g) => self.launch_group_column(vj, g, column, tick),
+                None => self.launch_column(vj, column, tick),
+            };
+        }
+        for (layer, clip) in vj.column_clips(column) {
+            if group.is_none_or(|g| layer.group.as_deref() == Some(g)) {
+                self.queue(&layer.id, clip.map(|c| c.id.as_str()), tick);
+            }
+        }
+        if group.is_none() {
+            let quantum = f64::from(self.quantum);
+            self.pending_column = Some((
+                column.to_owned(),
+                (tick.beats / quantum).floor().mul_add(quantum, quantum),
+            ));
+        }
+        true
+    }
+
+    /// Applies queued changes when the shared beat clock reaches their boundary.
+    pub fn advance_pending(&mut self, vj: &Vj, tick: Tick) -> bool {
+        let mut due = Vec::new();
+        self.pending.retain(|p| {
+            if tick.beats >= p.beat {
+                due.push(p.clone());
+                false
+            } else {
+                true
+            }
+        });
+        let changed = !due.is_empty();
+        for p in due {
+            if vj.layers.iter().any(|l| {
+                l.id == p.layer
+                    && p.clip
+                        .as_ref()
+                        .is_none_or(|id| l.clips.iter().any(|c| &c.id == id))
+            }) {
+                self.start(vj, &p.layer, p.clip.as_deref(), tick);
+                self.column = None;
+            }
+        }
+        if self
+            .pending_column
+            .as_ref()
+            .is_some_and(|(_, beat)| tick.beats >= *beat)
+        {
+            self.column = self
+                .pending_column
+                .take()
+                .map(|(column, _)| column)
+                .filter(|column| vj.column_place(column).is_some());
+        }
+        changed
+    }
+
+    pub fn has_pending(&self) -> bool {
+        !self.pending.is_empty()
+    }
+
+    pub fn pending_clips(&self) -> Vec<String> {
+        self.pending.iter().filter_map(|p| p.clip.clone()).collect()
     }
 
     /// A random number: the generator moves one step and the instant is mixed in.
@@ -247,6 +383,12 @@ impl GridPlay {
         let Some((layer, found)) = vj.find_clip(clip) else {
             return false;
         };
+        if found.trigger == Trigger::Piano {
+            if self.pending.iter().any(|p| p.clip.as_deref() == Some(clip)) {
+                self.pending_column = None;
+            }
+            self.pending.retain(|p| p.clip.as_deref() != Some(clip));
+        }
         if found.trigger == Trigger::Piano
             && self
                 .playing
@@ -299,6 +441,9 @@ impl GridPlay {
     /// Stops the layer, or every layer with `None`, each over its transition.
     pub fn stop(&mut self, vj: &Vj, layer: Option<&str>, now: impl Into<Tick>) {
         let tick = now.into();
+        self.pending_column = None;
+        self.pending
+            .retain(|p| layer.is_some_and(|id| id != p.layer));
         self.column = None;
         let layers: Vec<String> = match layer {
             Some(layer) => vec![layer.to_owned()],
@@ -519,6 +664,21 @@ impl GridPlay {
 
     /// Forgets what plays on layers the grid no longer has, or with clips it no longer has there.
     pub fn retain(&mut self, vj: &Vj) {
+        self.pending.retain(|p| {
+            vj.layers.iter().any(|l| {
+                l.id == p.layer
+                    && p.clip
+                        .as_ref()
+                        .is_none_or(|id| l.clips.iter().any(|c| &c.id == id))
+            })
+        });
+        if self
+            .pending_column
+            .as_ref()
+            .is_some_and(|(column, _)| vj.column_place(column).is_none())
+        {
+            self.pending_column = None;
+        }
         self.playing.retain(|layer, launched| {
             let Some(layer) = vj.layers.iter().find(|l| &l.id == layer) else {
                 return false;
@@ -895,6 +1055,79 @@ mod tests {
 
     fn probe(_: &str) -> Option<(Rate, u64)> {
         Some((RATE, 100))
+    }
+
+    #[test]
+    fn quantized_launches_wait_replace_and_stop_on_the_shared_boundary() {
+        let vj = grid();
+        let mut play = GridPlay::default();
+        let tick = |beats| Tick {
+            time: Duration::from_secs_f64(beats),
+            beats,
+        };
+        assert!(play.set_quantum(4));
+        assert!(play.request_clip(&vj, "a", tick(1.0)));
+        assert!(play.request_clip(&vj, "b", tick(2.0)));
+        assert!(!play.advance_pending(&vj, tick(3.9)));
+        assert!(play.playing().is_empty());
+        assert!(play.advance_pending(&vj, tick(4.0)));
+        assert_eq!(play.playing()["l1"].clip.as_deref(), Some("b"));
+        assert!(play.request_column(&vj, "c1", None, tick(4.0)));
+        play.stop(&vj, Some("l1"), tick(5.0));
+        assert!(play.advance_pending(&vj, tick(8.0)));
+        assert_eq!(play.playing()["l2"].clip.as_deref(), Some("c"));
+        assert!(!play.playing().contains_key("l1"));
+        assert_eq!(play.column(), None);
+    }
+
+    #[test]
+    fn stopping_all_cancels_a_queued_column_and_its_indicator() {
+        let vj = grid();
+        let mut play = GridPlay::default();
+        assert!(play.set_quantum(4));
+        let tick = |beats| Tick {
+            time: Duration::from_secs_f64(beats),
+            beats,
+        };
+        assert!(play.request_column(&vj, "c1", None, tick(1.0)));
+        play.stop(&vj, None, tick(2.0));
+        assert!(!play.advance_pending(&vj, tick(4.0)));
+        assert!(play.playing().is_empty());
+        assert_eq!(play.column(), None);
+    }
+
+    #[test]
+    fn disabling_quantization_cancels_pending_launches() {
+        let vj = grid();
+        let mut play = GridPlay::default();
+        assert!(play.set_quantum(4));
+        let tick = |beats| Tick {
+            time: Duration::from_secs_f64(beats),
+            beats,
+        };
+        assert!(play.request_column(&vj, "c1", None, tick(1.0)));
+        assert!(play.set_quantum(0));
+        assert!(!play.has_pending());
+        assert!(!play.advance_pending(&vj, tick(4.0)));
+        assert!(play.playing().is_empty());
+        assert_eq!(play.column(), None);
+    }
+
+    #[test]
+    fn piano_release_cancels_pending_launch_and_held_clock_does_not_advance_it() {
+        let mut vj = grid();
+        vj.layers[0].clips[0].trigger = Trigger::Piano;
+        let mut play = GridPlay::default();
+        assert!(play.set_quantum(1));
+        let tick = |seconds, beats| Tick {
+            time: Duration::from_secs(seconds),
+            beats,
+        };
+        assert!(play.request_clip(&vj, "a", tick(0, 0.5)));
+        assert!(!play.advance_pending(&vj, tick(10, 0.5)));
+        assert!(play.release(&vj, "a", tick(10, 0.5)));
+        assert!(!play.advance_pending(&vj, tick(11, 1.0)));
+        assert!(play.playing().is_empty());
     }
 
     #[test]

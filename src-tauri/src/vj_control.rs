@@ -470,7 +470,7 @@ impl VjRunner {
         let missing = |what: &str| ProjectError::Invalid(format!("no {what}"));
         match action {
             PlayAction::Launch(clip) => play(app, &session, &grid, |play, vj, now| {
-                play.launch(vj, &clip, now)
+                play.request_clip(vj, &clip, now)
                     .then_some(())
                     .ok_or_else(|| missing("clip"))
             }),
@@ -480,7 +480,7 @@ impl VjRunner {
                     .ok_or_else(|| missing("clip"))
             }),
             PlayAction::LaunchColumn(column) => play(app, &session, &grid, |play, vj, now| {
-                play.launch_column(vj, &column, now)
+                play.request_column(vj, &column, None, now)
                     .then_some(())
                     .ok_or_else(|| missing("column"))
             }),

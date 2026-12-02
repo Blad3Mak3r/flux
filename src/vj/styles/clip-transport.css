@@ -92,3 +92,9 @@
 }
 .vj-cue:hover .vj-cue-x, .vj-cue:focus-within .vj-cue-x { opacity: 1; }
 .vj-pass:empty { display: none; }
+
+.vj-queued { position: absolute; top: 3px; left: 3px; padding: 2px 4px; background: var(--surface-1, #222); color: var(--text, #fff); font-size: 10px; }
+.vj-clip.pending { outline: 1px dashed currentColor; outline-offset: -2px; }
+
+.vj-quantize { display: flex; align-items: center; gap: 4px; }
+.vj-quantize input { width: 3.5em; }

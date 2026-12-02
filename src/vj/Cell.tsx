@@ -38,6 +38,7 @@ export function Cell({ layer, column, at, next, graphs }: { layer: VjLayer; colu
   // Only the cell whose clip plays, or is selected, draws again when that changes.
   const selected = useVj((vj) => clip !== undefined && vj.clip === clip.id);
   const live = useVj((vj) => clip !== undefined && vj.play.playing.some((p) => p.layer === layer.id && p.clip === clip.id));
+  const pending = useVj((vj) => clip !== undefined && vj.play.pending.includes(clip.id));
   const videoState = useVideoState(clip?.asset);
   const graph = clip?.generator?.kind === "graph" ? clip.generator.patch : null;
   const state = graph && !graphName(t, graph, graphs) ? "offline" : videoState;
@@ -87,7 +88,7 @@ export function Cell({ layer, column, at, next, graphs }: { layer: VjLayer; colu
   const motion = transportBadge(clip);
   return (
     <div
-      className={`vj-clip${live ? " on-air" : ""}${selected ? " sel" : ""}${lit ? " over" : ""}${state === "offline" ? " offline" : ""}${gap}`}
+      className={`vj-clip${live ? " on-air" : ""}${pending ? " pending" : ""}${selected ? " sel" : ""}${lit ? " over" : ""}${state === "offline" ? " offline" : ""}${gap}`}
       {...mappable({ kind: "clipLaunch", clip: clip.id })}
       data-drop-layer={layer.id} data-drop-column={column.id} data-drop-next={next?.id}
       ref={dropping}
@@ -110,6 +111,7 @@ export function Cell({ layer, column, at, next, graphs }: { layer: VjLayer; colu
         <Thumb strip={stripOf(thumbs, clip)} generator={clip.generator} />
         <span className="vj-shade" />
         <EffectBadge count={clip.effects?.length ?? 0} />
+        {pending && <span className="vj-queued">{t("vj.quantize.pending")}</span>}
         {live && <PlayTime layer={layer.id} clip={clip.id} countdown="cell" />}
         {state && <VideoState state={state} asset={clip.asset} />}
         {clip.asset && <MediaProgressBar asset={clip.asset} />}

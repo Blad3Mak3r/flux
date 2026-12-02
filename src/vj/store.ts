@@ -78,7 +78,7 @@ const NO_MOD: ModValues = { effects: {}, layers: {}, clips: {}, knobs: {}, layer
 export type MediaKind = "all" | "video" | "image";
 
 export const useVj = create<VjState>()(() => ({
-  play: { playing: [], column: null, crossfader: 0.5, master: 1, blackout: false, beats: 0, beatsPaused: false, linkPeers: null },
+  play: { playing: [], pending: [], hasPending: false, quantum: 0, column: null, crossfader: 0.5, master: 1, blackout: false, beats: 0, beatsPaused: false, linkPeers: null },
   importing: [],
   clip: null,
   slot: null,

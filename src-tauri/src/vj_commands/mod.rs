@@ -147,6 +147,7 @@ impl Grid {
                 probe.still,
             ))
         };
+        self.advanced |= self.play.advance_pending(vj, tick);
         self.play.follow(vj, tick, &length);
         // A clip ending its pass makes the layer launch the next, whichever screen asked first.
         self.advanced |= self.play.autopilot(vj, tick, &length);
@@ -166,6 +167,9 @@ pub type SharedGrid = Arc<Mutex<Grid>>;
 #[serde(rename_all = "camelCase")]
 pub struct GridState {
     pub playing: Vec<PlayingClip>,
+    pub pending: Vec<String>,
+    pub has_pending: bool,
+    pub quantum: u16,
     /// The column launched last, while nothing was launched or stopped by hand since.
     pub column: Option<String>,
     pub crossfader: f32,
