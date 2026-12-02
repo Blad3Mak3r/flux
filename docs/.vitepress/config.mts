@@ -10,6 +10,7 @@ export default defineConfig({
   base: "/docs/",
   cleanUrls: true,
   appearance: "force-dark", // dark only, as DESIGN.md requires
+  vite: { build: { cssTarget: ["chrome111", "safari16"] } }, // lowers native CSS nesting for older browsers
   srcExclude: ["releasing.md", "landing-page.md", "superpowers/**", "README.md"],
   head: [
     ["link", { rel: "icon", type: "image/svg+xml", href: "/docs/xhape-symbol.svg" }],

@@ -8,6 +8,14 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(() => ({
   plugins: [react()],
 
+  // Native nesting, range media queries and logical properties are lowered for the oldest webview we ship on
+  // (Safari 16 / Chrome 111, i.e. older WebKitGTK and WKWebView), in dev and in the build alike.
+  css: {
+    transformer: "lightningcss",
+    lightningcss: { targets: { safari: 16 << 16, chrome: 111 << 16 } },
+  },
+  build: { cssTarget: ["safari16", "chrome111"] },
+
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
   // 1. prevent Vite from obscuring rust errors
