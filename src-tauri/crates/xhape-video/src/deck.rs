@@ -1,7 +1,8 @@
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::Arc;
-
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::{self, Sender};
 use std::time::Duration;
 
 use xhape_capture::{Capture, Request};
@@ -19,7 +20,7 @@ use crate::generate::{self, Moment};
 use crate::grid::GridPlay;
 use crate::layers::{Cue, Layer, layers, upcoming};
 use crate::mapping::Rate;
-use crate::player::{DecodeTiming, VideoPlayer};
+use crate::player::{DecodeTiming, PlayerState, VideoPlayer};
 use crate::still::{SVG_RATE, open_svg};
 
 /// How far ahead a clip's file is opened and its first frame decoded: two seconds at 30 fps.
@@ -27,6 +28,11 @@ pub const PRELOAD_FRAMES: u64 = 60;
 
 /// How many pictures of a generator clip the deck keeps.
 const KEPT_PICTURES: usize = 4;
+
+/// How many players of clips that stopped playing stay open, so that launching one again is
+/// instant. Each holds a decoder (and, hardware decoding, GPU memory); the least recently stopped
+/// is closed beyond this.
+const WARM_PLAYERS: usize = 8;
 
 /// The longest side an SVG is drawn at: a texture's limit.
 const SVG_LONGEST: f32 = 8192.0;
@@ -163,6 +169,14 @@ pub struct VideoDeck {
     /// The open live inputs by device name, one for all the clips that show the same device. A
     /// device is closed when no clip shown uses it.
     lives: HashMap<String, Live>,
+    /// Players of clips that stopped playing, still open, the least recently stopped first, by clip id.
+    idle: VecDeque<(String, VideoPlayer)>,
+    /// Takes the players that are no longer wanted to a thread that drops them: dropping one waits
+    /// for its decoding thread, which must not happen on the render path.
+    closer: Sender<VideoPlayer>,
+    /// The last picture of each grid layer's video, by layer id, to show while the clip launched
+    /// on it is still opening.
+    held: HashMap<String, Shown>,
 }
 
 /// An SVG clip: the drawing and the picture of it at the size it covers now.
@@ -234,8 +248,9 @@ fn probe_of(
 ) -> Option<(Rate, u64)> {
     players
         .values()
-        .find(|player| player.asset() == asset)
-        .map(|player| (player.info().rate, player.info().frames))
+        .filter(|player| player.asset() == asset)
+        .find_map(|player| player.info())
+        .map(|info| (info.rate, info.frames))
         .or_else(|| {
             svgs.values()
                 .any(|svg| svg.asset == asset)
@@ -262,6 +277,12 @@ fn request(size: LiveSize, rate: LiveRate) -> Request {
 impl VideoDeck {
     /// `resolve` gives the file on disk of a video asset id, `None` when there is none.
     pub fn new(resolve: impl Fn(&str) -> Option<PathBuf> + Send + 'static) -> Self {
+        let (closer, closing) = mpsc::channel::<VideoPlayer>();
+        // Ends when the deck is dropped and its sender with it. If it cannot start, sending fails
+        // and the player is dropped where it was sent from.
+        let _ = std::thread::Builder::new()
+            .name("xhape-video-close".into())
+            .spawn(move || closing.iter().for_each(drop));
         Self {
             resolve: Box::new(resolve),
             players: HashMap::new(),
@@ -269,6 +290,9 @@ impl VideoDeck {
             failed: HashMap::new(),
             generated: HashMap::new(),
             lives: HashMap::new(),
+            idle: VecDeque::new(),
+            closer,
+            held: HashMap::new(),
         }
     }
 
@@ -276,7 +300,12 @@ impl VideoDeck {
     /// `Some(Software)` when they all decode on the CPU, and `None` with no clip open.
     pub fn decoding(&self) -> Option<crate::Decoding> {
         use crate::Decoding::Software;
-        let mut all = self.players.values().map(VideoPlayer::decoding).peekable();
+        let mut all = self
+            .players
+            .values()
+            .filter(|player| player.info().is_some())
+            .map(VideoPlayer::decoding)
+            .peekable();
         all.peek()?;
         Some(all.find(|d| *d != Software).unwrap_or(Software))
     }
@@ -302,19 +331,20 @@ impl VideoDeck {
         let mut all: Vec<_> = self
             .players
             .iter()
-            .map(|(clip, player)| {
+            .filter_map(|(clip, player)| {
+                let info = player.info()?;
                 let described = PlayerDecoding {
                     clip: clip.clone(),
                     file: (self.resolve)(player.asset())
                         .and_then(|path| path.file_name().map(|n| n.to_string_lossy().into_owned()))
                         .unwrap_or_else(|| player.asset().to_owned()),
-                    codec: player.info().codec.clone(),
-                    profile: player.info().profile.clone(),
-                    width: player.info().width,
-                    height: player.info().height,
+                    codec: info.codec.clone(),
+                    profile: info.profile.clone(),
+                    width: info.width,
+                    height: info.height,
                     decoding: player.decoding(),
                 };
-                (described, extra(player))
+                Some((described, extra(player)))
             })
             .collect();
         all.sort_by(|a, b| a.0.clip.cmp(&b.0.clip));
@@ -533,7 +563,7 @@ impl VideoDeck {
             return Some(svg.picture(size, VideoFit::Fit, 1.0));
         }
         let player = self.players.get(key)?;
-        let info = player.info();
+        let info = player.info()?;
         player.request(media_frame(seconds, speed, offset, info.rate, info.frames));
         player.latest()
     }
@@ -635,12 +665,73 @@ impl VideoDeck {
         let (players, svgs) = (&self.players, &self.svgs);
         let probe = |asset: &str| probe_of(players, svgs, asset);
         let shown = play.layers(vj, now, &probe);
-        self.pictures(shown, size, &vj.graphs, outlines)
+        let mut shown = self.pictures(shown, size, &vj.graphs, outlines);
+        self.held.retain(|id, _| play.playing().contains_key(id));
+        let waiting = self.waiting_layers(play);
+        let order: Vec<&str> = vj.layers.iter().rev().map(|l| l.id.as_str()).collect();
+        self.hold(&mut shown, &order, &waiting);
+        shown
+    }
+
+    /// The layers of `play` whose clip was launched but has no picture yet: its player is still
+    /// opening or has not decoded its first frame (a clip that failed to open is not waiting).
+    fn waiting_layers<'a>(&self, play: &'a GridPlay) -> Vec<&'a str> {
+        play.playing()
+            .iter()
+            .filter(|(_, launched)| {
+                let player = launched.clip.as_ref().and_then(|c| self.players.get(c));
+                player.is_some_and(|player| {
+                    player.state() != PlayerState::Failed
+                        && player.latest().is_none()
+                        && player.stats().errors.load(Ordering::Relaxed) == 0
+                })
+            })
+            .map(|(layer, _)| layer.as_str())
+            .collect()
+    }
+
+    /// Remembers the picture of each video layer in `shown` (topmost first, in the order of
+    /// `order`, the layers' ids topmost first) and, for each layer of `waiting` that shows no
+    /// picture, puts the remembered one back in its place, so a launch does not flash the layer
+    /// empty.
+    fn hold(&mut self, shown: &mut Vec<Shown>, order: &[&str], waiting: &[&str]) {
+        for item in shown.iter() {
+            if item.layer.generator.is_none() && item.frame.is_some() {
+                self.held.insert(item.layer.track.clone(), item.clone());
+            }
+        }
+        for &layer in waiting {
+            if shown
+                .iter()
+                .any(|item| item.layer.track == layer && item.frame.is_some())
+            {
+                continue;
+            }
+            let Some(held) = self.held.get(layer) else {
+                continue;
+            };
+            shown.retain(|item| item.layer.track != layer);
+            let place = |id: &str| order.iter().position(|o| *o == id);
+            let at = shown
+                .iter()
+                .position(|item| place(&item.layer.track) > place(layer))
+                .unwrap_or(shown.len());
+            shown.insert(at, held.clone());
+        }
     }
 
     /// Tries again the clips whose file failed to open: it may have been relinked.
     pub fn retry_failed(&mut self) {
         self.failed.clear();
+        // A relinked file would be played from the old player.
+        while let Some((_, player)) = self.idle.pop_front() {
+            self.close(player);
+        }
+    }
+
+    /// Drops `player` on the closing thread.
+    fn close(&self, player: VideoPlayer) {
+        let _ = self.closer.send(player);
     }
 
     /// Clips whose file failed to open, with the path tried, for Show check to report.
@@ -672,17 +763,38 @@ impl VideoDeck {
         self.keep_players(&near);
     }
 
-    /// Keeps a player open for each `(clip, asset)` and closes the others.
+    /// Keeps a player for each `(clip, asset)`: one taken back from the idle ones when there is,
+    /// else a new one that opens in the background. The players no longer wanted stay open, idle,
+    /// up to [`WARM_PLAYERS`]. Nothing here waits for FFmpeg.
     fn keep_players(&mut self, near: &[(&str, &str)]) {
-        self.players
-            .retain(|clip, _| near.iter().any(|(id, _)| id == clip));
+        let gone: Vec<String> = self
+            .players
+            .keys()
+            .filter(|clip| !near.iter().any(|(id, _)| id == clip))
+            .cloned()
+            .collect();
+        for clip in gone {
+            if let Some(player) = self.players.remove(&clip) {
+                self.park(clip, player);
+            }
+        }
         self.svgs
             .retain(|clip, _| near.iter().any(|(id, _)| id == clip));
         for &(clip, asset) in near {
-            if self.players.contains_key(clip)
-                || self.svgs.contains_key(clip)
-                || self.failed.contains_key(clip)
-            {
+            if let Some(player) = self.players.get(clip) {
+                if player.state() == PlayerState::Failed
+                    && let Some(player) = self.players.remove(clip)
+                {
+                    self.failed.insert(clip.to_owned(), player.path().clone());
+                    self.close(player);
+                }
+                continue;
+            }
+            if self.svgs.contains_key(clip) || self.failed.contains_key(clip) {
+                continue;
+            }
+            if let Some(player) = self.take_idle(clip, asset) {
+                self.players.insert(clip.to_owned(), player);
                 continue;
             }
             let Some(path) = (self.resolve)(asset) else {
@@ -708,7 +820,7 @@ impl VideoDeck {
                 }
                 continue;
             }
-            match VideoPlayer::open(&path) {
+            match VideoPlayer::start(&path) {
                 Ok(player) => {
                     self.players
                         .insert(clip.to_owned(), player.for_asset(asset));
@@ -717,6 +829,51 @@ impl VideoDeck {
                     self.failed.insert(clip.to_owned(), path);
                 }
             }
+        }
+    }
+
+    /// Keeps `player`, of the clip `clip` that stopped, open and idle; the oldest idle ones beyond
+    /// [`WARM_PLAYERS`] are closed, and so is one that failed to open.
+    fn park(&mut self, clip: String, player: VideoPlayer) {
+        if player.state() == PlayerState::Failed {
+            return self.close(player);
+        }
+        if let Some(old) = self.idle.iter().position(|(id, _)| *id == clip) {
+            let (_, old) = self.idle.remove(old).expect("the position was just found");
+            self.close(old);
+        }
+        self.idle.push_back((clip, player));
+        while self.idle.len() > WARM_PLAYERS {
+            if let Some((_, oldest)) = self.idle.pop_front() {
+                self.close(oldest);
+            }
+        }
+    }
+
+    /// The idle player of `clip` that plays `asset`, with no picture of where it stopped. An idle
+    /// player of the clip with another asset is stale and closed.
+    fn take_idle(&mut self, clip: &str, asset: &str) -> Option<VideoPlayer> {
+        let at = self.idle.iter().position(|(id, _)| id == clip)?;
+        let (_, player) = self.idle.remove(at)?;
+        if player.asset() != asset {
+            self.close(player);
+            return None;
+        }
+        player.forget();
+        Some(player)
+    }
+}
+
+impl Drop for VideoDeck {
+    fn drop(&mut self) {
+        let players: Vec<VideoPlayer> = self
+            .players
+            .drain()
+            .map(|(_, player)| player)
+            .chain(self.idle.drain(..).map(|(_, player)| player))
+            .collect();
+        for player in players {
+            self.close(player);
         }
     }
 }
@@ -941,5 +1098,161 @@ mod tests {
         assert!(deck.generated.contains_key("clip/words"));
         deck.pictures(Vec::new(), (0, 0), &graphs, &[]);
         assert!(deck.generated.is_empty(), "closed with its clip");
+    }
+
+    fn fixture_deck() -> VideoDeck {
+        VideoDeck::new(|asset| {
+            (asset == "v1").then(|| {
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/gray25.mp4")
+            })
+        })
+    }
+
+    /// Calls `keep_players` until the player of `clip` has opened or `limit` runs out.
+    fn open(deck: &mut VideoDeck, wanted: &[(&str, &str)], clip: &str) {
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            deck.keep_players(wanted);
+            if deck
+                .players
+                .get(clip)
+                .is_some_and(|player| player.state() == PlayerState::Ready)
+                || deck.failed.contains_key(clip)
+            {
+                return;
+            }
+            assert!(std::time::Instant::now() < deadline, "{clip} never opened");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    #[test]
+    fn a_pending_player_has_no_probe_and_is_not_reported() {
+        let mut deck = VideoDeck::new(|_| None);
+        deck.players.insert("c".into(), VideoPlayer::pending("v1"));
+        assert_eq!(probe_of(&deck.players, &deck.svgs, "v1"), None);
+        assert!(deck.players_decoding().is_empty());
+        assert!(deck.take_decode_timings().is_empty());
+        assert_eq!(deck.decoding(), None);
+    }
+
+    #[test]
+    fn a_failed_open_lands_in_failed_without_waiting() {
+        let mut deck = VideoDeck::new(|_| Some(PathBuf::from("/nonexistent/xhape.mp4")));
+        let started = std::time::Instant::now();
+        deck.keep_players(&[("c", "v1")]);
+        assert!(
+            started.elapsed() < Duration::from_secs(1),
+            "keeping players does not wait for the open"
+        );
+        open(&mut deck, &[("c", "v1")], "c");
+        assert!(!deck.players.contains_key("c"));
+        assert_eq!(
+            deck.failed().map(|(clip, _)| clip).collect::<Vec<_>>(),
+            ["c"]
+        );
+    }
+
+    #[test]
+    fn a_stopped_clip_goes_idle_and_is_taken_back_open_without_its_picture() {
+        let mut deck = fixture_deck();
+        open(&mut deck, &[("c", "v1")], "c");
+        let player = &deck.players["c"];
+        player.request(3);
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while player.latest().is_none() {
+            assert!(std::time::Instant::now() < deadline, "no frame arrived");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let before = std::ptr::from_ref(player.stats());
+
+        deck.keep_players(&[]);
+        assert!(deck.players.is_empty());
+        assert_eq!(deck.idle.len(), 1);
+
+        deck.keep_players(&[("c", "v1")]);
+        assert!(deck.idle.is_empty());
+        let player = &deck.players["c"];
+        assert_eq!(std::ptr::from_ref(player.stats()), before, "not reopened");
+        assert_eq!(player.state(), PlayerState::Ready);
+        assert!(player.latest().is_none(), "the old place is not shown");
+    }
+
+    #[test]
+    fn an_idle_player_of_another_file_is_not_reused_and_relinking_closes_them() {
+        let mut deck = fixture_deck();
+        deck.players.insert("c".into(), VideoPlayer::pending("old"));
+        deck.keep_players(&[]);
+        assert_eq!(deck.idle.len(), 1);
+        deck.keep_players(&[("c", "v1")]);
+        assert!(deck.idle.is_empty(), "the stale one was closed");
+        assert_eq!(deck.players["c"].asset(), "v1");
+        deck.keep_players(&[]);
+        assert_eq!(deck.idle.len(), 1);
+        deck.retry_failed();
+        assert!(deck.idle.is_empty());
+    }
+
+    #[test]
+    fn the_warm_pool_closes_the_oldest_beyond_its_cap() {
+        let mut deck = VideoDeck::new(|_| None);
+        for clip in 0..WARM_PLAYERS + 2 {
+            deck.players
+                .insert(clip.to_string(), VideoPlayer::pending("v1"));
+            deck.keep_players(&[]);
+        }
+        assert_eq!(deck.idle.len(), WARM_PLAYERS);
+        let kept: Vec<_> = deck.idle.iter().map(|(clip, _)| clip.as_str()).collect();
+        assert_eq!(kept.first(), Some(&"2"), "0 and 1 were the oldest");
+        assert_eq!(kept.last(), Some(&"9"));
+    }
+
+    fn vj() -> Vj {
+        serde_json::from_value(serde_json::json!({
+            "decks": [],
+            "layers": [{
+                "id": "l",
+                "clips": [
+                    { "id": "c", "asset": "v1" },
+                    { "id": "c2", "asset": "v1" },
+                    { "id": "c3", "asset": "gone" },
+                ],
+            }],
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn a_layer_whose_clip_is_still_opening_keeps_showing_the_last_picture() {
+        let vj = vj();
+        let mut deck = fixture_deck();
+        let mut play = GridPlay::default();
+        let tick = |secs| Tick::from(Duration::from_secs_f64(secs));
+        play.launch(&vj, "c", tick(0.0));
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        let shown = loop {
+            let shown = deck.show_grid(&vj, &play, tick(0.1), (0, 0), &[]);
+            if shown.iter().all(|s| s.frame.is_some()) && !shown.is_empty() {
+                break shown;
+            }
+            assert!(std::time::Instant::now() < deadline, "no picture");
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        assert_eq!(shown[0].layer.clip, "c");
+
+        // The next clip's file never finishes opening.
+        deck.players.insert("c2".into(), VideoPlayer::pending("v1"));
+        play.launch(&vj, "c2", tick(1.0));
+        let shown = deck.show_grid(&vj, &play, tick(1.1), (0, 0), &[]);
+        assert_eq!(shown.len(), 1, "the layer is not left empty");
+        assert_eq!(shown[0].layer.clip, "c", "the last picture is held");
+        assert!(shown[0].frame.is_some());
+
+        // A clip whose file cannot be opened is not waited for.
+        play.launch(&vj, "c3", tick(2.0));
+        assert!(
+            deck.show_grid(&vj, &play, tick(2.1), (0, 0), &[])
+                .is_empty()
+        );
     }
 }

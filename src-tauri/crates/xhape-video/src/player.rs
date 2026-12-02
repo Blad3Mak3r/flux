@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::Instant;
 
@@ -55,6 +55,17 @@ impl PlayerStats {
     }
 }
 
+/// How far a player has got opening its file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayerState {
+    /// FFmpeg is still opening the file.
+    Pending,
+    /// The file is open: [`VideoPlayer::info`] answers and frames are decoded.
+    Ready,
+    /// The file could not be opened.
+    Failed,
+}
+
 /// Decodes one video file on a thread of its own. The caller asks for the frame the clock is at
 /// ([`VideoPlayer::request`]) and reads the newest decoded one ([`VideoPlayer::latest`]); only the
 /// newest request is decoded, so a slow decode drops frames instead of falling behind the clock.
@@ -62,61 +73,79 @@ pub struct VideoPlayer {
     requests: Option<Sender<u64>>,
     latest: Arc<Mutex<Option<Arc<Frame>>>>,
     stats: Arc<PlayerStats>,
-    info: VideoInfo,
+    /// What the thread found when it opened the file; empty while it is still opening.
+    opened: Arc<OnceLock<Result<VideoInfo, VideoError>>>,
+    path: PathBuf,
     asset: String,
     thread: Option<JoinHandle<()>>,
 }
 
 impl VideoPlayer {
-    /// Opens the file on its own thread (FFmpeg's state stays there) and waits until it is open,
-    /// so an unreadable file fails here.
-    pub fn open(path: impl Into<PathBuf>) -> Result<Self, VideoError> {
+    /// Starts the thread that opens the file (FFmpeg's state stays there) and returns at once:
+    /// the open can take long, and this is called on the render path. See [`state`](Self::state).
+    pub fn start(path: impl Into<PathBuf>) -> std::io::Result<Self> {
         let path = path.into();
         let (requests, inbox) = mpsc::channel();
-        let (opened, open_result) = mpsc::channel();
+        let opened = Arc::new(OnceLock::new());
         let latest = Arc::new(Mutex::new(None));
         let stats = Arc::new(PlayerStats::default());
         let thread = thread::Builder::new().name("xhape-video".into()).spawn({
             let latest = Arc::clone(&latest);
             let stats = Arc::clone(&stats);
+            let opened = Arc::clone(&opened);
+            let path = path.clone();
             move || match VideoFile::open_accelerated(&path) {
                 Ok(file) => {
                     *stats
                         .decoding
                         .lock()
                         .unwrap_or_else(PoisonError::into_inner) = file.decoding();
-                    let _ = opened.send(Ok(file.info().clone()));
+                    let _ = opened.set(Ok(file.info().clone()));
                     run(file, &inbox, &latest, &stats);
                 }
                 Err(err) => {
-                    let _ = opened.send(Err(err));
+                    let _ = opened.set(Err(err));
                 }
             }
         })?;
-        let info = match open_result.recv() {
-            Ok(Ok(info)) => info,
-            Ok(Err(err)) => {
-                let _ = thread.join();
-                return Err(err);
-            }
-            // The thread ended without a word: it panicked while opening.
-            Err(_) => {
-                let _ = thread.join();
-                return Err(VideoError::NoVideo);
-            }
-        };
         Ok(Self {
             requests: Some(requests),
             latest,
             stats,
-            info,
+            opened,
+            path,
             asset: String::new(),
             thread: Some(thread),
         })
     }
 
-    pub fn info(&self) -> &VideoInfo {
-        &self.info
+    /// Whether the file is open yet. Never blocks.
+    pub fn state(&self) -> PlayerState {
+        // Read before the result: a thread that ended has left its result behind.
+        let ended = self.thread.as_ref().is_some_and(JoinHandle::is_finished);
+        match self.opened.get() {
+            Some(Ok(_)) => PlayerState::Ready,
+            Some(Err(_)) => PlayerState::Failed,
+            // The thread ended without a word: it panicked while opening.
+            None if ended => PlayerState::Failed,
+            None => PlayerState::Pending,
+        }
+    }
+
+    /// What the file holds, `None` until it is open (or if it never opens).
+    pub fn info(&self) -> Option<&VideoInfo> {
+        self.opened.get()?.as_ref().ok()
+    }
+
+    /// The file this player opens.
+    pub fn path(&self) -> &PathBuf {
+        &self.path
+    }
+
+    /// Drops the newest decoded frame, so a player taken back after a while does not show the
+    /// place it stopped at before the frame asked for is decoded.
+    pub fn forget(&self) {
+        *self.latest.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 
     /// Labels the player with the video asset id it plays, for [`crate::VideoDeck`].
@@ -206,6 +235,22 @@ fn run(
             Err(_) => {
                 stats.errors.fetch_add(1, Ordering::Relaxed);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+impl VideoPlayer {
+    /// A player whose file never finishes opening, for tests that must not need FFmpeg.
+    pub(crate) fn pending(asset: &str) -> Self {
+        Self {
+            requests: None,
+            latest: Arc::default(),
+            stats: Arc::default(),
+            opened: Arc::default(),
+            path: PathBuf::new(),
+            asset: asset.to_owned(),
+            thread: None,
         }
     }
 }

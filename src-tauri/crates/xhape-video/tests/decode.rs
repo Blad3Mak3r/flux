@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use xhape_video::{Rate, VideoError, VideoFile, VideoPlayer};
+use xhape_video::{PlayerState, Rate, VideoError, VideoFile, VideoPlayer};
 
 const FIXTURES: [&str; 3] = ["gray25.mp4", "gray2997.mp4", "gray25.webm"];
 
@@ -128,7 +128,7 @@ fn open_should_fail_for_a_file_that_is_not_a_video() {
 #[test]
 fn the_player_should_end_on_the_newest_request() {
     let played = levels_in_order("gray25.mp4");
-    let player = VideoPlayer::open(fixture("gray25.mp4")).unwrap();
+    let player = VideoPlayer::start(fixture("gray25.mp4")).unwrap();
     for index in [5, 40, 12, 30] {
         player.request(index);
     }
@@ -181,4 +181,23 @@ fn a_still_image_should_open_as_one_frame() {
         let poster = xhape_video::poster(&fixture(name)).unwrap();
         assert_eq!(poster.count, 1, "{name}");
     }
+}
+
+#[test]
+fn a_player_starts_without_waiting_and_reports_how_its_open_ended() {
+    let wait = |player: &VideoPlayer| {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while player.state() == PlayerState::Pending {
+            assert!(Instant::now() < deadline, "the open never ended");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    let good = VideoPlayer::start(fixture("gray25.mp4")).unwrap();
+    wait(&good);
+    assert_eq!(good.state(), PlayerState::Ready);
+    assert!(good.info().is_some());
+    let bad = VideoPlayer::start(Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml")).unwrap();
+    wait(&bad);
+    assert_eq!(bad.state(), PlayerState::Failed);
+    assert!(bad.info().is_none());
 }
