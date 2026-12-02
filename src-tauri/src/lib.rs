@@ -67,6 +67,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update_commands::PendingUpdate::default())
         .manage(graph_commands::Preview::default())
+        .manage(graph_commands::Thumbnails::default())
         .manage(commands::SharedSession::default())
         .manage(watch::Watches::default())
         .manage(vj_commands::frames::FrameStreams::default())
@@ -116,6 +117,8 @@ pub fn run() {
             graph_commands::graph_active,
             graph_commands::graph_validate,
             graph_commands::graph_canvas_edit,
+            graph_commands::graph_connectable,
+            graph_commands::graph_thumbnail,
             graph_commands::graph_preview,
             graph_commands::graph_import,
             graph_commands::graph_export,

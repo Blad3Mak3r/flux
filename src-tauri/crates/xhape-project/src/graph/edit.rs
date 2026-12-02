@@ -3,7 +3,7 @@ use uuid::Uuid;
 
 use super::{
     BTreeMap, BTreeSet, Comment, Control, Edge, ExposedInput, MAX_COORDINATE, MAX_EXPOSED_INPUTS,
-    MAX_NODES, Node, Patch, invalid, valid_control, valid_text,
+    MAX_NODES, Node, NodeKind, Patch, invalid, valid_control, valid_text,
 };
 use crate::Result;
 
@@ -18,7 +18,11 @@ pub struct CanvasClipboard {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum CanvasEdit {
     Copy,
     Paste {
@@ -36,6 +40,26 @@ pub enum CanvasEdit {
     },
     Delete,
     AddComment {
+        x: f32,
+        y: f32,
+    },
+    /// Removes the wire into `input` of `node`.
+    Disconnect {
+        node: String,
+        input: String,
+    },
+    /// Moves the wire into `input` of `node` to `to_input` of `to_node`, replacing the one there.
+    Reconnect {
+        node: String,
+        input: String,
+        to_node: String,
+        to_input: String,
+    },
+    /// Adds a node of `kind` at the point and wires the output of `from` into its first input of
+    /// the same type; the new node is selected.
+    AddConnected {
+        kind: NodeKind,
+        from: String,
         x: f32,
         y: f32,
     },
@@ -59,6 +83,11 @@ pub struct CanvasEditResult {
     pub(crate) patch: Option<Patch>,
     selected: Vec<String>,
     clipboard: Option<CanvasClipboard>,
+}
+
+/// The player reads a Media node's speed and offset before the graph is drawn, so they hold numbers.
+fn wireable(kind: NodeKind, input: &str) -> bool {
+    kind != NodeKind::Media || !matches!(input, "speed" | "offset")
 }
 
 fn valid_position(x: f32, y: f32) -> bool {
@@ -152,6 +181,48 @@ impl Patch {
                 }
                 result.selected.clear();
             }
+            CanvasEdit::Disconnect { node, input } => {
+                let before = self.edges.len();
+                self.edges.retain(|e| e.to != node || e.input != input);
+                if self.edges.len() == before {
+                    return Err(invalid("the graph input has no wire"));
+                }
+            }
+            CanvasEdit::Reconnect {
+                node,
+                input,
+                to_node,
+                to_input,
+            } => {
+                let at = self
+                    .edges
+                    .iter()
+                    .position(|e| e.to == node && e.input == input)
+                    .ok_or_else(|| invalid("the graph input has no wire"))?;
+                let from = self.edges.remove(at).from;
+                self.connect(from, to_node, to_input)?;
+            }
+            CanvasEdit::AddConnected { kind, from, x, y } => {
+                let ty = self.kind_of(&from)?.spec().output;
+                let port = self
+                    .accepting(kind, ty)
+                    .ok_or_else(|| invalid("this node has no input for that wire"))?;
+                if self.nodes.len() >= MAX_NODES {
+                    return Err(invalid("too many nodes in the graph"));
+                }
+                let id = Uuid::new_v4().to_string();
+                self.nodes.push(Node {
+                    id: id.clone(),
+                    kind,
+                    x,
+                    y,
+                    values: BTreeMap::new(),
+                    code: None,
+                    media: None,
+                });
+                self.connect(from, id.clone(), port.to_owned())?;
+                result.selected = vec![id];
+            }
             CanvasEdit::Expose { node, input, name } => self.expose(&node, &input, name)?,
             CanvasEdit::SetControl {
                 node,
@@ -205,6 +276,55 @@ impl Patch {
         }
         result.patch = Some(self);
         Ok(result)
+    }
+
+    fn kind_of(&self, node: &str) -> Result<NodeKind> {
+        self.nodes
+            .iter()
+            .find(|n| n.id == node)
+            .map(|n| n.kind)
+            .ok_or_else(|| invalid("the graph node is missing"))
+    }
+
+    /// The first input of a `kind` node that a wire of type `ty` can go into, in this graph.
+    fn accepting(&self, kind: NodeKind, ty: super::ValueType) -> Option<&'static str> {
+        let spec = kind.spec();
+        let allowed = spec.patch_kinds.is_empty() || spec.patch_kinds.contains(&self.kind);
+        spec.inputs
+            .iter()
+            .find(|p| allowed && p.ty == ty && wireable(kind, p.name))
+            .map(|p| p.name)
+    }
+
+    /// The kinds of node that can be added with the output of `from` wired into them.
+    pub fn connectable(&self, from: &str) -> Result<Vec<NodeKind>> {
+        let ty = self.kind_of(from)?.spec().output;
+        Ok(NodeKind::catalog()
+            .map(|spec| spec.kind)
+            .filter(|&kind| self.accepting(kind, ty).is_some())
+            .collect())
+    }
+
+    /// Wires `from` into `input` of `to`, in place of the wire there, when `to` is another node and
+    /// the input takes that type of value. The input stops being exposed to the VJ window.
+    fn connect(&mut self, from: String, to: String, input: String) -> Result<()> {
+        let ty = self.kind_of(&from)?.spec().output;
+        let kind = self.kind_of(&to)?;
+        if from == to || self.accepting_input(kind, &input) != Some(ty) {
+            return Err(invalid("the wire does not fit that input"));
+        }
+        self.edges.retain(|e| e.to != to || e.input != input);
+        self.exposed.retain(|f| f.node != to || f.input != input);
+        self.edges.push(Edge { from, to, input });
+        Ok(())
+    }
+
+    fn accepting_input(&self, kind: NodeKind, input: &str) -> Option<super::ValueType> {
+        kind.spec()
+            .inputs
+            .iter()
+            .find(|p| p.name == input && wireable(kind, p.name))
+            .map(|p| p.ty)
     }
 
     fn expose(&mut self, node: &str, input: &str, name: String) -> Result<()> {
@@ -352,7 +472,7 @@ impl Patch {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::graph::{NodeKind, PatchKind};
+    use crate::graph::PatchKind;
 
     #[test]
     fn clipboard_keeps_only_internal_edges_and_rekeys_the_pasted_selection() {
@@ -419,5 +539,196 @@ mod tests {
         assert_eq!(result.nodes[4].x, 230.0);
         assert_eq!(result.comments[1].id, *note);
         assert_eq!(result.comments[1].text, "Check the masks");
+    }
+
+    fn node(id: &str, kind: NodeKind) -> Node {
+        Node {
+            id: id.into(),
+            kind,
+            x: 0.0,
+            y: 0.0,
+            values: BTreeMap::new(),
+            code: None,
+            media: None,
+        }
+    }
+
+    fn wired(kind: PatchKind) -> Patch {
+        Patch {
+            id: "graph".into(),
+            name: "Graph".into(),
+            kind,
+            duration: 10.0,
+            nodes: vec![
+                node("color", NodeKind::Color),
+                node("circle", NodeKind::Circle),
+                node("other", NodeKind::Rectangle),
+                node("time", NodeKind::Time),
+            ],
+            edges: vec![Edge {
+                from: "color".into(),
+                to: "circle".into(),
+                input: "image".into(),
+            }],
+            output: "circle".into(),
+            exposed: Vec::new(),
+            comments: Vec::new(),
+        }
+    }
+
+    fn edit(patch: Patch, edit: CanvasEdit) -> Result<CanvasEditResult> {
+        patch.edit_canvas(Vec::new(), edit)
+    }
+
+    #[test]
+    fn disconnect_removes_the_wire_into_an_input_and_refuses_an_empty_one() {
+        let patch = edit(
+            wired(PatchKind::Generator),
+            CanvasEdit::Disconnect {
+                node: "circle".into(),
+                input: "image".into(),
+            },
+        )
+        .unwrap()
+        .patch
+        .unwrap();
+        assert!(patch.edges.is_empty());
+        let again = CanvasEdit::Disconnect {
+            node: "circle".into(),
+            input: "image".into(),
+        };
+        assert!(edit(patch, again).is_err());
+    }
+
+    #[test]
+    fn reconnect_moves_a_wire_to_a_compatible_input_and_keeps_the_rest_when_refused() {
+        let reconnect = |to_node: &str, to_input: &str| CanvasEdit::Reconnect {
+            node: "circle".into(),
+            input: "image".into(),
+            to_node: to_node.into(),
+            to_input: to_input.into(),
+        };
+        let mut patch = wired(PatchKind::Generator);
+        patch.edges.push(Edge {
+            from: "time".into(),
+            to: "other".into(),
+            input: "width".into(),
+        });
+        let moved = edit(patch.clone(), reconnect("other", "image"))
+            .unwrap()
+            .patch
+            .unwrap();
+        assert_eq!(moved.edges.len(), 2);
+        assert!(
+            moved
+                .edges
+                .iter()
+                .any(|e| e.from == "color" && e.to == "other" && e.input == "image")
+        );
+        assert!(!moved.edges.iter().any(|e| e.to == "circle"));
+        // A number input, the node itself, a missing input and a wire-less one are refused.
+        assert!(edit(patch.clone(), reconnect("other", "width")).is_err());
+        assert!(edit(patch.clone(), reconnect("color", "image")).is_err());
+        assert!(edit(patch.clone(), reconnect("circle", "image")).is_ok());
+        assert!(edit(patch.clone(), reconnect("other", "nope")).is_err());
+        patch.edges.remove(0);
+        assert!(edit(patch, reconnect("other", "image")).is_err());
+    }
+
+    #[test]
+    fn a_wire_into_an_exposed_input_ends_its_exposure() {
+        let mut patch = wired(PatchKind::Generator);
+        patch.edges.push(Edge {
+            from: "time".into(),
+            to: "circle".into(),
+            input: "radius".into(),
+        });
+        patch.exposed.push(ExposedInput {
+            node: "other".into(),
+            input: "width".into(),
+            name: "Width".into(),
+            control: Control::Number { min: 0.0, max: 1.0 },
+        });
+        let wire = CanvasEdit::Reconnect {
+            node: "circle".into(),
+            input: "radius".into(),
+            to_node: "other".into(),
+            to_input: "width".into(),
+        };
+        assert!(edit(patch, wire).unwrap().patch.unwrap().exposed.is_empty());
+    }
+
+    #[test]
+    fn connectable_lists_the_kinds_with_an_input_of_the_type_that_the_patch_allows() {
+        let generator = wired(PatchKind::Generator);
+        let from_image = generator.connectable("color").unwrap();
+        assert!(from_image.contains(&NodeKind::Circle));
+        assert!(!from_image.contains(&NodeKind::Time), "no inputs at all");
+        assert!(
+            !from_image.contains(&NodeKind::Media),
+            "its inputs are numbers"
+        );
+        let from_number = generator.connectable("time").unwrap();
+        assert!(
+            from_number.contains(&NodeKind::Media),
+            "its opacity can be wired"
+        );
+        assert!(!from_number.contains(&NodeKind::Transition));
+        let effect = wired(PatchKind::Effect).connectable("time").unwrap();
+        assert!(effect.contains(&NodeKind::Circle));
+        assert!(
+            !effect.contains(&NodeKind::Media),
+            "media nodes are for generators"
+        );
+        assert!(generator.connectable("missing").is_err());
+    }
+
+    #[test]
+    fn add_connected_places_a_node_wired_to_its_first_compatible_input() {
+        let added = edit(
+            wired(PatchKind::Generator),
+            CanvasEdit::AddConnected {
+                kind: NodeKind::Rectangle,
+                from: "color".into(),
+                x: 300.0,
+                y: 40.0,
+            },
+        )
+        .unwrap();
+        let patch = added.patch.unwrap();
+        let [id] = &added.selected[..] else {
+            panic!("the new node is selected");
+        };
+        let new = patch.nodes.last().unwrap();
+        assert_eq!(
+            (&new.id, new.kind, new.x, new.y),
+            (id, NodeKind::Rectangle, 300.0, 40.0)
+        );
+        assert_eq!(
+            patch.edges.last(),
+            Some(&Edge {
+                from: "color".into(),
+                to: id.clone(),
+                input: "image".into()
+            })
+        );
+        assert_eq!(patch.output, "circle");
+        let add = |kind, from: &str, patch| {
+            edit(
+                patch,
+                CanvasEdit::AddConnected {
+                    kind,
+                    from: from.into(),
+                    x: 0.0,
+                    y: 0.0,
+                },
+            )
+        };
+        // A number goes into a number input, and a kind with no such input is refused.
+        let number = add(NodeKind::Circle, "time", wired(PatchKind::Generator)).unwrap();
+        assert_eq!(number.patch.unwrap().edges.last().unwrap().input, "radius");
+        assert!(add(NodeKind::Time, "color", wired(PatchKind::Generator)).is_err());
+        assert!(add(NodeKind::Media, "time", wired(PatchKind::Effect)).is_err());
+        assert!(add(NodeKind::Circle, "missing", wired(PatchKind::Generator)).is_err());
     }
 }

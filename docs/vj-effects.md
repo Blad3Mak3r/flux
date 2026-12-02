@@ -77,6 +77,16 @@ Edit the patch in Graph to update every stack that uses it. A row can be reorder
 If its patch is missing, Xhape keeps the reference and skips the row. An effect preset stores the patch ID, so the patch
 must also be available in any project that uses that preset.
 
+Four effect graphs come built in, listed first under **Graph effects** in the browser and the **Add effect** menu, and
+in the Graph editor under **Built-in presets** (**Edit a copy** to change one). They need no patch in the project:
+
+| Graph effect | File name | What it does |
+| --- | --- | --- |
+| **Soft Glow** | `builtin/soft-glow` | Blooms the bright parts of the picture into a soft halo. |
+| **Echo Trails** | `builtin/echo-trails` | Leaves a fading trail of the last frames behind what moves. |
+| **RGB Split** | `builtin/rgb-split` | Pulls the red and blue channels apart sideways, so edges show coloured fringes. |
+| **Kaleido Mirror** | `builtin/kaleido-mirror` | Mirrors the picture on both axes and folds it into six slowly turning segments. |
+
 ## Colour
 
 ### Brightness · `brightness`

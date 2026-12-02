@@ -1244,6 +1244,72 @@ mod tests {
     }
 
     #[test]
+    fn gpu_draws_an_intermediate_node_when_it_is_made_the_output_without_changing_the_graph() {
+        use crate::{Blend, Effects, GraphSource, Item, Picture, Post, Screen};
+
+        let Ok(mut screen) = Screen::offscreen() else {
+            return;
+        };
+        let mut graph = patch(
+            PatchKind::Generator,
+            &[NodeKind::Color, NodeKind::Invert],
+            &[(0, 1, "image")],
+        );
+        graph.nodes[0].values = [
+            ("red".into(), 1.0),
+            ("green".into(), 0.0),
+            ("blue".into(), 0.0),
+        ]
+        .into();
+        // What a thumbnail does: a copy of the draft with another output.
+        let mut shown = graph.clone();
+        shown.output = "0".into();
+        validate_graph(&shown).unwrap();
+        assert_eq!(graph.output, "1");
+        let mut tag = 0;
+        let mut centre = |patch: &Patch| {
+            tag += 1;
+            let source = Picture {
+                id: 0,
+                width: 16,
+                height: 9,
+                pixels: Pixels::Rgba(&[]),
+                graph: Some(GraphSource {
+                    patch,
+                    values: &BTreeMap::new(),
+                    time: Time::default(),
+                    media: &[],
+                }),
+                graph_effects: None,
+                place: [0.0, 0.0, 1.0, 1.0],
+                opacity: 1.0,
+                blend: Blend::Alpha,
+                mixer: None,
+                effects: Effects::default(),
+                nearest: false,
+            };
+            let _ = screen.capture(&[Item::Picture(source)], (16, 9), &Post::default(), tag);
+            let frame = screen.capture_finish().pop().unwrap();
+            let at = ((4 * frame.width + 8) * 4) as usize;
+            frame.rgba[at..at + 3].to_vec()
+        };
+        let [red, green, blue] = centre(&shown)[..] else {
+            panic!("a pixel")
+        };
+        assert!(
+            red > 200 && green < 50 && blue < 50,
+            "the colour node: {red} {green} {blue}"
+        );
+        let [red, green, blue] = centre(&graph)[..] else {
+            panic!("a pixel")
+        };
+        assert!(
+            red < 50 && green > 200 && blue > 200,
+            "its inversion: {red} {green} {blue}"
+        );
+    }
+
+    #[test]
     fn gpu_draws_generator_clips_with_alpha_and_playback_time() {
         use crate::{Blend, Effects, GraphSource, Item, Picture, Post, Screen};
 
@@ -1409,6 +1475,71 @@ mod tests {
                 let _ = screen.capture(&[item], (4, 4), &post, 1);
                 let frame = screen.capture_finish().pop().expect("GPU readback");
                 assert_eq!(&frame.rgba[..4], &expected, "{scope} stack");
+            }
+        }
+    }
+
+    #[test]
+    fn every_built_in_effect_is_a_graph_the_renderer_accepts_and_draws() {
+        use crate::{Blend, Effects, GraphEffects, Item, Picture, Post, Screen};
+        use xhape_project::vj_effects::{Effect, EffectKind};
+
+        for preset in xhape_project::graph::effect_presets() {
+            validate_graph(preset).unwrap_or_else(|err| panic!("{}: {err}", preset.id));
+        }
+        let Ok(mut screen) = Screen::offscreen() else {
+            return;
+        };
+        // A white bar on black: a split of the channels shows as coloured edges.
+        let pixels: Vec<u8> = (0..16 * 4)
+            .flat_map(|i| {
+                if (6..10).contains(&(i % 16)) {
+                    [255; 4]
+                } else {
+                    [0, 0, 0, 255]
+                }
+            })
+            .collect();
+        let library = Library::default();
+        let mut tag = 0;
+        for preset in xhape_project::graph::effect_presets() {
+            let stack = [Effect {
+                id: "fx".into(),
+                bypass: false,
+                modulation: Default::default(),
+                kind: EffectKind::Graph {
+                    patch: preset.id.clone(),
+                    values: BTreeMap::new(),
+                },
+            }];
+            tag += 1;
+            let item = Item::Picture(Picture {
+                id: 1,
+                width: 16,
+                height: 4,
+                pixels: Pixels::Rgba(&pixels),
+                graph: None,
+                graph_effects: GraphEffects::new(&stack, Some(&library), Time::default()),
+                place: [0.0, 0.0, 1.0, 1.0],
+                opacity: 1.0,
+                blend: Blend::Alpha,
+                mixer: None,
+                effects: Effects::default(),
+                nearest: true,
+            });
+            let _ = screen.capture(&[item], (16, 4), &Post::default(), tag);
+            let frame = screen.capture_finish().pop().expect("GPU readback");
+            let row = &frame.rgba[..16 * 4];
+            assert!(
+                row.chunks(4).any(|p| p[..3].iter().any(|&c| c > 40)),
+                "{} drew nothing: {row:?}",
+                preset.id
+            );
+            if preset.id == "builtin/rgb-split" {
+                assert!(
+                    row.chunks(4).any(|p| p[0].abs_diff(p[2]) > 100),
+                    "the channels are not apart: {row:?}"
+                );
             }
         }
     }

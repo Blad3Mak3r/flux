@@ -782,6 +782,119 @@ fn shader_plasma() -> Patch {
     }
 }
 
+/// The effect graphs built in: each one takes the picture the effect is on (Input A) and gives it
+/// back changed, to add from the effects list or to copy and edit.
+pub fn effect_presets() -> &'static [Patch] {
+    static PRESETS: LazyLock<[Patch; 4]> =
+        LazyLock::new(|| [soft_glow(), echo_trails(), rgb_split(), kaleido_mirror()]);
+    &*PRESETS
+}
+
+fn effect(id: &str, name: &str, nodes: Vec<Node>, edges: Vec<Edge>) -> Patch {
+    Patch {
+        id: id.into(),
+        name: name.into(),
+        kind: PatchKind::Effect,
+        duration: crate::vj::DEFAULT_DURATION,
+        nodes,
+        edges,
+        output: "output".into(),
+        comments: Vec::new(),
+        exposed: Vec::new(),
+    }
+}
+
+fn soft_glow() -> Patch {
+    effect(
+        "builtin/soft-glow",
+        "Soft Glow",
+        vec![
+            node("picture", NodeKind::InputA, 48.0, 48.0, &[]),
+            node(
+                "output",
+                NodeKind::Bloom,
+                256.0,
+                48.0,
+                &[("threshold", 0.45), ("radius", 5.0), ("intensity", 1.2)],
+            ),
+        ],
+        vec![edge("picture", "output", "image")],
+    )
+}
+
+fn echo_trails() -> Patch {
+    effect(
+        "builtin/echo-trails",
+        "Echo Trails",
+        vec![
+            node("picture", NodeKind::InputA, 48.0, 48.0, &[]),
+            node("output", NodeKind::Trails, 256.0, 48.0, &[("decay", 0.9)]),
+        ],
+        vec![edge("picture", "output", "image")],
+    )
+}
+
+/// Red, green and blue of the picture, the red one shifted one way and the blue one the other, added
+/// back together.
+fn rgb_split() -> Patch {
+    use NodeKind::*;
+    let channel = |id: &str, y: f32, [red, green, blue]: [f32; 3]| {
+        node(
+            id,
+            Tint,
+            256.0,
+            y,
+            &[("red", red), ("green", green), ("blue", blue)],
+        )
+    };
+    effect(
+        "builtin/rgb-split",
+        "RGB Split",
+        vec![
+            node("picture", InputA, 48.0, 250.0, &[]),
+            channel("red", 48.0, [1.0, 0.0, 0.0]),
+            channel("green", 250.0, [0.0, 1.0, 0.0]),
+            channel("blue", 452.0, [0.0, 0.0, 1.0]),
+            node("left", Transform, 464.0, 48.0, &[("x", -0.012)]),
+            node("right", Transform, 464.0, 452.0, &[("x", 0.012)]),
+            node("pair", Blend, 680.0, 120.0, &[("mode", 1.0)]),
+            node("output", Blend, 896.0, 250.0, &[("mode", 1.0)]),
+        ],
+        vec![
+            edge("picture", "red", "image"),
+            edge("picture", "green", "image"),
+            edge("picture", "blue", "image"),
+            edge("red", "left", "image"),
+            edge("blue", "right", "image"),
+            edge("left", "pair", "top"),
+            edge("green", "pair", "base"),
+            edge("right", "output", "top"),
+            edge("pair", "output", "base"),
+        ],
+    )
+}
+
+fn kaleido_mirror() -> Patch {
+    use NodeKind::*;
+    effect(
+        "builtin/kaleido-mirror",
+        "Kaleido Mirror",
+        vec![
+            node("picture", InputA, 48.0, 48.0, &[]),
+            node("time", Time, 48.0, 250.0, &[]),
+            node("turn", Multiply, 256.0, 250.0, &[("b", 6.0)]),
+            node("mirror", Mirror, 256.0, 48.0, &[("axis", 2.0)]),
+            node("output", Kaleidoscope, 464.0, 48.0, &[("segments", 6.0)]),
+        ],
+        vec![
+            edge("picture", "mirror", "image"),
+            edge("mirror", "output", "image"),
+            edge("time", "turn", "a"),
+            edge("turn", "output", "rotation"),
+        ],
+    )
+}
+
 /// The mixer graphs built in: they mix the clip leaving a layer with the one arriving, as the
 /// transition of a layer, or a layer with what is below as its mixer (where the transition stays
 /// at 1, so they show the layer whole). Each shows the incoming picture over the outgoing one

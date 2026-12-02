@@ -25,6 +25,10 @@ const GRAPH_PRESET_LABELS = new Map<string, MessageKey>([
   ["builtin/wipe", "vj.mixer.wipe"],
   ["builtin/noise-dissolve", "vj.mixer.noiseDissolve"],
   ["builtin/circle-reveal", "vj.mixer.circleReveal"],
+  ["builtin/soft-glow", "vj.graphEffect.softGlow"],
+  ["builtin/echo-trails", "vj.graphEffect.echoTrails"],
+  ["builtin/rgb-split", "vj.graphEffect.rgbSplit"],
+  ["builtin/kaleido-mirror", "vj.graphEffect.kaleidoMirror"],
 ]);
 
 export function graphPresetLabel(t: Translate, id: string): string | undefined {

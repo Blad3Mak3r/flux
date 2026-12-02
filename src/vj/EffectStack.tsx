@@ -31,6 +31,8 @@ import type { Changed, ParamBinding } from "./Params";
 import { mappable } from "./mapModel";
 import { categoryKey, effectKey, effectName, genericParamKey, paramKey, specOf, useEffectCatalog } from "./effects";
 import { edit, foldEffect, preview, showTab, useVj } from "./store";
+import { useEffectGraphs } from "./effectGraphs";
+import { graphPresetLabel } from "./generators";
 import { applyPreset, managePresets, presetKind, presetMenu, usePresets } from "./presets";
 import { Select } from "../components/Select";
 
@@ -188,7 +190,7 @@ export function EffectStack({ target, effects }: { target: EffectTarget; effects
   const t = useT();
   const catalog = useEffectCatalog((state) => state.catalog);
   const graphs = useDoc((doc) => doc.project.vj?.graphs);
-  const patches = graphs?.patches.filter((patch) => patch.kind === "effect") ?? [];
+  const patches = useEffectGraphs(graphs);
   const [over, setOver] = useState(false);
   const max = catalog?.max ?? effects.length;
   const full = effects.length >= max;
@@ -222,7 +224,7 @@ export function EffectStack({ target, effects }: { target: EffectTarget; effects
           ))}
           {patches.length > 0 && (
             <optgroup label={t("vj.effect.graphs")}>
-              {patches.map((patch) => <option key={patch.id} value={`graph:${patch.id}`}>{patch.name}</option>)}
+              {patches.map((patch) => <option key={patch.id} value={`graph:${patch.id}`}>{graphPresetLabel(t, patch.id) ?? patch.name}</option>)}
             </optgroup>
           )}
         </Select>
@@ -254,7 +256,7 @@ export function EffectBrowser({ target, graphs }: { target: EffectTarget; graphs
     return { byKind, stacks };
   }, [presets]);
   if (!catalog) return <p className="vj-empty">{t("vj.effect.loading")}</p>;
-  const patches = graphs?.patches.filter((patch) => patch.kind === "effect") ?? [];
+  const patches = useEffectGraphs(graphs);
   // An effect for the composition only goes there, whatever is selected, and its tab opens.
   const add = (spec: VjEffectSpec) => {
     const to = spec.compositionOnly ? "composition" : target;
@@ -307,7 +309,8 @@ export function EffectBrowser({ target, graphs }: { target: EffectTarget; graphs
         <section className="vj-fxs">
           <h3>{t("vj.effect.graphs")}</h3>
           <div className="vj-fxg">
-            {patches.map(({ id, name }) => {
+            {patches.map(({ id, name: saved }) => {
+              const name = graphPresetLabel(t, id) ?? saved;
               const data = { [DRAG_GRAPH_EFFECT]: id };
               return (
                 <div key={id} className="vj-fxc" role="button" tabIndex={0} title={t("vj.effects.note")}

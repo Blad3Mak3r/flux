@@ -19,15 +19,31 @@ Choose what the graph will produce and where you will use it.
 ## Build and preview
 
 1. Use **Add node** to find a node by name; the list is grouped by category and described in the [node reference](#node-reference). Drag its title to position it on the canvas. Select a node to edit its numeric inputs in the **Inspector**. An empty numeric field uses the default shown in the field.
-2. Click a node's **Output**, then click a compatible input on another node. Connect **Image** to **Image** and **Number** to **Number**. To remove a wire, select the receiving node and click **Disconnect** next to the input in the Inspector.
+2. Click a node's **Output**, then click a compatible input on another node, or drag from the **Output** to the input. Connect **Image** to **Image** and **Number** to **Number**. See [Wire on the canvas](#wire-on-the-canvas) to move, remove or add nodes with the wires.
 3. Select the image-producing node that should supply the final picture and click **Use as graph output**. The graph needs an image output and connections without loops.
 4. The **Preview** updates as you edit the draft. Use **Pause** to hold the picture and **Resume** to continue.
+
+5. Unwired number inputs show their value on the node: see [Values and thumbnails on the nodes](#values-and-thumbnails-on-the-nodes).
 
 Effects and mixers can use **Sample inputs** or **Current show**. To try the draft with the show, launch a clip and keep a VJ monitor or output open. The preview takes the layers before composition effects and output mapping. An effect previews on the blended image. A mixer previews by blending the actual layers with the draft. The draft affects only the preview until applied.
 
 For generators, **New clip duration (s)** sets the initial length of clips created from that graph. To change the length of an existing clip, use its clip inspector.
 
 The **Colour** picker edits the red, green and blue values of a **Solid color** or **Tint** node when those inputs are unwired. Alpha has its own control.
+
+### Wire on the canvas
+
+- **Remove a wire.** **Alt+click** (**Option+click** on macOS) the wire, or the connected input it ends in. Selecting the receiving node and clicking **Disconnect** in the Inspector does the same.
+- **Move a wire.** Drag from a connected input: the wire comes with the pointer, still attached to its output. Drop it on another input of the same type to move it there (it replaces any wire that input had). Drop it on the input it came from, or on a node that has no such input, to leave it as it was. **Escape** puts it back.
+- **Let a wire go, or add a node with it.** Drop a wire, dragged from an output or picked up from an input, on empty canvas. A picked-up wire is removed. A search opens at that point, listing only the node kinds that have an input of the wire's type and are allowed in this kind of graph (a Media node is not offered in an effect, for example). Choose one, or type to narrow the list and press **Enter** for the first, and the node is added there with the wire connected to its first matching input. **Escape** closes the search and adds nothing. **Undo** brings back a wire that was removed.
+
+The backend decides what fits: it refuses a wire of the wrong type, to the node itself, or to the **Speed** and **Offset** of a Media node, which hold numbers.
+
+### Values and thumbnails on the nodes
+
+An input with no wire shows its number on its row, in a small readout on the right. **Drag** it sideways to change it (one pixel is one step of the input; hold **Shift** for ten steps), **double-click** it (or press **Enter**) to type a value, and use the arrow keys to step it. Clearing the field goes back to the input's default, which the readout shows dimmed. A whole drag is one step of **Undo**. An input that offers a choice (an **LFO** shape, a **Blend** mode) shows the name of the option, which is chosen in the Inspector. Toggles of an exposed input and the colour channels of a **Solid color**, **Tint** or **Chroma key** are set in the Inspector, where the colour picker is.
+
+Each node that makes an image shows a small live thumbnail in its header: the graph drawn with that node as its output, as the **Preview** would show it. The picture is drawn small, a few nodes at a time at about four a second, only for the nodes on screen and only while the window is visible, so it costs little. **Pause** in the Preview holds the thumbnails too. A thumbnail keeps its last picture when the draft cannot be drawn for a moment, and a node that remembers frames (**Feedback**, **Trails**) starts again at each draw in its thumbnail. **Thumbnails** in the bar above the canvas hides them; the choice is kept for next time.
 
 ### Control a graph from the VJ window
 
@@ -40,6 +56,10 @@ Each clip or effect that uses the graph keeps its own value of every control, so
 A graph control behaves like a built-in setting. A number has a **~** button for [modulation](./vj-mode.md#modulation) over the control's range, and in map mode it can be [mapped](./remote-control.md) to a MIDI control or an OSC address and linked to a dashboard knob. A toggle can be mapped and linked too, as a number from 0 to 1 that is on from one half, but it cannot be modulated.
 
 The mixer you activate with **Use for layer blending** is one for the whole show, so its controls change the graph itself and are shared by every use of it. A mixer picked for a layer or a group keeps its own value of every control, like a clip does. Save the VJ project to keep the values on disk. Connecting a wire to an exposed input removes its control.
+
+### Built-in effects
+
+The graph effects built in are listed in [Graph · `graph`](./vj-effects.md) of the effects guide: **Soft Glow**, **Echo Trails**, **RGB Split** and **Kaleido Mirror**. Copy one with **Built-in presets → Edit a copy** to see how it is made and change it.
 
 ### Mix a layer, a group or a transition
 

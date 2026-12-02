@@ -6,10 +6,15 @@ import { graphPreview, type GraphPatch } from "./api";
 type PreviewStatus = "loading" | "ready" | "noInput" | "error";
 const FRAME_EVERY = 1000 / 30;
 
-export function GraphPreview({ patch }: { patch: GraphPatch }) {
+/** The preview of the draft; whether it plays and what it draws on are the editor's, as the node thumbnails follow them too. */
+export function GraphPreview({ patch, playing, setPlaying, showInput, setShowInput }: {
+  patch: GraphPatch;
+  playing: boolean;
+  setPlaying: (playing: boolean) => void;
+  showInput: boolean;
+  setShowInput: (showInput: boolean) => void;
+}) {
   const t = useT();
-  const [playing, setPlaying] = useState(true);
-  const [showInput, setShowInput] = useState(false);
   const [status, setStatus] = useState<PreviewStatus>("loading");
   const [error, setError] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null);
