@@ -158,6 +158,7 @@ fn a_lost_device_is_replaced_and_the_screen_draws_again() {
         place: [0.0, 0.0, 1.0, 1.0],
         opacity: 1.0,
         blend: Blend::Alpha,
+        mixer: None,
         effects: Effects::default(),
         nearest: false,
     };

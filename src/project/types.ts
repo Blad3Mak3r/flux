@@ -82,6 +82,8 @@ export type VjTarget =
   | { kind: "columnLaunch"; column: string }
   | { kind: "layerStop" | "layerAutopilot" | "layerBypass" | "layerSolo" | "layerMaster" | "layerVolume" | "layerOpacity" | "layerTransition"; layer: string }
   | { kind: "groupBypass" | "groupSolo" | "groupMaster" | "groupOpacity"; group: string }
+  | { kind: "layerMixer"; layer: string; name: string }
+  | { kind: "groupMixer"; group: string; name: string }
   | { kind: "deckSelect"; deck: string }
   | { kind: "effectBypass"; effect: string }
   | { kind: "effectParam"; effect: string; param: string }
@@ -152,6 +154,12 @@ export type VjBlend =
 export type VjSide = "a" | "b";
 export type VjAutopilot = "off" | "next" | "previous" | "random";
 
+/** A mixer graph a layer or a group is mixed with, and its own value of each control the graph exposes, by key. */
+export interface VjLayerMixer {
+  patch: string;
+  values?: Record<string, number>;
+}
+
 export interface VjLayer {
   id: string;
   /** Absent is the layer's number. */
@@ -165,10 +173,14 @@ export interface VjLayer {
   volume?: number;
   /** Absent is `alpha`. */
   blend?: VjBlend;
+  /** Mixes the layer in place of `blend`, which stays for when the mixer is cleared. */
+  mixer?: VjLayerMixer;
   /** Seconds, 0 to 10; absent is 0, a cut. */
   transition?: number;
   /** Absent is `alpha`. */
   transitionEffect?: VjBlend;
+  /** The id of the mixer graph that mixes the clips of a transition in place of `transitionEffect`. */
+  transitionMixer?: string;
   /** Each transition picks its own blend; absent is off. */
   transitionRandom?: boolean;
   /** What the layer launches when its clip ends a pass; absent is `off`. */
@@ -202,6 +214,8 @@ export interface VjGroup {
   opacity?: number;
   /** Absent is `alpha`. */
   blend?: VjBlend;
+  /** Mixes the group in place of `blend`. */
+  mixer?: VjLayerMixer;
   bypass?: boolean;
   solo?: boolean;
   /** Folded to its header on the grid. */

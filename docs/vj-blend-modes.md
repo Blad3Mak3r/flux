@@ -218,6 +218,14 @@ What is below is read `(luma(s) - 0.5) × 20%` of the composition's width to one
 pushes it right, mid grey leaves it. The shift is rounded to a whole pixel and cut at the edges of the picture. The
 result is mixed in by `cover`.
 
+## Graph mixers
+
+A layer or a group can be mixed with a [mixer graph](vj-graph-editor.md#mix-a-layer-a-group-or-a-transition) instead of a
+blend mode: pick it under **Graph mixers** at the end of the blend menu. The graph then decides how the picture meets what
+is below (its Input A is the light below, its Input B the picture at its opacity), and the layer's blend is kept only for
+when the graph is cleared or gone. The three built-in graphs, `builtin/wipe`, `builtin/noise-dissolve` and
+`builtin/circle-reveal`, are made for transitions; as a layer's mixer they show the layer whole.
+
 ## Transitions with a blend mode
 
 A layer's **transition mode** (the menu under the **T** fader) takes the same 29 blend modes. **Alpha**, the default, is a
@@ -232,7 +240,9 @@ transition mode other than Alpha is worked out like this, with `t` the progress 
 At `t = 0` only the old clip shows and at `t = 1` only the new one, so the cut at the end of the transition does not
 jump. In between, **Add** adds the two lights, **Multiply** darkens where both are dark, **Difference** lights up where
 they differ, and so on for every mode. Resolume also has transition effects that are not blend modes (wipes and slides
-in its transition menu); Xhape does not have them yet. It does have the **Random** choice, below.
+in its transition menu); in Xhape those are [mixer graphs](vj-graph-editor.md#built-in-mixers): pick one under **Graph mixers**
+in the transition menu and the graph runs for the whole transition, with the clip leaving as Input A, the clip arriving as
+Input B and its Transition node going from 0 to 1. There is also the **Random** choice, below.
 
 A layer that is in a [group](vj-mode.md#groups) cannot nest a second mix, so there the new clip is blended over the old
 one flat, with the transition's blend, and the group mixes the result.

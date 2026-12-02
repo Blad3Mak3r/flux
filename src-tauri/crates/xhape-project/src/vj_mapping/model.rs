@@ -321,6 +321,16 @@ pub enum Target {
         clip: String,
         name: String,
     },
+    /// A control of the mixer graph of a layer (see [`crate::vj_graph`]).
+    LayerMixer {
+        layer: String,
+        name: String,
+    },
+    /// A control of the mixer graph of a group.
+    GroupMixer {
+        group: String,
+        name: String,
+    },
     /// A knob of the dashboard, 0 to 1.
     Dashboard {
         knob: usize,
@@ -368,6 +378,8 @@ impl Target {
             | Self::ClipSpeed { .. }
             | Self::EffectParam { .. }
             | Self::GeneratorNumber { .. }
+            | Self::LayerMixer { .. }
+            | Self::GroupMixer { .. }
             | Self::Dashboard { .. }
             | Self::LayerDashboard { .. }
             | Self::ClipDashboard { .. } => Class::Continuous,
@@ -387,6 +399,16 @@ impl Target {
                     generator.numbers().contains(&name.as_str())
                         || generator.graph_control(&vj.graphs, name).is_some()
                 }),
+            Self::LayerMixer { layer, name } => vj
+                .layers
+                .iter()
+                .find(|l| l.id == *layer)
+                .and_then(|l| l.mixer.as_ref())
+                .is_some_and(|mixer| vj.graphs.control(&mixer.patch, name).is_some()),
+            Self::GroupMixer { group, name } => vj
+                .group(group)
+                .and_then(|g| g.mixer.as_ref())
+                .is_some_and(|mixer| vj.graphs.control(&mixer.patch, name).is_some()),
             Self::ColumnLaunch { column } => vj.column_place(column).is_some(),
             Self::LayerStop { layer: id }
             | Self::LayerAutopilot { layer: id }
@@ -440,6 +462,18 @@ impl Target {
                     kind.graph_control(&vj.graphs, param)
                         .map(ExposedInput::range)
                 })
+            }
+            Self::LayerMixer { layer, name } => {
+                let mixer = vj.layers.iter().find(|l| l.id == *layer)?.mixer.as_ref()?;
+                vj.graphs
+                    .control(&mixer.patch, name)
+                    .map(ExposedInput::range)
+            }
+            Self::GroupMixer { group, name } => {
+                let mixer = vj.group(group)?.mixer.as_ref()?;
+                vj.graphs
+                    .control(&mixer.patch, name)
+                    .map(ExposedInput::range)
             }
             Self::GeneratorNumber { clip, name } => {
                 let (_, clip) = vj.find_clip(clip)?;

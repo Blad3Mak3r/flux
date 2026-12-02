@@ -14,7 +14,7 @@ Choose what the graph will produce and where you will use it.
 | --- | --- | --- |
 | **Generator** | **Solid color** already set as the output | Under **Generators → Graph generators**, drag the applied graph onto a cell to create a clip. |
 | **Effect** | **Input A** passes through the incoming image | Under **Effects → Graph effects**, add the applied graph to a clip, layer, group or composition effects stack. |
-| **Mixer** | **Input A** passes through the image accumulated so far. **Input B** supplies the layer image being blended in. | Apply the graph, then select **Use for layer blending** in the editor. **Restore standard blending** turns the custom mixer off. |
+| **Mixer** | **Input A** passes through the image accumulated so far. **Input B** supplies the layer image being blended in. | Apply the graph, then either select **Use for layer blending** in the editor (one mixer for the whole show), or pick it for one layer, one group or a layer's transition (see [Mix a layer, a group or a transition](#mix-a-layer-a-group-or-a-transition)). **Restore standard blending** turns the show's mixer off. |
 
 ## Build and preview
 
@@ -39,7 +39,26 @@ Each clip or effect that uses the graph keeps its own value of every control, so
 
 A graph control behaves like a built-in setting. A number has a **~** button for [modulation](./vj-mode.md#modulation) over the control's range, and in map mode it can be [mapped](./remote-control.md) to a MIDI control or an OSC address and linked to a dashboard knob. A toggle can be mapped and linked too, as a number from 0 to 1 that is on from one half, but it cannot be modulated.
 
-The mixer is one for the whole show, so its controls change the graph itself and are shared by every use of it. Save the VJ project to keep the values on disk. Connecting a wire to an exposed input removes its control.
+The mixer you activate with **Use for layer blending** is one for the whole show, so its controls change the graph itself and are shared by every use of it. A mixer picked for a layer or a group keeps its own value of every control, like a clip does. Save the VJ project to keep the values on disk. Connecting a wire to an exposed input removes its control.
+
+### Mix a layer, a group or a transition
+
+A mixer graph can mix one layer, one group or the clips of a layer's transition, in place of a blend mode.
+
+- **A layer or a group.** In the blend menu of the layer strip, the Layer inspector or the group's row, pick the graph under **Graph mixers**. It lists the three [built-in mixers](#built-in-mixers) and every mixer graph of the project. The layer is then mixed with what the layers below show by the graph: **Input A** is what is below and **Input B** is the layer's picture, drawn at its opacity. The Layer or Group inspector shows the graph's controls, with their own values for that layer or group. On a layer they work like a clip's graph controls: a **~** button for [modulation](./vj-mode.md#modulation), map mode for MIDI, OSC and keys, and links from the layer's dashboard. On a group they can be mapped but not modulated. Picking a normal blend takes the graph away, and a blend picked before is not remembered: the blend is only used again when the graph is cleared or missing from the project. A layer inside a group is mixed with its own graph before the group's mix is drawn.
+- **A transition.** In the transition menu under the **T** fader (or the Layer inspector), pick the graph under **Graph mixers**. When a clip is launched on the layer, **Input A** is the clip leaving (clear when the layer comes in from nothing), **Input B** is the clip arriving, and the **Transition** node gives how far the transition is, from 0 to 1. The graph runs for the whole transition, at the layer's transition time; at 1 it shows the new clip. The result is drawn over the layers below with the layer's own blend or mixer. A transition graph uses the default values of its controls, set in the Graph editor. **Random** and the graph are exclusive: picking either takes the other away. A transition does not run a graph in a layer inside a group (the new clip is then blended over the old one flat, as with any transition mode).
+
+Outside a transition, a mixer that reads the **Transition** node sees 1, so a graph made for transitions shows the layer whole when it is used as a layer's mixer. If the graph is deleted from the project, the layer goes back to its blend and the menu shows **Graph missing**. Mixers still refuse filter and media nodes, and a graph mixer draws on the GPU only: the CPU preview of a monitor without a GPU draws the blend.
+
+### Built-in mixers
+
+Each built-in mixer shows the arriving picture over the leaving one through a mask that the **Transition** node grows from nothing to everything. Copy one with **Built-in presets → Edit a copy** to change it. They are named by their file name below.
+
+| Preset | File name | Controls | What it does |
+| --- | --- | --- | --- |
+| **Wipe** | `builtin/wipe` | Angle, Softness | A straight edge sweeps across the picture at the Angle (0° from the left, 90° from the top), with a soft border as wide as the Softness. |
+| **Noise Dissolve** | `builtin/noise-dissolve` | Scale, Softness | The picture dissolves in patches of smooth noise; a larger Scale makes smaller patches. |
+| **Circle Reveal** | `builtin/circle-reveal` | Softness, Centre X, Centre Y | A circle opens from the Centre and grows until it covers the picture. |
 
 For patterned images, add **Rings**, **Checkerboard**, **Waves**, **Spiral** or **Tunnel**. Connect image sources to **A** and **B**, then adjust the node's numeric controls to shape the pattern.
 
@@ -124,6 +143,7 @@ Every node by category. A node's own inputs are listed in the order of the Inspe
 | **Mid** | `mid` | – | The analysed mid-frequency level. |
 | **Treble** | `treble` | – | The analysed high-frequency level. |
 | **Audio level** | `level` | – | The analysed overall level. |
+| **Transition** | `transition` | – | Mixer graphs only. How far a transition is, from 0 to 1; 1 outside a transition. See [Mix a layer, a group or a transition](#mix-a-layer-a-group-or-a-transition). |
 | **LFO** | `lfo` | Shape, Beats, Phase | A wave from 0 to 1 that repeats every Beats beats, so it stays locked to the BPM. Shape is sine, triangle, saw up, saw down or square; Phase shifts it by a share of a cycle. |
 | **Random** | `random` | Beats, Seed | A number from 0 to 1 that changes at each step of Beats beats and holds between steps. Another Seed gives another sequence. |
 

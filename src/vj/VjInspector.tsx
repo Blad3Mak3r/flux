@@ -6,7 +6,7 @@ import { Marquee } from "../components/Marquee";
 import { useT } from "../i18n";
 import { MediaFile } from "../media/MediaFile";
 import { generatorName } from "./generators";
-import type { VideoFit, VjBlend, VjClip, VjGenerator, VjEffect, VjGrid, VjPlayback, VjTrigger } from "../project/types";
+import type { VideoFit, VjClip, VjGenerator, VjEffect, VjGrid, VjPlayback, VjTrigger } from "../project/types";
 import { useDoc } from "../state/store";
 import { edit, bindModulation, preview, useVj } from "./store";
 import { round2 } from "../format";
@@ -16,7 +16,7 @@ import { mappable } from "./mapModel";
 import { MappingsPanel } from "./Mappings";
 import { ColourField, Scrub, Segments } from "./controls";
 import { EffectStack } from "./EffectStack";
-import { GraphClipControls, GraphControls } from "./GraphControls";
+import { GraphClipControls, GraphControls, GraphMixerControls } from "./GraphControls";
 import { useEffectCatalog } from "./effects";
 import { GeneratorModPanel, GeneratorScrub, ModPanel, ModScrub, fieldRange, inspectorModulated } from "./Modulation";
 import { TextFields } from "./TextFields";
@@ -27,7 +27,8 @@ import { Transport } from "./Transport";
 import { Select } from "../components/Select";
 import { clock, stripOf, Thumb } from "./VideoThumb";
 import { NO_VIDEOS, AUTOPILOTS } from "./shared";
-import { blendOptions, transitionOptions, transitionValue, transitionEdit } from "./LayerOptions";
+import { blendEdit, blendOptions, blendValue, transitionOptions, transitionValue, transitionEdit } from "./LayerOptions";
+import { useMixers } from "./mixers";
 
 const NO_EFFECTS: VjEffect[] = [];
 
@@ -129,6 +130,7 @@ type InspectorTab = "clip" | "layer" | "group" | "composition" | "dashboard" | "
 
 export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
   const t = useT();
+  const mixers = useMixers(grid.graphs);
   // One value each, so the play state polled twenty times a second does not draw the inspector again.
   const clipId = useVj((vj) => vj.clip);
   const layerId = useVj((vj) => vj.layer);
@@ -234,15 +236,19 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
               onCommit={(name) => edit({ op: "renameLayer", layer: layer.id, name })} />
           </label>
           <label className="vj-f"><span>{t("vj.layer.blend")}</span>
-            <Select className="vj-select wide" value={layer.blend ?? "alpha"}
-              onChange={(value) => void edit({ op: "layerBlend", layer: layer.id, blend: value as VjBlend })}>
-              {blendOptions(t)}
+            <Select className="vj-select wide" value={blendValue(layer)}
+              onChange={(value) => void edit(blendEdit({ layer: layer.id }, value))}>
+              {blendOptions(t, mixers, layer.mixer?.patch)}
             </Select>
           </label>
+          {layer.mixer && (
+            <GraphMixerControls owner={{ layer: layer.id }} mixer={layer.mixer} modulation={layer.modulation}
+              patch={mixers.find((patch) => patch.id === layer.mixer?.patch)} />
+          )}
           <label className="vj-f"><span>{t("vj.layer.transitionEffect")}</span>
             <Select className="vj-select wide" value={transitionValue(layer)}
               onChange={(value) => void edit(transitionEdit(layer, value))}>
-              {transitionOptions(t)}
+              {transitionOptions(t, mixers, layer.transitionMixer)}
             </Select>
           </label>
           <div className="vj-f" {...mappable({ kind: "layerAutopilot", layer: layer.id })}><span>{t("vj.layer.autopilot")}</span>
@@ -290,11 +296,15 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
               onCommit={(name) => edit({ op: "renameGroup", group: group.id, name })} />
           </label>
           <label className="vj-f"><span>{t("vj.layer.blend")}</span>
-            <Select className="vj-select wide" value={group.blend ?? "alpha"}
-              onChange={(value) => void edit({ op: "groupBlend", group: group.id, blend: value as VjBlend })}>
-              {blendOptions(t)}
+            <Select className="vj-select wide" value={blendValue(group)}
+              onChange={(value) => void edit(blendEdit({ group: group.id }, value))}>
+              {blendOptions(t, mixers, group.mixer?.patch)}
             </Select>
           </label>
+          {group.mixer && (
+            <GraphMixerControls owner={{ group: group.id }} mixer={group.mixer}
+              patch={mixers.find((patch) => patch.id === group.mixer?.patch)} />
+          )}
           {([["master", "groupMaster", "vj.fader.master", "M"], ["opacity", "groupOpacity", "vj.fader.video", "V"]] as const).map(([field, op, label, tag]) => (
             <div key={field} className="vj-f"><span>{t(label)}</span>
               <div className="vj-scrubs one">

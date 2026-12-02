@@ -25,7 +25,7 @@ pub use deck::{
 pub use decode::{Decoding, Frame, Texture, VideoError, VideoFile, VideoInfo};
 pub use grid::{Fade, GridPlay, Launched, Leaving, frame_at, video_seconds};
 pub use hap::{convert_to_hap, hap_available};
-pub use layers::{Cue, GroupLook, Layer, Probe, layers, upcoming};
+pub use layers::{Cue, GroupLook, Layer, Probe, TransitionMix, layers, upcoming};
 pub use mapping::{Rate, source_frame, timeline_frames};
 pub use player::{DecodeTiming, PlayerStats, VideoPlayer};
 pub use record::{Config as RecordConfig, Counters as RecordCounters, Recorder, encoded_size};

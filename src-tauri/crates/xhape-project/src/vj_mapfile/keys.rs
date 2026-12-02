@@ -132,6 +132,14 @@ pub(super) fn rewrite(
             clip: clip(id)?,
             name: name.clone(),
         },
+        T::LayerMixer { layer: id, name } => T::LayerMixer {
+            layer: layer(id)?,
+            name: name.clone(),
+        },
+        T::GroupMixer { group: id, name } => T::GroupMixer {
+            group: group(id)?,
+            name: name.clone(),
+        },
         T::ClipDashboard { clip: id, knob } => T::ClipDashboard {
             clip: clip(id)?,
             knob: *knob,
@@ -192,7 +200,8 @@ pub(crate) fn kind_of(target: &Target) -> Kind {
         T::GroupBypass { .. }
         | T::GroupSolo { .. }
         | T::GroupMaster { .. }
-        | T::GroupOpacity { .. } => Kind::Group,
+        | T::GroupOpacity { .. }
+        | T::GroupMixer { .. } => Kind::Group,
         T::EffectBypass { .. } | T::EffectParam { .. } => Kind::Effect,
         T::LayerStop { .. }
         | T::LayerAutopilot { .. }
@@ -202,6 +211,7 @@ pub(crate) fn kind_of(target: &Target) -> Kind {
         | T::LayerVolume { .. }
         | T::LayerOpacity { .. }
         | T::LayerTransition { .. }
+        | T::LayerMixer { .. }
         | T::LayerDashboard { .. } => Kind::Layer,
         _ => Kind::Plain,
     }

@@ -23,6 +23,10 @@ pub struct Layer {
     /// How the picture mixes with the layers below; absent is [`Blend::Alpha`].
     #[serde(default, skip_serializing_if = "Blend::is_alpha")]
     pub blend: Blend,
+    /// A mixer graph the layer is mixed with in place of [`Self::blend`], which is kept for when
+    /// the mixer is cleared or its graph is gone. Absent is the blend (or the show's active mixer).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mixer: Option<LayerMixer>,
     /// How long a clip launched on the layer takes to replace the one playing, in seconds, 0 to
     /// [`MAX_TRANSITION`]; absent is 0, a cut.
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -31,6 +35,10 @@ pub struct Layer {
     /// transition mode); absent is [`Blend::Alpha`], a crossfade.
     #[serde(default, skip_serializing_if = "Blend::is_alpha")]
     pub transition_effect: Blend,
+    /// The mixer graph (by id) that mixes the clip leaving with the clip arriving in a transition,
+    /// in place of [`Self::transition_effect`]; absent is that blend.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transition_mixer: Option<String>,
     /// Whether each transition on the layer picks a blend at random, from all of them, instead of
     /// using [`Self::transition_effect`] (Resolume's Random transition); absent is off.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -80,8 +88,10 @@ impl Layer {
             opacity: 1.0,
             volume: 1.0,
             blend: Blend::Alpha,
+            mixer: None,
             transition: 0.0,
             transition_effect: Blend::Alpha,
+            transition_mixer: None,
             transition_random: false,
             autopilot: Autopilot::Off,
             crossfade: None,
@@ -95,6 +105,16 @@ impl Layer {
             clips: Vec::new(),
         }
     }
+}
+
+/// A mixer graph a layer or a group is mixed with, and its own value of each control the graph
+/// exposes, by key (see [`crate::vj_graph`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LayerMixer {
+    pub patch: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub values: BTreeMap<String, f32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

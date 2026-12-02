@@ -37,6 +37,9 @@ pub struct Group {
     /// How the group's picture mixes with the layers below; absent is [`Blend::Alpha`].
     #[serde(default, skip_serializing_if = "Blend::is_alpha")]
     pub blend: Blend,
+    /// A mixer graph the group is mixed with in place of [`Self::blend`]; absent is the blend.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mixer: Option<crate::vj::LayerMixer>,
     /// The group shows and sounds nothing, though its layers keep playing.
     #[serde(default, skip_serializing_if = "is_false")]
     pub bypass: bool,
@@ -61,6 +64,7 @@ impl Group {
             master: 1.0,
             opacity: 1.0,
             blend: Blend::Alpha,
+            mixer: None,
             bypass: false,
             solo: false,
             collapsed: false,

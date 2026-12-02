@@ -60,6 +60,20 @@ pub fn target_kinds() -> Vec<TargetKind> {
             },
             None,
         ),
+        (
+            Target::LayerMixer {
+                layer: s(),
+                name: s(),
+            },
+            None,
+        ),
+        (
+            Target::GroupMixer {
+                group: s(),
+                name: s(),
+            },
+            None,
+        ),
         (Target::Dashboard { knob: 0 }, unit),
         (
             Target::LayerDashboard {

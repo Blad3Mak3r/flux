@@ -114,6 +114,8 @@ export const vjMapping = {
   "vj.map.target.effectBypass": "Bypass",
   "vj.map.target.effectParam": "Ajuste",
   "vj.map.target.generatorNumber": "Número del generador",
+  "vj.map.target.layerMixer": "Control del mezclador de capa",
+  "vj.map.target.groupMixer": "Control del mezclador de grupo",
   "vj.map.target.dashboard": "Mando del panel",
   "vj.map.target.layerDashboard": "Mando del panel de la capa",
   "vj.map.target.clipDashboard": "Mando del panel del clip",

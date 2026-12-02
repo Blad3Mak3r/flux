@@ -89,6 +89,21 @@ pub(crate) fn grid_frame(
     }
 }
 
+/// The mixer graph `mixer` names, when it is in `library`: what mixes a picture or a group in
+/// place of its blend. Without the graph, the blend draws.
+fn mixer_source<'a>(
+    library: Option<&'a xhape_project::graph::Library>,
+    mixer: Option<&'a xhape_project::vj::LayerMixer>,
+    progress: f32,
+) -> Option<xhape_render::MixerSource<'a>> {
+    let mixer = mixer?;
+    Some(xhape_render::MixerSource {
+        patch: library?.mixer(&mixer.patch)?,
+        values: &mixer.values,
+        progress,
+    })
+}
+
 pub(super) fn masks_of(masks: &[xhape_project::mapping::Mask]) -> Vec<Mask> {
     masks
         .iter()
@@ -162,19 +177,26 @@ pub(crate) fn items<'a>(
     let mut items = Vec::new();
     let mut first = 0;
     for run in shown.chunk_by(|a, b| a.layer.group == b.layer.group) {
+        let look = run[0]
+            .layer
+            .group
+            .as_ref()
+            .and_then(|id| looks.iter().find(|look| &look.id == id));
+        // A transition mixes the two pictures, so the one arriving does not hide the other.
         let (inner, mut hides) = run_pictures(
             run,
             media.get(first..).unwrap_or_default(),
             composition,
             library,
             time.beats,
-            keep_underlay && run[0].layer.group.is_none(),
+            (keep_underlay && run[0].layer.group.is_none())
+                || look.is_some_and(|look| look.transition.is_some()),
         );
         first += run.len();
         match &run[0].layer.group {
             None => items.extend(inner.into_iter().rev().map(Item::Picture)),
-            Some(id) => {
-                let Some(look) = looks.iter().find(|look| &look.id == id) else {
+            Some(_) => {
+                let Some(look) = look else {
                     continue;
                 };
                 if inner.is_empty() {
@@ -182,7 +204,18 @@ pub(crate) fn items<'a>(
                 }
                 let effects = xhape_render::Effects::new(&look.effects, time);
                 let graph_effects = xhape_render::GraphEffects::new(&look.effects, library, time);
+                let mixer = mixer_source(library, look.mixer.as_ref(), 1.0);
+                let transition = look.transition.as_ref().and_then(|mix| {
+                    static NO_VALUES: std::collections::BTreeMap<String, f32> =
+                        std::collections::BTreeMap::new();
+                    Some(xhape_render::MixerSource {
+                        patch: library?.mixer(&mix.patch)?,
+                        values: &NO_VALUES,
+                        progress: mix.progress,
+                    })
+                });
                 hides &= graph_effects.is_none()
+                    && mixer.is_none()
                     && look.blend == xhape_project::vj::Blend::Alpha
                     && look.opacity >= 1.0
                     && effects.is_identity();
@@ -191,6 +224,8 @@ pub(crate) fn items<'a>(
                     graph_effects,
                     opacity: look.opacity,
                     blend: blend(look.blend),
+                    mixer,
+                    transition,
                     effects,
                 }));
             }
@@ -302,6 +337,7 @@ fn run_pictures<'a>(
         };
         let effects = xhape_render::Effects::new(&layer.effects, time);
         let graph_effects = xhape_render::GraphEffects::new(&layer.effects, library, time);
+        let mixer = mixer_source(library, layer.mixer.as_ref(), 1.0);
         pictures.push(Picture {
             id: hash.finish(),
             width,
@@ -312,6 +348,7 @@ fn run_pictures<'a>(
             place,
             opacity: layer.opacity,
             blend: blend(layer.blend),
+            mixer,
             effects,
             nearest: false,
         });
@@ -320,6 +357,7 @@ fn run_pictures<'a>(
         // picture with any hides nothing below it.
         if !keep_underlay
             && alpha_blend
+            && mixer.is_none()
             && layer.opacity >= 1.0
             && !alpha
             && covers(place)

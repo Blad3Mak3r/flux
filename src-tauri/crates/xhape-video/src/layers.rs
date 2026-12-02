@@ -29,6 +29,8 @@ pub struct Layer {
     pub opacity: f32,
     /// How it mixes with what is below; a timeline's clips cover it.
     pub blend: xhape_project::vj::Blend,
+    /// A mixer graph that mixes it in place of `blend`; none on a timeline.
+    pub mixer: Option<xhape_project::vj::LayerMixer>,
     /// How much larger than its fit it is drawn, about its centre; 1 on a timeline.
     pub scale: f32,
     /// How far its centre moves from where its fit puts it, as fractions of the composition.
@@ -53,8 +55,21 @@ pub struct GroupLook {
     /// The group's master times its opacity, 0 to 1.
     pub opacity: f32,
     pub blend: xhape_project::vj::Blend,
+    /// A mixer graph that mixes the group in place of `blend`.
+    pub mixer: Option<xhape_project::vj::LayerMixer>,
+    /// For the mix of a transition on a layer: the mixer graph that mixes the clip leaving with
+    /// the one arriving, and how far the transition is.
+    pub transition: Option<TransitionMix>,
     /// The group's effects, without the bypassed ones, the first applied first.
     pub effects: Vec<xhape_project::vj::Effect>,
+}
+
+/// A mixer graph (by id) mixing the two clips of a transition.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TransitionMix {
+    pub patch: String,
+    /// 0 to 1: what the graph's Transition node gives.
+    pub progress: f32,
 }
 
 /// The rate and length of a video, which the mapping needs; `None` when it could not be read.
@@ -97,6 +112,7 @@ pub fn layers(timeline: &Timeline, cue: Cue, probe: Probe<'_>) -> Vec<Layer> {
                             fit: clip.fit,
                             opacity: opacity(clip, position, length),
                             blend: Default::default(),
+                            mixer: None,
                             scale: 1.0,
                             position: [0.0, 0.0],
                             effects: Vec::new(),
@@ -157,6 +173,7 @@ pub fn upcoming(timeline: &Timeline, position: u64, ahead: u64, probe: Probe<'_>
                 fit: clip.fit,
                 opacity: 0.0,
                 blend: Default::default(),
+                mixer: None,
                 scale: 1.0,
                 position: [0.0, 0.0],
                 effects: Vec::new(),

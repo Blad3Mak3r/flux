@@ -5,6 +5,7 @@ mod clip;
 mod effects;
 mod grid;
 mod layer;
+mod mixers;
 mod modulation;
 
 fn ids() -> impl FnMut() -> String {

@@ -106,6 +106,16 @@ export function targetLabel(t: Translate, target: VjTarget, grid: VjGrid, videos
       const layer = grid.layers.find((l) => l.id === target.layer);
       return `${layer ? layerName(t, grid, layer) : "?"} · ${what}`;
     }
+    case "layerMixer": {
+      const layer = grid.layers.find((l) => l.id === target.layer);
+      const patch = layer?.mixer?.patch;
+      return `${layer ? layerName(t, grid, layer) : "?"} · ${(patch && graphControlName(grid, patch, target.name)) ?? target.name}`;
+    }
+    case "groupMixer": {
+      const group = grid.groups?.find((g) => g.id === target.group);
+      const patch = group?.mixer?.patch;
+      return `${group ? groupName(t, grid, group) : "?"} · ${(patch && graphControlName(grid, patch, target.name)) ?? target.name}`;
+    }
     case "groupBypass":
     case "groupSolo":
     case "groupMaster":

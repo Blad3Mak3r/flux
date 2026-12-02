@@ -5,7 +5,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
 use xhape_project::graph::{
-    Library, Node, NodeKind, Patch, PatchKind, Spec, generator_presets, invalid,
+    Library, Node, NodeKind, Patch, PatchKind, Spec, generator_presets, invalid, mixer_presets,
 };
 use xhape_project::{ProjectMode, Result, Session};
 
@@ -15,6 +15,9 @@ use crate::commands::{SharedSession, run};
 pub struct Catalog {
     nodes: Vec<Spec>,
     presets: &'static [Patch],
+    /// The mixer graphs built in, which a layer, a group or a transition is mixed with.
+    #[serde(rename = "mixerPresets")]
+    mixer_presets: &'static [Patch],
     /// The code a Shader node runs until it is given its own.
     #[serde(rename = "defaultShader")]
     default_shader: &'static str,
@@ -25,6 +28,7 @@ pub fn graph_catalog() -> Catalog {
     Catalog {
         nodes: NodeKind::catalog().collect(),
         presets: generator_presets(),
+        mixer_presets: mixer_presets(),
         default_shader: xhape_project::graph::shader::DEFAULT_SHADER,
     }
 }
@@ -33,6 +37,7 @@ pub fn graph_catalog() -> Catalog {
 pub fn graph_copy_preset(id: String) -> Result<Patch> {
     let mut patch = generator_presets()
         .iter()
+        .chain(mixer_presets())
         .find(|patch| patch.id == id)
         .cloned()
         .ok_or_else(|| invalid("the built-in graph preset is missing"))?;

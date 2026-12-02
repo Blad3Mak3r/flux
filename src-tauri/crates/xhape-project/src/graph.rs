@@ -10,7 +10,7 @@ mod edit;
 mod presets;
 pub mod shader;
 pub use edit::{CanvasEdit, CanvasEditResult};
-pub use presets::generator_presets;
+pub use presets::{generator_presets, mixer_presets};
 
 const MAX_NODES: usize = 64;
 const MAX_PATCHES: usize = 64;
@@ -52,14 +52,23 @@ impl Library {
             .find(|patch| patch.kind == PatchKind::Effect && patch.id == id)
     }
 
+    /// The mixer graph `id`: one of the project's, or a built-in one.
+    pub fn mixer(&self, id: &str) -> Option<&Patch> {
+        self.patches
+            .iter()
+            .chain(mixer_presets())
+            .find(|patch| patch.kind == PatchKind::Mixer && patch.id == id)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.patches.is_empty() && self.active.is_empty()
     }
 
-    /// The exposed input of the generator or effect graph `patch` that `key` names.
+    /// The exposed input of the generator, effect or mixer graph `patch` that `key` names.
     pub fn control(&self, patch: &str, key: &str) -> Option<&ExposedInput> {
         self.generator(patch)
-            .or_else(|| self.effect(patch))?
+            .or_else(|| self.effect(patch))
+            .or_else(|| self.mixer(patch))?
             .exposed
             .iter()
             .find(|field| field.key() == key)
@@ -370,6 +379,8 @@ pub enum NodeKind {
     Mid,
     Treble,
     Level,
+    /// How far a transition is, 0 to 1: only in a mixer graph, and 1 outside a transition.
+    Transition,
     Add,
     Multiply,
     Sine,
@@ -588,7 +599,9 @@ impl NodeKind {
         use ValueType::Image;
         let (output, inputs): (_, &'static [Input]) = match self {
             Scalar => (ValueType::Scalar, const { &[scalar("value", 1.0)] }),
-            Time | Tempo | Beat | Bass | Mid | Treble | Level => (ValueType::Scalar, const { &[] }),
+            Time | Tempo | Beat | Bass | Mid | Treble | Level | Transition => {
+                (ValueType::Scalar, const { &[] })
+            }
             Add => (
                 ValueType::Scalar,
                 const { &[scalar("a", 0.0), scalar("b", 0.0)] },
@@ -1038,6 +1051,7 @@ impl NodeKind {
             Media | LiveInput | Text => &[PatchKind::Generator],
             InputA => &[PatchKind::Effect, PatchKind::Mixer],
             InputB => &[PatchKind::Mixer],
+            Transition => &[PatchKind::Mixer],
             // Mixers draw in one pass for now.
             Blur | Bloom | Edges | Sharpen | Feedback | Trails => {
                 &[PatchKind::Generator, PatchKind::Effect]
@@ -1056,9 +1070,8 @@ impl NodeKind {
     pub fn category(self) -> Category {
         use NodeKind::*;
         match self {
-            Scalar | Time | Tempo | Beat | Bass | Mid | Treble | Level | Lfo | Random => {
-                Category::Signals
-            }
+            Scalar | Time | Tempo | Beat | Bass | Mid | Treble | Level | Transition | Lfo
+            | Random => Category::Signals,
             Add | Multiply | Sine | Subtract | Divide | Min | Max | Clamp | Remap | Abs | Fract
             | Floor | Step | Smoothstep | Power => Category::Math,
             Circle | Rectangle | Polygon | Star | Ring | RoundedRect | Line => Category::Shapes,
@@ -1104,6 +1117,7 @@ impl NodeKind {
             Mid,
             Treble,
             Level,
+            Transition,
             Lfo,
             Random,
             Add,
@@ -1281,6 +1295,11 @@ impl Patch {
                 } else if node.kind.is_media() {
                     format!(
                         "media nodes are only available in generator graphs (node {})",
+                        node.id
+                    )
+                } else if node.kind == NodeKind::Transition {
+                    format!(
+                        "the transition node is only available in mixer graphs (node {})",
                         node.id
                     )
                 } else {
@@ -1599,6 +1618,58 @@ mod tests {
             preset.order().unwrap();
         }
         assert_eq!(generator_presets().len(), 15);
+    }
+
+    #[test]
+    fn the_built_in_mixers_are_valid_mixer_graphs_with_controls_a_layer_can_use() {
+        let library = Library::default();
+        for preset in mixer_presets() {
+            preset.order().unwrap();
+            assert_eq!(preset.kind, PatchKind::Mixer);
+            assert!(preset.id.starts_with("builtin/"));
+            assert!(library.mixer(&preset.id).is_some());
+            assert!(
+                library.generator(&preset.id).is_none(),
+                "a mixer is not a generator"
+            );
+            assert!(preset.nodes.iter().any(|n| n.kind == NodeKind::Transition));
+            for field in &preset.exposed {
+                assert!(library.control(&preset.id, &field.key()).is_some());
+            }
+        }
+        assert_eq!(mixer_presets().len(), 3);
+    }
+
+    #[test]
+    fn the_transition_node_is_only_for_mixers() {
+        let node = |kind| Node {
+            id: "t".into(),
+            kind,
+            x: 0.0,
+            y: 0.0,
+            values: BTreeMap::new(),
+            code: None,
+            media: None,
+        };
+        let with = |kind| Patch {
+            id: "p".into(),
+            name: "p".into(),
+            kind,
+            duration: 1.0,
+            nodes: vec![node(NodeKind::Transition)],
+            edges: Vec::new(),
+            output: "t".into(),
+            comments: Vec::new(),
+            exposed: Vec::new(),
+        };
+        for kind in [PatchKind::Generator, PatchKind::Effect] {
+            let error = with(kind).order().unwrap_err().to_string();
+            assert!(error.contains("only available in mixer graphs"), "{error}");
+        }
+        // A mixer takes it; the output of one is a number, which is not an image.
+        let error = with(PatchKind::Mixer).order().unwrap_err().to_string();
+        assert!(!error.contains("only available"), "{error}");
+        assert_eq!(NodeKind::Transition.category(), Category::Signals);
     }
 
     #[test]

@@ -73,6 +73,8 @@ pub struct Post {
     pub(crate) graph: Option<crate::graph::Graph>,
     pub(crate) graph_effects: Option<(Vec<Effect>, xhape_project::graph::Library, Time)>,
     pub(crate) graph_signals: (f32, xhape_project::vj_modulation::Bands),
+    /// The signals of the clock the mixer graphs of pictures and groups read.
+    pub(crate) mixer_clock: [f32; 7],
     /// The effects that need no history, as a program on the whole composition.
     pub program: Effects,
     pub stages: Vec<Stage>,
@@ -129,6 +131,7 @@ impl Post {
             graph: None,
             graph_effects: None,
             graph_signals: Default::default(),
+            mixer_clock: Default::default(),
             program: Effects::new(&program, time),
             stages,
             blooms,
@@ -178,6 +181,18 @@ impl Post {
         bands: xhape_project::vj_modulation::Bands,
     ) -> Self {
         self.graph = crate::graph::Graph::new(library, time, bpm, bands, true);
+        self.with_mixer_clock(time, bpm, bands)
+    }
+
+    /// Sets the clock the mixer graphs of pictures and groups read (and the signals of the
+    /// graphs of effects).
+    pub fn with_mixer_clock(
+        mut self,
+        time: Time,
+        bpm: f64,
+        bands: xhape_project::vj_modulation::Bands,
+    ) -> Self {
+        self.mixer_clock = crate::graph::Graph::signals(time, bpm, bands);
         self.with_graph_signals(bpm, bands)
     }
 

@@ -170,6 +170,7 @@ impl Compose {
             format,
             graph_programs: None,
             graph_pipeline: None,
+            mixers: Default::default(),
             feedback: pass("fs_feedback", None),
             trails: pass("fs_trails", None),
             bright: pass("fs_bright", None),
@@ -191,6 +192,46 @@ impl Compose {
             targets: None,
             history_valid: false,
             current: 0,
+        }
+    }
+
+    /// The mixer graphs the pictures and groups of a frame are mixed with.
+    fn item_mixers<'a>(layers: &[Drawn<'a>]) -> Vec<crate::MixerSource<'a>> {
+        let mut found = Vec::new();
+        for step in layers {
+            match step {
+                Drawn::Picture(_, _, own) => found.extend(own),
+                Drawn::Group {
+                    pictures,
+                    mixer,
+                    transition,
+                    ..
+                } => {
+                    found.extend(mixer);
+                    found.extend(transition);
+                    found.extend(pictures.iter().filter_map(|picture| picture.2));
+                }
+            }
+        }
+        found
+    }
+
+    /// Makes the pipeline of each mixer graph in use whose program changed, and lets go of the
+    /// others. A device can reject a valid module: the graph is then drawn with its blend.
+    fn prepare_mixers(&mut self, device: &wgpu::Device, mixers: &[crate::MixerSource<'_>]) {
+        self.mixers
+            .retain(|id, _| mixers.iter().any(|mix| mix.patch.id == *id));
+        for mix in mixers {
+            let programs = crate::graph::Programs::for_mixer(mix.patch);
+            let current = self
+                .mixers
+                .get(&mix.patch.id)
+                .is_some_and(|(old, _)| old.same_program(&programs));
+            if !current {
+                let pipeline = programs.pipeline(device, &self.post_layout, self.format);
+                self.mixers
+                    .insert(mix.patch.id.clone(), (programs, pipeline));
+            }
         }
     }
 
@@ -317,6 +358,10 @@ impl Compose {
             MixerTargets {
                 clear_picture: picture(&clear.view, sampler),
                 with_layer: [pair(w0, &layer.view), pair(w1, &layer.view)],
+                inner_with_layer: [
+                    pair(&inner[0].view, &layer.view),
+                    pair(&inner[1].view, &layer.view),
+                ],
                 layer,
                 clear,
             }
@@ -403,6 +448,8 @@ impl Compose {
         } = inputs;
         let size = work_size(composition, device.limits().max_texture_dimension_2d);
         let with_mixer = post.has_graph_mixer();
+        let item_mixers = Self::item_mixers(layers);
+        self.prepare_mixers(device, &item_mixers);
         if let Some(graph) = &post.graph {
             if self
                 .graph_programs
@@ -427,13 +474,16 @@ impl Compose {
             self.graph_programs = None;
             self.graph_pipeline = None;
         }
-        if self
-            .targets
-            .as_ref()
-            .is_none_or(|t| t.size != size || with_mixer && t.mixer.is_none())
-        {
-            self.targets =
-                Some(self.make_targets(device, sampler, picture_layout, size, with_mixer));
+        if self.targets.as_ref().is_none_or(|t| {
+            t.size != size || (with_mixer || !item_mixers.is_empty()) && t.mixer.is_none()
+        }) {
+            self.targets = Some(self.make_targets(
+                device,
+                sampler,
+                picture_layout,
+                size,
+                with_mixer || !item_mixers.is_empty(),
+            ));
             self.history_valid = false;
         }
         let Some(targets) = self.targets.as_ref() else {
@@ -442,10 +492,12 @@ impl Compose {
 
         // The settings of each pass, in the order they are drawn.
         let mut settings: Vec<[f32; PARAMS]> = Vec::new();
+        let used = std::cell::Cell::new(0);
         let mut setting = |values: &[f32]| -> u32 {
             let mut slot = [0.0; PARAMS];
             slot[..values.len()].copy_from_slice(values);
             settings.push(slot);
+            used.set(settings.len());
             ((settings.len() as u64 - 1) * SLOT) as u32
         };
         let aspect = size.0 as f32 / size.1 as f32;
@@ -456,6 +508,7 @@ impl Compose {
                 .map(|(graph, pipeline)| {
                     let [seconds, beats, bpm, bass, mid, treble, level] = graph.values;
                     let mut graph_settings = [0.0; PARAMS];
+                    graph_settings[9] = 1.0;
                     graph_settings[..9].copy_from_slice(&[
                         seconds,
                         beats,
@@ -475,9 +528,33 @@ impl Compose {
             .then_some(graph_pass)
             .flatten()
             .zip(targets.mixer.as_ref());
-        if let Some((_, targets)) = mixer {
+        if let Some(targets) = targets.mixer.as_ref() {
             clear_to(encoder, &targets.clear.view, wgpu::Color::TRANSPARENT);
         }
+        // The pass of a picture's or group's own mixer: its pipeline and where its settings are.
+        let mixers = &self.mixers;
+        let [seconds, beats, bpm, bass, mid, treble, level] = post.mixer_clock;
+        let mut own_pass = |mix: &crate::MixerSource<'_>| {
+            let pipeline = mixers.get(&mix.patch.id)?.1.as_ref()?;
+            if used.get() >= SLOTS as usize {
+                return None;
+            }
+            let mut slot = [0.0; PARAMS];
+            slot[..10].copy_from_slice(&[
+                seconds,
+                beats,
+                bpm,
+                bass,
+                mid,
+                treble,
+                level,
+                aspect,
+                1.0 / size.1 as f32,
+                mix.progress,
+            ]);
+            crate::graph::fill_controls(&mut slot, mix.patch, mix.values, 0);
+            Some((pipeline, setting(&slot)))
+        };
 
         if !self.history_valid {
             clear(encoder, &targets.history.view);
@@ -491,55 +568,118 @@ impl Compose {
         clear(encoder, &targets.work[0].view);
         for step in layers {
             let processed;
-            let (group, range) = match step {
-                Drawn::Picture(group, range) => (group, range),
-                Drawn::Group(pictures, range, chain) => {
+            let (group, range, own) = match step {
+                Drawn::Picture(group, range, own) => (group, range, own.as_ref()),
+                Drawn::Group {
+                    pictures,
+                    range,
+                    chain,
+                    mixer: own,
+                    transition,
+                } => {
                     let mut inner = 0;
                     clear_to(encoder, &targets.inner[0].view, wgpu::Color::TRANSPARENT);
-                    for (group, range) in pictures {
-                        let pair = Pair {
-                            from: &targets.inner[inner],
-                            to: &targets.inner[1 - inner],
-                            backdrop: &targets.inner_picture[inner],
-                        };
-                        self.over(encoder, vertices, size, pair, group, range.clone());
-                        inner = 1 - inner;
+                    let mixed = targets.mixer.as_ref().zip(transition.as_ref());
+                    if let Some((mt, (pipeline, offset))) =
+                        mixed.and_then(|(mt, mix)| Some((mt, own_pass(mix)?)))
+                    {
+                        // The picture arriving is the last, the one leaving the one before it.
+                        let at = pictures.len().saturating_sub(2);
+                        let leaving = pictures.get(at).filter(|_| pictures.len() > 1);
+                        let arriving = pictures.last();
+                        if let Some((group, range, _)) = leaving {
+                            let pair = from_clear(mt, &targets.inner[0]);
+                            self.over(encoder, vertices, size, pair, group, range.clone());
+                        }
+                        clear_to(encoder, &mt.layer.view, wgpu::Color::TRANSPARENT);
+                        if let Some((group, range, _)) = arriving {
+                            let pair = from_clear(mt, &mt.layer);
+                            self.over(encoder, vertices, size, pair, group, range.clone());
+                        }
+                        fullscreen(
+                            encoder,
+                            &targets.inner[1].view,
+                            Some(wgpu::Color::TRANSPARENT),
+                            pipeline,
+                            &mt.inner_with_layer[0],
+                            offset,
+                        );
+                        inner = 1;
+                    } else {
+                        for (group, range, own) in pictures {
+                            let pass = own.as_ref().and_then(&mut own_pass);
+                            if let Some(((pipeline, offset), mt)) = pass.zip(targets.mixer.as_ref())
+                            {
+                                let pair = Pair {
+                                    from: &mt.clear,
+                                    to: &mt.layer,
+                                    backdrop: &mt.clear_picture,
+                                };
+                                self.over(encoder, vertices, size, pair, group, range.clone());
+                                fullscreen(
+                                    encoder,
+                                    &targets.inner[1 - inner].view,
+                                    Some(wgpu::Color::TRANSPARENT),
+                                    pipeline,
+                                    &mt.inner_with_layer[inner],
+                                    offset,
+                                );
+                            } else {
+                                let pair = Pair {
+                                    from: &targets.inner[inner],
+                                    to: &targets.inner[1 - inner],
+                                    backdrop: &targets.inner_picture[inner],
+                                };
+                                self.over(encoder, vertices, size, pair, group, range.clone());
+                            }
+                            inner = 1 - inner;
+                        }
                     }
                     let source = crate::graph_effects::Source {
                         view: targets.inner[inner].view.clone(),
                         picture: targets.inner_picture[inner].clone(),
                     };
-                    processed =
-                        chain
-                            .zip(ordered_effects.as_deref_mut())
-                            .and_then(|(chain, renderer)| {
-                                renderer.run(
-                                    encoder,
-                                    (MAX_LAYERS, size),
-                                    &source,
-                                    chain,
-                                    post.graph_signals,
-                                )
-                            });
+                    processed = chain.as_ref().zip(ordered_effects.as_deref_mut()).and_then(
+                        |(chain, renderer)| {
+                            renderer.run(
+                                encoder,
+                                (MAX_LAYERS, size),
+                                &source,
+                                *chain,
+                                post.graph_signals,
+                            )
+                        },
+                    );
                     (
                         processed.map_or(&targets.inner_picture[inner], |image| &image.picture),
                         range,
+                        own.as_ref(),
                     )
                 }
             };
-            if let Some(((pipeline, offset), mixer)) = mixer {
+            // The picture's own mixer, else the show's.
+            let chosen = own
+                .and_then(&mut own_pass)
+                .map(|pass| (pass, true))
+                .or(mixer.map(|(pass, _)| (pass, false)));
+            if let Some((((pipeline, offset), keep_alpha), mt)) = chosen.zip(targets.mixer.as_ref())
+            {
                 let pair = Pair {
-                    from: &mixer.clear,
-                    to: &mixer.layer,
-                    backdrop: &mixer.clear_picture,
+                    from: &mt.clear,
+                    to: &mt.layer,
+                    backdrop: &mt.clear_picture,
                 };
                 self.over(encoder, vertices, size, pair, group, range.clone());
                 fullscreen(
                     encoder,
                     &targets.work[1 - current].view,
-                    Some(wgpu::Color::BLACK),
+                    Some(if keep_alpha {
+                        wgpu::Color::TRANSPARENT
+                    } else {
+                        wgpu::Color::BLACK
+                    }),
                     pipeline,
-                    &mixer.with_layer[current],
+                    &mt.with_layer[current],
                     offset,
                 );
             } else {
@@ -744,5 +884,14 @@ impl Compose {
         }
         self.history_valid = true;
         self.current = current;
+    }
+}
+
+/// The pair that draws a picture over nothing into `to`.
+fn from_clear<'a>(mt: &'a MixerTargets, to: &'a Image) -> Pair<'a> {
+    Pair {
+        from: &mt.clear,
+        to,
+        backdrop: &mt.clear_picture,
     }
 }

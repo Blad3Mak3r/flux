@@ -43,6 +43,7 @@ fn card_caption_should_name_the_screen_and_the_window_size() {
 use xhape_project::playhead::Tick;
 use xhape_project::vj::{Blend, Clip, Layer, Playback, Side, Trigger, Vj};
 use xhape_project::{VideoFit, vj::Direction};
+use xhape_render::Item;
 use xhape_video::{GridPlay, Rate, Shown};
 
 fn clip(id: &str) -> Clip {
@@ -79,8 +80,10 @@ fn layer(id: &str, clips: Vec<Clip>) -> Layer {
         opacity: 0.3,
         volume: 1.0,
         blend: Blend::Add,
+        mixer: None,
         transition: 2.0,
         transition_effect: Default::default(),
+        transition_mixer: None,
         transition_random: false,
         autopilot: Default::default(),
         crossfade: Some(Side::A),
@@ -178,4 +181,111 @@ fn preview_should_start_at_the_clip_start_and_again_when_launched_again() {
     assert!(shown(&cut, &play, later)[0].layer.frame > 0, "it plays");
     play.launch(&cut, "a", later);
     assert_eq!(shown(&cut, &play, later)[0].layer.frame, 0, "it restarts");
+}
+
+#[test]
+fn items_should_mix_a_layer_and_a_transition_with_their_graphs_and_keep_what_is_below() {
+    use xhape_project::vj::LayerMixer;
+    let tick = Tick::default();
+    let mut vj = grid();
+    for layer in &mut vj.layers {
+        (layer.bypass, layer.crossfade, layer.opacity, layer.master) = (false, None, 1.0, 1.0);
+        layer.blend = Blend::Alpha;
+    }
+    vj.layers[0].transition = 2.0;
+    vj.layers[0].transition_mixer = Some("builtin/wipe".into());
+    let mut play = GridPlay::default();
+    play.launch(&vj, "a", tick);
+    play.launch(&vj, "c", tick);
+    let later = Tick {
+        time: Duration::from_secs(5),
+        beats: 0.0,
+    };
+    play.launch(&vj, "b", later);
+    let during = Tick {
+        time: Duration::from_secs(6),
+        beats: 0.0,
+    };
+    let library = xhape_project::graph::Library::default();
+    let (media, composition) = (Vec::new(), (1920, 1080));
+    let time = xhape_render::Time::default();
+    let on_air = shown(&vj, &play, during);
+    let looks = looks_of(&play, &vj, during);
+    let drawn = items(
+        &on_air,
+        &media,
+        &looks,
+        Some(&library),
+        composition,
+        time,
+        false,
+    );
+    // The transition is one group of the layer's two clips, mixed by the graph at half way, over
+    // the layer above; neither clip hides what is below.
+    let [Item::Group(group), Item::Picture(above)] = &drawn[..] else {
+        panic!("a group and a picture, the bottom first: {}", drawn.len());
+    };
+    assert_eq!(group.pictures.len(), 2);
+    let transition = group.transition.expect("a graph transition");
+    assert_eq!(transition.patch.id, "builtin/wipe");
+    assert!((transition.progress - 0.5).abs() < 1e-3);
+    assert!(above.mixer.is_none());
+
+    // A layer with its own mixer is drawn with it, with the layer's values, and hides nothing; a
+    // graph that is missing leaves the layer to its blend.
+    let mut vj = grid();
+    for layer in &mut vj.layers {
+        (layer.bypass, layer.crossfade, layer.opacity, layer.master) = (false, None, 1.0, 1.0);
+        layer.transition = 0.0;
+    }
+    vj.layers[1].mixer = Some(LayerMixer {
+        patch: "builtin/circle-reveal".into(),
+        values: [("mask.a".to_owned(), 0.3)].into(),
+    });
+    let mut play = GridPlay::default();
+    play.launch(&vj, "a", tick);
+    play.launch(&vj, "c", tick);
+    let on_air = shown(&vj, &play, tick);
+    let looks = looks_of(&play, &vj, tick);
+    let drawn = items(
+        &on_air,
+        &media,
+        &looks,
+        Some(&library),
+        composition,
+        time,
+        false,
+    );
+    assert_eq!(
+        drawn.len(),
+        2,
+        "the mixed layer does not hide the one below"
+    );
+    let Item::Picture(top) = &drawn[1] else {
+        panic!("a picture");
+    };
+    let mixer = top.mixer.expect("the graph mixes it");
+    assert_eq!(
+        (
+            mixer.patch.id.as_str(),
+            mixer.values["mask.a"],
+            mixer.progress
+        ),
+        ("builtin/circle-reveal", 0.3, 1.0)
+    );
+    vj.layers[1].mixer.as_mut().unwrap().patch = "missing".into();
+    let on_air = shown(&vj, &play, tick);
+    let drawn = items(
+        &on_air,
+        &media,
+        &looks,
+        Some(&library),
+        composition,
+        time,
+        false,
+    );
+    let Item::Picture(top) = &drawn[drawn.len() - 1] else {
+        panic!("a picture");
+    };
+    assert!(top.mixer.is_none());
 }

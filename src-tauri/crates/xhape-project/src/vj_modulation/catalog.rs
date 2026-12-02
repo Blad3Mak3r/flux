@@ -9,12 +9,19 @@ use crate::vj_effects::{BEAT_CYCLES, Pace, Sync};
 use crate::{ProjectError, Result};
 
 /// The range of a layer's modulatable field.
+/// A control of the layer's mixer graph is only checked to be a number (see [`GRAPH_RANGE`]).
 pub fn layer_range(field: &str) -> Option<(f32, f32)> {
+    if field.starts_with(MIXER_FIELD) {
+        return Some(GRAPH_RANGE);
+    }
     LAYER_FIELDS.contains(&field).then_some((0.0, 1.0))
 }
 
 /// The prefix of the fields of a clip that move a number of its generator.
 pub const GENERATOR_FIELD: &str = "generator.";
+
+/// The prefix of the fields of a layer that move a control of its mixer graph.
+pub const MIXER_FIELD: &str = "mixer.";
 
 /// What a stored modulation of a graph's control is checked against: the graph is not at hand, and
 /// editing it must not make a project invalid. The range it was set in is [`graph_range`].

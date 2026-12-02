@@ -193,6 +193,22 @@ pub fn value_op(vj: &Vj, target: &Target, value: f32) -> Option<VjOp> {
                 generator,
             }
         }
+        Target::LayerMixer { layer, name } => {
+            let mut mixer = vj.layers.iter().find(|l| l.id == *layer)?.mixer.clone()?;
+            mixer.values.insert(name.clone(), value);
+            VjOp::LayerMixer {
+                layer: layer.clone(),
+                mixer: Some(mixer),
+            }
+        }
+        Target::GroupMixer { group, name } => {
+            let mut mixer = vj.group(group)?.mixer.clone()?;
+            mixer.values.insert(name.clone(), value);
+            VjOp::GroupMixer {
+                group: group.clone(),
+                mixer: Some(mixer),
+            }
+        }
         Target::Dashboard { knob } => VjOp::DashboardValue {
             scope: Scope::Composition,
             knob: *knob,
