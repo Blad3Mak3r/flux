@@ -72,6 +72,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          key: ${{ env.FFMPEG_CACHE_KEY }}
       # Formatting does not depend on the platform, so it runs once.
       - name: Format
         if: runner.os == 'Linux'
@@ -102,6 +103,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          key: ${{ env.FFMPEG_CACHE_KEY }}
       - run: npm ci
       # A debug build without installers: enough to catch a compile error that only one platform has.
       - run: npm run tauri build -- --debug --no-bundle

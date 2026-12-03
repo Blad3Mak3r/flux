@@ -8,3 +8,11 @@ runs:
       if: runner.os == 'macOS'
       shell: bash
       run: brew install ffmpeg pkg-config
+
+    # ffmpeg-sys-next's build script records the versioned Homebrew path (Cellar/ffmpeg/<version>).
+    # When Homebrew moves to a new FFmpeg, a cached build still links against the old, missing path,
+    # so the Rust cache is keyed on the installed version.
+    - name: Key the Rust cache on the FFmpeg version
+      if: runner.os == 'macOS'
+      shell: bash
+      run: echo "FFMPEG_CACHE_KEY=ffmpeg-$(brew list --versions ffmpeg | tr ' ' '-')" >> "$GITHUB_ENV"
