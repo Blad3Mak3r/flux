@@ -1,0 +1,56 @@
+<!-- Xhape 1280x640 GitHub social preview and site Open Graph image. Needs the Inter font installed (Linux paths below). Render: node branding/social-preview/render.js writes site/public/img/og-image.png. -->
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:Archivo;src:url(../../site/public/fonts/archivo-latin-wdth-normal.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+@font-face{font-family:InterL;src:url(/usr/share/fonts/opentype/inter/Inter-Bold.otf);font-weight:700}
+@font-face{font-family:InterL;src:url(/usr/share/fonts/opentype/inter/Inter-Medium.otf);font-weight:500}
+:root{--stage:#090b0b;--screen:oklch(0.175 0.024 205);--gmin:oklch(0.215 0.028 205);--gmaj:oklch(0.3 0.045 205);
+--rule:oklch(0.36 0.015 250);--rule-strong:oklch(0.46 0.018 250);--panel:oklch(0.255 0.014 250);--panel-lo:oklch(0.2 0.013 250);
+--ink:oklch(0.93 0.012 85);--ink-dim:oklch(0.76 0.016 85);--ink-faint:oklch(0.6 0.016 85);
+--ph:oklch(0.87 0.17 128);--phd:oklch(0.6 0.12 128);--amber:oklch(0.82 0.15 78);--signal:oklch(0.7 0.2 32)}
+*{box-sizing:border-box;margin:0}
+html,body{width:1280px;height:640px;overflow:hidden;background:var(--stage)}
+body{position:relative;font-family:InterL,sans-serif;color:var(--ink)}
+.grat{position:absolute;inset:0;
+background:
+ linear-gradient(90deg,transparent 0 0) ,
+ repeating-linear-gradient(90deg,var(--gmin) 0 1px,transparent 1px 40px),
+ repeating-linear-gradient(0deg,var(--gmin) 0 1px,transparent 1px 40px),
+ var(--screen);
+mask-image:linear-gradient(90deg,#000 0 38%,transparent 72%)}
+.axis{position:absolute;left:0;width:620px;top:320px;height:1px;background:var(--gmaj);mask-image:linear-gradient(90deg,#000 60%,transparent)}
+.left{position:absolute;left:72px;top:72px;bottom:72px;width:560px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:22px}
+.brand img{width:92px;height:92px}
+.word{font-weight:700;font-size:46px;letter-spacing:.16em;line-height:1}
+h1{font-family:Archivo,sans-serif;font-weight:700;font-stretch:100%;font-size:50px;line-height:1.06;letter-spacing:-.01em;margin-top:58px;text-wrap:balance}
+h1 em{font-style:normal;color:var(--ph)}
+.modes{display:flex;gap:14px;margin-top:auto}
+.key{display:flex;align-items:center;gap:12px;padding:12px 18px;border:1px solid var(--rule-strong);background:var(--panel-lo);
+ font-weight:700;font-size:17px;letter-spacing:.14em}
+.key small{font-weight:500;font-size:15px;letter-spacing:0;color:var(--ink-dim)}
+.lamp{width:12px;height:12px;background:var(--ph)}
+.lamp.a{background:var(--amber)}
+.url{margin-top:18px;font:500 15px ui-monospace,"DejaVu Sans Mono",monospace;color:var(--ink-faint);letter-spacing:.04em}
+.shot{position:absolute;left:676px;top:88px;width:760px;height:475px;border:1px solid var(--rule-strong);background:var(--panel);padding:10px;
+ box-shadow:0 30px 80px #000}
+.shot{overflow:hidden}.shot img{width:1000px;height:auto;max-width:none;display:block}
+.bar{position:absolute;left:676px;top:58px;display:flex;align-items:center;gap:10px;font-weight:700;font-size:13px;letter-spacing:.16em;color:var(--ink-dim)}
+.bar .lamp{background:var(--signal);width:10px;height:10px}
+.bar b{color:var(--signal)}
+.corner{position:absolute;width:14px;height:14px;background:var(--ink)}
+</style></head><body>
+<div class="grat"></div><div class="axis"></div>
+<div class="left">
+ <div class="brand"><img src="../xhape-symbol.svg" alt=""><span class="word">XHAPE</span></div>
+ <h1>Professional live visuals and show control <em>for&nbsp;the&nbsp;stage.</em></h1>
+ <div class="modes">
+  <div class="key"><span class="lamp"></span>VJ <small>Live video</small></div>
+  <div class="key"><span class="lamp a"></span>CUE <small>Timecode shows</small></div>
+ </div>
+ <div class="url">xhape.app</div>
+</div>
+<div class="bar"><span class="lamp"></span><b>LIVE</b>&nbsp;· VJ MODE</div>
+<div class="shot"><img src="../../site/public/img/vj-workspace.webp" alt=""></div>
+<div class="corner" style="left:669px;top:81px"></div>
+<div class="corner" style="left:669px;top:556px"></div>
+</body></html>
