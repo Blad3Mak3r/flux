@@ -688,12 +688,16 @@ pub async fn vj_preview(
     op: xhape_project::VjOp,
 ) -> Result<()> {
     let session = Arc::clone(&session);
+    // A look-only move cannot change what is heard, so the audio mix is not rebuilt for it.
+    let look_only = op.is_look_only();
     blocking(move || {
         session
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .preview_vj(op)?;
-        crate::vj_audio::refresh(&app);
+        if !look_only {
+            crate::vj_audio::refresh(&app);
+        }
         Ok(())
     })
     .await
