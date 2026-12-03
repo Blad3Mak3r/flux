@@ -1,0 +1,24 @@
+[package]
+name = "xhape-store"
+version = "0.1.0"
+license = "GPL-3.0-or-later"
+description = "Microsoft Store package identity, updates and redirected folders for the MSIX build"
+edition = "2024"
+
+[dependencies]
+thiserror = "2.0.21"
+
+# The Store only exists on Windows; elsewhere the crate answers "not packaged".
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "ApplicationModel",
+    "Foundation",
+    "Services_Store",
+    "Win32_Foundation",
+    "Win32_Storage_Packaging_Appx",
+    "Win32_System_Recovery",
+    "Win32_UI_Shell",
+] }
+# The async and collection types of the Store API; the versions `windows` already uses.
+windows-collections = "0.3"
+windows-future = "0.3"

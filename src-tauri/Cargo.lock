@@ -7588,6 +7588,7 @@ dependencies = [
  "xhape-link",
  "xhape-project",
  "xhape-render",
+ "xhape-store",
  "xhape-text",
  "xhape-video",
  "xhape-voice",
@@ -7652,6 +7653,16 @@ dependencies = [
  "xhape-core",
  "xhape-project",
  "xhape-text",
+]
+
+[[package]]
+name = "xhape-store"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+ "windows 0.62.2",
+ "windows-collections 0.3.2",
+ "windows-future 0.3.2",
 ]
 
 [[package]]
