@@ -5,7 +5,7 @@ import symbol from "../assets/xhape-symbol.svg";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n";
 import { CloseIcon, RefreshIcon } from "./icons";
-import { DOCS_URL, ISSUES_URL, REPO_URL, releaseUrl } from "./links";
+import { DOCS_URL, ISSUES_URL, PRIVACY_URL, REPO_URL, releaseUrl } from "./links";
 import { updateCheck, updateInstall } from "./updateApi";
 import { hasNativeWindow } from "./WindowControls";
 
@@ -111,6 +111,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
 
       <nav className="about-links" aria-label={t("about.links")}>
         <button type="button" className="about-link" disabled={!native} onClick={open(DOCS_URL)}>{t("menu.docs")}</button>
+        <button type="button" className="about-link" disabled={!native} onClick={open(PRIVACY_URL)}>{t("about.privacy")}</button>
         <button type="button" className="about-link" disabled={!native} onClick={open(REPO_URL)}>GitHub</button>
         <button type="button" className="about-link" disabled={!native} onClick={open(ISSUES_URL)}>{t("menu.reportIssue")}</button>
       </nav>
