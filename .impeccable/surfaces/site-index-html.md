@@ -1,8 +1,8 @@
 ---
 version: 1
 slug: "site-index-html"
-primary_target: "site/index.html"
-related_targets: ["site/style.css", "site/site.js"]
+primary_target: "site/src/pages/index.astro"
+related_targets: ["site/src/styles/site.css", "site/src/scripts/site.js"]
 ---
 
 # Xhape landing surface brief
