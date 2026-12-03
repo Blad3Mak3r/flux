@@ -121,6 +121,7 @@ fn draw(
         let mut draft = Library {
             active: [(kind, patch.id.clone())].into_iter().collect(),
             patches: vec![patch],
+            ..Library::default()
         };
         if kind == PatchKind::Mixer {
             let sample = renderer.draft.patches.get(1).cloned().unwrap_or_else(|| {

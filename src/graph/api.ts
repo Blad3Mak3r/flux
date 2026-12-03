@@ -61,10 +61,73 @@ export interface GraphComment {
   y: number;
 }
 
+/** A subgraph: nodes of the patch drawn as one box. It changes nothing in the picture. */
+export interface GraphGroup {
+  id: string;
+  name: string;
+  /** Where the box sits on the top-level canvas; its members' own coordinates are inside it. */
+  x: number;
+  y: number;
+  /** The ids of the member nodes, real nodes of the patch. */
+  nodes: string[];
+  /** The library macro this subgraph is a linked copy of. */
+  macro?: string;
+}
+
 export interface GraphClipboard {
   nodes: GraphNode[];
   edges: GraphEdge[];
   comments: GraphComment[];
+  groups?: GraphGroup[];
+}
+
+/** A reusable subgraph of the project's graph library. */
+export interface GraphMacro {
+  id: string;
+  name: string;
+  /** Its nodes, with ids of their own. */
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  /** The inputs it takes from outside. */
+  inputs: { node: string; input: string; name: string }[];
+  /** The node whose picture or number leaves it. */
+  output: string;
+}
+
+/** A port of a subgraph box: the member input (`input`) or the member output it stands for. */
+export interface GraphPort {
+  node: string;
+  input?: string;
+  name: string;
+  type: PortType;
+}
+
+export interface GraphGroupBox {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  /** The macro this box is a copy of, and whether the copy differs from it. */
+  macro: { id: string; name: string; changed: boolean } | null;
+  inputs: GraphPort[];
+  outputs: GraphPort[];
+  containsOutput: boolean;
+}
+
+/** Where a wire starts or ends: `item` is what is drawn (node, box, inlet or outlet), `node` the real node, `port` the input name on a wire's `to`. */
+export interface GraphViewEnd {
+  item: string;
+  node: string;
+  port?: string;
+}
+
+/** What the canvas draws at one level of a patch: the top level, or the inside of a subgraph. */
+export interface GraphScopeView {
+  nodes: string[];
+  groups: GraphGroupBox[];
+  inlets: { id: string; source: string; name: string; type: PortType }[];
+  outlets: { id: string; node: string }[];
+  edges: { from: GraphViewEnd; to: GraphViewEnd }[];
 }
 
 export type GraphCanvasEdit =
@@ -77,7 +140,12 @@ export type GraphCanvasEdit =
   | { type: "addConnected"; kind: string; from: string; x: number; y: number }
   | { type: "addComment"; x: number; y: number }
   | { type: "expose"; node: string; input: string; name: string }
-  | { type: "setControl"; node: string; input: string; control: GraphControl };
+  | { type: "setControl"; node: string; input: string; control: GraphControl }
+  | { type: "group"; name: string }
+  | { type: "ungroup" }
+  | { type: "renameGroup"; group: string; name: string }
+  | { type: "unlink"; group: string }
+  | { type: "insertMacro"; macro: string; x: number; y: number };
 
 export interface GraphPatch {
   exposed?: GraphParameter[];
@@ -141,3 +209,16 @@ export const graphThumbnail = (patch: GraphPatch, node: string, showInput: boole
 export const graphCanvasEdit = (patch: GraphPatch, selected: string[], edit: GraphCanvasEdit) =>
   invoke<{ patch: GraphPatch | null; selected: string[]; clipboard: GraphClipboard | null }>(
     "graph_canvas_edit", { patch, selected, edit });
+
+/** What the canvas draws of the draft: its top level (`scope` null) or the inside of subgraph `scope`. */
+export const graphView = (patch: GraphPatch, scope: string | null) =>
+  invoke<GraphScopeView>("graph_view", { patch, scope });
+export const graphMacros = () => invoke<GraphMacro[]>("graph_macros");
+/** Makes subgraph `group` of the draft a macro, or updates the one it is linked to; answers the draft with every copy brought up to date. */
+export const graphMacroSave = (patch: GraphPatch, group: string, name: string, projectId: string) =>
+  invoke<{ patch: GraphPatch; macros: GraphMacro[] }>("graph_macro_save", { patch, group, name, projectId });
+export const graphMacroRename = (id: string, name: string, projectId: string) =>
+  invoke<GraphMacro[]>("graph_macro_rename", { id, name, projectId });
+/** Removes a macro; its copies stay as plain subgraphs. */
+export const graphMacroRemove = (id: string, projectId: string) =>
+  invoke<GraphMacro[]>("graph_macro_remove", { id, projectId });
