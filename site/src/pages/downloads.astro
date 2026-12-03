@@ -1,0 +1,81 @@
+---
+import "../styles/site.css";
+const base = import.meta.env.BASE_URL;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Download Xhape for Windows and Linux.">
+  <meta name="color-scheme" content="dark">
+  <title>Download Xhape</title>
+  <link rel="icon" href={base + "img/xhape-symbol.svg"} type="image/svg+xml">
+  <link rel="preload" href={base + "fonts/archivo-latin-wdth-normal.woff2"} as="font" type="font/woff2" crossorigin>
+  <script>import "../scripts/downloads.js";</script>
+</head>
+<body>
+  <a class="skip" href="#downloads" data-text="skip">Skip to content</a>
+  <header class="bar">
+    <div class="bar-inner">
+      <a class="brand" href="/" aria-label="Xhape home"><img src={base + "img/xhape-symbol.svg"} alt="" width="28" height="28"><span>Xhape</span></a>
+      <nav class="links" aria-label="Main navigation"><a href="/" data-text="home">Home</a><a href="/docs/" data-text="docs">Docs</a></nav>
+      <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true" lang="en">EN</button><button type="button" data-lang="es" aria-pressed="false" lang="es">ES</button></div>
+    </div>
+  </header>
+  <main id="downloads" class="downloads wrap" tabindex="-1">
+    <div class="downloads-intro">
+      <h1 data-text="title">Download Xhape</h1>
+      <p data-text="intro">Choose your platform and get ready to create, perform and run your show.</p>
+      <p class="version" aria-live="polite"><span data-text="release">Latest release</span> <strong id="release-version"></strong> <a href="https://github.com/Blad3Mak3r/xhape/releases/latest" data-text="notes">Release notes</a></p>
+    </div>
+    <noscript><p>JavaScript is required to find the latest installers. <a href="https://github.com/Blad3Mak3r/xhape/releases/latest">View releases on GitHub</a>.</p></noscript>
+    <div class="platforms">
+      <section class="platform" aria-labelledby="windows-title">
+        <div><h2 id="windows-title">Windows</h2><p data-text="windows_detail">64-bit · Installer</p></div>
+        <div class="platform-action"><a class="btn download-link" data-asset="windows" hidden data-text="windows_button">Download for Windows</a><p class="asset-status" data-for="windows" data-text="checking">Checking downloads…</p></div>
+      </section>
+      <section class="platform" aria-labelledby="linux-title">
+        <div><h2 id="linux-title">Linux</h2><p data-text="linux_detail">64-bit · Choose a package for your system</p></div>
+        <div class="linux-actions">
+          <div class="package"><div><strong>AppImage</strong><span data-text="appimage_detail">Portable application</span></div><a class="btn btn-2 download-link" data-asset="appimage" hidden data-text="download">Download</a><p class="asset-status" data-for="appimage" data-text="checking">Checking downloads…</p></div>
+          <div class="package"><div><strong>DEB</strong><span data-text="deb_detail">Debian, Ubuntu and derivatives</span></div><a class="btn btn-2 download-link" data-asset="deb" hidden data-text="download">Download</a><p class="asset-status" data-for="deb" data-text="checking">Checking downloads…</p></div>
+          <div class="package"><div><strong>RPM</strong><span data-text="rpm_detail">Fedora and compatible distributions</span></div><a class="btn btn-2 download-link" data-asset="rpm" hidden data-text="download">Download</a><p class="asset-status" data-for="rpm" data-text="checking">Checking downloads…</p></div>
+        </div>
+      </section>
+      <section class="platform" aria-labelledby="mac-title"><div><h2 id="mac-title">macOS</h2><p data-text="mac_detail">A macOS build is not available yet.</p></div><span class="coming" data-text="coming">Coming soon</span></section>
+    </div>
+    <p class="release-help"><span data-text="help">Can't find your download?</span> <a href="https://github.com/Blad3Mak3r/xhape/releases/latest" data-text="all_releases">View releases on GitHub</a></p>
+  </main>
+  <footer class="foot"><a href="/">Xhape</a><span class="sp"></span><a href="/privacy" data-text="privacy">Privacy policy</a><a href="https://github.com/Blad3Mak3r/xhape">GitHub</a></footer>
+</body>
+</html>
+<style>
+  .downloads { padding-block: clamp(56px, 8vw, 112px) 100px; }
+  .downloads-intro { max-width: 760px; margin-block-end: 64px; }
+  h1 { font-size: clamp(3rem, 2rem + 4vw, 5.5rem); line-height: 1; letter-spacing: -0.035em; }
+  .downloads-intro > p:first-of-type { max-width: 52ch; color: var(--ink-dim); font-size: 1.15rem; margin-block: 22px 32px; }
+  .version { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; color: var(--ink-dim); font-size: 0.9rem; }
+  .version strong { color: var(--phosphor); }
+  .version a { margin-inline-start: 8px; }
+  .platforms { border-block-start: 1px solid var(--rule); }
+  .platform { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(280px, 1.3fr); gap: 24px; padding-block: 36px; border-block-end: 1px solid var(--rule); }
+  .platform h2 { margin: 0; font-size: clamp(1.8rem, 2.5vw, 2.6rem); }
+  .platform p { margin-block: 10px 0; color: var(--ink-dim); }
+  .platform-action { align-self: center; }
+  .linux-actions { display: grid; }
+  .package { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-block: 16px; border-block-end: 1px solid var(--stage-rule); }
+  .package:first-child { padding-block-start: 0; }
+  .package:last-child { padding-block-end: 0; border: 0; }
+  .package strong, .package span { display: block; }
+  .package span { color: var(--ink-dim); font-size: 0.875rem; }
+  .asset-status { font-size: 0.875rem; }
+  .coming { align-self: center; color: var(--ink-dim); }
+  .release-help { margin-block: 32px 0; color: var(--ink-dim); }
+  [hidden] { display: none !important; }
+  @media (width <= 650px) {
+    .platform { grid-template-columns: 1fr; gap: 22px; }
+    .downloads-intro { margin-block-end: 44px; }
+  }
+</style>
+

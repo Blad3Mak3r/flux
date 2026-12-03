@@ -106,6 +106,7 @@ const ES = {
   source: "Ejecútalo desde el código", docs_all: "Lee la documentación", issues: "Informa de un problema",
   license: "Con licencia GNU General Public License v3.0 o posterior.",
   trademark: "Xhape™ y el logotipo de Xhape son marcas de Juan Luis Caro Benito.",
+  privacy: "Política de privacidad",
   // Used by the demo clock
   w_stopped: "PARADO", w_playing: "REPRODUCIENDO", w_paused: "EN PAUSA",
   rn_24: "Sin drop: se cuentan todos los números de fotograma, 24 por segundo.",
