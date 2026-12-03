@@ -55,10 +55,18 @@ BMP, TIFF, GIF, SVG). The **Media** panel's button only adds the files to the pr
 thumbnails and loading bar in the panel) and places them on no clip; **Ctrl+I** and the layer menu's import also put
 each file in the layer's first empty cell.
 
-Type in **Search media** to find files by name. The search works together with the media type and **Favorites** filters.
-Click a file's star to save it as a favorite in this project, even before putting it on the grid. Hover over a file (or
-focus it with Tab) to preview it in the browser. Videos loop a short section from the start without sound. Images stay
-still, and neither preview plays on an output.
+The **Library** tab in the Media panel browses folders shared by all VJ projects on this computer. Use **Link folder**
+to include a folder and its subfolders. Xhape scans when the library opens, and **Refresh** looks for new or moved files.
+Missing files and folders are marked offline. Unlinking a folder removes it from the library and leaves its files on disk.
+The **Project** tab shows media already linked to the current project.
+
+Choose a folder or subfolder to browse its contents, or choose **All folders**. Search by name and combine the media type
+and **Favorites** filters. Click a file's star to save it in this computer's
+library. Xhape brings over older project favorites whose linked files are available when the library opens.
+Hover over a file or focus it with Tab to preview it. Videos loop a short section from the start without sound.
+Images stay still. **Expand** gives the library more room and temporarily clears it from view when dragging to the grid.
+A file is linked to the project only when dropped onto the grid. The same file reuses its project asset, and the drop
+can be undone in one step.
 
 Then drag media from the browser onto the grid:
 

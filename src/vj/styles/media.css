@@ -66,6 +66,39 @@
   & .vj-tools { flex-wrap: wrap; }
 }
 .vj-media-search { flex: 1 1 120px; min-width: 0; }
+.vj-library {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  background: var(--vj-panel);
+
+  &.expanded {
+    position: fixed;
+    inset-inline-end: 16px;
+    inset-block-end: 40px;
+    z-index: 12;
+    inline-size: min(840px, 85vw);
+    block-size: min(520px, 56vh);
+    border: 1px solid var(--vj-line);
+    box-shadow: 0 6px 24px oklch(0 0 0 / 0.6);
+  }
+}
+/* The window's drag targets see the whole grid during a drag from the expanded browser. */
+.dragging .vj-library.expanded { visibility: hidden; }
+.vj-library-folders {
+  overflow: auto;
+  flex: none;
+  max-block-size: 74px;
+  margin: 0;
+  padding: 2px 8px;
+  border-block-end: 1px solid var(--vj-line);
+
+  & li { display: flex; align-items: center; gap: 6px; color: var(--ink-dim); font-size: 11px; }
+  & li > :first-child { flex: 1; min-inline-size: 0; }
+}
+.vj-library-offline { color: var(--signal); }
+.vj-library-scope { min-inline-size: 0; max-inline-size: 100%; }
 .vj-media-star {
   position: absolute;
   inset-block-start: 4px;

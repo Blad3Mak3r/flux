@@ -169,6 +169,28 @@ fn add_vj_media_should_link_the_files_and_place_them_nowhere() {
 }
 
 #[test]
+fn drop_on_grid_reuses_the_existing_asset_for_the_same_file() {
+    let dir = TempDir::new().unwrap();
+    let file = write_file(dir.path(), "intro.mp4", b"v");
+    let mut session = Session::default();
+    session.new_project_of("Show", FrameRate::Fps25, crate::ProjectMode::Vj);
+    let before = session.add_vj_media(std::slice::from_ref(&file)).unwrap();
+    let known = &before.project.videos[0].id;
+    let layer = &before.project.vj.layers[0].id;
+    let placed = session
+        .drop_on_grid(&[file.clone(), file], layer, crate::DropAt::End)
+        .unwrap();
+    assert_eq!(placed.project.videos.len(), 1);
+    assert_eq!(placed.project.vj.layers[0].clips.len(), 2);
+    assert!(
+        placed.project.vj.layers[0]
+            .clips
+            .iter()
+            .all(|clip| &clip.asset == known)
+    );
+}
+
+#[test]
 fn an_unplaced_vj_favorite_survives_saving_and_reopening() {
     let dir = TempDir::new().unwrap();
     let mp4 = write_file(dir.path(), "intro.mp4", b"v");

@@ -181,6 +181,9 @@ export const vjImport = (project: Project, path: string, layer: string, column: 
 export const vjAddMedia = (project: Project, paths: string[]) =>
   invoke<ProjectState & { skipped: number }>("project_add_vj_media", { project, paths });
 
+export const vjDropMedia = (project: Project, paths: string[], layer: string, at: DropAt) =>
+  invoke<ProjectState & { skipped: number }>("project_drop_vj", { project, paths, layer, at });
+
 /** A clip playing on a layer, as the backend answers. */
 export interface PlayingClip {
   layer: string;

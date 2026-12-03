@@ -31,6 +31,7 @@ mod vj_commands;
 mod vj_control;
 mod vj_hardware;
 mod vj_layout_commands;
+mod vj_library_commands;
 mod vj_link;
 mod vj_media_tempos;
 mod vj_osc_feedback;
@@ -262,6 +263,8 @@ pub fn run() {
             video_commands::video_thumbnails,
             video_commands::vj_find_media,
             video_commands::vj_media_hover,
+            vj_library_commands::vj_media_library,
+            vj_library_commands::vj_library_hover,
             video_commands::video_sound,
             vj_audio::vj_prepare_sound,
             video_commands::video_mapping_edit,

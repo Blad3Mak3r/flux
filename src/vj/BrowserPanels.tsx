@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { fail } from "../state/fail";
 import { Marquee } from "../components/Marquee";
-import { ImportIcon, StarIcon } from "../components/icons";
+import { ImportIcon } from "../components/icons";
 import { useT } from "../i18n";
 import { pickMediaPaths } from "../project/api";
 import type { VjGenerator, VjGrid, VjLayer } from "../project/types";
@@ -12,7 +12,7 @@ import { graphCatalog } from "../graph/api";
 import type { GraphPatch } from "../graph/api";
 import { useDoc } from "../state/store";
 import { startDrag } from "../state/pointerDrag";
-import { addMedia, edit, showMedia, useVj } from "./store";
+import { addMedia, showMedia, useVj } from "./store";
 import type { MediaKind } from "./store";
 import { GENERATORS, graphPresetLabel } from "./generators";
 import { Segments } from "./controls";
@@ -23,6 +23,7 @@ import { findVjMedia, vjMediaHover } from "../video/api";
 import type { VideoStrip } from "../video/api";
 import { NO_VIDEOS, DRAG } from "./shared";
 import type { Dragged } from "./shared";
+import { MediaLibrary } from "./MediaLibrary";
 
 const MEDIA_KINDS: MediaKind[] = ["all", "video", "image"];
 
@@ -78,6 +79,20 @@ function useBrowserLayer(grid: VjGrid): VjLayer {
 
 export function FilesPanel({ grid }: { grid: VjGrid }) {
   const t = useT();
+  const documentKey = useDoc((doc) => doc.path ?? doc.project.timelines[0]?.id);
+  const [source, setSource] = useState<"library" | "project">("library");
+  return (
+    <>
+      <header className="vj-ph">
+        <Segments options={["library", "project"]} value={source} label={(option) => t(`vj.library.${option}`)} onPick={setSource} />
+      </header>
+      {source === "library" ? <MediaLibrary key={documentKey} /> : <ProjectFiles grid={grid} />}
+    </>
+  );
+}
+
+function ProjectFiles({ grid }: { grid: VjGrid }) {
+  const t = useT();
   const videos = useDoc((doc) => doc.project.videos ?? NO_VIDEOS);
   const probes = useDoc((doc) => doc.video);
   const thumbs = useDoc((doc) => doc.thumbs);
@@ -88,16 +103,15 @@ export function FilesPanel({ grid }: { grid: VjGrid }) {
   const importing = useVj((vj) => vj.importing);
   const kind = useVj((vj) => vj.media);
   const [query, setQuery] = useState("");
-  const [favorites, setFavorites] = useState(false);
   const [hovered, setHovered] = useState<string>();
   const [focused, setFocused] = useState<string>();
-  const filtered = query !== "" || kind !== "all" || favorites;
-  const search = useMemo(() => ({ videos, query, kind, favorites, probes }), [videos, query, kind, favorites, probes]);
+  const filtered = query !== "" || kind !== "all";
+  const search = useMemo(() => ({ videos, query, kind, probes }), [videos, query, kind, probes]);
   const [matches, setMatches] = useState<{ search: typeof search; ids: Set<string> }>();
   useEffect(() => {
     if (!filtered) return;
     let active = true;
-    void findVjMedia(search.videos, search.query, search.kind, search.favorites).then(
+    void findVjMedia(search.videos, search.query, search.kind, false).then(
       (ids) => { if (active) setMatches({ search, ids: new Set(ids) }); },
       (error) => {
         if (!active) return;
@@ -146,8 +160,6 @@ export function FilesPanel({ grid }: { grid: VjGrid }) {
           onChange={(event) => setQuery(event.target.value)} />
         <div className="vj-tools">
           <Segments options={MEDIA_KINDS} value={kind} label={(o) => t(`vj.media.kind.${o}`)} onPick={showMedia} />
-          <button type="button" className={`vj-tb${favorites ? " on" : ""}`} title={t("vj.media.favorites")}
-            aria-label={t("vj.media.favorites")} aria-pressed={favorites} onClick={() => setFavorites(!favorites)}><StarIcon /></button>
           <button type="button" className="vj-tb" title={t("vj.media.importNote")}
             onClick={() => void importFiles()}><ImportIcon />{t("vj.media.import")}</button>
         </div>
@@ -174,12 +186,6 @@ export function FilesPanel({ grid }: { grid: VjGrid }) {
                   onPointerDown={(event) => { setHovered(undefined); dragFrom(event, video.id, video.name); }}>
                   <MediaThumb asset={video.id} poster={thumbs[video.id]} still={probe?.still} active={(hovered ?? focused) === video.id}>
                     {probe && <span className="vj-d">{probe.vector ? t("vj.media.vector") : probe.still ? t("vj.media.still") : clock(probe.frames * probe.rateDen / probe.rateNum)}</span>}
-                    <button type="button" className="vj-media-star"
-                      aria-label={t("vj.media.favoriteAsset", { name: video.name })} title={t("vj.media.favoriteAsset", { name: video.name })}
-                      aria-pressed={!!video.favorite} onPointerDown={(event) => event.stopPropagation()}
-                      onClick={(event) => { event.stopPropagation(); void edit({ op: "toggleVideoFavorite", asset: video.id }); }}>
-                      <StarIcon />
-                    </button>
                   </MediaThumb>
                   <figcaption><Marquee>{video.name}</Marquee><span className="vj-c">{probe?.codec ?? ""}</span></figcaption>
                 </figure>
