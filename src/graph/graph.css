@@ -376,3 +376,46 @@
   &.on { border-color: var(--phosphor-dim); }
   &.on i { left: 16px; background: var(--phosphor); }
 }
+
+/* Subgraphs: a box that stands for several nodes, and the stubs inside one. */
+.graph-group {
+  outline-color: var(--phosphor-dim);
+  &[data-macro="true"] { outline-style: dashed; }
+  & .graph-group-handle {
+    display: flex; flex-direction: column; justify-content: center; gap: 1px; overflow: hidden;
+    & .graph-group-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & small { overflow: hidden; color: var(--ink-dim); font-size: 10px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+    & em { color: var(--amber); font-style: normal; }
+  }
+}
+
+.graph-stub {
+  outline-style: dashed;
+  & .graph-port { border-block-start: 0; }
+}
+.graph-outlet {
+  display: flex; align-items: center; height: 30px; padding-inline: 10px; color: var(--ink-dim); font-size: 11px;
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: 10px;
+    inset-inline-start: -6px;
+    width: 12px;
+    border: 1px solid var(--port-color);
+    background: var(--port-color);
+  }
+}
+
+.graph-path {
+  display: flex; align-items: center; gap: 8px; padding-block: 4px; border-block-end: 1px solid var(--rule); color: var(--ink-dim);
+  & .button { min-height: 28px; padding-inline: 8px; }
+  & [aria-current="page"] { color: var(--ink); font-weight: 700; }
+}
+
+.graph-macros {
+  display: grid; gap: 6px; margin: 0; padding: 0; list-style: none;
+  & li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+  & input { min-width: 0; }
+}
+
+.graph-inspector-body form.graph-inspector-actions { display: grid; gap: 6px; }

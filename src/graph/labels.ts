@@ -6,3 +6,5 @@ export const inputLabel = (t: Translate, name: string) => t(`graph.input.${name}
 export const optionLabel = (t: Translate, kind: string, option: string) =>
   t((kind === "blend" ? `vj.blend.${option}` : `graph.option.${option}`) as MessageKey);
 export const categoryLabel = (t: Translate, category: string) => t(`graph.category.${category}` as MessageKey);
+/** An input's name as a subgraph box shows it: the words of a node's input, or the name a macro gave it. */
+export const portLabel = (t: Translate, name: string) => inputLabel(t, name) || name;

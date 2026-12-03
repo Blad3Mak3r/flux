@@ -141,6 +141,7 @@ export type GraphCanvasEdit =
   | { type: "addComment"; x: number; y: number }
   | { type: "expose"; node: string; input: string; name: string }
   | { type: "setControl"; node: string; input: string; control: GraphControl }
+  | { type: "add"; kind: string; x: number; y: number }
   | { type: "group"; name: string }
   | { type: "ungroup" }
   | { type: "renameGroup"; group: string; name: string }
@@ -157,6 +158,7 @@ export interface GraphPatch {
   edges: GraphEdge[];
   output: string;
   comments?: GraphComment[];
+  groups?: GraphGroup[];
 }
 
 /** How a graph's exposed input is controlled from the VJ window; the value on the patch node is its default. */
@@ -206,9 +208,10 @@ export const graphConnectable = (patch: GraphPatch, from: string) => invoke<stri
 export const graphThumbnail = (patch: GraphPatch, node: string, showInput: boolean) =>
   invoke<ArrayBuffer>("graph_thumbnail", { patch, node, showInput });
 
-export const graphCanvasEdit = (patch: GraphPatch, selected: string[], edit: GraphCanvasEdit) =>
+/** `scope` is the subgraph the canvas shows: the nodes the edit creates join it. */
+export const graphCanvasEdit = (patch: GraphPatch, selected: string[], edit: GraphCanvasEdit, scope: string | null = null) =>
   invoke<{ patch: GraphPatch | null; selected: string[]; clipboard: GraphClipboard | null }>(
-    "graph_canvas_edit", { patch, selected, edit });
+    "graph_canvas_edit", { patch, selected, edit, scope });
 
 /** What the canvas draws of the draft: its top level (`scope` null) or the inside of subgraph `scope`. */
 export const graphView = (patch: GraphPatch, scope: string | null) =>
