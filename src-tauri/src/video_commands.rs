@@ -413,7 +413,7 @@ pub fn vj_find_media(
     videos
         .into_iter()
         .filter(|video| {
-            (!favorites || video.favorite)
+            (!favorites || (video.link.is_none() && video.favorite))
                 && (query.is_empty() || video.name.to_lowercase().contains(&query))
                 && match kind {
                     MediaKind::All => true,

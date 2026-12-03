@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { fail } from "../state/fail";
 import { Marquee } from "../components/Marquee";
-import { ImportIcon } from "../components/icons";
+import { ImportIcon, StarIcon } from "../components/icons";
 import { useT } from "../i18n";
 import { pickMediaPaths } from "../project/api";
 import type { VjGenerator, VjGrid, VjLayer } from "../project/types";
@@ -12,7 +12,7 @@ import { graphCatalog } from "../graph/api";
 import type { GraphPatch } from "../graph/api";
 import { useDoc } from "../state/store";
 import { startDrag } from "../state/pointerDrag";
-import { addMedia, showMedia, useVj } from "./store";
+import { addMedia, edit, showMedia, useVj } from "./store";
 import type { MediaKind } from "./store";
 import { GENERATORS, graphPresetLabel } from "./generators";
 import { Segments } from "./controls";
@@ -103,15 +103,18 @@ function ProjectFiles({ grid }: { grid: VjGrid }) {
   const importing = useVj((vj) => vj.importing);
   const kind = useVj((vj) => vj.media);
   const [query, setQuery] = useState("");
+  const [favorites, setFavorites] = useState(false);
   const [hovered, setHovered] = useState<string>();
   const [focused, setFocused] = useState<string>();
-  const filtered = query !== "" || kind !== "all";
-  const search = useMemo(() => ({ videos, query, kind, probes }), [videos, query, kind, probes]);
+  const hasEmbedded = videos.some((video) => !video.link);
+  const embeddedFavorites = hasEmbedded && favorites;
+  const filtered = query !== "" || kind !== "all" || embeddedFavorites;
+  const search = useMemo(() => ({ videos, query, kind, favorites: embeddedFavorites, probes }), [videos, query, kind, embeddedFavorites, probes]);
   const [matches, setMatches] = useState<{ search: typeof search; ids: Set<string> }>();
   useEffect(() => {
     if (!filtered) return;
     let active = true;
-    void findVjMedia(search.videos, search.query, search.kind, false).then(
+    void findVjMedia(search.videos, search.query, search.kind, search.favorites).then(
       (ids) => { if (active) setMatches({ search, ids: new Set(ids) }); },
       (error) => {
         if (!active) return;
@@ -160,6 +163,9 @@ function ProjectFiles({ grid }: { grid: VjGrid }) {
           onChange={(event) => setQuery(event.target.value)} />
         <div className="vj-tools">
           <Segments options={MEDIA_KINDS} value={kind} label={(o) => t(`vj.media.kind.${o}`)} onPick={showMedia} />
+          {hasEmbedded && <button type="button" className={`vj-tb${favorites ? " on" : ""}`}
+            title={t("vj.media.favorites")} aria-label={t("vj.media.favorites")} aria-pressed={favorites}
+            onClick={() => setFavorites(!favorites)}><StarIcon /></button>}
           <button type="button" className="vj-tb" title={t("vj.media.importNote")}
             onClick={() => void importFiles()}><ImportIcon />{t("vj.media.import")}</button>
         </div>
@@ -186,6 +192,12 @@ function ProjectFiles({ grid }: { grid: VjGrid }) {
                   onPointerDown={(event) => { setHovered(undefined); dragFrom(event, video.id, video.name); }}>
                   <MediaThumb asset={video.id} poster={thumbs[video.id]} still={probe?.still} active={(hovered ?? focused) === video.id}>
                     {probe && <span className="vj-d">{probe.vector ? t("vj.media.vector") : probe.still ? t("vj.media.still") : clock(probe.frames * probe.rateDen / probe.rateNum)}</span>}
+                    {!video.link && <button type="button" className="vj-media-star"
+                      aria-label={t("vj.media.favoriteAsset", { name: video.name })} aria-pressed={!!video.favorite}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={(event) => { event.stopPropagation(); void edit({ op: "toggleVideoFavorite", asset: video.id }); }}>
+                      <StarIcon />
+                    </button>}
                   </MediaThumb>
                   <figcaption><Marquee>{video.name}</Marquee><span className="vj-c">{probe?.codec ?? ""}</span></figcaption>
                 </figure>

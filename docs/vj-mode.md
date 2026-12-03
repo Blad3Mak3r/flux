@@ -63,6 +63,7 @@ The **Project** tab shows media already linked to the current project.
 Choose a folder or subfolder to browse its contents, or choose **All folders**. Search by name and combine the media type
 and **Favorites** filters. Click a file's star to save it in this computer's
 library. Xhape brings over older project favorites whose linked files are available when the library opens.
+Files embedded in a project keep their favorites in the **Project** tab, since they have no linked path.
 Hover over a file or focus it with Tab to preview it. Videos loop a short section from the start without sound.
 Images stay still. **Expand** gives the library more room and temporarily clears it from view when dragging to the grid.
 A file is linked to the project only when dropped onto the grid. The same file reuses its project asset, and the drop

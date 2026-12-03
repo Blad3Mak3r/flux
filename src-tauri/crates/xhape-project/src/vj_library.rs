@@ -13,12 +13,18 @@ pub struct VjLibrary {
     folders: BTreeMap<PathBuf, FolderScan>,
     favorites: BTreeMap<PathBuf, bool>,
     migrated: BTreeSet<PathBuf>,
+    #[serde(default)]
+    migrated_online: BTreeSet<PathBuf>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 struct FolderScan {
     items: BTreeSet<PathBuf>,
     subfolders: BTreeSet<PathBuf>,
+    #[serde(default)]
+    offline_items: BTreeSet<PathBuf>,
+    #[serde(default)]
+    offline: bool,
 }
 
 #[derive(Deserialize)]
@@ -111,6 +117,7 @@ impl VjLibrary {
             .filter(|path| path.is_file() && library_kind(path).is_some())
         {
             if self.migrated.insert(path.clone()) {
+                self.migrated_online.insert(path.clone());
                 self.favorites.entry(path).or_insert(true);
                 changed = true;
             }
@@ -124,10 +131,21 @@ impl VjLibrary {
             LibraryOp::Refresh => {
                 for (path, entries) in &mut self.folders {
                     if let Ok(found) = scan(path) {
+                        entries.offline_items =
+                            entries.items.difference(&found.items).cloned().collect();
                         entries.items.extend(found.items);
                         entries.subfolders = found.subfolders;
+                        entries.offline = false;
+                    } else {
+                        entries.offline = true;
                     }
                 }
+                self.migrated_online = self
+                    .migrated
+                    .iter()
+                    .filter(|path| path.is_file())
+                    .cloned()
+                    .collect();
             }
             LibraryOp::Link { path } => {
                 let path = path.canonicalize()?;
@@ -165,13 +183,14 @@ impl VjLibrary {
         scope: Option<&Path>,
     ) -> LibraryView {
         let query = query.trim().to_lowercase();
-        let mut items: Vec<_> = self
+        let paths = self
             .folders
             .values()
             .flat_map(|scan| &scan.items)
             .chain(&self.migrated)
             .filter(|path| scope.is_none_or(|scope| path.starts_with(scope)))
-            .collect::<BTreeSet<_>>()
+            .collect::<BTreeSet<_>>();
+        let mut items: Vec<_> = paths
             .into_iter()
             .filter_map(|path| {
                 let still = library_kind(path)? == MediaKind::Image;
@@ -189,7 +208,12 @@ impl VjLibrary {
                     name,
                     still,
                     favorite,
-                    offline: !path.is_file(),
+                    offline: !(self.migrated_online.contains(path)
+                        || self.folders.values().any(|scan| {
+                            !scan.offline
+                                && scan.items.contains(path)
+                                && !scan.offline_items.contains(path)
+                        })),
                 })
             })
             .collect();
@@ -220,10 +244,10 @@ impl VjLibrary {
                 .collect(),
             folders: self
                 .folders
-                .keys()
-                .map(|path| LibraryFolder {
+                .iter()
+                .map(|(path, scan)| LibraryFolder {
                     path: path.clone(),
-                    offline: !path.is_dir(),
+                    offline: scan.offline,
                 })
                 .collect(),
             items,

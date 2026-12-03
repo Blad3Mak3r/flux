@@ -52,7 +52,7 @@ function LibraryTile({ item, onFavorite, busy }: { item: Item; onFavorite: () =>
         }
       });
     }, 200);
-    return () => { current = false; window.clearTimeout(timer); };
+    return () => { current = false; window.clearTimeout(timer); setPreview(undefined); };
   }, [active, item.path, item.still]);
   return (
     <figure className={`vj-m${item.offline ? " busy" : ""}`} title={item.path} tabIndex={0}
@@ -81,7 +81,7 @@ export function MediaLibrary() {
   const t = useT();
   const videos = useDoc((doc) => doc.project.videos ?? NO_VIDEOS);
   const initialVideos = useRef(videos);
-  const initialization = useRef<Promise<View> | null>(null);
+  const initialization = useRef<Promise<void> | null>(null);
   const [view, setView] = useState<{ key: string; data: View }>();
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<Kind>("all");
@@ -94,9 +94,9 @@ export function MediaLibrary() {
 
   useEffect(() => {
     let active = true;
-    initialization.current ??= invoke<View>("vj_media_library", {
+    initialization.current ??= invoke("vj_media_library", {
       op: { op: "refresh" }, query: "", kind: "all", favorites: false, legacy: initialVideos.current,
-    });
+    }).then(() => undefined);
     void initialization.current.then(() =>
       active ? invoke<View>("vj_media_library", { op: { op: "list" }, query, kind, favorites, scope: scope || undefined }) : undefined
     ).then(
@@ -109,8 +109,11 @@ export function MediaLibrary() {
   const change = async (op: Operation) => {
     setBusy(true);
     try {
-      initialization.current = invoke<View>("vj_media_library", { op, query, kind, favorites, scope: scope || undefined });
-      const { scopes } = await initialization.current;
+      const data = await invoke<View>("vj_media_library", {
+        op, query, kind, favorites, scope: scope || undefined, legacy: op.op === "refresh" ? videos : undefined,
+      });
+      initialization.current = Promise.resolve();
+      const { scopes } = data;
       setScope((current) => scopes.some((folder) => folder.path === current) ? current : "");
       setRevision((value) => value + 1);
     } catch (error) {

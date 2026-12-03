@@ -10,6 +10,7 @@ use xhape_project::{ProjectError, Result, VideoAsset};
 use crate::video_commands::{VideoThumbs, hover_thumbs};
 
 static STORE: Mutex<()> = Mutex::new(());
+static EDITING: Mutex<()> = Mutex::new(());
 
 fn file(app: &AppHandle) -> Result<PathBuf> {
     Ok(app
@@ -20,7 +21,11 @@ fn file(app: &AppHandle) -> Result<PathBuf> {
 }
 
 fn read(path: &Path) -> Result<VjLibrary> {
-    match fs::read(path) {
+    let bytes = {
+        let _guard = STORE.lock().unwrap_or_else(PoisonError::into_inner);
+        fs::read(path)
+    };
+    match bytes {
         Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(VjLibrary::default()),
         Err(err) => Err(err.into()),
@@ -28,11 +33,13 @@ fn read(path: &Path) -> Result<VjLibrary> {
 }
 
 fn save(path: &Path, library: &VjLibrary) -> Result<()> {
+    let bytes = serde_json::to_vec(library)?;
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
     let temp = path.with_extension("tmp");
-    fs::write(&temp, serde_json::to_vec(library)?)?;
+    fs::write(&temp, bytes)?;
+    let _guard = STORE.lock().unwrap_or_else(PoisonError::into_inner);
     fs::rename(temp, path)?;
     Ok(())
 }
@@ -49,12 +56,18 @@ pub async fn vj_media_library(
 ) -> Result<LibraryView> {
     let path = file(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = STORE.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut library = read(&path)?;
-        let migrated = legacy.is_some_and(|videos| library.migrate(&videos));
-        if library.change(op)? || migrated {
-            save(&path, &library)?;
-        }
+        let library = if matches!(op, LibraryOp::List) && legacy.is_none() {
+            read(&path)?
+        } else {
+            // Serialize changes to avoid lost updates, while reads can serve the previous scan.
+            let _editing = EDITING.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut library = read(&path)?;
+            let migrated = legacy.is_some_and(|videos| library.migrate(&videos));
+            if library.change(op)? || migrated {
+                save(&path, &library)?;
+            }
+            library
+        };
         Ok(library.view(&query, kind, favorites, scope.as_deref()))
     })
     .await
@@ -65,11 +78,7 @@ pub async fn vj_media_library(
 pub async fn vj_library_hover(app: AppHandle, path: PathBuf, moving: bool) -> Result<VideoThumbs> {
     let store = file(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let known = {
-            let _guard = STORE.lock().unwrap_or_else(PoisonError::into_inner);
-            read(&store)?.contains(&path)
-        };
-        if !known {
+        if !read(&store)?.contains(&path) {
             return Err(ProjectError::Invalid("media is not in the library".into()));
         }
         hover_thumbs(&path, moving)
