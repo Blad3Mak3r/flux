@@ -41,17 +41,21 @@
             </uap:SupportedFileTypes>
           </uap:FileTypeAssociation>
         </uap:Extension>
-        <!-- Inbound: the OSC API (UDP and optional TCP, a port the user chooses), the remote-control
-             UDP port, and Ableton Link (UDP 20808 plus the ports it opens). All are above 1023. -->
-        <desktop2:Extension Category="windows.firewallRules">
-          <desktop2:FirewallRules Executable="xhape.exe">
-            <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="domainAndPrivate" LocalPortMin="1024" LocalPortMax="65535" />
-            <desktop2:Rule Direction="in" IPProtocol="TCP" Profile="domainAndPrivate" LocalPortMin="1024" LocalPortMax="65535" />
-          </desktop2:FirewallRules>
-        </desktop2:Extension>
       </Extensions>
     </Application>
   </Applications>
+
+  <!-- Firewall rules are a package-level extension. -->
+  <Extensions>
+    <!-- Inbound: the OSC API (UDP and optional TCP, a port the user chooses), the remote-control
+         UDP port, and Ableton Link (UDP 20808 plus the ports it opens). All are above 1023. -->
+    <desktop2:Extension Category="windows.firewallRules">
+      <desktop2:FirewallRules Executable="xhape.exe">
+        <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="domainAndPrivate" LocalPortMin="1024" LocalPortMax="65535" />
+        <desktop2:Rule Direction="in" IPProtocol="TCP" Profile="domainAndPrivate" LocalPortMin="1024" LocalPortMax="65535" />
+      </desktop2:FirewallRules>
+    </desktop2:Extension>
+  </Extensions>
 
   <Capabilities>
     <Capability Name="internetClient" />
