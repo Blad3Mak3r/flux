@@ -72,12 +72,17 @@ pub(crate) fn validate<'a>(
             check_name(column.name.as_deref())?;
         }
     }
+    if !(0.0..=1.0).contains(&vj.composition_effects_wet) {
+        return Err(ProjectError::Invalid(
+            "composition effect mix needs a level of 0 to 1".into(),
+        ));
+    }
     crate::vj_effects::validate_stack(&vj.composition_effects, true, item_ids)?;
     crate::vj_groups::validate(vj, &mut ids, item_ids)?;
     for layer in &vj.layers {
         unique(&mut ids, &layer.id)?;
         check_name(layer.name.as_deref())?;
-        let levels = [layer.master, layer.opacity, layer.volume];
+        let levels = [layer.master, layer.opacity, layer.volume, layer.effects_wet];
         if levels.iter().any(|v| !(0.0..=1.0).contains(v))
             || !(0.0..=MAX_TRANSITION).contains(&layer.transition)
         {
@@ -134,6 +139,12 @@ pub(crate) fn validate<'a>(
             }
             check_name(clip.name.as_deref())?;
             check_transport(clip)?;
+            if !(0.0..=1.0).contains(&clip.effects_wet) {
+                return Err(ProjectError::Invalid(format!(
+                    "clip {} needs an effect mix level of 0 to 1",
+                    clip.id
+                )));
+            }
             crate::vj_effects::validate_stack(&clip.effects, false, item_ids)?;
             crate::vj_modulation::validate_map(&clip.modulation, |field| {
                 crate::vj_modulation::clip_field_range(clip, field)
@@ -148,6 +159,48 @@ pub(crate) fn validate<'a>(
     }
     crate::vj_mapping::validate(vj)?;
     crate::vj_dashboard::validate(vj)?;
+    layer_routes(vj)?;
+    Ok(())
+}
+
+pub(super) fn layer_routes(vj: &Vj) -> Result<()> {
+    fn visit<'a>(
+        vj: &'a Vj,
+        id: &'a str,
+        active: &mut HashSet<&'a str>,
+        done: &mut HashSet<&'a str>,
+    ) -> Result<()> {
+        if done.contains(id) {
+            return Ok(());
+        }
+        if !active.insert(id) {
+            return Err(ProjectError::Invalid(
+                "layer routing would create a cycle".into(),
+            ));
+        }
+        let layer = vj
+            .layers
+            .iter()
+            .find(|layer| layer.id == id)
+            .ok_or_else(|| {
+                ProjectError::Invalid("the source or mask layer is no longer in the project".into())
+            })?;
+        for input in [&layer.source_layer, &layer.mask_layer]
+            .into_iter()
+            .flatten()
+        {
+            visit(vj, input, active, done)?;
+        }
+        active.remove(id);
+        done.insert(id);
+        Ok(())
+    }
+
+    let mut active = HashSet::new();
+    let mut done = HashSet::new();
+    for layer in &vj.layers {
+        visit(vj, &layer.id, &mut active, &mut done)?;
+    }
     Ok(())
 }
 

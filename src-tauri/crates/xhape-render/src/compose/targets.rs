@@ -32,6 +32,7 @@ pub(super) fn level_size(work: (u32, u32), level: usize) -> (u32, u32) {
     )
 }
 
+#[derive(Clone)]
 pub(super) struct Image {
     pub(super) texture: wgpu::Texture,
     pub(super) view: wgpu::TextureView,
@@ -96,6 +97,48 @@ pub(super) struct MixerTargets {
     pub(super) inner_with_layer: [wgpu::BindGroup; 2],
 }
 
+pub(crate) struct RouteTexture {
+    pub(super) image: Image,
+    pub(crate) picture: wgpu::BindGroup,
+}
+
+impl RouteTexture {
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        size: (u32, u32),
+        layout: &wgpu::BindGroupLayout,
+        sampler: &wgpu::Sampler,
+    ) -> Self {
+        let image = image(
+            device,
+            format,
+            size,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            "routed VJ layer",
+        );
+        let picture = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("routed VJ layer"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&image.view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        });
+        Self { image, picture }
+    }
+
+    pub(crate) fn view(&self) -> &wgpu::TextureView {
+        &self.image.view
+    }
+}
+
 /// What a draw of a frame with effects needs from the screen.
 pub(crate) struct Inputs<'a> {
     pub device: &'a wgpu::Device,
@@ -124,6 +167,14 @@ pub(crate) enum Drawn<'a> {
         /// Mixes the last picture (arriving) with the one before it (leaving), a transition.
         transition: Option<crate::MixerSource<'a>>,
     },
+    Route {
+        pictures: Vec<DrawnPicture<'a>>,
+        output: std::sync::Arc<RouteTexture>,
+        mask: Option<std::sync::Arc<RouteTexture>>,
+        opacity: f32,
+        transition: Option<crate::MixerSource<'a>>,
+        source_effect: Option<(crate::GraphEffects<'a>, usize, crate::graph_effects::Source)>,
+    },
 }
 
 pub(crate) type DrawnPicture<'a> = (wgpu::BindGroup, Range<u32>, Option<crate::MixerSource<'a>>);
@@ -150,6 +201,9 @@ pub(crate) struct Compose {
     pub(super) down: wgpu::RenderPipeline,
     pub(super) up: wgpu::RenderPipeline,
     pub(super) mix: wgpu::RenderPipeline,
+    pub(super) dry_mix: crate::graph_effects::Mixer,
+    pub(super) dry_frame: Option<((u32, u32), Image)>,
+    pub(super) route: wgpu::RenderPipeline,
     /// The picture shader's pipeline drawing into the work textures with the light below, and the
     /// one drawing a picture plainly over a cleared one.
     pub(super) picture: wgpu::RenderPipeline,
@@ -174,5 +228,5 @@ pub(crate) struct Compose {
 pub(crate) struct Shared<'a> {
     pub masks_layout: &'a wgpu::BindGroupLayout,
     pub masks: &'a wgpu::Buffer,
-    pub effects: &'a wgpu::Buffer,
+    pub effects: [&'a wgpu::Buffer; 2],
 }

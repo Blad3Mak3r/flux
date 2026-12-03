@@ -37,6 +37,8 @@ pub struct Layer {
     /// The effects drawn on the picture, the first applied first: the clip's, then its layer's,
     /// without the bypassed ones; none on a timeline.
     pub effects: Vec<xhape_project::vj::Effect>,
+    /// Boundary between the clip and layer effects when either stack uses dry/wet.
+    pub effect_mix: Option<(usize, [f32; 2])>,
     /// How long ago the clip was launched, which animated effects run on; nothing on a timeline.
     pub elapsed: std::time::Duration,
     /// The beats the grid's clock has counted, which a generator's text steps its lines on; 0 on a
@@ -61,6 +63,7 @@ pub struct GroupLook {
     pub transition: Option<TransitionMix>,
     /// The group's effects, without the bypassed ones, the first applied first.
     pub effects: Vec<xhape_project::vj::Effect>,
+    pub effects_wet: f32,
 }
 
 /// A mixer graph (by id) mixing the two clips of a transition.
@@ -116,6 +119,7 @@ pub fn layers(timeline: &Timeline, cue: Cue, probe: Probe<'_>) -> Vec<Layer> {
                             layer_transform: Default::default(),
                             crop: [0.0; 4],
                             effects: Vec::new(),
+                            effect_mix: None,
                             elapsed: Default::default(),
                             beats: 0.0,
                             group: None,
@@ -178,6 +182,7 @@ pub fn upcoming(timeline: &Timeline, position: u64, ahead: u64, probe: Probe<'_>
                 layer_transform: Default::default(),
                 crop: [0.0; 4],
                 effects: Vec::new(),
+                effect_mix: None,
                 elapsed: Default::default(),
                 beats: 0.0,
                 group: None,

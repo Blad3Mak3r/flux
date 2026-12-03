@@ -35,6 +35,7 @@ import { useEffectGraphs } from "./effectGraphs";
 import { graphPresetLabel } from "./generators";
 import { applyPreset, managePresets, presetKind, presetMenu, usePresets } from "./presets";
 import { Select } from "../components/Select";
+import { Scrub } from "./controls";
 
 /** What an effect dragged from the browser carries: the name of its kind. */
 export const DRAG_EFFECT = "application/x-xhape-vj-effect";
@@ -127,7 +128,7 @@ function EffectRow({ effect, index, stack, full, graphs }: {
   const folded = useVj((vj) => vj.folded[effect.id] === true);
   const [edge, setEdge] = useState<"before" | "after" | null>(null);
   // The modulation stays out of the settings the backend takes back with the new values.
-  const { id, bypass, modulation: _modulation, ...rest } = effect as typeof effect & { modulation?: unknown };
+  const { id, bypass, solo, modulation: _modulation, ...rest } = effect as typeof effect & { modulation?: unknown };
   const kind = rest as VjEffectKind;
   const spec = specOf(catalog, kind.effect);
   const count = stack.length;
@@ -171,6 +172,7 @@ function EffectRow({ effect, index, stack, full, graphs }: {
         <span className="vj-map-w" {...mappable({ kind: "effectBypass", effect: id })}>
           {button("vj.effect.bypass", () => void edit({ op: "effectBypass", effect: id, bypass: !bypass }), bypass ? <EyeOffIcon /> : <EyeIcon />, false, !!bypass)}
         </span>
+        {button("vj.effect.solo", () => void edit({ op: "effectSolo", effect: id, on: !solo }), t("vj.effect.soloKey"), !!bypass, !!solo)}
         <button type="button" className="vj-fx-b" title={`${t("vj.preset.button")}: ${name}`} aria-label={`${t("vj.preset.button")}: ${name}`} aria-haspopup="menu"
           onClick={(event) => presetMenu(t, event.currentTarget, { effect: id }, { effect: id }, name, kind.effect)}><PresetIcon /></button>
         {button("vj.effect.duplicate", () => void edit({ op: "duplicateEffect", effect: id }), <DuplicateIcon />, full)}
@@ -186,7 +188,7 @@ function EffectRow({ effect, index, stack, full, graphs }: {
 }
 
 /** The effects stack of a clip or a layer, applied from the top down; the backend orders, limits and draws it. */
-export function EffectStack({ target, effects }: { target: EffectTarget; effects: VjEffect[] }) {
+export function EffectStack({ target, effects, wet = 1 }: { target: EffectTarget; effects: VjEffect[]; wet?: number }) {
   const t = useT();
   const catalog = useEffectCatalog((state) => state.catalog);
   const graphs = useDoc((doc) => doc.project.vj?.graphs);
@@ -230,9 +232,17 @@ export function EffectStack({ target, effects }: { target: EffectTarget; effects
         </Select>
       </header>
       {effects.length === 0 ? <p className="vj-dim vj-fx-empty">{t(composition ? "vj.composition.empty" : "vj.effect.empty")}</p> : (
-        <ol className="vj-fx-list">
-          {effects.map((effect, index) => <EffectRow key={effect.id} effect={effect} index={index} stack={effects} full={full} graphs={graphs} />)}
-        </ol>
+        <>
+          <div className="vj-scrubs one">
+            <Scrub label={t("vj.effect.mix")} name={t("vj.effect.mix")} value={wet} shown={100} reset={1}
+              onMove={(value) => preview({ op: "effectWet", target, wet: value })}
+              onSet={(value) => void edit({ op: "effectWet", target, wet: value })}
+              onCancel={() => preview({ op: "effectWet", target, wet })} />
+          </div>
+          <ol className="vj-fx-list">
+            {effects.map((effect, index) => <EffectRow key={effect.id} effect={effect} index={index} stack={effects} full={full} graphs={graphs} />)}
+          </ol>
+        </>
       )}
       {full && <p className="vj-dim vj-fx-empty">{t("vj.effect.full", { n: max })}</p>}
     </section>

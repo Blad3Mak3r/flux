@@ -27,6 +27,15 @@ pub struct Layer {
     /// the mixer is cleared or its graph is gone. Absent is the blend (or the show's active mixer).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mixer: Option<LayerMixer>,
+    /// Another layer's visual output in place of this layer's clips.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_layer: Option<String>,
+    /// Another layer's luminance and alpha attenuate this layer's picture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mask_layer: Option<String>,
+    /// Keep the layer available as a source without drawing it into the composition.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub route_only: bool,
     /// How long a clip launched on the layer takes to replace the one playing, in seconds, 0 to
     /// [`MAX_TRANSITION`]; absent is 0, a cut.
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -68,6 +77,9 @@ pub struct Layer {
     /// is applied first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<Effect>,
+    /// Blend from the stack input (0) to its processed output (1).
+    #[serde(default = "full", skip_serializing_if = "is_full")]
+    pub effects_wet: f32,
     /// What drives `master`, `opacity` or `volume` by itself (see [`crate::vj_modulation`]), by
     /// field. The stored value is the one the fader stands at.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -92,6 +104,9 @@ impl Layer {
             volume: 1.0,
             blend: Blend::Alpha,
             mixer: None,
+            source_layer: None,
+            mask_layer: None,
+            route_only: false,
             transition: 0.0,
             transition_effect: Blend::Alpha,
             transition_mixer: None,
@@ -104,6 +119,7 @@ impl Layer {
             group: None,
             transform: Transform::default(),
             effects: Vec::new(),
+            effects_wet: 1.0,
             modulation: BTreeMap::new(),
             dashboard: Vec::new(),
             clips: Vec::new(),

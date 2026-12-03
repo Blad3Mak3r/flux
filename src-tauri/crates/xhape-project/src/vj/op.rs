@@ -97,6 +97,18 @@ pub enum VjOp {
         layer: String,
         blend: Blend,
     },
+    LayerSource {
+        layer: String,
+        source: Option<String>,
+    },
+    LayerMask {
+        layer: String,
+        mask: Option<String>,
+    },
+    LayerRouteOnly {
+        layer: String,
+        enabled: bool,
+    },
     /// Mixes the layer with a mixer graph in place of its blend, with the graph's own values; `None`
     /// goes back to the blend.
     LayerMixer {
@@ -431,6 +443,15 @@ pub enum VjOp {
         effect: String,
         bypass: bool,
     },
+    EffectSolo {
+        effect: String,
+        on: bool,
+    },
+    /// Blends the stack's input with its processed output.
+    EffectWet {
+        target: EffectTarget,
+        wet: f32,
+    },
     /// Puts a copy of the effect, with a new id and the same settings, right after it; a stack
     /// holds at most [`MAX_EFFECTS`].
     DuplicateEffect {
@@ -554,6 +575,7 @@ impl VjOp {
                 | Self::ClipRegion { .. }
                 | Self::ClipGenerator { .. }
                 | Self::EffectParams { .. }
+                | Self::EffectWet { .. }
                 | Self::SetModulation { .. }
                 | Self::DashboardValue { .. }
         )

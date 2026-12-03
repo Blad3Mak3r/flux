@@ -39,6 +39,14 @@ fn read_second(uv: vec2f) -> vec3f {
     return textureSampleLevel(second, linear_sampler, uv, 0.0).rgb;
 }
 
+@fragment
+fn fs_route(in: Out) -> @location(0) vec4f {
+    let colour = textureSampleLevel(first, linear_sampler, in.uv, 0.0);
+    let matte = textureSampleLevel(second, linear_sampler, in.uv, 0.0);
+    let cover = select(1.0, clamp(dot(matte.rgb, LUMA) * matte.a, 0.0, 1.0), p.a.y > 0.5);
+    return vec4f(colour.rgb, colour.a * p.a.x * cover);
+}
+
 fn hue_turn(c: vec3f, angle: f32) -> vec3f {
     let s = sin(angle);
     let co = cos(angle);

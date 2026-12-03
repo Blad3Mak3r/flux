@@ -8,6 +8,7 @@ fn effect(kind: K) -> Effect {
     Effect {
         id: "e1".into(),
         bypass: false,
+        solo: false,
         modulation: Default::default(),
         kind,
     }

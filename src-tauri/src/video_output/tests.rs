@@ -70,6 +70,7 @@ fn clip(id: &str) -> Clip {
         },
         crop: [0.0; 4],
         effects: Vec::new(),
+        effects_wet: 1.0,
         modulation: Default::default(),
         dashboard: Vec::new(),
     }
@@ -85,6 +86,9 @@ fn layer(id: &str, clips: Vec<Clip>) -> Layer {
         volume: 1.0,
         blend: Blend::Add,
         mixer: None,
+        source_layer: None,
+        mask_layer: None,
+        route_only: false,
         transition: 2.0,
         transition_effect: Default::default(),
         transition_mixer: None,
@@ -97,6 +101,7 @@ fn layer(id: &str, clips: Vec<Clip>) -> Layer {
         group: None,
         transform: Default::default(),
         effects: Vec::new(),
+        effects_wet: 1.0,
         modulation: Default::default(),
         dashboard: Vec::new(),
         clips,
@@ -140,6 +145,93 @@ fn preview_grid_should_keep_only_the_clip_at_full_strength() {
     assert_eq!(vj.layers[0].clips.len(), 1);
     assert!(!vj.layers[0].bypass && vj.layers[0].crossfade.is_none());
     assert!(preview_grid(&grid(), "nope").is_none());
+}
+
+#[test]
+fn a_route_only_layer_feeds_an_empty_layer_below_it() {
+    let mut vj = grid();
+    for layer in &mut vj.layers {
+        (layer.bypass, layer.crossfade, layer.opacity, layer.master) = (false, None, 1.0, 1.0);
+        layer.transition = 0.0;
+        layer.blend = Blend::Alpha;
+    }
+    vj.layers[0].source_layer = Some("l2".into());
+    vj.layers[1].route_only = true;
+    let tick = Tick::default();
+    let mut play = GridPlay::default();
+    play.launch(&vj, "c", tick);
+    let shown = shown(&vj, &play, tick);
+    let looks = looks_of(&play, &vj, tick);
+    let routes = route_looks(&play, &vj);
+    let drawn = routed_items(
+        &shown,
+        &[],
+        &looks,
+        &routes,
+        None,
+        (1920, 1080),
+        (Default::default(), false),
+        None,
+    );
+    let [
+        Item::Route { index: 0, .. },
+        Item::Route {
+            index: 1, pictures, ..
+        },
+        Item::Picture(result),
+    ] = &drawn[..]
+    else {
+        panic!("one source, one router and only the router composited");
+    };
+    assert!(matches!(
+        pictures[0].pixels,
+        xhape_render::Pixels::Routed(0)
+    ));
+    assert!(matches!(result.pixels, xhape_render::Pixels::Routed(1)));
+}
+
+#[test]
+fn a_routed_transition_draws_the_arriving_clip_over_the_leaving_clip() {
+    let mut vj = grid();
+    for layer in &mut vj.layers {
+        (layer.bypass, layer.crossfade, layer.opacity, layer.master) = (false, None, 1.0, 1.0);
+    }
+    vj.layers[0].route_only = true;
+    vj.layers[0].transition_effect = Blend::Add;
+    vj.layers[0].clips[1].transform.position[0] = 0.3;
+    vj.layers[1].source_layer = Some("l1".into());
+    let tick = |seconds| Tick {
+        time: Duration::from_secs(seconds),
+        beats: 0.0,
+    };
+    let mut play = GridPlay::default();
+    play.launch(&vj, "a", tick(0));
+    play.launch(&vj, "b", tick(5));
+    let shown = shown(&vj, &play, tick(6));
+    let looks = looks_of(&play, &vj, tick(6));
+    let routes = route_looks(&play, &vj);
+    let drawn = routed_items(
+        &shown,
+        &[],
+        &looks,
+        &routes,
+        None,
+        (1920, 1080),
+        (Default::default(), false),
+        None,
+    );
+    let Some(Item::Route {
+        index: 1, pictures, ..
+    }) = drawn.first()
+    else {
+        panic!("the source layer is evaluated before the router");
+    };
+    let [leaving, arriving] = &pictures[..] else {
+        panic!("the source has both pictures during its transition");
+    };
+    assert!(leaving.place[0] < arriving.place[0]);
+    assert_eq!(leaving.blend, xhape_render::Blend::Alpha);
+    assert_eq!(arriving.blend, xhape_render::Blend::Add);
 }
 
 #[test]

@@ -32,6 +32,7 @@ pub(crate) fn ensure_deck(deck: &SharedDeck, app: &AppHandle) -> Result<(), Stri
 fn monitor_picture(
     shown: &[xhape_video::Shown],
     looks: &[xhape_video::GroupLook],
+    routing: (&[RouteLook], Option<&Scope>),
     vj: &xhape_project::vj::Vj,
     size: (u32, u32),
     width: u32,
@@ -64,14 +65,15 @@ fn monitor_picture(
         post = post.with_mixer_clock(time, bpm, bands);
     }
     let media = graph_media(shown);
-    let items = items(
+    let items = routed_items(
         shown,
         &media,
         looks,
+        routing.0,
         Some(&vj.graphs),
         size,
-        time,
-        post.has_graph_mixer(),
+        (time, post.has_graph_mixer()),
+        routing.1,
     );
     if let Some((gpu, key, wait)) = gpu
         && let Some(picture) = gpu.draw(key, &items, (width, height), &post, wait)
@@ -97,6 +99,9 @@ pub(super) fn preview_grid(
     layer.opacity = 1.0;
     layer.blend = xhape_project::vj::Blend::Alpha;
     layer.mixer = None;
+    layer.source_layer = None;
+    layer.mask_layer = None;
+    layer.route_only = false;
     layer.transition_mixer = None;
     layer.transition = 0.0;
     layer.crossfade = None;
@@ -265,10 +270,12 @@ impl VideoOutputs {
             .map(|deck| deck.show_grid(drawn, &play, now, size, &outlines(&session)))
             .unwrap_or_default();
         let mut looks = looks_of(&play, drawn, now);
+        let routes = route_looks(&play, drawn);
         self.graph_feed
             .publish(revision, || graph_feed::GraphFrame {
                 shown: shown.clone(),
                 looks: looks.clone(),
+                routes: routes.clone(),
                 vj: Arc::clone(vj),
                 time: xhape_render::Time {
                     seconds: clock.seconds,
@@ -276,17 +283,19 @@ impl VideoOutputs {
                 },
                 size,
             });
-        match scope {
-            Some(Scope::Layer(id)) => {
-                shown.retain(|s| &s.layer.track == id);
-                shown.iter_mut().for_each(|s| s.layer.group = None);
-                looks.clear();
+        if routes.is_empty() {
+            match scope {
+                Some(Scope::Layer(id)) => {
+                    shown.retain(|s| &s.layer.track == id);
+                    shown.iter_mut().for_each(|s| s.layer.group = None);
+                    looks.clear();
+                }
+                Some(Scope::Group(id)) => {
+                    shown.retain(|s| s.layer.group.as_ref() == Some(id));
+                    looks.retain(|look| &look.id == id);
+                }
+                None => {}
             }
-            Some(Scope::Group(id)) => {
-                shown.retain(|s| s.layer.group.as_ref() == Some(id));
-                looks.retain(|look| &look.id == id);
-            }
-            None => {}
         }
         let mut fresh = xhape_render::History::default();
         let mut scoped_last = None;
@@ -298,6 +307,7 @@ impl VideoOutputs {
         let picture = monitor_picture(
             &shown,
             &looks,
+            (&routes, scope),
             drawn,
             size,
             width.unwrap_or(size.0),
@@ -402,6 +412,7 @@ impl VideoOutputs {
         Ok(monitor_picture(
             &shown,
             &looks_of(&preview.grid.play, drawn, tick),
+            (&[], None),
             drawn,
             size,
             MONITOR_WIDTH,

@@ -48,6 +48,9 @@ export type VjOp =
   | { op: "layerMaster" | "layerOpacity" | "layerVolume" | "layerTransition"; layer: string; value: number }
   | { op: "layerLevelReset"; layer: string; level: VjLevel }
   | { op: "layerBlend"; layer: string; blend: VjBlend }
+  | { op: "layerSource"; layer: string; source: string | null }
+  | { op: "layerMask"; layer: string; mask: string | null }
+  | { op: "layerRouteOnly"; layer: string; enabled: boolean }
   | { op: "layerMixer"; layer: string; mixer: VjLayerMixer | null }
   | { op: "layerTransitionEffect"; layer: string; effect: VjBlend; random?: boolean }
   | { op: "layerTransitionMixer"; layer: string; mixer: string | null }
@@ -116,6 +119,8 @@ export type VjOp =
   | { op: "moveEffect"; effect: string; index: number }
   | { op: "effectParams"; effect: string; kind: VjEffectKind }
   | { op: "effectBypass"; effect: string; bypass: boolean }
+  | { op: "effectSolo"; effect: string; on: boolean }
+  | { op: "effectWet"; target: { clip: string } | { layer: string } | { group: string } | "composition"; wet: number }
   | { op: "duplicateEffect"; effect: string }
   | { op: "resetEffect"; effect: string }
   | { op: "setModulation"; target: ModTarget; modulation: VjModulation | null }

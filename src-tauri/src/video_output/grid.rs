@@ -42,6 +42,7 @@ impl SharedGrid {
 pub(crate) struct GridFrame {
     pub shown: Vec<xhape_video::Shown>,
     pub looks: Vec<xhape_video::GroupLook>,
+    pub routes: Vec<RouteLook>,
     pub time: xhape_render::Time,
     pub post: xhape_render::Post,
 }
@@ -147,12 +148,62 @@ fn evaluate(
     GridFrame {
         shown,
         looks,
+        routes: route_looks(&play, drawn),
         time: xhape_render::Time {
             seconds: clock.seconds,
             beats,
         },
         post,
     }
+}
+
+/// A layer's inputs and visual settings before it is mixed with its neighbours.
+#[derive(Clone)]
+pub(crate) struct RouteLook {
+    id: String,
+    source: Option<String>,
+    mask: Option<String>,
+    route_only: bool,
+    opacity: f32,
+    blend: xhape_project::vj::Blend,
+    mixer: Option<xhape_project::vj::LayerMixer>,
+    group: Option<String>,
+    transform: xhape_project::vj::Transform,
+    effects: Vec<xhape_project::vj::Effect>,
+    effects_wet: f32,
+}
+
+pub(super) fn route_looks(
+    play: &xhape_video::GridPlay,
+    vj: &xhape_project::vj::Vj,
+) -> Vec<RouteLook> {
+    if !vj
+        .layers
+        .iter()
+        .any(|layer| layer.route_only || layer.source_layer.is_some() || layer.mask_layer.is_some())
+    {
+        return Vec::new();
+    }
+    vj.layers
+        .iter()
+        .rev()
+        .map(|layer| RouteLook {
+            id: layer.id.clone(),
+            source: layer.source_layer.clone(),
+            mask: layer.mask_layer.clone(),
+            route_only: layer.route_only,
+            opacity: play.level(vj, layer),
+            blend: layer.blend,
+            mixer: layer.mixer.clone(),
+            group: layer.group.clone(),
+            transform: layer.transform,
+            effects: xhape_project::vj_effects::active_effects(&layer.effects)
+                .filter(|_| layer.effects_wet > 0.0)
+                .cloned()
+                .collect(),
+            effects_wet: layer.effects_wet,
+        })
+        .collect()
 }
 
 /// The mixer graph `mixer` names, when it is in `library`: what mixes a picture or a group in
@@ -269,7 +320,7 @@ pub(crate) fn items<'a>(
                     continue;
                 }
                 let effects = xhape_render::Effects::new(&look.effects, time);
-                let graph_effects = xhape_render::GraphEffects::new(&look.effects, library, time);
+                let graph_effects = stack_effects(&look.effects, library, time, look.effects_wet);
                 let mixer = mixer_source(library, look.mixer.as_ref(), 1.0);
                 let transition = look.transition.as_ref().and_then(|mix| {
                     static NO_VALUES: std::collections::BTreeMap<String, f32> =
@@ -302,6 +353,226 @@ pub(crate) fn items<'a>(
     }
     items.reverse();
     items
+}
+
+/// Draw the referenced layers in dependency order, then mix their pictures in grid order.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn routed_items<'a>(
+    shown: &'a [xhape_video::Shown],
+    media: &'a [Vec<GraphMedia<'a>>],
+    looks: &'a [xhape_video::GroupLook],
+    routes: &'a [RouteLook],
+    library: Option<&'a xhape_project::graph::Library>,
+    composition: (u32, u32),
+    (time, keep_underlay): (xhape_render::Time, bool),
+    scope: Option<&Scope>,
+) -> Vec<xhape_render::Item<'a>> {
+    use xhape_render::{Group, Item};
+    if routes.is_empty() {
+        return items(
+            shown,
+            media,
+            looks,
+            library,
+            composition,
+            time,
+            keep_underlay,
+        );
+    }
+    let route_index = |id: &str| routes.iter().position(|route| route.id == id);
+    let mut inputs = vec![None; routes.len()];
+    let mut outputs = Vec::new();
+    let bare = |index| Picture {
+        id: 0,
+        width: composition.0,
+        height: composition.1,
+        pixels: Pixels::Routed(index),
+        graph: None,
+        graph_effects: None,
+        projection: None,
+        place: [0.0, 0.0, 1.0, 1.0],
+        opacity: 1.0,
+        blend: xhape_render::Blend::Alpha,
+        mixer: None,
+        effects: Default::default(),
+        nearest: false,
+    };
+    let mut by_track = std::collections::HashMap::new();
+    let mut at = 0;
+    for run in shown.chunk_by(|a, b| a.layer.track == b.layer.track) {
+        by_track.insert(
+            run[0].layer.track.as_str(),
+            (run, media.get(at..).unwrap_or_default()),
+        );
+        at += run.len();
+    }
+    let run_pictures_for = |id: &str| {
+        by_track
+            .get(id)
+            .map(|(shown, media)| {
+                run_pictures(shown, media, composition, library, time.beats, true).0
+            })
+            .unwrap_or_default()
+    };
+    for (index, route) in routes.iter().enumerate() {
+        let source = route.source.as_deref().and_then(route_index);
+        let mask = route.mask.as_deref().and_then(route_index);
+        let needed = source.is_some()
+            || mask.is_some()
+            || routes.iter().any(|other| {
+                other.source.as_deref() == Some(&route.id)
+                    || other.mask.as_deref() == Some(&route.id)
+            });
+        if !needed {
+            continue;
+        }
+        let transition = by_track
+            .get(route.id.as_str())
+            .filter(|_| source.is_none())
+            .and_then(|(shown, _)| shown[0].layer.group.as_deref())
+            .filter(|id| route.group.as_deref() != Some(*id))
+            .and_then(|id| looks.iter().find(|look| look.id == id));
+        let mut pictures = Vec::new();
+        if route.opacity > 0.0 {
+            if let Some(source) = source {
+                if let Some(projection) = xhape_render::Projection::new(
+                    [0.0, 0.0, 1.0, 1.0],
+                    Default::default(),
+                    route.transform,
+                    [0.0; 4],
+                    composition,
+                ) {
+                    pictures.push(Picture {
+                        projection: Some(projection),
+                        opacity: route.opacity,
+                        effects: xhape_render::Effects::new(&route.effects, time),
+                        graph_effects: stack_effects(
+                            &route.effects,
+                            library,
+                            time,
+                            route.effects_wet,
+                        ),
+                        ..bare(source)
+                    });
+                }
+            } else {
+                pictures = run_pictures_for(&route.id);
+                for (i, picture) in pictures.iter_mut().enumerate() {
+                    picture.mixer = None;
+                    if transition.is_none() || i == 0 {
+                        picture.blend = xhape_render::Blend::Alpha;
+                    }
+                }
+            }
+        }
+        let opacity = transition.map_or(1.0, |look| look.opacity);
+        let transition = transition
+            .and_then(|look| look.transition.as_ref())
+            .and_then(|mix| {
+                static NO_VALUES: std::collections::BTreeMap<String, f32> =
+                    std::collections::BTreeMap::new();
+                Some(xhape_render::MixerSource {
+                    patch: library?.mixer(&mix.patch)?,
+                    values: &NO_VALUES,
+                    progress: mix.progress,
+                })
+            });
+        inputs[index] = Some((
+            [source, mask],
+            Item::Route {
+                index,
+                pictures,
+                mask,
+                opacity,
+                transition,
+            },
+        ));
+    }
+    let captured = inputs.iter().map(Option::is_some).collect::<Vec<_>>();
+    // At most the grid's layer count, and a valid project never has a cycle.
+    let mut completed = vec![false; routes.len()];
+    while let Some(index) = inputs.iter().position(|entry| {
+        entry.as_ref().is_some_and(|(dependencies, _)| {
+            dependencies.iter().flatten().all(|index| completed[*index])
+        })
+    }) {
+        if let Some((_, item)) = inputs[index].take() {
+            outputs.push(item);
+            completed[index] = true;
+        }
+    }
+    let mut shown_items = Vec::new();
+    for run in routes.chunk_by(|a, b| a.group == b.group) {
+        let mut grouped = Vec::new();
+        for route in run {
+            let selected = match scope {
+                Some(Scope::Layer(id)) => &route.id == id,
+                Some(Scope::Group(id)) => route.group.as_ref() == Some(id),
+                None => true,
+            };
+            if !selected
+                || (route.route_only && !matches!(scope, Some(Scope::Layer(_))))
+                || route.opacity <= 0.0
+            {
+                continue;
+            }
+            let Some(index) = route_index(&route.id) else {
+                continue;
+            };
+            let isolated = matches!(scope, Some(Scope::Layer(_)));
+            let pictures = if captured[index] {
+                vec![Picture {
+                    blend: if isolated {
+                        xhape_render::Blend::Alpha
+                    } else {
+                        blend(route.blend)
+                    },
+                    mixer: if isolated {
+                        None
+                    } else {
+                        mixer_source(library, route.mixer.as_ref(), 1.0)
+                    },
+                    ..bare(index)
+                }]
+            } else if route.group.is_none() && !isolated {
+                if let Some((shown, media)) = by_track.get(route.id.as_str()) {
+                    let mut layer = items(shown, media, looks, library, composition, time, true);
+                    layer.reverse();
+                    shown_items.extend(layer);
+                }
+                continue;
+            } else {
+                run_pictures_for(&route.id)
+            };
+            if route.group.is_some() && !isolated {
+                grouped.extend(pictures.into_iter().rev());
+            } else {
+                shown_items.extend(pictures.into_iter().rev().map(Item::Picture));
+            }
+        }
+        if !grouped.is_empty()
+            && let Some(look) = run[0]
+                .group
+                .as_deref()
+                .and_then(|id| looks.iter().find(|look| look.id == id))
+        {
+            grouped.reverse();
+            shown_items.push(Item::Group(Group {
+                pictures: grouped,
+                graph_effects: stack_effects(&look.effects, library, time, look.effects_wet),
+                opacity: look.opacity,
+                blend: blend(look.blend),
+                mixer: mixer_source(library, look.mixer.as_ref(), 1.0),
+                transition: None,
+                effects: xhape_render::Effects::new(&look.effects, time),
+            }));
+        }
+    }
+    if shown_items.is_empty() {
+        return shown_items;
+    }
+    outputs.extend(shown_items.into_iter().rev());
+    outputs
 }
 
 /// The pictures of `shown` (topmost first) without groups, the bottom first.
@@ -425,7 +696,8 @@ fn run_pictures<'a>(
             beats,
         };
         let effects = xhape_render::Effects::new(&layer.effects, time);
-        let graph_effects = xhape_render::GraphEffects::new(&layer.effects, library, time);
+        let graph_effects =
+            xhape_render::GraphEffects::with_mix(&layer.effects, library, time, layer.effect_mix);
         let mixer = mixer_source(library, layer.mixer.as_ref(), 1.0);
         pictures.push(Picture {
             id: hash.finish(),
@@ -479,9 +751,17 @@ pub(super) fn composition_post(
         seconds: clock.seconds,
         beats: clock.beats,
     };
-    xhape_render::Post::new(&vj.composition_effects, time, dt).with_effect_graphs(
-        &vj.composition_effects,
-        &vj.graphs,
-        time,
-    )
+    xhape_render::Post::new(&vj.composition_effects, time, dt)
+        .with_effect_graphs(&vj.composition_effects, &vj.graphs, time)
+        .with_wet(vj.composition_effects_wet)
+}
+
+fn stack_effects<'a>(
+    effects: &'a [xhape_project::vj::Effect],
+    library: Option<&'a xhape_project::graph::Library>,
+    time: xhape_render::Time,
+    wet: f32,
+) -> Option<xhape_render::GraphEffects<'a>> {
+    let mix = (wet > 0.0 && wet < 1.0).then_some((effects.len(), [wet, 1.0]));
+    xhape_render::GraphEffects::with_mix(effects, library, time, mix)
 }

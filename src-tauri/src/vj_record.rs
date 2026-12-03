@@ -290,14 +290,15 @@ fn record(
         };
         let (shown, looks, time, post) = (&frame.shown, &frame.looks, frame.time, &frame.post);
         let media = video_output::graph_media(shown);
-        let items = video_output::items(
+        let items = video_output::routed_items(
             shown,
             &media,
             looks,
+            &frame.routes,
             vj.as_ref().map(|vj| &vj.graphs),
             size,
-            time,
-            post.has_graph_mixer(),
+            (time, post.has_graph_mixer()),
+            None,
         );
         for frame in screen.capture(&items, size, post, tick) {
             recorder.push_frame(frame.tag, frame.rgba);

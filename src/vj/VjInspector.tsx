@@ -188,7 +188,7 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
           )}
           <TransformFields key={clip.id} clip={clip} catalog={modCatalog} />
         </div>
-        <EffectStack target={{ clip: clip.id }} effects={clip.effects ?? NO_EFFECTS} />
+        <EffectStack target={{ clip: clip.id }} effects={clip.effects ?? NO_EFFECTS} wet={clip.effectsWet} />
         <Dashboard key={clip.id} grid={grid} scope={{ kind: "clip", clip: clip.id }} />
         <dl className="vj-meta">
           {generator ? (
@@ -213,6 +213,29 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
             <NameField value={layer.name ?? ""} placeholder={t("vj.layer.default", { n: grid.layers.indexOf(layer) + 1 })} label={t("vj.layer.name")}
               onCommit={(name) => edit({ op: "renameLayer", layer: layer.id, name })} />
           </label>
+          <label className="vj-f"><span>{t("vj.layer.source")}</span>
+            <Select className="vj-select wide" value={layer.sourceLayer ?? ""} aria-label={t("vj.layer.source")}
+              onChange={(source) => void edit({ op: "layerSource", layer: layer.id, source: source || null })}>
+              <option value="">{t("vj.layer.ownClips")}</option>
+              {grid.layers.filter((input) => input.id !== layer.id).map((input) => (
+                <option key={input.id} value={input.id}>{layerName(t, grid, input)}</option>
+              ))}
+            </Select>
+          </label>
+          <label className="vj-f"><span>{t("vj.layer.mask")}</span>
+            <Select className="vj-select wide" value={layer.maskLayer ?? ""} aria-label={t("vj.layer.mask")}
+              onChange={(mask) => void edit({ op: "layerMask", layer: layer.id, mask: mask || null })}>
+              <option value="">{t("vj.layer.noMask")}</option>
+              {grid.layers.filter((input) => input.id !== layer.id).map((input) => (
+                <option key={input.id} value={input.id}>{layerName(t, grid, input)}</option>
+              ))}
+            </Select>
+          </label>
+          <div className="vj-f"><span>{t("vj.layer.routeOnly")}</span>
+            <button type="button" role="switch" aria-label={t("vj.layer.routeOnly")} aria-checked={layer.routeOnly ?? false}
+              className={`vj-sw${layer.routeOnly ? " on" : ""}`}
+              onClick={() => void edit({ op: "layerRouteOnly", layer: layer.id, enabled: !layer.routeOnly })} />
+          </div>
           <label className="vj-f"><span>{t("vj.layer.blend")}</span>
             <Select className="vj-select wide" value={blendValue(layer)}
               onChange={(value) => void edit(blendEdit({ layer: layer.id }, value))}>
@@ -262,7 +285,7 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
           })}
           <TransformFields key={layer.id} layer={layer} />
         </div>
-        <EffectStack target={{ layer: layer.id }} effects={layer.effects ?? NO_EFFECTS} />
+        <EffectStack target={{ layer: layer.id }} effects={layer.effects ?? NO_EFFECTS} wet={layer.effectsWet} />
         <Dashboard key={layer.id} grid={grid} scope={{ kind: "layer", layer: layer.id }} />
       </div>
     );
@@ -295,7 +318,7 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
           ))}
         </div>
         <p className="vj-dim vj-fx-empty">{t("vj.group.note")}</p>
-        <EffectStack target={{ group: group.id }} effects={group.effects ?? NO_EFFECTS} />
+        <EffectStack target={{ group: group.id }} effects={group.effects ?? NO_EFFECTS} wet={group.effectsWet} />
       </div>
     );
   } else if (tab === "composition") {
@@ -309,7 +332,7 @@ export function Inspector({ grid, tab }: { grid: VjGrid; tab: InspectorTab }) {
             <GraphControls patch={mixer} />
           </section>
         ) : null}
-        <EffectStack target="composition" effects={grid.compositionEffects ?? NO_EFFECTS} />
+        <EffectStack target="composition" effects={grid.compositionEffects ?? NO_EFFECTS} wet={grid.compositionEffectsWet} />
       </div>
     );
   } else if (tab === "dashboard") {

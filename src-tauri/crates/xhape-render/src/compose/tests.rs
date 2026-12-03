@@ -129,7 +129,7 @@ fn a_composition_with_effects_should_draw_on_a_real_device() {
     let shared = Shared {
         masks_layout: &masks_layout,
         masks: &masks,
-        effects: &effects,
+        effects: [&effects; 2],
     };
     let mut compose = Compose::new(&device, format, &shared, |format, reads| {
         picture_pipeline(&device, &shader, &pipeline_layout, format, reads)
@@ -199,6 +199,7 @@ fn a_composition_with_effects_should_draw_on_a_real_device() {
     queue.write_buffer(&vertex_buffer, 0, &vertex_bytes(&data));
 
     let post = Post {
+        wet: None,
         graph: None,
         graph_effects: None,
         graph_signals: Default::default(),
@@ -312,6 +313,7 @@ fn a_composition_with_effects_should_draw_on_a_real_device() {
     let invert = xhape_project::vj_effects::Effect {
         id: "i".into(),
         bypass: false,
+        solo: false,
         modulation: Default::default(),
         kind: xhape_project::vj_effects::EffectKind::Invert { amount: 1.0 },
     };

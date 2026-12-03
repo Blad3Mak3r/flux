@@ -1,6 +1,6 @@
 use super::*;
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Vj {
     #[serde(default, skip_serializing_if = "crate::graph::Library::is_empty")]
@@ -27,6 +27,9 @@ pub struct Vj {
     /// trails, bloom) are allowed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub composition_effects: Vec<Effect>,
+    /// Blend from the stack input (0) to its processed output (1).
+    #[serde(default = "full", skip_serializing_if = "is_full")]
+    pub composition_effects_wet: f32,
     /// Draws the composition without its effects; they keep their place and settings.
     #[serde(default, skip_serializing_if = "is_false")]
     pub composition_bypass: bool,
@@ -123,12 +126,34 @@ pub struct Column {
     pub name: Option<String>,
 }
 
+impl Default for Vj {
+    fn default() -> Self {
+        Self {
+            graphs: Default::default(),
+            layers: Vec::new(),
+            groups: Vec::new(),
+            decks: Vec::new(),
+            deck: String::new(),
+            clock: ClockSource::Internal,
+            link: false,
+            composition_effects: Vec::new(),
+            composition_effects_wet: 1.0,
+            composition_bypass: false,
+            mappings: Vec::new(),
+            dashboard: Vec::new(),
+            lights: None,
+            osc_feedback: Vec::new(),
+        }
+    }
+}
+
 impl Vj {
     pub(crate) fn is_empty(&self) -> bool {
         self.graphs.is_empty()
             && self.layers.is_empty()
             && self.decks.is_empty()
             && self.composition_effects.is_empty()
+            && is_full(&self.composition_effects_wet)
             && self.mappings.is_empty()
             && self.dashboard.is_empty()
             && self.lights.is_none()
@@ -143,19 +168,10 @@ impl Vj {
             .collect();
         let deck = new_deck(&mut new_id);
         Self {
-            graphs: crate::graph::Library::default(),
             layers,
-            groups: Vec::new(),
             deck: deck.id.clone(),
             decks: vec![deck],
-            clock: ClockSource::Internal,
-            link: false,
-            composition_effects: Vec::new(),
-            composition_bypass: false,
-            mappings: Vec::new(),
-            dashboard: Vec::new(),
-            lights: None,
-            osc_feedback: Vec::new(),
+            ..Self::default()
         }
     }
 

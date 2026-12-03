@@ -54,6 +54,9 @@ pub struct Group {
     /// kinds that only work on the composition.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<Effect>,
+    /// Blend from the stack input (0) to its processed output (1).
+    #[serde(default = "full", skip_serializing_if = "is_full")]
+    pub effects_wet: f32,
 }
 
 impl Group {
@@ -69,6 +72,7 @@ impl Group {
             solo: false,
             collapsed: false,
             effects: Vec::new(),
+            effects_wet: 1.0,
         }
     }
 }
@@ -280,7 +284,7 @@ pub(crate) fn validate<'a>(
             )));
         }
         check_name(group.name.as_deref())?;
-        if ![group.master, group.opacity]
+        if ![group.master, group.opacity, group.effects_wet]
             .iter()
             .all(|v| (0.0..=1.0).contains(v))
         {

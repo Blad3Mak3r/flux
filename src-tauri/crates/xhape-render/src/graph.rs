@@ -1414,6 +1414,7 @@ mod tests {
         let effect = |id: &str, kind| Effect {
             id: id.into(),
             bypass: false,
+            solo: false,
             modulation: Default::default(),
             kind,
         };
@@ -1481,6 +1482,30 @@ mod tests {
                 assert_eq!(&frame.rgba[..4], &expected, "{scope} stack");
             }
         }
+
+        // The layer inverts the mixed output of the clip stack. A 50% second invert
+        // mixes it with its complement, so every channel is half linear light.
+        let stack = [invert.clone(), effect("layer-invert", invert.kind.clone())];
+        let mixed = Picture {
+            graph_effects: GraphEffects::with_mix(&stack, None, time, Some((1, [0.25, 0.5]))),
+            ..picture
+        };
+        let _ = screen.capture(&[Item::Picture(mixed)], (4, 4), &Post::default(), 1);
+        let frame = screen.capture_finish().pop().expect("GPU readback");
+        let cpu = crate::composite(&[mixed], 4, 4);
+        assert!(cpu[..3].iter().all(|v| v.abs_diff(188) <= 1), "{cpu:?}");
+        for (&gpu, &cpu) in frame.rgba[..4].iter().zip(&cpu[..4]) {
+            assert!(gpu.abs_diff(cpu) <= 2, "GPU {gpu}, CPU {cpu}");
+        }
+
+        let post = Post::new(&[invert], time, 0.0).with_wet(0.5);
+        let _ = screen.capture(&[Item::Picture(picture)], (4, 4), &post, 1);
+        let frame = screen.capture_finish().pop().expect("GPU readback");
+        assert!(
+            frame.rgba[..3].iter().all(|v| v.abs_diff(188) <= 2),
+            "{:?}",
+            &frame.rgba[..4]
+        );
     }
 
     #[test]
@@ -1510,6 +1535,7 @@ mod tests {
             let stack = [Effect {
                 id: "fx".into(),
                 bypass: false,
+                solo: false,
                 modulation: Default::default(),
                 kind: EffectKind::Graph {
                     patch: preset.id.clone(),
@@ -2319,6 +2345,7 @@ mod tests {
         let effect = Effect {
             id: "blur".into(),
             bypass: false,
+            solo: false,
             modulation: Default::default(),
             kind: EffectKind::Graph {
                 patch: blur.id.clone(),

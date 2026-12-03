@@ -41,7 +41,7 @@ fn the_shader_should_parse_and_validate() {
 
 #[test]
 fn the_shader_should_know_every_kind_of_step_and_size_the_uniform_as_the_program() {
-    use super::{EFFECTS_SIZE, MAX_LAYERS, effects};
+    use super::{EFFECTS_BANK_LEN, EFFECTS_SIZE, effects};
     let kinds = [
         0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20, 21, 22, 23, 24, 30, 31, 32,
         33, 34, 35, 36, 37, 38,
@@ -50,7 +50,7 @@ fn the_shader_should_know_every_kind_of_step_and_size_the_uniform_as_the_program
         assert!(SHADER.contains(&format!("kind == {kind}u")), "kind {kind}");
     }
     assert!(SHADER.contains(&format!("array<vec4f, {}>", effects::MAX_STEPS * 4)));
-    assert!(SHADER.contains(&format!("array<Fx, {MAX_LAYERS}>")));
+    assert!(SHADER.contains(&format!("array<Fx, {EFFECTS_BANK_LEN}>")));
     // A uniform binding holds 64 KiB at least on every GPU wgpu runs on by default.
     const { assert!(EFFECTS_SIZE <= 65_536) };
     assert_eq!(effects::FX_FLOATS * 4, 16 + 16 * 4 * effects::MAX_STEPS);

@@ -57,7 +57,18 @@ struct Fx {
     info: vec4f,
     steps: array<vec4f, 128>,
 };
-@group(1) @binding(1) var<uniform> effects: array<Fx, 16>;
+@group(1) @binding(1) var<uniform> effects: array<Fx, 30>;
+@group(1) @binding(2) var<uniform> effects_high: array<Fx, 30>;
+
+fn fx_info(i: u32) -> vec4f {
+    if i < 30u { return effects[i].info; }
+    return effects_high[i - 30u].info;
+}
+
+fn fx_step(i: u32, at: u32) -> vec4f {
+    if i < 30u { return effects[i].steps[at]; }
+    return effects_high[i - 30u].steps[at];
+}
 
 // The light drawn so far, for the blends that read it (`fs_blend`).
 @group(2) @binding(0) var backdrop: texture_2d<f32>;
@@ -144,18 +155,19 @@ fn decode(v: vec3f) -> vec3f {
 
 // Reads a step's four vec4s: `a`, `b` and `c` are its settings 0-3, 4-7 and 8-11.
 fn head(i: u32, k: u32) -> vec4f {
-    return effects[i].steps[k * 4u];
+    return fx_step(i, k * 4u);
 }
 
 fn part(i: u32, k: u32, n: u32) -> vec4f {
-    return effects[i].steps[k * 4u + 1u + n];
+    return fx_step(i, k * 4u + 1u + n);
 }
 
 // The picture at `at` (0 to 1 across it) with its effects of layer `i`.
 fn shade(i: u32, at: vec2f) -> vec4f {
-    let n_uv = u32(effects[i].info.x);
-    let n_sample = u32(effects[i].info.y);
-    let n_colour = u32(effects[i].info.z);
+    let info = fx_info(i);
+    let n_uv = u32(info.x);
+    let n_sample = u32(info.y);
+    let n_colour = u32(info.z);
     if n_uv + n_sample + n_colour == 0u {
         return tap(at);
     }
@@ -470,7 +482,7 @@ struct Layer {
 fn layer(in: Out) -> Layer {
     // The slice's texture coordinate is in the composition; the picture sits at `place` in it.
     let at = (in.uvq.xy / in.uvq.z - in.place.xy) / in.place.zw;
-    opaque = effects[u32(in.fx)].info.w > 0.5;
+    opaque = fx_info(u32(in.fx)).w > 0.5;
     let colour = shade(u32(in.fx), at);
     let within = all(at >= in.crop.xy) && all(at <= in.crop.zw);
     let l = in.local / in.uvq.z;

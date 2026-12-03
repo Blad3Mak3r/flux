@@ -53,6 +53,7 @@ impl PresetEffect {
         Ok(Effect {
             id,
             bypass: self.bypass,
+            solo: false,
             modulation: self.modulation_for(&kind),
             kind,
         })

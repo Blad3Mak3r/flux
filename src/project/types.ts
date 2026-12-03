@@ -43,6 +43,7 @@ export interface VjGrid {
   link?: boolean;
   /** Drawn on the final mix of the layers before the output mapping, the first applied first. */
   compositionEffects?: VjEffect[];
+  compositionEffectsWet?: number;
   /** The composition's effects are skipped; absent is false. */
   compositionBypass?: boolean;
   /** What MIDI controls and OSC addresses drive; absent is none. */
@@ -184,6 +185,9 @@ export interface VjLayer {
   blend?: VjBlend;
   /** Mixes the layer in place of `blend`, which stays for when the mixer is cleared. */
   mixer?: VjLayerMixer;
+  sourceLayer?: string;
+  maskLayer?: string;
+  routeOnly?: boolean;
   /** Seconds, 0 to 10; absent is 0, a cut. */
   transition?: number;
   /** Absent is `alpha`. */
@@ -205,6 +209,7 @@ export interface VjLayer {
   transform?: VjTransform;
   /** Drawn on each of its clips' pictures after the clip's own effects; the first is applied first. */
   effects?: VjEffect[];
+  effectsWet?: number;
   /** What drives `master`, `opacity` or `volume` by itself. */
   modulation?: VjModulations;
   /** The layer's dashboard; a knob not listed is at 0 with no links. */
@@ -232,6 +237,7 @@ export interface VjGroup {
   collapsed?: boolean;
   /** Drawn on the mix of the group's layers, the first applied first. */
   effects?: VjEffect[];
+  effectsWet?: number;
 }
 
 export type VjMirrorAxis = "horizontal" | "vertical" | "both";
@@ -244,7 +250,7 @@ export type VjParamValue = number | string | boolean;
 export type VjEffectKind = { effect: string } & { [setting: string]: VjParamValue };
 export type VjEffectName = string;
 /** One effect of a clip's or a layer's stack. */
-export type VjEffect = VjEffectKind & { id: string; bypass?: boolean };
+export type VjEffect = VjEffectKind & { id: string; bypass?: boolean; solo?: boolean };
 /** What drives the settings of an effect by themselves, by the setting's key (typed apart: the settings are all values). */
 export const effectModulation = (effect: VjEffect): VjModulations | undefined =>
   (effect as unknown as { modulation?: VjModulations }).modulation;
@@ -404,6 +410,7 @@ export interface VjClip extends VjTransform {
   crop?: [number, number, number, number];
   /** Drawn on its picture, the first applied first. */
   effects?: VjEffect[];
+  effectsWet?: number;
   /** What drives `scale`, `positionX` or `positionY` by itself. */
   modulation?: VjModulations;
   /** The clip's dashboard, as the layer's. */

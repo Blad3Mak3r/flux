@@ -177,6 +177,7 @@ fn draw(
             let effect = xhape_project::vj_effects::Effect {
                 id: draft.patches[0].id.clone(),
                 bypass: false,
+                solo: false,
                 modulation: Default::default(),
                 kind: xhape_project::vj_effects::EffectKind::Graph {
                     patch: draft.patches[0].id.clone(),
@@ -192,14 +193,15 @@ fn draw(
     let (items, media, stills, drawn);
     let (pictures, size) = if let Some(frame) = &show {
         media = video_output::graph_media(&frame.shown);
-        items = video_output::items(
+        items = video_output::routed_items(
             &frame.shown,
             &media,
             &frame.looks,
+            &frame.routes,
             Some(frame.graphs()),
             frame.size,
-            time,
-            post.has_graph_mixer(),
+            (time, post.has_graph_mixer()),
+            None,
         );
         let height = (width * frame.size.1 / frame.size.0.max(1)).max(1);
         (&items[..], (width, height))
