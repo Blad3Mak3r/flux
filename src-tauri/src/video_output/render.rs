@@ -134,6 +134,7 @@ impl Render {
                     .publish(self.seen.0, || graph_feed::GraphFrame {
                         shown: frame.shown.clone(),
                         looks: frame.looks.clone(),
+                        routes: frame.routes.clone(),
                         vj: Arc::clone(vj),
                         time: frame.time,
                         size: self.card_size,
@@ -148,6 +149,7 @@ impl Render {
         let GridFrame {
             shown,
             looks,
+            routes,
             time,
             post,
         } = &*frame;
@@ -160,14 +162,15 @@ impl Render {
         let mut pictures = if disabled || forced {
             Vec::new()
         } else {
-            items(
+            routed_items(
                 shown,
                 &media,
                 looks,
+                routes,
                 vj.as_deref().map(|vj| &vj.graphs),
                 self.card_size,
-                *time,
-                post.has_graph_mixer(),
+                (*time, post.has_graph_mixer()),
+                None,
             )
         };
         // The whole card replaces the picture; a slice that asks for its own is laid over it.

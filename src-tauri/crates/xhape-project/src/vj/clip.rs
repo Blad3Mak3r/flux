@@ -62,6 +62,9 @@ pub struct Clip {
     /// The clip's effects, first applied first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<Effect>,
+    /// Blend from the stack input (0) to its processed output (1).
+    #[serde(default = "full", skip_serializing_if = "is_full")]
+    pub effects_wet: f32,
     /// What drives `scale`, `positionX` or `positionY` by itself (see [`crate::vj_modulation`]), by
     /// field.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -272,6 +275,7 @@ pub(crate) fn new_clip(id: String, asset: String, generator: Option<Generator>) 
         transform: Transform::default(),
         crop: [0.0; 4],
         effects: Vec::new(),
+        effects_wet: 1.0,
         modulation: BTreeMap::new(),
         dashboard: Vec::new(),
     }

@@ -83,13 +83,14 @@ pub fn composite_items(
     let (w, h) = (width as usize, height as usize);
     // The layers' mix, in encoded values; it is turned into linear light only for the effects.
     let mut canvas = Canvas::new(w, h, 1.0);
+    let mut routes = std::collections::BTreeMap::new();
     for item in items {
         match item {
-            Item::Picture(picture) => canvas.draw(picture, &tables),
+            Item::Picture(picture) => canvas.draw_routed(picture, &routes, &tables),
             Item::Group(group) => {
                 let mut inner = Canvas::new(w, h, 0.0);
                 for picture in &group.pictures {
-                    inner.draw(picture, &tables);
+                    inner.draw_routed(picture, &routes, &tables);
                 }
                 let rgba = inner.rgba();
                 canvas.draw(
@@ -104,12 +105,37 @@ pub fn composite_items(
                         mixer: None,
                         effects: group.effects,
                         graph: None,
-                        graph_effects: None,
+                        graph_effects: group.graph_effects,
                         projection: None,
                         nearest: false,
                     },
                     &tables,
                 );
+            }
+            Item::Route {
+                index,
+                pictures,
+                mask,
+                opacity,
+                ..
+            } => {
+                let mut inner = Canvas::new(w, h, 0.0);
+                for picture in pictures {
+                    inner.draw_routed(picture, &routes, &tables);
+                }
+                let mut rgba = inner.rgba();
+                let mask = mask.and_then(|index| routes.get(&index).map(Vec::as_slice));
+                for (i, pixel) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                    let cover = mask.map_or(1.0, |mask| {
+                        let at = i * 4;
+                        let sample = |channel| tables.linear[usize::from(mask[at + channel])];
+                        (0.2126 * sample(0) + 0.7152 * sample(1) + 0.0722 * sample(2))
+                            * f32::from(mask[at + 3])
+                            / 255.0
+                    });
+                    pixel[3] = (f32::from(pixel[3]) * opacity * cover).round() as u8;
+                }
+                routes.insert(*index, rgba);
             }
         }
     }
@@ -155,6 +181,29 @@ impl Canvas {
             h,
             light: vec![[0.0; 3]; w * h],
             alpha: vec![alpha; w * h],
+        }
+    }
+
+    fn draw_routed(
+        &mut self,
+        picture: &Picture,
+        routes: &std::collections::BTreeMap<usize, Vec<u8>>,
+        tables: &Tables,
+    ) {
+        let Pixels::Routed(index) = picture.pixels else {
+            self.draw(picture, tables);
+            return;
+        };
+        if let Some(rgba) = routes.get(&index) {
+            self.draw(
+                &Picture {
+                    width: self.w as u32,
+                    height: self.h as u32,
+                    pixels: Pixels::Rgba(rgba),
+                    ..*picture
+                },
+                tables,
+            );
         }
     }
 
@@ -230,7 +279,10 @@ impl Canvas {
             }
         };
         let fx = &picture.effects;
-        if fx.is_identity() && picture.projection.is_none() {
+        let stack_mix = picture
+            .graph_effects
+            .and_then(crate::GraphEffects::native_mix);
+        if fx.is_identity() && picture.projection.is_none() && stack_mix.is_none() {
             let columns = taps(w, px, pw, sw);
             for (y, row) in taps(h, py, ph, sh).into_iter().enumerate() {
                 let Some(row) = row else { continue };
@@ -251,6 +303,27 @@ impl Canvas {
             lerp(top, bottom, row.t)
         };
         let size = [sw as f32, sh as f32];
+        let shade = |sample: &dyn Fn([f32; 2]) -> [f32; 4], fx: &crate::Effects, uv: [f32; 2]| {
+            let Some((at, glitch)) = fx.walk(uv, size) else {
+                return [0.0; 4];
+            };
+            let [r, g, b, cover] = fx.sample(&sample, at, glitch, size);
+            let [r, g, b] = fx.colour_of([r, g, b], uv, size);
+            [r * cover, g * cover, b * cover, cover]
+        };
+        let mix = |sample: &dyn Fn([f32; 2]) -> [f32; 4],
+                   (fx, wet): &(crate::Effects, f32),
+                   uv: [f32; 2]| {
+            if fx.is_identity() || *wet == 0.0 {
+                return sample(uv);
+            }
+            let effected = shade(sample, fx, uv);
+            if *wet == 1.0 {
+                effected
+            } else {
+                lerp(sample(uv), effected, *wet)
+            }
+        };
         let projection = picture.projection;
         for y in 0..h {
             let y_at = (y as f32 + 0.5) / h as f32;
@@ -269,15 +342,13 @@ impl Canvas {
                     }
                     [u, v]
                 };
-                let Some((at, glitch)) = fx.walk([u, v], size) else {
-                    continue;
+                let uv = [u, v];
+                let pixel = if let Some([clip, layer]) = &stack_mix {
+                    mix(&|at| mix(&sample, clip, at), layer, uv)
+                } else {
+                    shade(&sample, fx, uv)
                 };
-                let [r, g, b, cover] = fx.sample(&sample, at, glitch, size);
-                if cover <= 0.0 {
-                    continue;
-                }
-                let [r, g, b] = fx.colour_of([r, g, b], [u, v], size);
-                put(y * w + x, [r * cover, g * cover, b * cover, cover]);
+                put(y * w + x, pixel);
             }
         }
     }

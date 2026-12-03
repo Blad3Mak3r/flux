@@ -101,6 +101,7 @@ fn kinds(chain: &[EffectKind]) -> Vec<Effect> {
         .map(|(at, kind)| Effect {
             id: format!("e{at}"),
             bypass: false,
+            solo: false,
             modulation: Default::default(),
             kind: kind.clone(),
         })
@@ -841,6 +842,7 @@ fn a_group_should_draw_its_effects_on_the_mix_of_its_layers() {
         &[Effect {
             id: "m".into(),
             bypass: false,
+            solo: false,
             modulation: Default::default(),
             kind: EffectKind::Mirror {
                 axis: MirrorAxis::Horizontal,

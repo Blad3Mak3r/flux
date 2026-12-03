@@ -42,8 +42,8 @@ mod window;
 use self::card::*;
 use self::grid::*;
 pub(crate) use self::grid::{
-    GridSources, SharedFrame, composition_size, graph_media, grid_frame, items, media_pictures,
-    outlines,
+    GridSources, SharedFrame, composition_size, graph_media, grid_frame, media_pictures, outlines,
+    routed_items,
 };
 pub use self::outputs::{restore, window_gone};
 pub(crate) use self::preview::ensure_deck;

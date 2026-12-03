@@ -1,6 +1,79 @@
 use super::*;
 
 #[test]
+fn layer_routing_rejects_cycles_across_sources_and_masks() {
+    let (mut project, mut new_id) = vj_project();
+    run(
+        &mut project,
+        VjOp::LayerSource {
+            layer: "g1".into(),
+            source: Some("g2".into()),
+        },
+        &mut new_id,
+    );
+    run(
+        &mut project,
+        VjOp::LayerMask {
+            layer: "g2".into(),
+            mask: Some("g3".into()),
+        },
+        &mut new_id,
+    );
+    let before = project.vj.layers.clone();
+    assert!(
+        apply(
+            &mut project,
+            VjOp::LayerSource {
+                layer: "g3".into(),
+                source: Some("g1".into()),
+            },
+            &mut new_id,
+        )
+        .is_err()
+    );
+    assert_eq!(project.vj.layers, before);
+}
+
+#[test]
+fn layer_routing_validates_missing_sources_and_clears_links_on_removal() {
+    let (mut project, mut new_id) = vj_project();
+    project.vj.layers[0].source_layer = Some("missing".into());
+    assert!(project.validate().is_err());
+    project.vj.layers[0].source_layer = None;
+    for op in [
+        VjOp::LayerSource {
+            layer: "g1".into(),
+            source: Some("g2".into()),
+        },
+        VjOp::LayerMask {
+            layer: "g3".into(),
+            mask: Some("g2".into()),
+        },
+        VjOp::LayerRouteOnly {
+            layer: "g2".into(),
+            enabled: true,
+        },
+    ] {
+        run(&mut project, op, &mut new_id);
+    }
+
+    let saved = serde_json::to_value(&project.vj).unwrap();
+    assert_eq!(saved["layers"][0]["sourceLayer"], "g2");
+    assert_eq!(saved["layers"][1]["routeOnly"], true);
+    assert_eq!(saved["layers"][2]["maskLayer"], "g2");
+    let loaded: Vj = serde_json::from_value(saved).unwrap();
+    assert_eq!(loaded.layers, project.vj.layers);
+
+    run(
+        &mut project,
+        VjOp::RemoveLayer { layer: "g2".into() },
+        &mut new_id,
+    );
+    assert!(project.vj.layers[0].source_layer.is_none());
+    assert!(project.vj.layers[1].mask_layer.is_none());
+}
+
+#[test]
 fn levels_should_be_brought_into_range() {
     let (mut project, mut new_id) = vj_project();
     let op = VjOp::LayerMaster {

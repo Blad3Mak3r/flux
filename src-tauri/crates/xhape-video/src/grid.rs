@@ -11,6 +11,7 @@ use std::time::Duration;
 use xhape_project::VideoFit;
 use xhape_project::playhead::{Motion, Playhead, Tick};
 use xhape_project::vj::{Autopilot, Blend, Side, Trigger, Vj};
+use xhape_project::vj_effects::active_effects;
 
 use crate::layers::{GroupLook, Layer, Probe};
 use crate::mapping::Rate;
@@ -750,13 +751,25 @@ impl GridPlay {
                     clip_transform: clip.transform,
                     layer_transform: layer.transform,
                     crop: clip.crop,
-                    effects: clip
-                        .effects
-                        .iter()
-                        .chain(&layer.effects)
-                        .filter(|effect| !effect.bypass)
+                    effects: active_effects(&clip.effects)
+                        .filter(|_| clip.effects_wet > 0.0)
+                        .chain(active_effects(&layer.effects).filter(|_| layer.effects_wet > 0.0))
                         .cloned()
                         .collect(),
+                    effect_mix: ((clip.effects_wet > 0.0
+                        && clip.effects_wet < 1.0
+                        && !clip.effects.is_empty())
+                        || (layer.effects_wet > 0.0
+                            && layer.effects_wet < 1.0
+                            && !layer.effects.is_empty()))
+                    .then(|| {
+                        (
+                            active_effects(&clip.effects)
+                                .filter(|_| clip.effects_wet > 0.0)
+                                .count(),
+                            [clip.effects_wet, layer.effects_wet],
+                        )
+                    }),
                     elapsed,
                     beats: tick.beats,
                     group,
@@ -866,6 +879,7 @@ impl GridPlay {
                         progress: launched.fading(now).map_or(1.0, |fade| fade.progress(now)),
                     }),
                     effects: Vec::new(),
+                    effects_wet: 1.0,
                 })
             })
             .collect()
@@ -916,12 +930,11 @@ impl GridPlay {
                 blend: group.blend,
                 mixer: group.mixer.clone(),
                 transition: None,
-                effects: group
-                    .effects
-                    .iter()
-                    .filter(|effect| !effect.bypass)
+                effects: active_effects(&group.effects)
+                    .filter(|_| group.effects_wet > 0.0)
                     .cloned()
                     .collect(),
+                effects_wet: group.effects_wet,
             })
             .collect()
     }
@@ -993,6 +1006,7 @@ mod tests {
             transform: Default::default(),
             crop: [0.0; 4],
             effects: Vec::new(),
+            effects_wet: 1.0,
             modulation: Default::default(),
             dashboard: Vec::new(),
         }
@@ -1008,6 +1022,9 @@ mod tests {
             volume: 1.0,
             blend: Blend::Alpha,
             mixer: None,
+            source_layer: None,
+            mask_layer: None,
+            route_only: false,
             transition: 0.0,
             transition_effect: Blend::Alpha,
             transition_mixer: None,
@@ -1020,6 +1037,7 @@ mod tests {
             group: None,
             transform: Default::default(),
             effects: Vec::new(),
+            effects_wet: 1.0,
             modulation: Default::default(),
             dashboard: Vec::new(),
             clips,
@@ -1342,6 +1360,7 @@ mod tests {
         let effect = |id: &str, kind, bypass| Effect {
             id: id.into(),
             bypass,
+            solo: false,
             modulation: Default::default(),
             kind,
         };
@@ -1378,6 +1397,19 @@ mod tests {
         );
         // The effects carry their ids, which seed their randomness.
         assert_eq!(shown[0].effects[0].id, "e1");
+        vj.layers[0].effects[0].solo = true;
+        vj.layers[0].clips[0].effects[1].solo = true;
+        vj.layers[0].clips[0].effects_wet = 0.25;
+        let shown = play.layers(&vj, secs(1.5), &probe);
+        assert_eq!(shown[0].effect_mix, Some((1, [0.25, 1.0])));
+        assert_eq!(
+            shown[0]
+                .effects
+                .iter()
+                .map(|e| e.id.as_str())
+                .collect::<Vec<_>>(),
+            ["e1", "e3"]
+        );
     }
 
     #[test]
@@ -1736,6 +1768,7 @@ mod tests {
         vj.layers[0].clips[0].effects = vec![Effect {
             id: "e1".into(),
             bypass: false,
+            solo: false,
             modulation: [("radius".to_owned(), ramp(0.0, 1.0))].into(),
             kind: EffectKind::Blur { radius: 0.1 },
         }];
@@ -1918,6 +1951,7 @@ mod tests {
             solo: false,
             collapsed: false,
             effects: Vec::new(),
+            effects_wet: 1.0,
         }
     }
 

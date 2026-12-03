@@ -154,6 +154,30 @@ crossfade from the outgoing clip's current level. A layer's effects apply to bot
 as the T fader moves, as Resolume's transition modes do; see [Transitions with a blend mode](vj-blend-modes.md#transitions-with-a-blend-mode). Bypass, solo and eject are in the **Layer** menu and on the layer's buttons, with no key by default.
 Right-click a layer for the rest (move up and down, rename, Autopilot, remove).
 
+### Effect solo and mix
+
+The clip, layer, group and composition inspectors each have an effect stack. Use **S** on
+an effect to see the result of the soloed effects in that stack. Bypassed
+effects stay off. When no enabled effect is soloed, the stack applies all enabled effects.
+
+**FX mix** blends the picture before the stack with the processed result. At 0% the
+picture is dry, at 100% it is fully processed, and halfway gives an even blend.
+
+### Layer routing and masks
+
+Select a layer and open its **Layer** inspector. **Picture source** defaults to **Own clips**.
+Choose another layer to use its picture in place of the selected layer's clips. **Luminance mask**
+uses another layer to control where the selected layer shows. Opaque white reveals it, black or
+transparent areas hide it, and intermediate values reveal it partially.
+
+Both controls take a layer's image before it is blended with other layers or its group. A source
+with no visible picture supplies transparency. Enable **Route only** on the source or mask layer
+to hide its own image from the composition while keeping it available to other layers. Routing
+controls affect the picture. The clips' audio still follows the layer's audio controls.
+
+Layers may receive both a picture source and a mask. Xhape rejects links that would form a cycle
+and clears references to any layer you remove.
+
 ## Groups
 
 A **group** holds consecutive layers, as in Resolume Arena. The layers of a group are mixed together first, over a

@@ -55,6 +55,14 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
                 return Err(ProjectError::Invalid("the grid needs a layer".into()));
             }
             vj.layers.remove(index);
+            for other in &mut vj.layers {
+                if other.source_layer.as_deref() == Some(&layer) {
+                    other.source_layer = None;
+                }
+                if other.mask_layer.as_deref() == Some(&layer) {
+                    other.mask_layer = None;
+                }
+            }
         }
         VjOp::MoveLayer { layer, to } => {
             let index = layer_index(vj, &layer)?;
@@ -82,6 +90,23 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
             layer.blend = blend;
             layer.mixer = None;
         }
+        VjOp::LayerSource { layer, source } => {
+            let field = &mut vj.layer_mut(&layer)?.source_layer;
+            let before = std::mem::replace(field, source);
+            if let Err(error) = super::validate::layer_routes(vj) {
+                vj.layer_mut(&layer)?.source_layer = before;
+                return Err(error);
+            }
+        }
+        VjOp::LayerMask { layer, mask } => {
+            let field = &mut vj.layer_mut(&layer)?.mask_layer;
+            let before = std::mem::replace(field, mask);
+            if let Err(error) = super::validate::layer_routes(vj) {
+                vj.layer_mut(&layer)?.mask_layer = before;
+                return Err(error);
+            }
+        }
+        VjOp::LayerRouteOnly { layer, enabled } => vj.layer_mut(&layer)?.route_only = enabled,
         VjOp::LayerMixer { layer, mixer } => {
             let mixer = crate::vj_graph::checked_mixer(&vj.graphs, mixer)?;
             vj.layer_mut(&layer)?.mixer = mixer;
@@ -435,6 +460,19 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
         VjOp::EffectBypass { effect, bypass } => {
             let (stack, at) = vj.effect_mut(&effect)?;
             stack[at].bypass = bypass;
+        }
+        VjOp::EffectWet { target, wet } => {
+            let amount = match target {
+                EffectTarget::Clip(clip) => &mut vj.clip_mut(&clip)?.effects_wet,
+                EffectTarget::Layer(layer) => &mut vj.layer_mut(&layer)?.effects_wet,
+                EffectTarget::Group(group) => &mut vj.group_mut(&group)?.effects_wet,
+                EffectTarget::Composition => &mut vj.composition_effects_wet,
+            };
+            *amount = level(wet)?;
+        }
+        VjOp::EffectSolo { effect, on } => {
+            let (stack, at) = vj.effect_mut(&effect)?;
+            stack[at].solo = on;
         }
         VjOp::DuplicateEffect { effect } => {
             let (stack, at) = vj.effect_mut(&effect)?;
@@ -878,6 +916,7 @@ fn add_effect(
     stack.push(Effect {
         id: new_id(),
         bypass: false,
+        solo: false,
         modulation: BTreeMap::new(),
         kind,
     });

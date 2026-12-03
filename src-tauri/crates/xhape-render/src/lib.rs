@@ -72,8 +72,12 @@ pub struct Quad {
 
 /// Most quads drawn at once.
 pub const MAX_QUADS: usize = 64;
-/// Pictures drawn one over another at most; more are left out from the bottom.
+/// Picture slots available on a screen without layer routing.
 pub const MAX_LAYERS: usize = 16;
+/// Each bank of picture settings fits in a 64 KiB uniform.
+const EFFECTS_BANK_LEN: usize = 30;
+/// Two banks hold pictures, groups and one shared identity slot for routes.
+const MAX_DRAW_SLOTS: usize = 2 * EFFECTS_BANK_LEN;
 
 /// A shape on the window, as `[x, y]` points from 0 to 1 of its width and height, that hides the
 /// picture inside it, or outside it when `invert`.
@@ -88,9 +92,8 @@ pub const MAX_MASKS: usize = 8;
 pub const MAX_MASK_POINTS: usize = 32;
 /// The masks' uniform: a header, one line of 4 numbers per mask and two points per line.
 const MASKS_SIZE: u64 = 16 + 16 * MAX_MASKS as u64 + 8 * (MAX_MASKS * MAX_MASK_POINTS) as u64;
-/// The effects' uniform: [`effects::FX_FLOATS`] floats for each of [`MAX_LAYERS`] pictures and
-/// groups.
-const EFFECTS_SIZE: u64 = (effects::FX_FLOATS * MAX_LAYERS * 4) as u64;
+/// One bank of effects: [`effects::FX_FLOATS`] floats for each picture or group.
+const EFFECTS_SIZE: u64 = (effects::FX_FLOATS * EFFECTS_BANK_LEN * 4) as u64;
 
 /// A corner of a quad as the GPU reads it: its place in clip space and its texture coordinate,
 /// multiplied by a weight that undoes the perspective (see [`vertices`]).
@@ -197,7 +200,7 @@ pub struct Screen {
     present: wgpu::RenderPipeline,
     vertices: wgpu::Buffer,
     masks: wgpu::Buffer,
-    effects: wgpu::Buffer,
+    effects: [wgpu::Buffer; 2],
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     /// The same without smoothing, for the pictures that ask for it.
@@ -210,6 +213,8 @@ pub struct Screen {
     yuv: Option<yuv::Converter>,
     /// The texture of each layer, from the bottom.
     pictures: Vec<Option<Uploaded>>,
+    route_size: (u32, u32),
+    routes: Vec<Option<std::sync::Arc<compose::RouteTexture>>>,
     ordered_effects: Option<graph_effects::Renderer>,
     errors: Errors,
     shader: wgpu::ShaderModule,
@@ -463,11 +468,13 @@ impl Screen {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let effects = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("effects"),
-            size: EFFECTS_SIZE,
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
+        let effects = std::array::from_fn(|_| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("effects"),
+                size: EFFECTS_SIZE,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
         });
         let pipeline_layouts = pipeline_layouts(&device, &layout, &masks_layout);
         let present = picture_pipeline(&device, &shader, &pipeline_layouts, format, false);
@@ -483,7 +490,7 @@ impl Screen {
         });
         let vertices = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("quads"),
-            size: VERTEX_SIZE * 6 * (MAX_QUADS * MAX_LAYERS) as u64,
+            size: VERTEX_SIZE * 6 * (MAX_QUADS * MAX_DRAW_SLOTS) as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -502,7 +509,9 @@ impl Screen {
             bc_textures,
             wide_textures,
             yuv: None,
-            pictures: (0..MAX_LAYERS).map(|_| None).collect(),
+            pictures: (0..MAX_DRAW_SLOTS).map(|_| None).collect(),
+            route_size: (0, 0),
+            routes: Vec::new(),
             ordered_effects: None,
             errors,
             shader,
@@ -544,7 +553,7 @@ impl Screen {
         }
     }
 
-    /// Draws `items` one over another from the first (at most [`MAX_LAYERS`] pictures and groups
+    /// Draws `items` one over another from the first (at most [`MAX_DRAW_SLOTS`] pictures and groups
     /// together, the top ones kept), each placed in a composition of `composition` pixels,
     /// through `quads` (at most [`MAX_QUADS`]) or with the composition fitted to the window when
     /// there are none, with `masks` hiding parts of it; black for no picture. Waits for the
@@ -642,9 +651,40 @@ impl Screen {
         // Each picture's vertices, and the range of them it draws.
         let mut data: Vec<Vertex> = Vec::new();
         let mut steps = Vec::new();
-        let mut uses_scratch = [false; MAX_LAYERS + 2];
-        uses_scratch[MAX_LAYERS + 1] = post.graph_effects.is_some();
-        let has_ordered_effects = uses_scratch[MAX_LAYERS + 1]
+        let mut uses_scratch = [false; MAX_DRAW_SLOTS + 2];
+        uses_scratch[MAX_DRAW_SLOTS + 1] = post.graph_effects.is_some();
+        let mut active_routes = [false; xhape_project::vj::MAX_LAYERS];
+        for item in items {
+            if let Item::Route { index, .. } = item
+                && let Some(active) = active_routes.get_mut(*index)
+            {
+                *active = true;
+            }
+        }
+        let route_size =
+            compose::work_size(composition, self.device.limits().max_texture_dimension_2d);
+        if route_size != self.route_size {
+            self.routes.clear();
+            self.route_size = route_size;
+        }
+        let has_routes = active_routes.contains(&true);
+        self.routes.resize_with(active_routes.len(), || None);
+        for (route, active) in self.routes.iter_mut().zip(active_routes) {
+            if active {
+                route.get_or_insert_with(|| {
+                    std::sync::Arc::new(compose::RouteTexture::new(
+                        &self.device,
+                        self.composition_format,
+                        route_size,
+                        &self.layout,
+                        &self.sampler,
+                    ))
+                });
+            } else {
+                *route = None;
+            }
+        }
+        let has_ordered_effects = uses_scratch[MAX_DRAW_SLOTS + 1]
             || items.iter().any(|item| match item {
                 Item::Picture(picture) => picture.graph_effects.is_some(),
                 Item::Group(group) => {
@@ -654,6 +694,9 @@ impl Screen {
                             .iter()
                             .any(|picture| picture.graph_effects.is_some())
                 }
+                Item::Route { pictures, .. } => pictures
+                    .iter()
+                    .any(|picture| picture.graph_effects.is_some()),
             });
         if has_ordered_effects && self.ordered_effects.is_none() {
             self.ordered_effects = Some(graph_effects::Renderer::new(
@@ -663,59 +706,90 @@ impl Screen {
                 self.composition_format,
             ));
         }
-        let mut effects = [Effects::default().pack(); MAX_LAYERS];
+        let mut effects = [Effects::default().pack(); MAX_DRAW_SLOTS];
+        let slot_limit = if has_routes {
+            MAX_DRAW_SLOTS - 1
+        } else {
+            self.pictures[MAX_LAYERS..].fill_with(|| None);
+            MAX_LAYERS
+        };
         // The textures are per picture, from the bottom; the pictures of the bottom are the ones
         // left out when there are too many.
         let mut skip = items
             .iter()
             .map(Item::count)
             .sum::<usize>()
-            .saturating_sub(MAX_LAYERS);
+            .saturating_sub(slot_limit);
         let mut slot = 0;
-        let mut graph_drawn = [false; MAX_LAYERS];
+        let mut graph_drawn = [false; MAX_DRAW_SLOTS];
         for item in items {
             let (pictures, group) = match item {
                 Item::Picture(picture) => (std::slice::from_ref(picture), None),
                 Item::Group(group) => (&group.pictures[..], Some(group)),
+                Item::Route { pictures, .. } => (&pictures[..], None),
             };
             let mut staged = Vec::new();
+            let mut source_effect = None;
             for picture in pictures {
-                if skip > 0 {
+                let simple = picture.simple_route();
+                if skip > 0 && !simple {
                     skip -= 1;
                     continue;
                 }
-                let ready = slot < MAX_LAYERS
+                let at = if simple { MAX_DRAW_SLOTS - 1 } else { slot };
+                let route = match picture.pixels {
+                    Pixels::Routed(index) => self.routes.get(index).and_then(Option::clone),
+                    _ => None,
+                };
+                let ready = at < MAX_DRAW_SLOTS
+                    && (simple || slot < slot_limit)
                     && picture.opacity > 0.0
-                    && match picture.graph {
-                        Some(source) => {
-                            graph_drawn[slot] = true;
-                            self.draw_graph_picture(
-                                slot,
-                                (picture.id, source),
-                                composition,
-                                post,
-                                encoder,
-                            )
-                        }
-                        None => self.upload(slot, *picture),
-                    };
-                if ready && let Some(uploaded) = &self.pictures[slot] {
-                    let source = graph_effects::Source {
-                        view: uploaded.view.clone(),
-                        picture: uploaded.bind_group.clone(),
+                    && (route.is_some()
+                        || match picture.graph {
+                            Some(source) => {
+                                graph_drawn[at] = true;
+                                self.draw_graph_picture(
+                                    at,
+                                    (picture.id, source),
+                                    composition,
+                                    post,
+                                    encoder,
+                                )
+                            }
+                            None => self.upload(at, *picture),
+                        });
+                if ready {
+                    let (source, size, block) = if let Some(route) = &route {
+                        (
+                            graph_effects::Source {
+                                view: route.view().clone(),
+                                picture: route.picture.clone(),
+                            },
+                            route_size,
+                            0,
+                        )
+                    } else if let Some(uploaded) = &self.pictures[at] {
+                        (
+                            graph_effects::Source {
+                                view: uploaded.view.clone(),
+                                picture: uploaded.bind_group.clone(),
+                            },
+                            (uploaded.width, uploaded.height),
+                            uploaded.block,
+                        )
+                    } else {
+                        continue;
                     };
                     let processed = picture
                         .graph_effects
                         .zip(self.ordered_effects.as_mut())
                         .and_then(|(chain, renderer)| {
-                            uses_scratch[slot] = true;
-                            renderer.run(
-                                encoder,
-                                (slot, (uploaded.width, uploaded.height)),
-                                &source,
-                                chain,
-                                post.graph_signals,
-                            )
+                            uses_scratch[at] = true;
+                            if route.is_some() {
+                                source_effect = Some((chain, at, source.clone()));
+                                return None;
+                            }
+                            renderer.run(encoder, (at, size), &source, chain, post.graph_signals)
                         });
                     let binding = processed.map_or(source.picture, |image| image.picture.clone());
                     let first = data.len() as u32;
@@ -724,7 +798,7 @@ impl Screen {
                             place: picture.place,
                             opacity: picture.opacity.min(1.0),
                             shading: picture.blend.shading(),
-                            fx: slot as f32,
+                            fx: at as f32,
                             ..vertex
                         };
                         if let Some(projection) = picture.projection {
@@ -734,14 +808,34 @@ impl Screen {
                         }
                         vertex
                     }));
-                    if processed.is_none() {
-                        effects[slot] = picture.effects.pack();
+                    if processed.is_none() && source_effect.is_none() {
+                        effects[at] = picture.effects.pack();
                         // The shader's fourth number: the picture is BC1, opaque whatever it says.
-                        effects[slot][3] = f32::from(u8::from(uploaded.block == 8));
+                        effects[at][3] = f32::from(u8::from(block == 8));
                     }
                     staged.push((binding, first..data.len() as u32, picture.mixer));
                 }
-                slot += 1;
+                slot += usize::from(!simple);
+            }
+            if let Item::Route {
+                index,
+                mask,
+                opacity,
+                transition,
+                ..
+            } = item
+            {
+                if let Some(Some(output)) = self.routes.get(*index) {
+                    steps.push(compose::Drawn::Route {
+                        pictures: staged,
+                        output: output.clone(),
+                        mask: mask.and_then(|index| self.routes.get(index).and_then(Option::clone)),
+                        opacity: *opacity,
+                        transition: *transition,
+                        source_effect,
+                    });
+                }
+                continue;
             }
             match group {
                 None => {
@@ -749,7 +843,7 @@ impl Screen {
                         compose::Drawn::Picture(binding, range, mixer)
                     }))
                 }
-                Some(group) if !staged.is_empty() && slot < MAX_LAYERS && group.opacity > 0.0 => {
+                Some(group) if !staged.is_empty() && slot < slot_limit && group.opacity > 0.0 => {
                     // The group's mix is drawn whole, with its own effects in the slot after its
                     // pictures'.
                     let at = slot;
@@ -765,7 +859,7 @@ impl Screen {
                     if group.graph_effects.is_none() {
                         effects[at] = group.effects.pack();
                     } else {
-                        uses_scratch[MAX_LAYERS] = true;
+                        uses_scratch[MAX_DRAW_SLOTS] = true;
                     }
                     steps.push(compose::Drawn::Group {
                         pictures: staged,
@@ -786,8 +880,14 @@ impl Screen {
         let first = data.len() as u32;
         data.extend(quads.iter().flat_map(vertices));
         let result = first..data.len() as u32;
-        self.queue
-            .write_buffer(&self.effects, 0, &effect_bytes(&effects));
+        for (buffer, bank) in self
+            .effects
+            .iter()
+            .zip(effects.as_chunks::<EFFECTS_BANK_LEN>().0)
+            .take(if has_routes { 2 } else { 1 })
+        {
+            self.queue.write_buffer(buffer, 0, &effect_bytes(bank));
+        }
         if !data.is_empty() {
             self.queue
                 .write_buffer(&self.vertices, 0, &vertex_bytes(&data));
@@ -857,7 +957,7 @@ impl Screen {
             let shared = compose::Shared {
                 masks_layout: &self.masks_layout,
                 masks: &self.masks,
-                effects: &self.effects,
+                effects: [&self.effects[0], &self.effects[1]],
             };
             let (device, shader, layouts) = (&self.device, &self.shader, &self.pipeline_layouts);
             self.compose = Some(compose::Compose::new(
@@ -1096,7 +1196,7 @@ impl Screen {
                     graph_passes::Upload {
                         yuv: Some(&mut self.yuv),
                         wide: self.wide_textures,
-                        slot: MAX_LAYERS + slot * xhape_project::graph::MAX_MEDIA_NODES,
+                        slot: MAX_DRAW_SLOTS + slot * xhape_project::graph::MAX_MEDIA_NODES,
                     },
                 ),
                 post.graph_signals,

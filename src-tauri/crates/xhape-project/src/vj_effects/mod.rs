@@ -44,10 +44,20 @@ pub struct Effect {
     /// Skipped while drawing; the effect keeps its place and settings.
     #[serde(default, skip_serializing_if = "is_false")]
     pub bypass: bool,
+    /// Restricts this stack to solo effects that are not bypassed.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub solo: bool,
     /// What drives a numeric setting by itself (see [`crate::vj_modulation`]), by the setting's key
     /// in the [`catalog`]. The setting itself keeps the value the user set.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub modulation: BTreeMap<String, Modulation>,
     #[serde(flatten)]
     pub kind: EffectKind,
+}
+
+pub fn active_effects(stack: &[Effect]) -> impl Iterator<Item = &Effect> {
+    let solo = stack.iter().any(|effect| effect.solo && !effect.bypass);
+    stack
+        .iter()
+        .filter(move |effect| !effect.bypass && (!solo || effect.solo))
 }

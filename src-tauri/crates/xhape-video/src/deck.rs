@@ -1058,6 +1058,7 @@ mod tests {
             layer_transform: Default::default(),
             crop: [0.0; 4],
             effects: Vec::new(),
+            effect_mix: None,
             elapsed: Duration::ZERO,
             beats: 0.0,
             group: None,

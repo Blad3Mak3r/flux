@@ -103,7 +103,7 @@ pub(super) fn picture_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayo
 pub(super) fn masks_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("masks"),
-        entries: &[0, 1].map(|binding| wgpu::BindGroupLayoutEntry {
+        entries: &[0, 1, 2].map(|binding| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::FRAGMENT,
             ty: wgpu::BindingType::Buffer {

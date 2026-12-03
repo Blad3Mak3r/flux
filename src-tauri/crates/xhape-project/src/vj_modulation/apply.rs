@@ -337,6 +337,7 @@ mod tests {
         vj.layers[0].clips[0].effects.push(Effect {
             id: "fx".into(),
             bypass: false,
+            solo: false,
             kind: EffectKind::default_of("blur").unwrap(),
             modulation: BTreeMap::from([("radius".to_owned(), sine(0.0, 1.0))]),
         });
@@ -412,6 +413,7 @@ mod tests {
         vj.layers[0].effects.push(Effect {
             id: "k".into(),
             bypass: false,
+            solo: false,
             kind: EffectKind::default_of("kaleidoscope").unwrap(),
             modulation: BTreeMap::from([("segments".to_owned(), ramp)]),
         });
@@ -436,6 +438,7 @@ mod tests {
         vj.composition_effects.push(Effect {
             id: "f".into(),
             bypass: false,
+            solo: false,
             kind: EffectKind::default_of("feedback").unwrap(),
             modulation: BTreeMap::from([("amount".to_owned(), ramp)]),
         });
@@ -454,6 +457,7 @@ mod tests {
         vj.composition_effects.push(Effect {
             id: "f".into(),
             bypass: false,
+            solo: false,
             kind: EffectKind::default_of("feedback").unwrap(),
             modulation: BTreeMap::from([(
                 "amount".to_owned(),

@@ -14,6 +14,8 @@ pub enum Pixels<'a> {
     /// Opaque luma and interleaved chroma planes (NV12 or P010, see [`xhape_core::yuv420_len`]),
     /// which the GPU converts to RGBA itself: half the data of RGBA to upload.
     Yuv(&'a [u8], xhape_core::Yuv420),
+    /// A composition-sized texture produced by an earlier routing pass in this frame.
+    Routed(usize),
 }
 
 impl<'a> Pixels<'a> {
@@ -32,13 +34,14 @@ impl<'a> Pixels<'a> {
                     && data.len() == xhape_core::bc3_len(width, height)
             }
             Self::Yuv(data, format) => data.len() == xhape_core::yuv420_len(width, height, *format),
+            Self::Routed(_) => false,
         }
     }
 
     /// The blocks and the bytes of each, for a compressed texture.
     pub(super) fn blocks(self) -> Option<(&'a [u8], u32)> {
         match self {
-            Self::Rgba(_) | Self::Yuv(..) => None,
+            Self::Rgba(_) | Self::Yuv(..) | Self::Routed(_) => None,
             Self::Bc1(data) => Some((data, 8)),
             Self::Bc3(data) => Some((data, 16)),
         }
@@ -57,6 +60,7 @@ impl<'a> Pixels<'a> {
             Self::Yuv(data, format) => {
                 std::borrow::Cow::Owned(xhape_core::yuv420_to_rgba(data, width, height, format))
             }
+            Self::Routed(_) => std::borrow::Cow::Borrowed(&[]),
         }
     }
 }
@@ -88,6 +92,15 @@ pub struct Picture<'a> {
     /// Read texel by texel with no smoothing, so a one pixel line stays one pixel: a test card's.
     /// The window is then drawn without smoothing too, wherever any picture asks for it.
     pub nearest: bool,
+}
+
+impl Picture<'_> {
+    /// Routed pictures without effects share the same identity shader settings.
+    pub(super) fn simple_route(&self) -> bool {
+        matches!(self.pixels, Pixels::Routed(_))
+            && self.graph_effects.is_none()
+            && self.effects.is_identity()
+    }
 }
 
 /// A mixer graph that mixes a picture or a group: the graph's InputA is what is drawn below it and
@@ -147,6 +160,14 @@ pub struct Group<'a> {
 pub enum Item<'a> {
     Picture(Picture<'a>),
     Group(Group<'a>),
+    /// Mixes a layer over transparency and keeps the result for use by later items.
+    Route {
+        index: usize,
+        pictures: Vec<Picture<'a>>,
+        mask: Option<usize>,
+        opacity: f32,
+        transition: Option<MixerSource<'a>>,
+    },
 }
 
 impl Item<'_> {
@@ -155,14 +176,26 @@ impl Item<'_> {
         match self {
             Self::Picture(picture) => picture.nearest,
             Self::Group(group) => group.pictures.iter().any(|picture| picture.nearest),
+            Self::Route { pictures, .. } => pictures.iter().any(|picture| picture.nearest),
         }
     }
 
     /// How many slots of the effects it takes: a picture, or its pictures and the group.
     pub(super) fn count(&self) -> usize {
         match self {
-            Self::Picture(_) => 1,
-            Self::Group(group) => group.pictures.len() + 1,
+            Self::Picture(picture) => usize::from(!picture.simple_route()),
+            Self::Group(group) => {
+                group
+                    .pictures
+                    .iter()
+                    .filter(|picture| !picture.simple_route())
+                    .count()
+                    + 1
+            }
+            Self::Route { pictures, .. } => pictures
+                .iter()
+                .filter(|picture| !picture.simple_route())
+                .count(),
         }
     }
 }

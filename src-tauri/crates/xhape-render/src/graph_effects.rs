@@ -13,16 +13,18 @@ use crate::{Effects, GraphSource, Time};
 #[derive(Clone, Copy, Debug)]
 pub struct GraphEffects<'a> {
     stack: &'a [Effect],
-    library: &'a Library,
+    library: Option<&'a Library>,
     time: Time,
+    mix: Option<(usize, [f32; 2])>,
 }
 
 impl<'a> GraphEffects<'a> {
     pub fn new(stack: &'a [Effect], library: Option<&'a Library>, time: Time) -> Option<Self> {
         let chain = Self {
             stack,
-            library: library?,
+            library: Some(library?),
             time,
+            mix: None,
         };
         stack
             .iter()
@@ -30,16 +32,43 @@ impl<'a> GraphEffects<'a> {
             .then_some(chain)
     }
 
+    pub fn with_mix(
+        stack: &'a [Effect],
+        library: Option<&'a Library>,
+        time: Time,
+        mix: Option<(usize, [f32; 2])>,
+    ) -> Option<Self> {
+        if stack.is_empty() || mix.is_none() {
+            return Self::new(stack, library, time);
+        }
+        Some(Self {
+            stack,
+            library,
+            time,
+            mix,
+        })
+    }
+
+    pub(crate) fn native_mix(self) -> Option<[(Effects, f32); 2]> {
+        let (split, wet) = self.mix?;
+        let (clip, layer) = self.stack.split_at(split);
+        Some([
+            (Effects::new(clip, self.time), wet[0]),
+            (Effects::new(layer, self.time), wet[1]),
+        ])
+    }
+
     fn patch(&self, effect: &'a Effect) -> Option<(&'a Patch, &'a BTreeMap<String, f32>)> {
         if !effect.bypass
             && let EffectKind::Graph { patch, values } = &effect.kind
         {
-            return Some((self.library.effect(patch)?, values));
+            return Some((self.library?.effect(patch)?, values));
         }
         None
     }
 }
 
+#[derive(Clone)]
 pub(crate) struct Source {
     pub view: wgpu::TextureView,
     pub picture: wgpu::BindGroup,
@@ -48,6 +77,7 @@ pub(crate) struct Source {
 struct Scratch {
     size: (u32, u32),
     images: [Source; 2],
+    mixed: Option<Source>,
     /// What each graph with filters keeps between frames, by the effect's ID.
     states: HashMap<String, State>,
 }
@@ -94,6 +124,7 @@ pub(crate) struct Renderer {
     native_layout: wgpu::BindGroupLayout,
     graph_layout: wgpu::BindGroupLayout,
     native: wgpu::RenderPipeline,
+    mix: Mixer,
     graphs: HashMap<String, Cached>,
     scratch: HashMap<usize, Scratch>,
 }
@@ -134,7 +165,7 @@ impl Renderer {
         });
         let native_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("built-in effect bindings"),
-            entries: &[entry(1, uniform)],
+            entries: &[entry(1, uniform), entry(2, uniform)],
         });
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("built-in effects"),
@@ -179,14 +210,18 @@ impl Renderer {
             native_layout,
             graph_layout,
             native,
+            mix: Mixer::new(device, format),
             graphs: HashMap::new(),
             scratch: HashMap::new(),
         }
     }
 
     pub fn forget_inactive(&mut self, used: &[bool]) {
-        self.scratch
-            .retain(|&slot, _| used.get(slot).copied().unwrap_or(true));
+        self.scratch.retain(|&slot, _| {
+            used.get(slot % (crate::MAX_DRAW_SLOTS + 2))
+                .copied()
+                .unwrap_or(true)
+        });
         if self.graphs.len() > 64 {
             self.graphs.clear();
         }
@@ -198,8 +233,72 @@ impl Renderer {
         (slot, size): (usize, (u32, u32)),
         input: &Source,
         chain: GraphEffects<'_>,
-        (bpm, bands): (f32, Bands),
+        signals: (f32, Bands),
     ) -> Option<&Source> {
+        let Some((split, wet)) = chain.mix else {
+            let result = self.run_stack(encoder, (slot, size), input, chain, signals)?;
+            return self.result(slot, result);
+        };
+        let (clip, layer) = chain.stack.split_at(split);
+        let mut current = None;
+        for (index, (stack, wet)) in [(clip, wet[0]), (layer, wet[1])].into_iter().enumerate() {
+            if stack.is_empty() || wet == 0.0 {
+                continue;
+            }
+            let slot = slot + index * (crate::MAX_DRAW_SLOTS + 2);
+            let dry = current
+                .and_then(|(previous, result)| self.result(previous, result))
+                .unwrap_or(input)
+                .clone();
+            let chain = GraphEffects {
+                stack,
+                mix: None,
+                ..chain
+            };
+            if let Some(result) = self.run_stack(encoder, (slot, size), &dry, chain, signals) {
+                let scratch = self.scratch.get_mut(&slot)?;
+                let result = if wet < 1.0 {
+                    let output = scratch.mixed.get_or_insert_with(|| {
+                        Scratch::image(
+                            &self.device,
+                            size,
+                            self.format,
+                            &self.picture,
+                            &self.sampler,
+                        )
+                    });
+                    self.mix.draw(
+                        &self.device,
+                        encoder,
+                        &dry.view,
+                        &scratch.images[result].view,
+                        &output.view,
+                        wet,
+                    );
+                    2
+                } else {
+                    result
+                };
+                current = Some((slot, result));
+            }
+        }
+        let (slot, result) = current?;
+        self.result(slot, result)
+    }
+
+    fn result(&self, slot: usize, result: usize) -> Option<&Source> {
+        let scratch = self.scratch.get(&slot)?;
+        scratch.images.get(result).or(scratch.mixed.as_ref())
+    }
+
+    fn run_stack(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        (slot, size): (usize, (u32, u32)),
+        input: &Source,
+        chain: GraphEffects<'_>,
+        (bpm, bands): (f32, Bands),
+    ) -> Option<usize> {
         let scratch = self.scratch.entry(slot).or_insert_with(|| {
             Scratch::new(
                 &self.device,
@@ -330,7 +429,7 @@ impl Renderer {
             &mut last,
             Effects::new(&chain.stack[begin..], chain.time),
         );
-        last.map(|i| &scratch.images[i])
+        last
     }
 
     fn draw_native(
@@ -347,13 +446,16 @@ impl Renderer {
         let input = last.map_or(input, |i| &scratch.images[i]);
         let to = last.map_or(0, |i| 1 - i);
         // The existing shader declares the whole array, even when the pass only uses slot zero.
-        let mut packed = [Effects::default().pack(); crate::MAX_LAYERS];
+        let mut packed = [Effects::default().pack(); crate::EFFECTS_BANK_LEN];
         packed[0] = effects.pack();
         let buffer = uniform(device, &crate::effect_bytes(&packed));
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("built-in effects"),
             layout,
-            entries: &[binding(1, buffer.as_entire_binding())],
+            entries: &[
+                binding(1, buffer.as_entire_binding()),
+                binding(2, buffer.as_entire_binding()),
+            ],
         });
         draw(
             encoder,
@@ -373,40 +475,47 @@ impl Scratch {
         picture: &wgpu::BindGroupLayout,
         sampler: &wgpu::Sampler,
     ) -> Self {
-        let images = std::array::from_fn(|_| {
-            let texture = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("ordered effects"),
-                size: wgpu::Extent3d {
-                    width: size.0,
-                    height: size.1,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING
-                    | wgpu::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-            });
-            let view = texture.create_view(&Default::default());
-            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("ordered effects"),
-                layout: picture,
-                entries: &[
-                    binding(0, wgpu::BindingResource::TextureView(&view)),
-                    binding(1, wgpu::BindingResource::Sampler(sampler)),
-                ],
-            });
-            Source {
-                view,
-                picture: group,
-            }
-        });
         Self {
             size,
-            images,
+            images: std::array::from_fn(|_| Self::image(device, size, format, picture, sampler)),
+            mixed: None,
             states: HashMap::new(),
+        }
+    }
+
+    fn image(
+        device: &wgpu::Device,
+        size: (u32, u32),
+        format: wgpu::TextureFormat,
+        picture: &wgpu::BindGroupLayout,
+        sampler: &wgpu::Sampler,
+    ) -> Source {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("ordered effects"),
+            size: wgpu::Extent3d {
+                width: size.0,
+                height: size.1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&Default::default());
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ordered effects"),
+            layout: picture,
+            entries: &[
+                binding(0, wgpu::BindingResource::TextureView(&view)),
+                binding(1, wgpu::BindingResource::Sampler(sampler)),
+            ],
+        });
+        Source {
+            view,
+            picture: group,
         }
     }
 }
@@ -447,4 +556,69 @@ fn draw(
         pass.set_bind_group(at as u32, *group, &[]);
     }
     pass.draw(0..3, 0..1);
+}
+
+pub(crate) struct Mixer {
+    pipeline: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+}
+
+impl Mixer {
+    pub(crate) fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
+        let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("effect stack mix"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("effect_mix.wgsl").into()),
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("effect stack mix"),
+            layout: None,
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: Default::default(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        Self {
+            layout: pipeline.get_bind_group_layout(0),
+            pipeline,
+        }
+    }
+
+    pub(crate) fn draw(
+        &self,
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        dry: &wgpu::TextureView,
+        wet: &wgpu::TextureView,
+        to: &wgpu::TextureView,
+        amount: f32,
+    ) {
+        let amount = uniform(device, &amount.to_le_bytes());
+        let inputs = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("effect stack mix"),
+            layout: &self.layout,
+            entries: &[
+                binding(0, wgpu::BindingResource::TextureView(dry)),
+                binding(1, wgpu::BindingResource::TextureView(wet)),
+                binding(2, amount.as_entire_binding()),
+            ],
+        });
+        draw(encoder, to, &self.pipeline, &[&inputs]);
+    }
 }

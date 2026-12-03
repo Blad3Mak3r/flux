@@ -20,7 +20,7 @@
 //! and the movements are per second, both scaled by the seconds since the last frame (`dt`), so a
 //! tunnel is the same at 30 and at 120 frames a second.
 
-use xhape_project::vj_effects::{Effect, EffectKind, FeedbackBlend, TrailMode};
+use xhape_project::vj_effects::{Effect, EffectKind, FeedbackBlend, TrailMode, active_effects};
 
 use crate::effects::{Effects, Time};
 
@@ -70,6 +70,7 @@ pub struct Bloom {
 /// What the composition's effects come to for one frame.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Post {
+    pub(crate) wet: Option<f32>,
     pub(crate) graph: Option<crate::graph::Graph>,
     pub(crate) graph_effects: Option<(Vec<Effect>, xhape_project::graph::Library, Time)>,
     pub(crate) graph_signals: (f32, xhape_project::vj_modulation::Bands),
@@ -90,7 +91,7 @@ impl Post {
         let mut program = Vec::new();
         let mut stages = Vec::new();
         let mut blooms = Vec::new();
-        for effect in chain.iter().filter(|effect| !effect.bypass) {
+        for effect in active_effects(chain) {
             match effect.kind {
                 EffectKind::Feedback {
                     amount,
@@ -128,6 +129,7 @@ impl Post {
             }
         }
         Self {
+            wet: None,
             graph: None,
             graph_effects: None,
             graph_signals: Default::default(),
@@ -143,6 +145,18 @@ impl Post {
         }
     }
 
+    pub fn with_wet(mut self, wet: f32) -> Self {
+        if wet == 0.0 {
+            self.program = Effects::default();
+            self.stages.clear();
+            self.blooms.clear();
+            self.graph_effects = None;
+        } else if wet < 1.0 && !self.is_empty() {
+            self.wet = Some(wet);
+        }
+        self
+    }
+
     /// Retains the stateless stack in Graph-delimited passes when it has a live Graph.
     pub fn with_effect_graphs(
         mut self,
@@ -150,12 +164,11 @@ impl Post {
         library: &xhape_project::graph::Library,
         time: Time,
     ) -> Self {
-        if crate::GraphEffects::new(chain, Some(library), time).is_some() {
-            let stack = chain
-                .iter()
-                .filter(|effect| !effect.kind.composition_only())
-                .cloned()
-                .collect();
+        let stack: Vec<_> = active_effects(chain)
+            .filter(|effect| !effect.kind.composition_only())
+            .cloned()
+            .collect();
+        if crate::GraphEffects::new(&stack, Some(library), time).is_some() {
             self.graph_effects = Some((stack, library.clone(), time));
         }
         self
@@ -445,6 +458,7 @@ pub(crate) fn apply(
     h: usize,
     history: &mut History,
 ) {
+    let dry = post.wet.map(|_| light.to_vec());
     if !history.holds(w, h) {
         history.size = (w, h);
         history.light = vec![[0.0; 3]; w * h];
@@ -480,6 +494,13 @@ pub(crate) fn apply(
     history.light.copy_from_slice(light);
     for bloom in &post.blooms {
         bloom_pass(bloom, light, w, h);
+    }
+    if let Some((wet, dry)) = post.wet.zip(dry) {
+        for (out, dry) in light.iter_mut().zip(dry) {
+            for (out, dry) in out.iter_mut().zip(dry) {
+                *out = dry + (*out - dry) * wet;
+            }
+        }
     }
 }
 

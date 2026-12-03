@@ -1,6 +1,26 @@
 use super::*;
 
 #[test]
+fn effect_mix_defaults_to_wet_and_persists_per_stack() {
+    let (mut project, mut new_id) = vj_project();
+    assert_eq!(project.vj.composition_effects_wet, 1.0);
+    assert_eq!(project.vj.layers[0].effects_wet, 1.0);
+    for (target, wet) in [
+        (EffectTarget::Layer("g1".into()), 0.25),
+        (EffectTarget::Composition, -0.5),
+    ] {
+        run(&mut project, VjOp::EffectWet { target, wet }, &mut new_id);
+    }
+
+    let saved = serde_json::to_value(&project.vj).unwrap();
+    assert_eq!(saved["layers"][0]["effectsWet"], 0.25);
+    assert_eq!(saved["compositionEffectsWet"], 0.0);
+    assert!(saved["layers"][1].get("effectsWet").is_none());
+    let restored: Vj = serde_json::from_value(saved).unwrap();
+    assert_eq!(restored, project.vj);
+}
+
+#[test]
 fn effects_should_be_added_moved_bypassed_and_removed_on_clips_and_layers() {
     let (mut project, mut new_id) = vj_project();
     place(&mut project, "g1", "g5", &mut new_id); // g13
@@ -160,6 +180,7 @@ fn the_composition_should_take_every_effect_and_the_history_ones_only_there() {
     let hand_made = Effect {
         id: "z1".into(),
         bypass: false,
+        solo: false,
         modulation: Default::default(),
         kind: EffectKind::default_of("feedback").unwrap(),
     };

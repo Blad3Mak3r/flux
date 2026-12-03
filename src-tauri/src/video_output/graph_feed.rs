@@ -10,6 +10,7 @@ const KEEP: Duration = Duration::from_millis(250);
 pub(crate) struct GraphFrame {
     pub shown: Vec<Shown>,
     pub looks: Vec<GroupLook>,
+    pub routes: Vec<super::grid::RouteLook>,
     pub vj: Arc<xhape_project::vj::Vj>,
     pub time: Time,
     pub size: (u32, u32),
@@ -68,6 +69,7 @@ mod tests {
     fn the_editor_should_only_read_fresh_frames_from_its_project_revision() {
         let feed = GraphFeed::default();
         let make_frame = || GraphFrame {
+            routes: Vec::new(),
             shown: Vec::new(),
             looks: Vec::new(),
             vj: Arc::new(Default::default()),

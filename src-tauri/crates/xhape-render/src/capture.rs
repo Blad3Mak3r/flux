@@ -567,4 +567,91 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn a_routed_layer_uses_source_pixels_and_masks_them_before_compositing() {
+        let red = [255, 0, 0, 255].repeat(4);
+        let white = [255, 255, 255, 128].repeat(4);
+        let source = crate::Picture {
+            id: 1,
+            width: 2,
+            height: 2,
+            pixels: crate::Pixels::Rgba(&red),
+            place: [0.0, 0.0, 1.0, 1.0],
+            opacity: 1.0,
+            blend: crate::Blend::Alpha,
+            mixer: None,
+            effects: Default::default(),
+            graph: None,
+            graph_effects: None,
+            projection: None,
+            nearest: false,
+        };
+        let route = |index, pictures, mask| Item::Route {
+            index,
+            pictures,
+            mask,
+            opacity: 1.0,
+            transition: None,
+        };
+        let input = |index| crate::Picture {
+            pixels: crate::Pixels::Routed(index),
+            ..source
+        };
+        let mut items = vec![route(0, vec![source], None)];
+        // Fill the first uniform bank before staging the mask to exercise both banks.
+        items.extend((1..crate::EFFECTS_BANK_LEN).map(|id| {
+            Item::Picture(crate::Picture {
+                id: id as u64 + 2,
+                opacity: 0.0,
+                ..source
+            })
+        }));
+        let mask_index = xhape_project::vj::MAX_LAYERS - 1;
+        items.extend([
+            route(
+                mask_index,
+                vec![crate::Picture {
+                    id: 2,
+                    place: [0.0, 0.0, 0.5, 1.0],
+                    pixels: crate::Pixels::Rgba(&white),
+                    ..source
+                }],
+                None,
+            ),
+            route(2, vec![input(0)], Some(mask_index)),
+            Item::Picture(input(2)),
+        ]);
+        let size = (8, 4);
+        let post = Post::default();
+        let cpu = crate::composite_items(
+            &items,
+            size.0,
+            size.1,
+            &post,
+            &mut crate::History::default(),
+        );
+        assert_eq!(&cpu[..4], &[128, 0, 0, 255]);
+        assert_eq!(&cpu[28..32], &[0, 0, 0, 255]);
+        let Ok(mut screen) = Screen::offscreen() else {
+            eprintln!("no graphics adapter: GPU routing test skipped");
+            return;
+        };
+        let mut frames = screen.capture(&items, size, &post, 1);
+        assert_eq!(screen.routes.iter().flatten().count(), 3);
+        frames.extend(screen.capture_finish());
+        assert!(screen.errors().lock().unwrap().is_none());
+        let frame = frames.first().expect("the routed frame arrives");
+        for at in [0, 28] {
+            assert!(
+                cpu[at..at + 4]
+                    .iter()
+                    .zip(&frame.rgba[at..at + 4])
+                    .all(|(cpu, gpu)| cpu.abs_diff(*gpu) <= 2),
+                "GPU and CPU disagree on routed pixel {at}: {:?} vs {:?}",
+                &frame.rgba[at..at + 4],
+                &cpu[at..at + 4]
+            );
+        }
+    }
 }

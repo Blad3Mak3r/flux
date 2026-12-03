@@ -18,7 +18,7 @@
 use std::ops::Range;
 
 use crate::post::{BLOOM_LEVELS, Post, Stage, bloom_gains};
-use crate::{EFFECTS_SIZE, MASKS_SIZE, MAX_LAYERS, effects};
+use crate::{EFFECTS_SIZE, MASKS_SIZE, MAX_DRAW_SLOTS, effects};
 
 mod helpers;
 mod targets;
@@ -33,7 +33,7 @@ const SHADER: &str = include_str!("post.wgsl");
 /// What a pass's settings take in the uniform: the offsets of a dynamic binding are aligned to this.
 const SLOT: u64 = crate::graph::UNIFORM_BYTES.div_ceil(256) * 256;
 /// Most passes with settings of one frame: the history effects and each bloom's passes.
-const SLOTS: u64 = 64;
+const SLOTS: u64 = 128;
 /// The numbers of one pass's settings.
 const PARAMS: usize = crate::graph::UNIFORM_VALUES;
 
@@ -150,7 +150,7 @@ impl Compose {
             usage: wgpu::BufferUsages::UNIFORM,
             mapped_at_creation: false,
         });
-        let group = |label, masks: &wgpu::Buffer, effects: &wgpu::Buffer| {
+        let group = |label, masks: &wgpu::Buffer, effects: [&wgpu::Buffer; 2]| {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some(label),
                 layout: shared.masks_layout,
@@ -161,7 +161,11 @@ impl Compose {
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
-                        resource: effects.as_entire_binding(),
+                        resource: effects[0].as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: effects[1].as_entire_binding(),
                     },
                 ],
             })
@@ -177,6 +181,9 @@ impl Compose {
             down: pass("fs_down", None),
             up: pass("fs_up", Some(add)),
             mix: pass("fs_mix", None),
+            dry_mix: crate::graph_effects::Mixer::new(device, format),
+            dry_frame: None,
+            route: pass("fs_route", None),
             picture: make(format, true),
             plain: make(format, false),
             params,
@@ -185,8 +192,8 @@ impl Compose {
                 ..Default::default()
             }),
             pictures_group: group("composition pictures", &no_masks, shared.effects),
-            program_group: group("composition program", &no_masks, &program_effects),
-            window_group: group("composition on the window", shared.masks, &no_effects),
+            program_group: group("composition program", &no_masks, [&program_effects; 2]),
+            window_group: group("composition on the window", shared.masks, [&no_effects; 2]),
             program_effects,
             post_layout,
             targets: None,
@@ -211,6 +218,7 @@ impl Compose {
                     found.extend(transition);
                     found.extend(pictures.iter().filter_map(|picture| picture.2));
                 }
+                Drawn::Route { transition, .. } => found.extend(transition),
             }
         }
         found
@@ -531,6 +539,16 @@ impl Compose {
         if let Some(targets) = targets.mixer.as_ref() {
             clear_to(encoder, &targets.clear.view, wgpu::Color::TRANSPARENT);
         }
+        let mut route_offsets = layers
+            .iter()
+            .filter_map(|step| match step {
+                Drawn::Route { opacity, mask, .. } => {
+                    Some(setting(&[*opacity, f32::from(u8::from(mask.is_some()))]))
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .into_iter();
         // The pass of a picture's or group's own mixer: its pipeline and where its settings are.
         let mixers = &self.mixers;
         let [seconds, beats, bpm, bass, mid, treble, level] = post.mixer_clock;
@@ -568,15 +586,40 @@ impl Compose {
         clear(encoder, &targets.work[0].view);
         for step in layers {
             let processed;
+            let routed;
             let (group, range, own) = match step {
                 Drawn::Picture(group, range, own) => (group, range, own.as_ref()),
-                Drawn::Group {
-                    pictures,
-                    range,
-                    chain,
-                    mixer: own,
-                    transition,
-                } => {
+                Drawn::Group { .. } | Drawn::Route { .. } => {
+                    let (pictures, transition, group, route) = match step {
+                        Drawn::Group {
+                            pictures,
+                            range,
+                            chain,
+                            mixer,
+                            transition,
+                        } => (pictures, transition, Some((range, chain, mixer)), None),
+                        Drawn::Route {
+                            pictures,
+                            output,
+                            mask,
+                            opacity,
+                            transition,
+                            source_effect,
+                        } => (
+                            pictures,
+                            transition,
+                            None,
+                            Some((output, mask, opacity, source_effect)),
+                        ),
+                        Drawn::Picture(..) => continue,
+                    };
+                    routed = route
+                        .as_ref()
+                        .and_then(|(_, _, _, effect)| effect.as_ref())
+                        .zip(ordered_effects.as_deref_mut())
+                        .and_then(|((chain, slot, source), renderer)| {
+                            renderer.run(encoder, (*slot, size), source, *chain, post.graph_signals)
+                        });
                     let mut inner = 0;
                     clear_to(encoder, &targets.inner[0].view, wgpu::Color::TRANSPARENT);
                     let mixed = targets.mixer.as_ref().zip(transition.as_ref());
@@ -606,7 +649,8 @@ impl Compose {
                         );
                         inner = 1;
                     } else {
-                        for (group, range, own) in pictures {
+                        for (picture, range, own) in pictures {
+                            let picture = routed.map_or(picture, |image| &image.picture);
                             let pass = own.as_ref().and_then(&mut own_pass);
                             if let Some(((pipeline, offset), mt)) = pass.zip(targets.mixer.as_ref())
                             {
@@ -615,7 +659,7 @@ impl Compose {
                                     to: &mt.layer,
                                     backdrop: &mt.clear_picture,
                                 };
-                                self.over(encoder, vertices, size, pair, group, range.clone());
+                                self.over(encoder, vertices, size, pair, picture, range.clone());
                                 fullscreen(
                                     encoder,
                                     &targets.inner[1 - inner].view,
@@ -630,11 +674,56 @@ impl Compose {
                                     to: &targets.inner[1 - inner],
                                     backdrop: &targets.inner_picture[inner],
                                 };
-                                self.over(encoder, vertices, size, pair, group, range.clone());
+                                self.over(encoder, vertices, size, pair, picture, range.clone());
                             }
                             inner = 1 - inner;
                         }
                     }
+                    if let Some((output, mask, _, _)) = route {
+                        let source = &targets.inner[inner].view;
+                        let mask_view = mask.as_ref().map_or(source, |mask| mask.view());
+                        let pair = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                            label: Some("VJ route inputs"),
+                            layout: &self.post_layout,
+                            entries: &[
+                                wgpu::BindGroupEntry {
+                                    binding: 0,
+                                    resource: wgpu::BindingResource::TextureView(source),
+                                },
+                                wgpu::BindGroupEntry {
+                                    binding: 1,
+                                    resource: wgpu::BindingResource::TextureView(mask_view),
+                                },
+                                wgpu::BindGroupEntry {
+                                    binding: 2,
+                                    resource: wgpu::BindingResource::Sampler(sampler),
+                                },
+                                wgpu::BindGroupEntry {
+                                    binding: 3,
+                                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                                        buffer: &self.params,
+                                        offset: 0,
+                                        size: wgpu::BufferSize::new((PARAMS * 4) as u64),
+                                    }),
+                                },
+                            ],
+                        });
+                        let Some(offset) = route_offsets.next() else {
+                            continue;
+                        };
+                        fullscreen(
+                            encoder,
+                            output.view(),
+                            Some(wgpu::Color::TRANSPARENT),
+                            &self.route,
+                            &pair,
+                            offset,
+                        );
+                        continue;
+                    }
+                    let Some((range, chain, own)) = group else {
+                        continue;
+                    };
                     let source = crate::graph_effects::Source {
                         view: targets.inner[inner].view.clone(),
                         picture: targets.inner_picture[inner].clone(),
@@ -643,7 +732,7 @@ impl Compose {
                         |(chain, renderer)| {
                             renderer.run(
                                 encoder,
-                                (MAX_LAYERS, size),
+                                (MAX_DRAW_SLOTS, size),
                                 &source,
                                 *chain,
                                 post.graph_signals,
@@ -693,6 +782,32 @@ impl Compose {
             current = 1 - current;
         }
 
+        if post.wet.is_some() && self.dry_frame.as_ref().is_none_or(|(old, _)| *old != size) {
+            let dry = image(
+                device,
+                self.format,
+                size,
+                wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
+                "dry composition",
+            );
+            self.dry_frame = Some((size, dry));
+        }
+        let dry = post
+            .wet
+            .zip(self.dry_frame.as_ref())
+            .map(|(wet, (_, dry))| {
+                encoder.copy_texture_to_texture(
+                    targets.work[current].texture.as_image_copy(),
+                    dry.texture.as_image_copy(),
+                    wgpu::Extent3d {
+                        width: size.0,
+                        height: size.1,
+                        depth_or_array_layers: 1,
+                    },
+                );
+                (wet, dry)
+            });
+
         // 2. The history effects.
         for stage in &post.stages {
             let step = stage.step(post.dt);
@@ -739,14 +854,14 @@ impl Compose {
                 };
                 ordered_effects?.run(
                     encoder,
-                    (MAX_LAYERS + 1, size),
+                    (MAX_DRAW_SLOTS + 1, size),
                     &source,
                     chain,
                     post.graph_signals,
                 )
             });
         if processed.is_some() || !post.program.is_identity() {
-            let mut all = [effects::Effects::default().pack(); MAX_LAYERS];
+            let mut all = [effects::Effects::default().pack(); crate::EFFECTS_BANK_LEN];
             if processed.is_none() {
                 all[0] = post.program.pack();
             }
@@ -856,6 +971,18 @@ impl Compose {
                 &self.mix,
                 &targets.with_bloom[current],
                 offset,
+            );
+            current = 1 - current;
+        }
+
+        if let Some((wet, dry)) = dry {
+            self.dry_mix.draw(
+                device,
+                encoder,
+                &dry.view,
+                &targets.work[current].view,
+                &targets.work[1 - current].view,
+                wet,
             );
             current = 1 - current;
         }
