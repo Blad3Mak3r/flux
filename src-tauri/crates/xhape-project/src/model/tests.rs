@@ -324,6 +324,7 @@ pub fn two_timelines() -> Project {
 pub fn video_project() -> Project {
     let mut project = sample_project();
     project.videos.push(VideoAsset {
+        favorite: false,
         bpm: None,
         id: "v1".into(),
         name: "Intro".into(),

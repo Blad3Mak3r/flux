@@ -32,6 +32,9 @@ pub struct VideoAsset {
     /// Original tempo of the video, set during preparation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bpm: Option<f64>,
+    /// Marked for quick access in the VJ media browser.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub favorite: bool,
 }
 
 /// A media file kept outside the archive, found by path (a project with videos of several GB must

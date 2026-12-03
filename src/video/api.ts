@@ -36,6 +36,11 @@ export type VideoStrip = Omit<VideoThumbs, "data"> & { url: string };
 /** Asks the backend for the thumbnails of a video; the first call for a video decodes them. */
 export const videoThumbnails = (asset: VideoAsset) => invoke<VideoThumbs>("video_thumbnails", { asset });
 
+export const findVjMedia = (videos: VideoAsset[], query: string, kind: "all" | "video" | "image", favorites: boolean) =>
+  invoke<string[]>("vj_find_media", { videos, query, kind, favorites });
+
+export const vjMediaHover = (asset: string) => invoke<VideoThumbs>("vj_media_hover", { asset });
+
 /** The sound of a video as the timeline draws it: its waveform and its tempo (`null` with no steady pulse). */
 export interface VideoSound {
   durationSeconds: number;

@@ -20,6 +20,12 @@ function Icon({ children }: { children: ReactNode }) {
   );
 }
 
+export const StarIcon = () => (
+  <Icon>
+    <path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6Z" />
+  </Icon>
+);
+
 export const StopIcon = () => (
   <Icon>
     <rect x="3.5" y="3.5" width="9" height="9" fill="currentColor" stroke="none" />

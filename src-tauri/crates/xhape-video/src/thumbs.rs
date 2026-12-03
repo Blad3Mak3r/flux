@@ -34,18 +34,28 @@ pub fn thumbnails(path: &Path) -> Result<Thumbs, VideoError> {
 
 /// Like [`thumbnails`], telling `progress` how far it is (0 to 1) after each picture.
 pub fn thumbnails_with(path: &Path, progress: &mut dyn FnMut(f32)) -> Result<Thumbs, VideoError> {
-    strip(path, THUMB_HEIGHT, MAX_THUMBS, progress)
+    strip(path, THUMB_HEIGHT, Sampling::Spread(MAX_THUMBS), progress)
 }
 
 /// Decodes only the first frame of the video at `path`, as a strip of one: what a VJ clip shows.
 pub fn poster(path: &Path) -> Result<Thumbs, VideoError> {
-    strip(path, POSTER_HEIGHT, 1, &mut |_| ())
+    strip(path, POSTER_HEIGHT, Sampling::Spread(1), &mut |_| ())
+}
+
+/// Up to two seconds at thumbnail resolution for a silent VJ browser preview.
+pub fn hover_preview(path: &Path) -> Result<Thumbs, VideoError> {
+    strip(path, 90, Sampling::Intro, &mut |_| ())
+}
+
+enum Sampling {
+    Spread(u64),
+    Intro,
 }
 
 fn strip(
     path: &Path,
     height: u32,
-    max: u64,
+    sampling: Sampling,
     progress: &mut dyn FnMut(f32),
 ) -> Result<Thumbs, VideoError> {
     if xhape_svg::is_svg(path) {
@@ -57,8 +67,12 @@ fn strip(
         .div_ceil(u64::from(info.height.max(1)))
         .clamp(1, u64::from(height) * 4) as u32;
     let per_second = u64::from(info.rate.num).div_ceil(u64::from(info.rate.den.max(1)));
-    let every = per_second.max(info.frames.div_ceil(max)).max(1);
-    let count = info.frames.div_ceil(every).max(1);
+    let (every, frames) = match sampling {
+        Sampling::Spread(max) => (per_second.max(info.frames.div_ceil(max)), info.frames),
+        Sampling::Intro => (per_second.div_ceil(12), info.frames.min(per_second * 2)),
+    };
+    let every = every.max(1);
+    let count = frames.div_ceil(every).max(1);
     file.set_output_size(width, height);
 
     let row = width as usize * 4;

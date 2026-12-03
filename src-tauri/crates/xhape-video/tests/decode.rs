@@ -167,6 +167,14 @@ fn poster_should_give_only_the_first_frame() {
 }
 
 #[test]
+fn hover_preview_samples_motion_at_thumbnail_size() {
+    let preview = xhape_video::hover_preview(&fixture("gray25.mp4")).unwrap();
+    assert_eq!((preview.width, preview.height), (160, 90));
+    assert_eq!((preview.count, preview.every), (17, 3));
+    assert_eq!(&preview.jpeg[..2], &[0xFF, 0xD8]);
+}
+
+#[test]
 fn a_still_image_should_open_as_one_frame() {
     // A flat grey 64x36 picture, as PNG and as JPEG.
     for name in ["still.png", "still.jpg"] {

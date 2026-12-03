@@ -169,6 +169,33 @@ fn add_vj_media_should_link_the_files_and_place_them_nowhere() {
 }
 
 #[test]
+fn an_unplaced_vj_favorite_survives_saving_and_reopening() {
+    let dir = TempDir::new().unwrap();
+    let mp4 = write_file(dir.path(), "intro.mp4", b"v");
+    let mut session = Session::default();
+    session.new_project_of("Show", FrameRate::Fps25, crate::ProjectMode::Vj);
+    let state = session.add_vj_media(&[mp4]).unwrap();
+    let asset = state.project.videos[0].id.clone();
+    let state = session
+        .edit_vj(crate::VjOp::ToggleVideoFavorite {
+            asset: asset.clone(),
+        })
+        .unwrap();
+    let path = dir.path().join("show.xhape");
+    session.save(&state.project, &path).unwrap();
+    let reopened = Session::default().open(&path).unwrap();
+    assert_eq!(
+        reopened
+            .videos
+            .iter()
+            .filter(|video| video.favorite)
+            .map(|video| &video.id)
+            .collect::<Vec<_>>(),
+        [&asset]
+    );
+}
+
+#[test]
 fn drop_on_timeline_should_add_the_staged_assets_and_clips() {
     let dir = TempDir::new().unwrap();
     let wav = write_file(dir.path(), "kick.wav", b"riff");
@@ -293,6 +320,7 @@ fn save_should_drop_a_video_no_clip_shows() {
     let dir = TempDir::new().unwrap();
     let (mut session, mut project) = imported_project(&dir);
     project.videos.push(crate::VideoAsset {
+        favorite: false,
         bpm: None,
         id: "v1".into(),
         name: "Intro".into(),

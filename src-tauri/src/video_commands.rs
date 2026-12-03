@@ -393,6 +393,66 @@ pub async fn video_thumbnails(
     .map_err(|err| ProjectError::Io(io::Error::other(err)))?
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MediaKind {
+    All,
+    Video,
+    Image,
+}
+
+/// Finds imported media by display name, with the same order as in the project.
+#[tauri::command]
+pub fn vj_find_media(
+    videos: Vec<VideoAsset>,
+    query: String,
+    kind: MediaKind,
+    favorites: bool,
+) -> Vec<String> {
+    let query = query.trim().to_lowercase();
+    videos
+        .into_iter()
+        .filter(|video| {
+            (!favorites || video.favorite)
+                && (query.is_empty() || video.name.to_lowercase().contains(&query))
+                && match kind {
+                    MediaKind::All => true,
+                    MediaKind::Video | MediaKind::Image => probed(&video.id)
+                        .is_some_and(|probe| probe.still == matches!(kind, MediaKind::Image)),
+                }
+        })
+        .map(|video| video.id)
+        .collect()
+}
+
+/// A separate lightweight preview from the start of the source; does not touch the grid.
+#[tauri::command]
+pub async fn vj_media_hover(
+    app: AppHandle,
+    session: State<'_, SharedSession>,
+    asset: String,
+) -> Result<VideoThumbs> {
+    let cache = video_cache(&app)?;
+    let session = Arc::clone(&session);
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = session
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .video_file(&asset, &cache)?;
+        let made = xhape_video::hover_preview(&path)
+            .map_err(|err| ProjectError::Invalid(format!("{asset}: {err}")))?;
+        Ok(VideoThumbs {
+            width: made.width,
+            height: made.height,
+            count: made.count,
+            seconds: made.seconds,
+            data: format!("data:image/jpeg;base64,{}", BASE64.encode(made.jpeg)),
+        })
+    })
+    .await
+    .map_err(|err| ProjectError::Io(io::Error::other(err)))?
+}
+
 /// What the timeline draws of a video's sound: its waveform, as for an audio file, and its tempo.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]

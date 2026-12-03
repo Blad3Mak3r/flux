@@ -184,6 +184,7 @@ mod tests {
         project.vj.layers[0].transition = 2.0;
         project.vj.layers[0].transition_effect = crate::vj::Blend::Multiply;
         project.videos.push(crate::VideoAsset {
+            favorite: false,
             bpm: None,
             id: "v".into(),
             name: "v".into(),

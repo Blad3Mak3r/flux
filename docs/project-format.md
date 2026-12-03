@@ -38,7 +38,7 @@ transport's `seek` takes a timecode, `timecode.start` included.
 | `meta` | object | Identity and history of the project, see below. |
 | `autosave` | `{ enabled, intervalSeconds }` | Project-owned recovery preferences. Defaults to enabled, every 30 seconds; supported intervals are 15, 30 and 60 seconds. Also saves after 2 seconds without edits. Older projects receive these defaults on migration. |
 | `assets[]` | `{ id, name, file, link?, bpm? }` | `file` is the archive path under `audio/` (the key of the asset; the bytes are there only when `link` is absent). Shared by all timelines; an asset no clip plays is dropped when the last clip using it goes. `bpm` is the tempo found in the audio (or typed by the user), 20 to 400; absent when never detected. Added without a version bump. |
-| `videos[]` | `{ id, name, file, link? }` | The video files (and images) the video tracks and the grid show. `file` is the archive path under `video/`, the key of the asset. Ids share one namespace with `assets` (an audio clip cannot point at a video, nor a video clip at audio), and files are unique across both. A video no clip shows is dropped on save. Absent is an empty list. Added in version 13. |
+| `videos[]` | `{ id, name, file, link? }` | The video files (and images) the video tracks and the grid show. `file` is the archive path under `video/`, the key of the asset. Ids share one namespace with `assets` (an audio clip cannot point at a video, nor a video clip at audio), and files are unique across both. A video no clip shows is dropped on save unless it is marked as a favorite. Absent is an empty list. Added in version 13. |
 | `mode` | `timeline` \| `vj` | The kind of project, chosen when it is created and never changed: a timeline project plays its timelines, a VJ project its VJ grid. Absent is `timeline`. Added in version 14. |
 | `vj` | `{ layers, decks, deck }` | The VJ grid, see [VJ grid](#vj-grid-version-14). Present in a VJ project only; a timeline project with a grid is rejected. Added in version 14. |
 | `timelines[]` | `{ id, name, timecode, tempo, tempoChanges?, markers?, regions?, tracks }` | Never empty. `id` is unique among the timelines; `name` is free text. |
@@ -619,7 +619,7 @@ A VJ show and a cue show are two apps in one, and their `project.json` files hav
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `videos` | as above, plus `bpm?: number` | The videos and images the grid plays, linked by path (`link`) or, in an older show, bundled under `video/`. An optional original tempo (20–400 BPM) belongs to the video asset and is shared by clips referring to it. |
+| `videos` | as above, plus `bpm?: number`, `favorite?: boolean` | The videos and images the grid plays, linked by path (`link`) or, in an older show, bundled under `video/`. An optional original tempo (20–400 BPM) belongs to the video asset and is shared by clips referring to it. `favorite` marks the asset in the VJ media browser, absent when false. |
 | `tempo` | `{ bpm, beatsPerBar, click }` | The show's tempo. |
 | `timecode` | `{ frameRate, start }` | The timecode of the show's internal clock. |
 | `screens`, `composition` | as `output.screens` / `output.composition` | Where the picture goes (Advanced Output). |

@@ -172,6 +172,14 @@ pub fn apply(project: &mut Project, op: VjOp, mut new_id: impl FnMut() -> String
         VjOp::GroupCollapse { group, on } => vj.group_mut(&group)?.collapsed = on,
         VjOp::SetClock { source } => vj.clock = source,
         VjOp::SetLink { on } => vj.link = on,
+        VjOp::ToggleVideoFavorite { asset } => {
+            let video = project
+                .videos
+                .iter_mut()
+                .find(|video| video.id == asset)
+                .ok_or_else(|| ProjectError::Invalid(format!("no video {asset}")))?;
+            video.favorite = !video.favorite;
+        }
         VjOp::SetVideoBpm { asset, value } => {
             let value = value.trim();
             let bpm = if value.is_empty() {

@@ -45,33 +45,38 @@ export const stripOf = (thumbs: Record<string, VideoStrip>, clip: VjClip | undef
   clip?.asset ? thumbs[clip.asset] : undefined;
 
 /** One picture of a video's thumbnail strip, at `position` (0 to 1) of the video, or what a generator draws. */
-export function Thumb({ strip, generator, position = 0.3, children, className }: {
+export function Thumb({ strip, generator, position = 0.3, children, className, animate = false }: {
   strip: VideoStrip | undefined;
   generator?: VjGenerator;
   position?: number;
   children?: ReactNode;
   className?: string;
+  animate?: boolean;
 }) {
   const style: CSSProperties = generator ? swatch(generator) : {};
   const index = strip ? Math.min(strip.count - 1, Math.max(0, Math.floor(position * strip.count))) : 0;
   const shown = strip && !generator;
   return (
     <div className={`vj-thumb${shown ? " fit" : ""} ${className ?? ""}`} style={style}>
-      {shown && <Frame strip={strip} index={index} />}
+      {shown && <Frame strip={strip} index={animate ? 0 : index} animate={animate} />}
       {children}
     </div>
   );
 }
 
 /** Frame `index` of a thumbnail strip at its own aspect: the box that holds it fits it (`.fit`) or covers with it (`.cover`) without stretching it. */
-export function Frame({ strip, index }: { strip: VideoStrip; index: number }) {
+export function Frame({ strip, index, animate = false }: { strip: VideoStrip; index: number; animate?: boolean }) {
   const style = {
     "--a": strip.width / strip.height,
     backgroundImage: `url(${strip.url})`,
     backgroundSize: `${strip.count * 100}% 100%`,
     backgroundPosition: strip.count > 1 ? `${(index / (strip.count - 1)) * 100}% 0` : "0 0",
+    ...(animate && strip.count > 1 ? {
+      animationTimingFunction: `steps(${strip.count}, jump-none)`,
+      animationDuration: `${strip.count * strip.seconds}s`,
+    } : {}),
   } as CSSProperties;
-  return <i className="vj-frame" style={style} />;
+  return <i className={animate && strip.count > 1 ? "vj-frame vj-motion-preview" : "vj-frame"} style={style} />;
 }
 
 export function MediaState({ asset }: { asset: string }) {
