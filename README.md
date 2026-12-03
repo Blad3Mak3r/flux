@@ -6,8 +6,7 @@
 
 **Build the show. Run the show. Trust the clock.**
 
-A desktop app that turns songs, events and cues into one project with a master timecode clock:
-QLab's cue model on a REAPER-style timeline.
+A desktop app that brings songs, events and cues together on a timeline with a master timecode clock.
 
 <p>
   <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-83F300?style=flat-square&labelColor=101820">
@@ -198,6 +197,7 @@ the files below.
 | [Audio routing](docs/audio-routing.md) | Per-track destinations and per-computer interfaces. |
 | [Voice operator](docs/voice-operator.md) | Spoken operator tracks. |
 | [Diagnostics](docs/diagnostics.md) | Logs and the diagnostics export. |
+| [Privacy policy](docs/privacy.md) | Local data and network connections. |
 | [Video and projection mapping](docs/video-output.md) | Video clips, output screens, slices, soft edges and masks. |
 | [Video decoding](docs/video.md) | Why FFmpeg, frame-exact decoding and what building needs. |
 | [Releasing](docs/releasing.md) | Publishing a version and how the app updates itself. |

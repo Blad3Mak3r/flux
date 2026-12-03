@@ -152,6 +152,25 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The website links to fixed names while the updater keeps Tauri's versioned artifacts.
+      - name: Add stable download names
+        run: |
+          mkdir -p release-downloads
+          gh release download "$TAG" --dir release-downloads \
+            --pattern "Xhape_${VERSION}_x64-setup.exe" \
+            --pattern "Xhape_${VERSION}_amd64.AppImage" \
+            --pattern "Xhape_${VERSION}_amd64.deb" \
+            --pattern "Xhape-${VERSION}-1.x86_64.rpm"
+          cp "release-downloads/Xhape_${VERSION}_x64-setup.exe" release-downloads/Xhape-Windows-x64-setup.exe
+          cp "release-downloads/Xhape_${VERSION}_amd64.AppImage" release-downloads/Xhape-Linux-x86_64.AppImage
+          cp "release-downloads/Xhape_${VERSION}_amd64.deb" release-downloads/Xhape-Linux-amd64.deb
+          cp "release-downloads/Xhape-${VERSION}-1.x86_64.rpm" release-downloads/Xhape-Linux-x86_64.rpm
+          gh release upload "$TAG" --clobber \
+            release-downloads/Xhape-Windows-x64-setup.exe \
+            release-downloads/Xhape-Linux-x86_64.AppImage \
+            release-downloads/Xhape-Linux-amd64.deb \
+            release-downloads/Xhape-Linux-x86_64.rpm
+
       # main moves to the version commit only if nothing else landed on it since `prepare`.
       - name: Move main to the version commit
         run: |

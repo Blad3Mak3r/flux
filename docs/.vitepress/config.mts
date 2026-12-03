@@ -39,6 +39,7 @@ export default defineConfig({
           { text: "Per-track audio outputs", link: "/audio-routing" },
           { text: "Voice operator", link: "/voice-operator" },
           { text: "Logging and diagnostics", link: "/diagnostics" },
+          { text: "Privacy policy", link: "/privacy" },
         ],
       },
       {

@@ -170,6 +170,7 @@ export const chrome = {
   "about.update.failed": "The update could not be completed.",
   "about.tagline": "Timecode for live shows: LTC, MTC and cues.",
   "about.links": "Links",
+  "about.privacy": "Privacy policy",
   "about.update.legend": "Updates",
   "about.update.idle": "Check whether a newer version is out.",
   "about.update.desktopOnly": "Updates are available in the desktop app.",
