@@ -134,6 +134,7 @@ Agreed work plans live in `plans/`, one file per area. Before working on an area
 its rules, ids and order; when an item lands or is dropped, update its status in the same pull request.
 
 - VJ mode: [plans/vj-improvements.md](plans/vj-improvements.md).
+- Microsoft Store (MSIX) and the updater channels: [plans/microsoft-store.md](plans/microsoft-store.md).
 
 A plan describes features by what Xhape does or lacks, never by comparison with another product.
 
@@ -160,7 +161,7 @@ A plan describes features by what Xhape does or lacks, never by comparison with 
 - **Releases** (`.github/workflows/release.yml`) are run by hand with a version `X.Y.Z`. `scripts/set-version.mjs` writes it into
   every file that carries it (`package*.json`, `tauri.conf.json`, the Cargo manifests and `Cargo.lock`, the README), so never
   edit a version by hand: run `node scripts/set-version.mjs --check` to see whether they agree. The app updates itself from the
-  `latest.json` the workflow uploads to the GitHub Release (`update_commands.rs`). See [docs/releasing.md](docs/releasing.md).
+  `latest.json` the workflow uploads to the GitHub Release (`src-tauri/src/updater/`; the Store build is updated by the Store). Each release also attaches an unsigned Microsoft Store MSIX (`scripts/msix.mjs`), and the optional `store` input submits it. See [docs/releasing.md](docs/releasing.md).
 
 ## Testing the application
 

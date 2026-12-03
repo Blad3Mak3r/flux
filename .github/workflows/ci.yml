@@ -107,3 +107,8 @@ jobs:
       - run: npm ci
       # A debug build without installers: enough to catch a compile error that only one platform has.
       - run: npm run tauri build -- --debug --no-bundle
+      # Packing the Microsoft Store package catches a manifest or file-list mistake before a release.
+      - name: Pack the MSIX
+        if: runner.os == 'Windows'
+        shell: bash
+        run: node scripts/msix.mjs --target-dir src-tauri/target/debug

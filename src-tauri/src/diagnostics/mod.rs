@@ -95,7 +95,7 @@ fn log_dir(app: &AppHandle) -> Result<PathBuf, DiagnosticsError> {
 pub async fn diagnostics_open_log_dir(app: AppHandle) -> Result<(), DiagnosticsError> {
     let dir = log_dir(&app)?;
     fs::create_dir_all(&dir)?;
-    tauri_plugin_opener::open_path(dir, None::<&str>)
+    tauri_plugin_opener::open_path(xhape_store::real_path(&dir), None::<&str>)
         .map_err(|err| DiagnosticsError::Other(err.to_string()))
 }
 

@@ -40,6 +40,7 @@ xhape-render = { path = "crates/xhape-render" }
 xhape-text = { path = "crates/xhape-text" }
 xhape-link = { path = "crates/xhape-link" }
 xhape-hardware = { path = "crates/xhape-hardware" }
+xhape-store = { path = "crates/xhape-store" }
 tauri = { version = "2", features = ["unstable"] }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2.8.4"

@@ -23,7 +23,7 @@ mod snapshot;
 mod startup;
 mod timecode_in;
 mod transport_commands;
-mod update_commands;
+mod updater;
 mod video_commands;
 mod video_output;
 mod vj_audio;
@@ -62,11 +62,17 @@ pub fn run() {
     graphics::apply_early();
 
     let analysis = analysis::SharedAnalysis::default();
-    tauri::Builder::default()
+    let updater = updater::Updater::detect();
+    let channel = updater.channel();
+    let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .manage(update_commands::PendingUpdate::default())
+        .plugin(tauri_plugin_dialog::init());
+    // Only the GitHub channel builds the Tauri updater: the Store build is updated by the Store.
+    if channel == updater::UpdateChannel::Github {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
+        .manage(updater)
         .manage(graph_commands::Preview::default())
         .manage(graph_commands::Thumbnails::default())
         .manage(commands::SharedSession::default())
@@ -90,6 +96,7 @@ pub fn run() {
             recovery::start(app.handle())?;
             diagnostics::start(app.handle());
             log::info!("{}", graphics::describe());
+            log::info!("updates through the {channel:?} channel");
             if let Err(err) = video_commands::video_cache(app.handle()) {
                 log::warn!("no video cache folder: {err}");
             }
@@ -127,8 +134,10 @@ pub fn run() {
             graph_commands::graph_remove,
             graph_commands::graph_activate,
             graph_commands::graph_deactivate,
-            update_commands::update_check,
-            update_commands::update_install,
+            updater::update_channel,
+            updater::update_check,
+            updater::update_install,
+            updater::update_open_store,
             voice_commands::provider::voice_key_status,
             voice_commands::provider::voice_key_set,
             voice_commands::provider::voice_key_delete,

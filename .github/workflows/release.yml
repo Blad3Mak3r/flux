@@ -6,8 +6,13 @@ name: Release
 #            commits it to a temporary branch, release/vX.Y.Z. main is not touched yet.
 #   build    builds the installers on Windows (NSIS) and Linux (DEB, RPM, AppImage), signs the
 #            updater artifacts and uploads everything, plus latest.json, to a draft Release.
+#            The Windows job also packs the same xhape.exe as an unsigned MSIX for the Microsoft Store
+#            (scripts/msix.mjs) and attaches it to the draft Release, on every release.
 #   publish  once every platform built: moves main to the version commit, publishes the Release
 #            (which creates the tag vX.Y.Z) and deletes the temporary branch.
+#   store    only when the `store` input is on: submits the MSIX to the Microsoft Store (msstore)
+#            after the Release is published. Off by default; otherwise the .msix on the Release is
+#            uploaded to Partner Center by hand.
 #
 # If a build fails, main stays as it was. Run the workflow again with the same version: the branch
 # is replaced and the draft Release is reused. See docs/releasing.md for the one-time setup.
@@ -21,6 +26,11 @@ on:
         type: string
       prerelease:
         description: "Mark the Release as a pre-release (the app does not offer it as an update)"
+        required: false
+        default: false
+        type: boolean
+      store:
+        description: "Submit the MSIX to the Microsoft Store"
         required: false
         default: false
         type: boolean
@@ -131,7 +141,7 @@ jobs:
         with:
           tagName: ${{ env.TAG }}
           releaseName: Xhape ${{ env.TAG }}
-          releaseBody: Installers for Xhape ${{ env.TAG }}. The app checks this Release for updates.
+          releaseBody: Installers for Xhape ${{ env.TAG }}. The app checks this Release for updates. The .msix is the Microsoft Store package (unsigned, for Partner Center), not for direct install.
           releaseDraft: true
           prerelease: ${{ inputs.prerelease }}
           generateReleaseNotes: true
@@ -139,6 +149,40 @@ jobs:
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           args: --bundles ${{ matrix.bundles }}
+
+      # The Microsoft Store package: the same xhape.exe, unsigned (the Store signs it). It goes on
+      # every Release so it can be uploaded to Partner Center by hand.
+      - name: Pack the MSIX
+        if: runner.os == 'Windows'
+        shell: bash
+        run: node scripts/msix.mjs
+
+      # `gh release upload` may not see a draft by tag, so fall back to the upload API by release id.
+      - name: Attach the MSIX to the draft Release
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file="src-tauri/target/msix/Xhape_${VERSION}_x64.msix"
+          name=$(basename "$file")
+          if ! gh release upload "$TAG" "$file" --clobber; then
+            repo="${{ github.repository }}"
+            id=$(gh api "repos/$repo/releases" --paginate --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)
+            [ -n "$id" ] || { echo "::error::No release for $TAG."; exit 1; }
+            old=$(gh api "repos/$repo/releases/$id/assets" --paginate --jq ".[] | select(.name == \"$name\") | .id")
+            for asset in $old; do gh api -X DELETE "repos/$repo/releases/assets/$asset"; done
+            gh api -X POST -H "Content-Type: application/octet-stream" \
+              "https://uploads.github.com/repos/$repo/releases/$id/assets?name=$name" --input "$file"
+          fi
+
+      - name: Keep the MSIX for the Store job
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: msix
+          path: src-tauri/target/msix/Xhape_${{ env.VERSION }}_x64.msix
+          if-no-files-found: error
 
   publish:
     name: Publish v${{ inputs.version }}
@@ -168,3 +212,31 @@ jobs:
 
       - name: Delete the release branch
         run: git push origin --delete "$BRANCH"
+
+  # Optional: submits the package to the Microsoft Store. The first submission is made by hand in
+  # Partner Center. See docs/releasing.md > Microsoft Store.
+  store:
+    name: Submit v${{ inputs.version }} to the Microsoft Store
+    if: inputs.store
+    needs: publish
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: msix
+          path: msix
+
+      - uses: microsoft/microsoft-store-apppublisher@v1.1
+
+      - name: Submit to the Store
+        shell: bash
+        run: |
+          msstore reconfigure --tenantId ${{ secrets.AZURE_AD_TENANT_ID }} --sellerId ${{ secrets.SELLER_ID }} --clientId ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }} --clientSecret ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+          store_id=$(node -p "require('./src-tauri/msix/identity.json').storeId")
+          msstore publish "msix/Xhape_${VERSION}_x64.msix" -id "$store_id"
