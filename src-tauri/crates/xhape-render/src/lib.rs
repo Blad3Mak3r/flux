@@ -883,7 +883,7 @@ impl Screen {
         for (buffer, bank) in self
             .effects
             .iter()
-            .zip(effects.chunks_exact(EFFECTS_BANK_LEN))
+            .zip(effects.as_chunks::<EFFECTS_BANK_LEN>().0)
             .take(if has_routes { 2 } else { 1 })
         {
             self.queue.write_buffer(buffer, 0, &effect_bytes(bank));

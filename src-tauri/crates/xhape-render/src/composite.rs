@@ -125,7 +125,7 @@ pub fn composite_items(
                 }
                 let mut rgba = inner.rgba();
                 let mask = mask.and_then(|index| routes.get(&index).map(Vec::as_slice));
-                for (i, pixel) in rgba.chunks_exact_mut(4).enumerate() {
+                for (i, pixel) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                     let cover = mask.map_or(1.0, |mask| {
                         let at = i * 4;
                         let sample = |channel| tables.linear[usize::from(mask[at + channel])];
