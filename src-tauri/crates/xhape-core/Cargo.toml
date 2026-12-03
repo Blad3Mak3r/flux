@@ -1,6 +1,6 @@
 [package]
 name = "xhape-core"
-version = "0.5.0"
+version = "0.6.0"
 license = "GPL-3.0-or-later"
 description = "Frame rates, timecode maths and the sample clock shared by every Xhape crate"
 edition = "2024"
