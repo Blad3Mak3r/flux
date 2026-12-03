@@ -1099,6 +1099,7 @@ mod tests {
                 .collect(),
             output: (nodes.len() - 1).to_string(),
             comments: Vec::new(),
+            groups: Vec::new(),
             exposed: Vec::new(),
         }
     }
@@ -1572,6 +1573,7 @@ mod tests {
         let mut lib = Library {
             active: [(PatchKind::Mixer, mixer.id.clone())].into_iter().collect(),
             patches: vec![mixer],
+            ..Library::default()
         };
         let post = crate::Post::default().with_graph_mixer(
             &lib,
@@ -2386,6 +2388,7 @@ mod tests {
                 .into_iter()
                 .collect(),
             patches: vec![circle],
+            ..Library::default()
         };
         let post = crate::Post::default().with_graph(
             &lib,

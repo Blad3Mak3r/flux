@@ -151,6 +151,26 @@ Cada uno tiene una entrada **Opacidad**, que puedes conectar, y la imagen se aju
 - Un grafo con un nodo de medios se dibuja por pasadas, como uno con filtros, y cada nodo guarda en la GPU una imagen del tamaño de su origen.
 - La [vista previa](#construye-el-grafo-y-revisa-la-imagen) del editor dibuja el grafo por sí solo, así que nada se reproduce: un nodo **Texto** se dibuja, un nodo **Medio** muestra su imagen (un vídeo en su **Desfase**) y una **Entrada en vivo** muestra su imagen solo mientras un clip ya tiene abierto ese dispositivo. Un archivo sin conexión o un dispositivo no abierto no muestran nada.
 
+## Subgrafos y macros
+
+Un **subgrafo** reúne varios nodos en una caja, para que un grafo grande siga siendo legible. No cambia nada en la imagen: los nodos siguen siendo nodos del grafo, así que los cables, las vistas previas, los controles expuestos, los valores de los clips, las asignaciones y la modulación funcionan como antes.
+
+- Selecciona los nodos y pulsa **Agrupar** (**Ctrl+G**). Usa **Desagrupar** (**Ctrl+Mayús+G**) para deshacer la caja; sus nodos se quedan donde estaban. Ambos son también botones de la barra sobre el lienzo.
+- La caja muestra el nombre del subgrafo y sus entradas y salidas. Las entradas son las que reciben un cable desde fuera (y las entradas de imagen sin cable); las salidas son los nodos que alimentan algo fuera, o la salida del grafo. Conecta cables a los puertos de la caja como a un nodo.
+- Haz doble clic en la caja, o selecciónala y pulsa **Intro**, para **Abrir subgrafo**. Una ruta sobre el lienzo (**Grafo** › el nombre del subgrafo) vuelve atrás, y también **Esc**. Dentro, cada origen exterior aparece como una entrada (**Desde** su nodo) a la izquierda, y los nodos que salen del subgrafo como una salida (**Sale del subgrafo**) a la derecha. Puedes añadir nodos dentro.
+- Los subgrafos no se anidan: un nodo está como mucho en un subgrafo, y hay como máximo 32 por grafo.
+- Cámbiale el nombre en el Inspector (**Nombre del subgrafo**). Mover, copiar, duplicar y eliminar una caja se lleva sus nodos.
+
+Una **macro** es un subgrafo que guardas para reutilizarlo, en este grafo o en cualquier otro del proyecto.
+
+- Selecciona un subgrafo y elige **Guardar como macro…**, ponle un **Nombre de la macro** y pulsa **Guardar macro**. Una macro tiene una sola salida: el subgrafo necesita exactamente un nodo que salga de él (o que sea la salida del grafo), y Xhape lo rechaza con "a macro has one output" en caso contrario. El subgrafo pasa a ser una copia de la macro, marcada **Macro** y su nombre.
+- La lista **Macros** de la barra lateral del editor muestra las macros del proyecto. Cámbiales el nombre allí, o usa **Eliminar macro**: sus copias siguen como subgrafos normales.
+- Para usar una macro, abre **Añadir nodo** y busca: las macros están en **Macros**. Al elegir una se inserta una copia como subgrafo vinculado. Sus nodos cuentan para el límite de 64 nodos del grafo.
+- Las copias están vinculadas. Cuando editas una copia, muestra **Editado**. **Actualizar macro** guarda los cambios de la copia en la macro y actualiza todas las copias en todos los grafos del proyecto. Los controles expuestos, los valores de los clips y las asignaciones de las copias se conservan donde el nodo y la entrada siguen existiendo. Si una actualización dejara algún grafo no válido, Xhape la rechaza y nombra ese grafo.
+- **Desvincular** corta el vínculo, para cambiar una copia por separado.
+
+Las macros viven en el proyecto. **Exportar grafo…** conserva los nodos de una copia de macro, pero el vínculo se pierde al importar el archivo en otro proyecto (la macro en sí no viaja).
+
 ## Referencia de nodos
 
 Todos los nodos por categoría. Las entradas de cada nodo van en el orden del Inspector; una entrada numérica también puede recibir un cable de un nodo numérico. Las entradas de imagen sin cable ven negro transparente. Los colores son luz, como en el resto de Xhape. Los nodos de color trabajan sobre el color sin su transparencia y se la devuelven después. **Umbral**, **Clave de luma** y **Mapa de degradado** leen el brillo del color como las claves de luma de las capas. Una entrada con opciones (una forma de **LFO**, un modo de **Fusión**, un eje de **Espejo**) es un menú en el Inspector; si recibe un cable numérico, se redondea a la opción más cercana.
@@ -322,3 +342,4 @@ Xhape rechaza, con un mensaje que explica el motivo: más de un paso en `PASSES`
 - El editor tiene su propio historial de borrador. Usa **Deshacer** y **Rehacer**, o **Ctrl+Z** y **Ctrl+Mayús+Z**. En macOS, usa **Comando** en lugar de **Ctrl**. El historial de la ventana principal registra los cambios aplicados al proyecto.
 - **Aplicar grafo** añade o actualiza el grafo en el proyecto abierto. Para conservarlo en disco, guarda el proyecto VJ desde la ventana principal.
 - **Exportar grafo…** escribe el grafo válido actual, con los cambios del borrador, en un archivo `.xhapegraph`. **Importar grafo…** abre ese archivo como un borrador nuevo. Aplícalo para añadir un grafo independiente al proyecto actual.
+- Los subgrafos forman parte del grafo y van con él. Las macros forman parte del proyecto: **Aplicar grafo** las conserva, y **Actualizar macro** cambia todos los grafos que tengan una copia (se deshace desde el historial de la ventana principal).

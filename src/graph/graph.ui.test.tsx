@@ -529,3 +529,102 @@ it("shows the draft's pictures on the nodes at a low rate and lets them be hidde
     height.mockRestore();
   }
 });
+
+const pair: GraphPatch = {
+  ...generator,
+  edges: [{ from: "color", to: "circle", input: "image" }],
+  groups: [{ id: "g1", name: "Pair", x: 300, y: 80, nodes: ["circle"] }],
+};
+const topView = {
+  nodes: ["color"],
+  groups: [{
+    id: "g1", name: "Pair", x: 300, y: 80, macro: null, containsOutput: false,
+    inputs: [{ node: "circle", input: "image", name: "image", type: "image" }],
+    outputs: [{ node: "circle", name: "circle", type: "image" }],
+  }],
+  inlets: [], outlets: [],
+  edges: [{ from: { item: "color", node: "color" }, to: { item: "g1", node: "circle", port: "image" } }],
+};
+const innerView = {
+  nodes: ["circle"], groups: [],
+  inlets: [{ id: "inlet:color", source: "color", name: "color", type: "image" }],
+  outlets: [{ id: "outlet:circle", node: "circle" }],
+  edges: [
+    { from: { item: "inlet:color", node: "color" }, to: { item: "circle", node: "circle", port: "image" } },
+    { from: { item: "circle", node: "circle" }, to: { item: "outlet:circle", node: "circle" } },
+  ],
+};
+
+function withSubgraph() {
+  answer("graph_patches", [pair]);
+  answer("graph_view", (args: Record<string, unknown>) => args.scope ? innerView : topView);
+}
+
+it("draws a subgraph as one box with its ports and wires into the member it stands for", async () => {
+  const user = userEvent.setup();
+  withSubgraph();
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  const box = await screen.findByRole("article", { name: "Subgraph: Pair" });
+  expect(within(box).queryByText("Subgraph")).toBeNull();
+  expect(screen.queryByRole("article", { name: "Circle" })).toBeNull();
+  expect(calls("graph_view")[0]).toMatchObject({ scope: null, patch: { id: "generator" } });
+  const input = within(box).getByRole("button", { name: "Image · Image" });
+  expect(input.dataset).toMatchObject({ node: "circle", input: "image", linked: "true" });
+});
+
+it("opens a subgraph with a double click, shows its inlets and outlets, and goes back with Escape", async () => {
+  const user = userEvent.setup();
+  withSubgraph();
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  await user.dblClick(await screen.findByRole("button", { name: /Pair/ }));
+  expect(await screen.findByRole("article", { name: "Circle" })).toBeTruthy();
+  expect(screen.getByRole("article", { name: "From Solid color" })).toBeTruthy();
+  expect(screen.getByRole("article", { name: "Leaves the subgraph" })).toBeTruthy();
+  expect(calls("graph_view").slice(-1)[0]).toMatchObject({ scope: "g1" });
+  const path = screen.getByRole("navigation", { name: "Graph path" });
+  expect(within(path).getByText("Pair")).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(await screen.findByRole("article", { name: "Subgraph: Pair" })).toBeTruthy();
+  expect(screen.queryByRole("navigation", { name: "Graph path" })).toBeNull();
+  await user.dblClick(screen.getByRole("button", { name: /Pair/ }));
+  await user.click(within(await screen.findByRole("navigation", { name: "Graph path" })).getByRole("button", { name: "Graph" }));
+  expect(await screen.findByRole("article", { name: "Subgraph: Pair" })).toBeTruthy();
+});
+
+it("groups the selection with Ctrl+G through the backend", async () => {
+  const user = userEvent.setup();
+  answer("graph_canvas_edit", { patch: pair, selected: ["g1"], clipboard: null });
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  await user.click(within(screen.getByRole("article", { name: "Circle" })).getByRole("button", { name: "Circle" }));
+  await user.keyboard("{Control>}g{/Control}");
+  await waitFor(() => expect(calls("graph_canvas_edit")).toHaveLength(1));
+  expect(calls("graph_canvas_edit")[0]).toMatchObject({ selected: ["circle"], edit: { type: "group", name: "Subgraph" } });
+});
+
+it("lists the project's macros in the node search and inserts the pick", async () => {
+  const user = userEvent.setup();
+  answer("graph_macros", [{ id: "m1", name: "Glow", nodes: [], edges: [], inputs: [], output: "a" }]);
+  answer("graph_canvas_edit", { patch: pair, selected: ["g1"], clipboard: null });
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  await user.type(screen.getByRole("searchbox", { name: "Find a node to add" }), "glo");
+  await user.click(await screen.findByRole("button", { name: "Glow" }));
+  await waitFor(() => expect(calls("graph_canvas_edit")).toHaveLength(1));
+  expect(calls("graph_canvas_edit")[0]).toMatchObject({ edit: { type: "insertMacro", macro: "m1" } });
+});
+
+it("adds a catalog node through the backend, inside the open subgraph", async () => {
+  const user = userEvent.setup();
+  withSubgraph();
+  answer("graph_canvas_edit", { patch: pair, selected: ["new"], clipboard: null });
+  render(<GraphWindow />);
+  await user.click(await screen.findByRole("button", { name: /Shapes/ }));
+  await user.dblClick(await screen.findByRole("button", { name: /Pair/ }));
+  await screen.findByRole("navigation", { name: "Graph path" });
+  await user.click(screen.getAllByRole("button", { name: "Circle" }).filter((b) => b.closest(".graph-catalog"))[0]);
+  await waitFor(() => expect(calls("graph_canvas_edit")).toHaveLength(1));
+  expect(calls("graph_canvas_edit")[0]).toMatchObject({ scope: "g1", edit: { type: "add", kind: "circle" } });
+});

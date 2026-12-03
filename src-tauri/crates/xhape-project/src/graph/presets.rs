@@ -86,6 +86,7 @@ fn cycling(
         edges,
         output: "output".into(),
         comments: Vec::new(),
+        groups: Vec::new(),
         exposed: Vec::new(),
     }
 }
@@ -501,6 +502,7 @@ fn line_weave() -> Patch {
         duration,
         output: "output".into(),
         comments: Vec::new(),
+        groups: Vec::new(),
         exposed: Vec::new(),
         nodes: vec![
             node("time", Time, 48.0, 48.0, &[]),
@@ -562,6 +564,7 @@ fn chromatic_drift() -> Patch {
         duration,
         output: "output".into(),
         comments: Vec::new(),
+        groups: Vec::new(),
         exposed: Vec::new(),
         nodes: vec![
             node("time", Time, 48.0, 48.0, &[]),
@@ -673,6 +676,7 @@ fn feedback_tunnel() -> Patch {
         duration,
         output: "output".into(),
         comments: Vec::new(),
+        groups: Vec::new(),
         exposed: Vec::new(),
         nodes: vec![
             node("time", Time, 48.0, 48.0, &[]),
@@ -773,6 +777,7 @@ fn shader_plasma() -> Patch {
         duration: 12.0,
         output: "output".into(),
         comments: Vec::new(),
+        groups: Vec::new(),
         exposed: vec![
             number("a", "Colour shift", 0.0, 1.0),
             number("b", "Scale", 1.0, 8.0),
@@ -800,6 +805,7 @@ fn effect(id: &str, name: &str, nodes: Vec<Node>, edges: Vec<Edge>) -> Patch {
         edges,
         output: "output".into(),
         comments: Vec::new(),
+        groups: Vec::new(),
         exposed: Vec::new(),
     }
 }
@@ -936,6 +942,7 @@ fn reveal(
         ],
         output: "output".into(),
         comments: Vec::new(),
+        groups: Vec::new(),
         exposed,
     }
 }

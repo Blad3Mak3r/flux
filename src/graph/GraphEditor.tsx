@@ -12,14 +12,15 @@ import { I18nProvider, useT } from "../i18n";
 import { graphPresetLabel } from "../vj/generators";
 import { GraphCanvas, categoryLabel, nodeLabel } from "./GraphCanvas";
 import type { GraphCanvasHandle } from "./GraphCanvas";
-import { DEFAULT_TEXT } from "./GraphMediaFields";
+import { GraphGroupInspector } from "./GraphGroupInspector";
 import { GraphInspector } from "./GraphInspector";
 import { GraphPreview } from "./GraphPreview";
 import {
   graphActivate, graphActive, graphCanvasEdit, graphCatalog, graphCopyPreset, graphDeactivate, graphExport, graphImport, graphKinds,
-  graphConnectable, graphPatches, graphProject, graphRemove, graphSave, graphTemplate,
+  graphConnectable, graphMacroRemove, graphMacroRename, graphMacroSave, graphMacros, graphPatches, graphProject, graphRemove, graphSave, graphTemplate,
 } from "./api";
-import type { GraphCanvasEdit, GraphClipboard, GraphKind, GraphNodeType, GraphPatch } from "./api";
+import type { GraphCanvasEdit, GraphClipboard, GraphKind, GraphMacro, GraphNodeType, GraphPatch } from "./api";
+import { useScopeView } from "./scopeView";
 import "./graph.css";
 
 interface Draft {
@@ -63,6 +64,12 @@ export function GraphEditor() {
   const [error, setError] = useState("");
   const [leave, setLeave] = useState<LeaveRequest | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [macros, setMacros] = useState<GraphMacro[]>([]);
+  const [macroToDelete, setMacroToDelete] = useState<GraphMacro | null>(null);
+  /** The subgraph being edited, and the graph it is of (a different graph always starts at the top level). */
+  const [inside, setInside] = useState<{ patch: string; group: string } | null>(null);
+  /** Whether the canvas was just entered or left, so it takes the keyboard focus. */
+  const navigated = useRef(false);
   const close = useRef<Action>(() => undefined);
   const closeRequest = useRef<(id: string) => void>(() => undefined);
   const history = useRef<(direction: HistoryDirection) => void>(() => undefined);
@@ -80,9 +87,10 @@ export function GraphEditor() {
       const version = ++request;
       try {
         const id = await graphProject();
-        const [patches, active] = id ? await Promise.all([graphPatches(), graphActive()]) : [[], {}] as const;
+        const [patches, active, found] = id ? await Promise.all([graphPatches(), graphActive(), graphMacros()]) : [[], {}, []] as const;
         if (disposed || version !== request) return;
         setLibrary({ id, patches: [...patches], active });
+        setMacros([...(found ?? [])]);
       } catch (err) {
         if (!disposed && version === request) setError(String(err));
       }
@@ -90,6 +98,7 @@ export function GraphEditor() {
     const subscriptions = [
       listen("graph-patches-changed", () => void refresh()),
       listen("graph-project-loaded", () => void refresh()),
+      listen<GraphMacro[]>("graph-macros-changed", ({ payload }) => setMacros(payload ?? [])),
       listen<{ id: string }>("graph-close-request", ({ payload }) => closeRequest.current(payload.id)),
       getCurrentWindow().onCloseRequested((event) => {
         event.preventDefault();
@@ -131,7 +140,12 @@ export function GraphEditor() {
   const patch = current?.patch;
   const dirty = !!current && current.patch !== current.base;
   const selected = selection.filter((id) =>
-    patch?.nodes.some((node) => node.id === id) || patch?.comments?.some((comment) => comment.id === id));
+    patch?.nodes.some((node) => node.id === id) || patch?.comments?.some((comment) => comment.id === id)
+    || patch?.groups?.some((group) => group.id === id));
+  const scope = (inside?.patch === patch?.id && patch?.groups?.find((group) => group.id === inside?.group)?.id) || null;
+  const view = useScopeView(patch, scope, macros);
+  const selectedGroups = selected.filter((id) => patch?.groups?.some((group) => group.id === id));
+  const group = selected.length === 1 ? patch?.groups?.find((item) => item.id === selected[0]) : undefined;
   const node = selected.length === 1 ? patch?.nodes.find((item) => item.id === selected[0]) : undefined;
   const comment = selected.length === 1 ? patch?.comments?.find((item) => item.id === selected[0]) : undefined;
   const active = patch && library?.active[patch.kind] === patch.id;
@@ -161,6 +175,7 @@ export function GraphEditor() {
     setError("");
     setPreviewing(true);
     setShowInput(false);
+    navigated.current = false;
   }
 
   function protect(action: Action) {
@@ -233,9 +248,7 @@ export function GraphEditor() {
     if (!patch) return;
     const { x, y } = canvas.current?.insertionPoint() ?? { x: 42, y: 42 };
     const offset = patch.nodes.filter((item) => Math.abs(item.x - x) < 85 && Math.abs(item.y - y) < 100).length * 36;
-    const id = crypto.randomUUID();
-    update({ nodes: [...patch.nodes, { id, kind, x: x + offset, y: y + offset, values: {}, ...(kind === "text" && { media: DEFAULT_TEXT }) }] });
-    setSelected([id]);
+    editCanvas({ type: "add", kind, x: x + offset, y: y + offset }, []);
   }
 
   /** Sets (or, as `undefined`, clears) the value of a node's input; the changes of one `gesture` are one step of history. */
@@ -253,13 +266,52 @@ export function GraphEditor() {
   function editCanvas(edit: GraphCanvasEdit, ids = selected) {
     if (!current || leave || confirmDelete) return;
     void run(async () => {
-      const result = await graphCanvasEdit(current.patch, ids, edit);
+      const result = await graphCanvasEdit(current.patch, ids, edit, scope);
       if (result.patch) {
         if (JSON.stringify(result.patch) !== JSON.stringify(current.patch)) update(result.patch, current);
         setSelected(result.selected);
       }
       if (result.clipboard) setClipboard(result.clipboard);
     });
+  }
+
+  function enter(id: string) {
+    if (!patch) return;
+    navigated.current = true;
+    setError("");
+    setInside({ patch: patch.id, group: id });
+    setSelected([]);
+  }
+
+  function goBack() {
+    navigated.current = true;
+    setError("");
+    setInside(null);
+    setSelected(scope ? [scope] : []);
+  }
+
+  function groupSelection() {
+    if (scope === null && selected.length) editCanvas({ type: "group", name: t("graph.subgraph") });
+  }
+
+  function ungroupSelection() {
+    if (scope === null && selectedGroups.length) editCanvas({ type: "ungroup" });
+  }
+
+  /** What Save as macro and Update macro do: the library changes in the project, and the draft answers with its copies brought up to date. */
+  function saveMacro(id: string, name: string) {
+    const draftNow = current;
+    if (!draftNow || !library?.id || !canSave) return;
+    void run(async () => {
+      const saved = await graphMacroSave(draftNow.patch, id, name, library.id!);
+      setMacros(saved.macros);
+      if (JSON.stringify(saved.patch) !== JSON.stringify(draftNow.patch)) update(saved.patch, draftNow);
+    });
+  }
+
+  function insertMacro(id: string) {
+    const point = canvas.current?.insertionPoint() ?? { x: 42, y: 42 };
+    editCanvas({ type: "insertMacro", macro: id, ...point }, []);
   }
 
   function pasteSelection() {
@@ -275,10 +327,12 @@ export function GraphEditor() {
     const modifier = event.ctrlKey || event.metaKey;
     if (!modifier && key === "delete" && selected.length) editCanvas({ type: "delete" });
     else if (modifier && key === "a" && patch) {
-      setSelected([...patch.nodes, ...(patch.comments ?? [])].map(({ id }) => id));
+      setSelected(view && scope === null ? [...view.nodes, ...view.groups.map(({ id }) => id), ...(patch.comments ?? []).map(({ id }) => id)]
+        : view ? view.nodes : []);
     } else if (modifier && key === "c" && selected.length) editCanvas({ type: "copy" });
     else if (modifier && key === "v" && clipboard) pasteSelection();
     else if (modifier && key === "d" && selected.length) editCanvas({ type: "duplicate" });
+    else if (modifier && key === "g") { if (event.shiftKey) ungroupSelection(); else groupSelection(); }
     else return;
     event.preventDefault();
   }
@@ -288,6 +342,8 @@ export function GraphEditor() {
   const catalog = [...types.values()].filter(({ kind, patchKinds }) =>
     patch && (!patchKinds?.length || patchKinds.includes(patch.kind))
     && nodeLabel(t, kind).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+
+  const foundMacros = patch ? macros.filter(({ name }) => name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) : [];
 
   return (
     <main className="graph-editor" aria-labelledby="graph-title">
@@ -345,6 +401,31 @@ export function GraphEditor() {
               })}>{t("graph.import")}</button>
             </div>
           </section>
+          {library?.id && (
+            <section aria-labelledby="graph-macros-title">
+              <h2 id="graph-macros-title">{t("graph.macros")}</h2>
+              {macros.length ? (
+                <ul className="graph-macros">
+                  {macros.map((item) => (
+                    <li key={item.id}>
+                      <input aria-label={t("graph.macroName")} defaultValue={item.name} key={item.name} maxLength={128} disabled={busy}
+                        onBlur={(event) => {
+                          const name = event.currentTarget.value.trim();
+                          if (!name) event.currentTarget.value = item.name;
+                          else if (name !== item.name) void run(async () => setMacros(await graphMacroRename(item.id, name, library.id!)));
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") event.currentTarget.blur();
+                          else if (event.key === "Escape") { event.currentTarget.value = item.name; event.currentTarget.blur(); }
+                        }} />
+                      <button type="button" className="button danger" disabled={busy}
+                        aria-label={`${t("graph.deleteMacro")}: ${item.name}`} onClick={() => setMacroToDelete(item)}>{t("graph.deleteMacro")}</button>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p>{t("graph.macrosEmpty")}</p>}
+            </section>
+          )}
           {presets.length > 0 && (
             <section aria-labelledby="graph-preset-title">
               <h2 id="graph-preset-title">{t("graph.builtInPresets")}</h2>
@@ -367,7 +448,7 @@ export function GraphEditor() {
               <h2 id="graph-catalog-title">{t("graph.addNode")}</h2>
               <input type="search" aria-label={t("graph.search")} placeholder={t("graph.search")} value={query}
                 onChange={(event) => setQuery(event.currentTarget.value)} />
-              {catalog.length ? <ul className="graph-catalog">
+              {catalog.length || foundMacros.length ? <ul className="graph-catalog">
                 {catalog.map(({ kind, category }, index) => <Fragment key={kind}>
                   {category !== catalog[index - 1]?.category && <li role="presentation" className="graph-catalog-group">{categoryLabel(t, category)}</li>}
                   <li>
@@ -376,6 +457,10 @@ export function GraphEditor() {
                     </button>
                   </li>
                 </Fragment>)}
+                {foundMacros.length > 0 && <li role="presentation" className="graph-catalog-group">{t("graph.macros")}</li>}
+                {foundMacros.map((item) => <li key={item.id}>
+                  <button type="button" className="button" disabled={busy || scope !== null} onClick={() => insertMacro(item.id)}>{item.name}</button>
+                </li>)}
               </ul> : <p>{t("graph.noNodes")}</p>}
             </section>
           )}
@@ -390,18 +475,30 @@ export function GraphEditor() {
                   aria-keyshortcuts="Control+V Meta+V" onClick={pasteSelection}>{t("graph.pasteSelection")}</button>
                 <button type="button" className="button" disabled={busy || !selected.length}
                   aria-keyshortcuts="Control+D Meta+D" onClick={() => editCanvas({ type: "duplicate" })}>{t("graph.duplicateSelection")}</button>
+                <button type="button" className="button" disabled={busy || scope !== null || !selected.length}
+                  aria-keyshortcuts="Control+G Meta+G" onClick={groupSelection}>{t("graph.group")}</button>
+                <button type="button" className="button" disabled={busy || scope !== null || !selectedGroups.length}
+                  aria-keyshortcuts="Control+Shift+G Meta+Shift+G" onClick={ungroupSelection}>{t("graph.ungroup")}</button>
                 <button type="button" className="button" disabled={busy || selected.length < 2}
                   onClick={() => editCanvas({ type: "align", vertical: true })}>{t("graph.alignLeft")}</button>
                 <button type="button" className="button" disabled={busy || selected.length < 2}
                   onClick={() => editCanvas({ type: "align", vertical: false })}>{t("graph.alignTop")}</button>
                 <button type="button" className="button" disabled={busy || !selected.length}
                   aria-keyshortcuts="Delete" onClick={() => editCanvas({ type: "delete" })}>{t("graph.deleteSelection")}</button>
-                <button type="button" className="button" disabled={busy} onClick={() => {
+                <button type="button" className="button" disabled={busy || scope !== null} onClick={() => {
                   const point = canvas.current?.insertionPoint() ?? { x: 42, y: 42 };
                   editCanvas({ type: "addComment", ...point });
                 }}>{t("graph.addComment")}</button>
               </div>
-              <GraphCanvas key={patch.id} ref={canvas} patch={patch} types={types} selected={selected} select={setSelected}
+              {scope !== null && (
+                <nav className="graph-path" aria-label={t("graph.path")}>
+                  <button type="button" className="button" onClick={goBack}>{t("graph.pathRoot")}</button>
+                  <span aria-hidden="true">›</span>
+                  <span aria-current="page">{patch.groups?.find((item) => item.id === scope)?.name}</span>
+                </nav>
+              )}
+              <GraphCanvas key={`${patch.id}:${scope ?? ""}`} ref={canvas} patch={patch} view={view} scope={scope}
+                open={enter} back={goBack} autoFocus={navigated.current} types={types} selected={selected} select={setSelected}
                 move={(ids, dx, dy) => editCanvas({ type: "move", dx, dy }, ids)}
                 connect={(edge) => { if (!working.current) update({
                   edges: [...patch.edges.filter((item) => item.to !== edge.to || item.input !== edge.input), edge],
@@ -454,7 +551,15 @@ export function GraphEditor() {
                     update({ comments: patch.comments?.map((item) => item.id === comment.id ? { ...item, text } : item) });
                   }} />
               </label>
-            ) : selected.length > 1 ? <p role="status">{t("graph.selectionCount", { count: selected.length })}</p> : (
+            ) : selected.length > 1 ? <p role="status">{t("graph.selectionCount", { count: selected.length })}</p> : group ? (
+              <GraphGroupInspector key={group.id} group={group} macro={view?.groups.find(({ id }) => id === group.id)?.macro ?? null}
+                busy={busy} canSave={canSave}
+                rename={(name) => editCanvas({ type: "renameGroup", group: group.id, name })}
+                open={() => enter(group.id)}
+                ungroup={ungroupSelection}
+                saveMacro={(name) => saveMacro(group.id, name)}
+                unlink={() => editCanvas({ type: "unlink", group: group.id })} />
+            ) : (
             <GraphInspector patch={patch} node={node} definition={node && types.get(node.kind)} defaultShader={defaultShader}
               setMedia={(media) => {
                 if (!node || working.current) return;
@@ -519,6 +624,13 @@ export function GraphEditor() {
           if (!current?.base || !library?.id) return;
           const { base } = current;
           void run(async () => { await graphRemove(base.id, base, library.id!); openDraft(null); });
+        }} />
+      <ConfirmDialog open={!!macroToDelete} title={t("graph.deleteMacro")} body={t("graph.deleteMacroBody")}
+        detail={macroToDelete?.name} confirmLabel={t("graph.deleteMacro")} onCancel={() => setMacroToDelete(null)}
+        onConfirm={() => {
+          const doomed = macroToDelete;
+          setMacroToDelete(null);
+          if (doomed && library?.id) void run(async () => setMacros(await graphMacroRemove(doomed.id, library.id!)));
         }} />
       <MenuHost />
     </main>

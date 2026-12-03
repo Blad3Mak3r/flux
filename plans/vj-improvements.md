@@ -15,7 +15,7 @@ working plan for VJ improvements: every agent (Claude Code, Codex) and every con
 
 ## Already done (do not propose again)
 
-Graph Editor phases A–G (macros and subgraphs still open, see F17), the grid clip loader (PR #214), streamed clip
+Graph Editor phases A–G (with subgraphs and macros, F17), the grid clip loader (PR #214), streamed clip
 sound, clip context menu, SVG media, Outline and Chaser generators, NV12/P010 textures on d3d11va (zero-copy D3D12
 postponed). Workers/OffscreenCanvas for monitors were studied and rejected.
 
@@ -54,7 +54,7 @@ postponed). Workers/OffscreenCanvas for monitors were studied and rejected.
 | F14 | Nested groups, moving a group, modulating a group. | Not supported (`docs/vj-mode.md:187`). | | open |
 | F15 | Random play direction for a clip. | Forward, reverse, pause. | | open |
 | F16 | Controller preset library. | APC40 / APC mini colours only. | | open |
-| F17 | Graph Editor macros and subgraphs. | Pending from the Graph Editor phases. | | open |
+| F17 | Graph Editor macros and subgraphs. | Nodes can be grouped into subgraphs, and a subgraph saved as a macro that is inserted as linked copies and updated everywhere. | Subgraphs group nodes of a flat patch; macros are linked copies kept in the project library. | done ([#249](https://github.com/Blad3Mak3r/xhape/pull/249)) |
 
 ## 3. Performance
 

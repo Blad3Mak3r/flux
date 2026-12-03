@@ -5,8 +5,8 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 use uuid::Uuid;
 use xhape_project::graph::{
-    Library, Node, NodeKind, Patch, PatchKind, Spec, effect_presets, generator_presets, invalid,
-    mixer_presets,
+    CanvasEdit, CanvasEditResult, Library, Macro, Node, NodeKind, Patch, PatchKind, ScopeView,
+    Spec, effect_presets, generator_presets, invalid, mixer_presets,
 };
 use xhape_project::{ProjectMode, Result, Session};
 
@@ -72,6 +72,7 @@ pub fn graph_template(kind: PatchKind) -> Patch {
         duration: xhape_project::vj::DEFAULT_DURATION,
         output: node.id.clone(),
         comments: Vec::new(),
+        groups: Vec::new(),
         exposed: Vec::new(),
         nodes: vec![node],
         edges: Vec::new(),
@@ -143,13 +144,117 @@ pub fn graph_validate(patch: Patch) -> Result<()> {
     xhape_render::validate_graph(&patch)
 }
 
+/// The macros of the open VJ project's graph library.
+async fn project_macros(session: &SharedSession) -> Result<Vec<Macro>> {
+    run(session, |s| {
+        Ok(s.grid_ref()
+            .map(|vj| vj.graphs.macros.clone())
+            .unwrap_or_default())
+    })
+    .await
+}
+
 #[tauri::command]
-pub fn graph_canvas_edit(
+pub async fn graph_canvas_edit(
+    session: State<'_, SharedSession>,
     patch: Patch,
     selected: Vec<String>,
-    edit: xhape_project::graph::CanvasEdit,
-) -> Result<xhape_project::graph::CanvasEditResult> {
-    patch.edit_canvas(selected, edit)
+    edit: CanvasEdit,
+    scope: Option<String>,
+) -> Result<CanvasEditResult> {
+    // The library is only asked for by an edit that inserts a macro: a drag must not copy it.
+    let macros = if edit.macro_id().is_some() {
+        project_macros(&session).await?
+    } else {
+        Vec::new()
+    };
+    patch.edit_canvas_in(selected, edit, &macros, scope.as_deref())
+}
+
+/// What the canvas draws of the draft: its top level, or the inside of the subgraph `scope`.
+#[tauri::command]
+pub async fn graph_view(
+    session: State<'_, SharedSession>,
+    patch: Patch,
+    scope: Option<String>,
+) -> Result<ScopeView> {
+    let macros = project_macros(&session).await?;
+    patch.view(scope.as_deref(), &macros)
+}
+
+#[tauri::command]
+pub async fn graph_macros(session: State<'_, SharedSession>) -> Result<Vec<Macro>> {
+    project_macros(&session).await
+}
+
+/// A draft and the project's macros, as a macro command answers.
+#[derive(Serialize)]
+pub struct MacroSaved {
+    patch: Patch,
+    macros: Vec<Macro>,
+}
+
+/// Makes the subgraph `group` of the draft a macro, or updates the one it is linked to.
+#[tauri::command]
+pub async fn graph_macro_save(
+    session: State<'_, SharedSession>,
+    app: AppHandle,
+    mut patch: Patch,
+    group: String,
+    name: String,
+    project_id: Option<String>,
+) -> Result<MacroSaved> {
+    run(&session, move |session| {
+        let mut macros = Vec::new();
+        change(session, &app, project_id, |library| {
+            library.save_macro(&mut patch, &group, name)?;
+            macros.clone_from(&library.macros);
+            Ok(())
+        })?;
+        Ok(MacroSaved { patch, macros })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn graph_macro_rename(
+    session: State<'_, SharedSession>,
+    app: AppHandle,
+    id: String,
+    name: String,
+    project_id: Option<String>,
+) -> Result<Vec<Macro>> {
+    run(&session, move |session| {
+        change(session, &app, project_id, |library| {
+            library.rename_macro(&id, name)
+        })?;
+        Ok(macros_of(session))
+    })
+    .await
+}
+
+/// Removes a macro; the copies of it stay as plain subgraphs.
+#[tauri::command]
+pub async fn graph_macro_remove(
+    session: State<'_, SharedSession>,
+    app: AppHandle,
+    id: String,
+    project_id: Option<String>,
+) -> Result<Vec<Macro>> {
+    run(&session, move |session| {
+        change(session, &app, project_id, |library| {
+            library.remove_macro(&id)
+        })?;
+        Ok(macros_of(session))
+    })
+    .await
+}
+
+fn macros_of(session: &Session) -> Vec<Macro> {
+    session
+        .grid_ref()
+        .map(|vj| vj.graphs.macros.clone())
+        .unwrap_or_default()
 }
 
 /// The kinds of node that can be added with the output of `from` wired into them, for the search
@@ -160,7 +265,8 @@ pub fn graph_connectable(patch: Patch, from: String) -> Result<Vec<NodeKind>> {
 }
 
 #[tauri::command]
-pub async fn graph_import(path: PathBuf) -> Result<Patch> {
+pub async fn graph_import(session: State<'_, SharedSession>, path: PathBuf) -> Result<Patch> {
+    let macros = project_macros(&session).await?;
     file_job(move || {
         let mut patch = if is_isf(&path) {
             read_isf(&path)?
@@ -169,6 +275,7 @@ pub async fn graph_import(path: PathBuf) -> Result<Patch> {
         };
         xhape_render::validate_graph(&patch)?;
         patch.id = Uuid::new_v4().to_string();
+        patch.strip_dangling_links(&macros);
         Ok(patch)
     })
     .await
@@ -268,6 +375,7 @@ fn change(
         xhape_render::validate_graph_library(&project.vj.graphs)
     })?;
     let _ = app.emit("graph-patches-changed", &state.project.vj.graphs.patches);
+    let _ = app.emit("graph-macros-changed", &state.project.vj.graphs.macros);
     let _ = app.emit("graph-project-changed", &state);
     Ok(())
 }
@@ -276,7 +384,7 @@ fn change(
 pub async fn graph_save(
     session: State<'_, SharedSession>,
     app: AppHandle,
-    patch: Patch,
+    mut patch: Patch,
     expected: Option<Patch>,
     project_id: Option<String>,
 ) -> Result<Patch> {
@@ -295,6 +403,7 @@ pub async fn graph_save(
     }
     run(&session, move |session| {
         change(session, &app, project_id, |library| {
+            patch.strip_dangling_links(&library.macros);
             let current = library.patches.iter_mut().find(|p| p.id == patch.id);
             if current.as_deref() != expected.as_ref() {
                 return Err(invalid("the graph changed while you were editing it"));

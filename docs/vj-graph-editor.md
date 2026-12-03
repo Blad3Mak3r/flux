@@ -147,6 +147,26 @@ Each has an **Opacity** input, which you can wire, and the picture is fitted int
 - A graph with a media node is drawn in passes, like one with filters, and each node keeps a picture on the GPU the size of its source.
 - The [graph preview](#build-and-preview) in the editor draws the graph by itself, so nothing plays: a **Text** node is drawn, a **Media** node shows its picture (a video at its **Offset**), and a **Live input** shows its picture only while a clip already has that device open. A file that is offline or a device that is not open shows nothing.
 
+## Subgraphs and macros
+
+A **subgraph** gathers some nodes into one box, so a big graph stays readable. It changes nothing in the picture: the nodes are still the graph's own nodes, so wires, previews, exposed controls, clip values, mappings and modulation work as before.
+
+- Select the nodes and press **Group** (**Ctrl+G**). Use **Ungroup** (**Ctrl+Shift+G**) to dissolve the box; its nodes stay where they were. Both are also buttons in the toolbar above the canvas.
+- The box shows the subgraph's name and its inputs and outputs. The inputs are the ones wired from outside (and the image inputs left unwired); the outputs are the nodes that feed something outside, or the graph output. Wire to the ports of the box as you would to a node.
+- Double-click the box, or select it and press **Enter**, to **Open subgraph**. A breadcrumb above the canvas (**Graph** › the subgraph's name) goes back, and so does **Esc**. Inside, each outside source appears as an entry (**From** its node) on the left, and the nodes that leave the subgraph as an exit (**Leaves the subgraph**) on the right. You can add nodes inside.
+- Subgraphs do not nest: a node is in one subgraph at most, and there are at most 32 per graph.
+- Rename it in the Inspector (**Subgraph name**). Moving, copying, duplicating and deleting a box carry its nodes with it.
+
+A **macro** is a subgraph you keep to use again, in this graph or in any other graph of the project.
+
+- Select a subgraph and choose **Save as macro…**, give it a **Macro name** and press **Save macro**. A macro has one output: the subgraph needs exactly one node that leaves it (or is the graph output), and Xhape refuses with "a macro has one output" otherwise. The subgraph becomes a copy of the macro, marked **Macro** and its name.
+- The **Macros** list in the editor sidebar shows the project's macros. Rename one there, or **Delete macro**: its copies stay as plain subgraphs.
+- To use a macro, open **Add node** and search: the macros are under **Macros**. Picking one inserts a copy as a linked subgraph. Its nodes count towards the graph's 64-node limit.
+- Copies are linked. When you edit a copy, it shows **Edited**. **Update macro** saves the copy's changes to the macro and updates every copy in every graph of the project. Exposed controls, clip values and mappings of the copies are kept where the node and input still exist. If an update would make any graph invalid, Xhape refuses it and names that graph.
+- **Unlink** cuts the link, so you can change one copy on its own.
+
+Macros live in the project. **Export graph…** keeps the nodes of a macro copy, but the link is dropped when the file is imported into another project (the macro itself does not travel).
+
 ## Node reference
 
 Every node by category. A node's own inputs are listed in the order of the Inspector; a number input can instead take a wire from a number node. Image inputs left unwired see transparent black. Colours are light, as in the rest of Xhape. The colour nodes work on the colour without its transparency and put it back afterwards. **Threshold**, **Luma key** and **Gradient map** read the brightness of the colour as the layer luma keys do. An input that offers a choice (an **LFO** shape, a **Blend** mode, a **Mirror** axis) is a menu in the Inspector; wired from a number, it is rounded to the nearest option.
@@ -318,3 +338,4 @@ Xhape refuses, with a message that says why: more than one pass in `PASSES`, `PE
 - The editor has its own draft history. Use **Undo** and **Redo**, or **Ctrl+Z** and **Ctrl+Shift+Z**. On macOS, use **Command** in place of **Ctrl**. The main VJ window's history records applied project changes.
 - **Apply graph** adds or updates the graph in the open project. To keep it on disk, save the VJ project from the main window.
 - **Export graph…** writes the current valid graph, including draft edits, to a `.xhapegraph` file. **Import graph…** opens that file as a new draft. Apply it to add a separate graph to the current project.
+- Subgraphs are part of the graph and go with it. Macros are part of the project: **Apply graph** keeps them, and **Update macro** changes every graph that has a copy (undo it from the main window's history).

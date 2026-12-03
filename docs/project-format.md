@@ -611,6 +611,18 @@ A VJ show and a cue show are two apps in one, and their `project.json` files hav
 | `layers`, `decks`, `deck`, `clock` | as `vj.*` below | The grid. |
 | `graphs` | `{ patches, active }` | The project's graph library, absent when empty. A patch has `{ id, name, kind, duration, nodes, edges, output }`. The `kind` is `generator`, `effect` or `mixer`. Nodes have `{ id, kind, x, y, values, code?, media? }`, edges have `{ from, to, input }` and `output` is the id of the image node drawn. The filter nodes (`blur`, `bloom`, `edges`, `sharpen`, `feedback`, `trails`) belong to generator and effect patches only, and at most 8 of them can reach the output (see [the graph editor](./vj-graph-editor.md#filters-and-feedback)). The `shader` node draws with WGSL kept in its `code` (at most 32 KB, absent runs the node's built-in example); no other node has `code`, and the code must define `fn shade(...)` and hold no `@` attribute or `override` (see [Shader code](./vj-graph-editor.md#shader-code)). The media nodes (`media`, `liveInput`, `text`) belong to generator patches only, at most 4 reach the output, and each holds in `media` what it shows, which must match its kind: `{ "type": "asset", "asset": <id of Project.videos> }`, `{ "type": "live", "device": <name> }` or `{ "type": "text", text, font, size, colour, align }` (the `Text` generator's fields; `size` is a fraction of the picture's height). A node with no `media`, an asset the project lacks (an exported `.xhapegraph` keeps the id as it is) or a device that is not there shows nothing, never an error; a `media` node's `speed` and `offset` cannot be wired (see [Media in graphs](./vj-graph-editor.md#media-in-graphs)). Added without a version bump: an older build refuses the unknown node kind. `active.mixer`, when present, is the mixer patch the composition uses to blend layers. The `transition` node belongs to mixer patches only. Three mixer patches are built in and need no entry in `patches`: `builtin/wipe`, `builtin/noise-dissolve` and `builtin/circle-reveal` (the ids `builtin/...` are reserved). A layer, a group or a transition names a mixer patch by id (see `vj.layers[].mixer`). |
 
+A patch may also hold `groups`, absent when empty: subgraphs, each `{ id, name, x, y, nodes, macro? }`. A group
+only draws a box around real nodes of the flat patch, so the renderer and every reference by node id are unaffected.
+`nodes` lists member node ids (at least one, each in no other group: groups do not nest), `x` and `y` place the box on
+the top-level canvas, and the ids are unique text that clash with no node or comment id (at most 32 groups). `macro` is
+the id of the library macro the group is a linked copy of; a link to a missing macro is dropped as a plain subgraph. The
+members of a linked copy stand for the macro's nodes: the member whose id is the macro node's id, or
+`"<group>~<macro node id>"` for copies inserted from the library. The library may hold `macros`, absent when empty (at
+most 64): `{ id, name, nodes, edges, inputs, output }`, a reusable subgraph with its own node ids, edges only between
+its nodes, `inputs` as `{ node, input, name }` (a member input no inner edge feeds, with a unique non-empty `name`) and
+`output`, the one node whose result leaves it. Updating a macro re-syncs every linked copy in every patch, and is
+refused if a patch would become invalid. An exported `.xhapegraph` keeps the groups but drops their `macro` link.
+
 A generator graph's `duration` gives new clips their initial length in seconds, from 0.1 to 3600. When absent it
 defaults to 10 seconds. A placed clip stores its own duration independently. Effect and mixer patches ignore this field.
 

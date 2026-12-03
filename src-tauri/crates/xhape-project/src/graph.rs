@@ -7,13 +7,19 @@ use crate::vj::{DEFAULT_DURATION, MAX_DURATION, MIN_DURATION};
 use crate::{ProjectError, Result};
 
 mod edit;
+mod groups;
+mod macros;
 mod presets;
 pub mod shader;
 pub use edit::{CanvasEdit, CanvasEditResult};
+pub use groups::{Group, GroupBox, Inlet, MacroTag, Outlet, Port, ScopeView, ViewEdge, ViewEnd};
+pub use macros::{Macro, MacroInput};
 pub use presets::{effect_presets, generator_presets, mixer_presets};
 
 const MAX_NODES: usize = 64;
 const MAX_PATCHES: usize = 64;
+const MAX_GROUPS: usize = 32;
+const MAX_MACROS: usize = 64;
 const MAX_COORDINATE: f32 = 100_000.0;
 pub const MAX_EXPOSED_INPUTS: usize = 32;
 /// Most filter nodes a graph can use; each one renders its input in a pass of its own.
@@ -36,6 +42,9 @@ pub struct Library {
     pub patches: Vec<Patch>,
     #[serde(default)]
     pub active: BTreeMap<PatchKind, String>,
+    /// Reusable subgraphs; a patch's linked subgraph is a copy of one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub macros: Vec<Macro>,
 }
 
 impl Library {
@@ -63,7 +72,7 @@ impl Library {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.patches.is_empty() && self.active.is_empty()
+        self.patches.is_empty() && self.active.is_empty() && self.macros.is_empty()
     }
 
     /// The exposed input of the generator, effect or mixer graph `patch` that `key` names.
@@ -86,6 +95,16 @@ impl Library {
                 return Err(invalid("duplicate graph patch ID"));
             }
             patch.order()?;
+        }
+        if self.macros.len() > MAX_MACROS {
+            return Err(invalid("too many graph macros"));
+        }
+        let mut macros = BTreeSet::new();
+        for item in &self.macros {
+            if !macros.insert(&item.id) {
+                return Err(invalid("duplicate graph macro ID"));
+            }
+            item.check()?;
         }
         for (&kind, id) in &self.active {
             if kind != PatchKind::Mixer {
@@ -115,6 +134,9 @@ pub struct Patch {
     pub comments: Vec<Comment>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub exposed: Vec<ExposedInput>,
+    /// Subgraphs: nodes drawn as one box. They change nothing in the picture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<Group>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -200,6 +222,8 @@ struct RawPatch {
     comments: Vec<Comment>,
     #[serde(default)]
     exposed: Vec<RawExposed>,
+    #[serde(default)]
+    groups: Vec<Group>,
 }
 
 #[derive(Deserialize)]
@@ -259,6 +283,7 @@ impl From<RawPatch> for Patch {
             output: raw.output,
             comments: raw.comments,
             exposed,
+            groups: raw.groups,
         }
     }
 }
@@ -357,6 +382,48 @@ impl NodeMedia {
 }
 
 impl Node {
+    /// Whether its id, position and values are in range.
+    pub(crate) fn is_sound(&self) -> bool {
+        let spec = self.kind.spec();
+        valid_text(&self.id)
+            && self.x.is_finite()
+            && self.y.is_finite()
+            && self.x.abs() <= MAX_COORDINATE
+            && self.y.abs() <= MAX_COORDINATE
+            && self.values.iter().all(|(name, value)| {
+                value.is_finite()
+                    && value.abs() <= 1_000_000.0
+                    && spec
+                        .inputs
+                        .iter()
+                        .any(|p| p.name == name && p.default.is_some())
+            })
+    }
+
+    /// Checks its media and its shader code.
+    pub(crate) fn check_content(&self) -> Result<()> {
+        if let Some(media) = &self.media {
+            if !media.fits(self.kind) {
+                return Err(invalid(format!(
+                    "node {} cannot show that kind of media",
+                    self.id
+                )));
+            }
+            media
+                .check()
+                .map_err(|why| invalid(format!("media node {}: {why}", self.id)))?;
+        }
+        match (&self.code, self.kind) {
+            (Some(code), NodeKind::Shader) => shader::check(code)
+                .map_err(|why| invalid(format!("shader node {}: {why}", self.id))),
+            (Some(_), _) => Err(invalid(format!(
+                "only a shader node holds code (node {})",
+                self.id
+            ))),
+            _ => Ok(()),
+        }
+    }
+
     /// The code a Shader node runs.
     pub fn shader_code(&self) -> &str {
         self.code.as_deref().unwrap_or(shader::DEFAULT_SHADER)
@@ -1246,48 +1313,13 @@ impl Patch {
         let mut nodes = BTreeMap::new();
         for node in &self.nodes {
             let spec = node.kind.spec();
-            if !valid_text(&node.id)
-                || !node.x.is_finite()
-                || !node.y.is_finite()
-                || node.x.abs() > MAX_COORDINATE
-                || node.y.abs() > MAX_COORDINATE
-                || node.values.iter().any(|(name, value)| {
-                    !value.is_finite()
-                        || value.abs() > 1_000_000.0
-                        || !spec
-                            .inputs
-                            .iter()
-                            .any(|p| p.name == name && p.default.is_some())
-                })
-                || nodes.insert(node.id.as_str(), node).is_some()
-            {
+            if !node.is_sound() || nodes.insert(node.id.as_str(), node).is_some() {
                 return Err(invalid(format!(
                     "invalid or duplicate graph node {}",
                     node.id
                 )));
             }
-            if let Some(media) = &node.media {
-                if !media.fits(node.kind) {
-                    return Err(invalid(format!(
-                        "node {} cannot show that kind of media",
-                        node.id
-                    )));
-                }
-                media
-                    .check()
-                    .map_err(|why| invalid(format!("media node {}: {why}", node.id)))?;
-            }
-            match (&node.code, node.kind) {
-                (Some(code), NodeKind::Shader) => shader::check(code)
-                    .map_err(|why| invalid(format!("shader node {}: {why}", node.id)))?,
-                (Some(_), _) => {
-                    return Err(invalid(format!(
-                        "only a shader node holds code (node {})",
-                        node.id
-                    )));
-                }
-                _ => {}
-            }
+            node.check_content()?;
             if !spec.patch_kinds.is_empty() && !spec.patch_kinds.contains(&self.kind) {
                 return Err(invalid(if node.kind.is_filter() {
                     format!(
@@ -1310,6 +1342,7 @@ impl Patch {
             }
         }
         self.validate_comments(&nodes)?;
+        self.validate_groups(&nodes)?;
         let mut inputs = BTreeMap::new();
         for edge in &self.edges {
             let from = nodes.get(edge.from.as_str());
@@ -1575,6 +1608,7 @@ mod tests {
             output: count.to_string(),
             comments: Vec::new(),
             exposed: Vec::new(),
+            groups: Vec::new(),
         }
     }
 
@@ -1681,6 +1715,7 @@ mod tests {
             output: "t".into(),
             comments: Vec::new(),
             exposed: Vec::new(),
+            groups: Vec::new(),
         };
         for kind in [PatchKind::Generator, PatchKind::Effect] {
             let error = with(kind).order().unwrap_err().to_string();
@@ -1751,6 +1786,7 @@ mod tests {
             output: last,
             comments: Vec::new(),
             exposed: Vec::new(),
+            groups: Vec::new(),
         }
     }
 

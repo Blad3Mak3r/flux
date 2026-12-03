@@ -1033,6 +1033,7 @@ mod tests {
                 .collect(),
             output: "out".into(),
             comments: Vec::new(),
+            groups: Vec::new(),
             exposed: Vec::new(),
         };
         patch.order().unwrap();

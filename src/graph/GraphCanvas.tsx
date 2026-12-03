@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useImperativeHandle, useRef, useState } from "react";
-import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, Ref } from "react";
+import type { FocusEvent, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, Ref } from "react";
 import { ZoomFitIcon, ZoomInIcon, ZoomOutIcon } from "../components/icons";
 import { useT } from "../i18n";
 import type { Translate } from "../i18n";
-import type { GraphEdge, GraphNode, GraphNodeType, GraphPatch, PortType } from "./api";
+import type { GraphEdge, GraphGroupBox, GraphNode, GraphNodeType, GraphPatch, GraphScopeView, GraphViewEnd, PortType } from "./api";
 import { ConnectSearch, NodeValue } from "./GraphCanvasParts";
-import { inputLabel, nodeLabel, optionLabel } from "./labels";
+import { inputLabel, nodeLabel, optionLabel, portLabel } from "./labels";
 import { useThumbnails } from "./thumbnails";
 
 export { categoryLabel, inputLabel, nodeLabel, optionLabel } from "./labels";
@@ -20,6 +20,9 @@ const ZOOM_STEP = 1.25;
 const FIT_MARGIN = 32;
 const HOME_VIEW = { x: 0, y: 0, zoom: 1 };
 const COMMENT_HEIGHT = 110;
+/** The stubs inside a subgraph: where a wire from outside comes in, and where an output leaves. */
+const STUB = 132;
+const STUB_GAP = 72;
 const THUMBNAILS_KEY = "xhape.graph.thumbnails.v1";
 /** The inputs a colour picker in the Inspector sets, so the node does not show them. */
 const COLOUR_NODES = new Set(["color", "tint", "chromaKey"]);
@@ -78,6 +81,8 @@ interface WireGesture {
   startX: number;
   startY: number;
   cursor: { x: number; y: number } | null;
+  /** Where the wire starts on the canvas, which is not the node when it starts at a subgraph's port or an inlet. */
+  origin: Point;
 }
 
 const wirePath = (x1: number, y1: number, x2: number, y2: number) => {
@@ -85,9 +90,17 @@ const wirePath = (x1: number, y1: number, x2: number, y2: number) => {
   return `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
 };
 
-export function GraphCanvas({ ref, patch, types, selected, select, move, connect, disconnect, reconnect, connectable, addConnected, setValue, live, showInput }: {
+export function GraphCanvas({ ref, patch, view: scopeView, scope, open, back, autoFocus, types, selected, select, move, connect, disconnect, reconnect, connectable, addConnected, setValue, live, showInput }: {
   ref?: Ref<GraphCanvasHandle>;
   patch: GraphPatch;
+  /** What to draw of the patch at `scope`, as the backend answers it; `null` until it does. */
+  view: GraphScopeView | null;
+  /** The subgraph being shown, or `null` for the top level. */
+  scope: string | null;
+  open: (group: string) => void;
+  back: () => void;
+  /** Whether the canvas takes the keyboard focus when it appears (after going into or out of a subgraph). */
+  autoFocus: boolean;
   types: Map<string, GraphNodeType>;
   selected: string[];
   select: (ids: string[]) => void;
@@ -113,7 +126,7 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
   const [position, setPosition] = useState<Drag | null>(null);
   const board = useRef<HTMLDivElement>(null);
   const plane = useRef<HTMLDivElement>(null);
-  const viewKey = `xhape.graph.view.v1.${patch.id}`;
+  const viewKey = `xhape.graph.view.v1.${patch.id}${scope ? `.${scope}` : ""}`;
   const [view, setView] = useState(() => readView(viewKey));
   const lastView = useRef(view);
   const marquee = useRef<{ start: Point; pointerId: number } | null>(null);
@@ -123,24 +136,77 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
   const pan = useRef<{ pointerId: number; x: number; y: number; moved: boolean; clear: boolean } | null>(null);
   const wire = useRef<WireGesture | null>(null);
   const suppressPortClick = useRef(false);
-  const [preview, setPreview] = useState<{ id: string; x: number; y: number; edge: GraphEdge | null; picked: GraphEdge | null } | null>(null);
+  const [preview, setPreview] = useState<{ id: string; x: number; y: number; from: Point; edge: GraphEdge | null; picked: GraphEdge | null } | null>(null);
   const [search, setSearch] = useState<{ from: string; x: number; y: number; at: Point; kinds: string[] | null } | null>(null);
   const [thumbnails, setThumbnails] = useState(readThumbnails);
   const nodes = new Map(patch.nodes.map((node) => [node.id, node]));
   const sourceId = preview?.id ?? source;
   const sourceNode = sourceId ? nodes.get(sourceId) : undefined;
   const sourceType = sourceNode ? types.get(sourceNode.kind)?.output : undefined;
-  const comments = patch.comments ?? [];
+  const comments = scope === null ? patch.comments ?? [] : [];
+  const shown: GraphScopeView = scopeView ?? { nodes: [], groups: [], inlets: [], outlets: [], edges: [] };
+  const visible = shown.nodes.flatMap((id) => nodes.get(id) ?? []);
+  const boxes = shown.groups.flatMap((box) => {
+    const group = patch.groups?.find((item) => item.id === box.id);
+    return group ? [{ box, group }] : [];
+  });
   const place = (item: Point & { id: string }) => position?.ids.includes(item.id)
     ? { x: item.x + position.dx, y: item.y + position.dy } : item;
   const thumbed = (node: GraphNode) => thumbnails && types.get(node.kind)?.output === "image";
   const height = (node: GraphNode) => HEAD + ((types.get(node.kind)?.inputs.length ?? 0) + 1) * ROW;
+  const boxHeight = (box: GraphGroupBox) => HEAD + Math.max(1, box.outputs.length + box.inputs.length) * ROW;
+  /** What a wire into `node` selects: the box it is inside at the top level. */
+  const itemOf = (node: string) => (scope === null ? patch.groups?.find((group) => group.nodes.includes(node))?.id : undefined) ?? node;
+  // The stubs of a subgraph sit beside its members: inlets at the left, outlets at the right, level with their node.
+  const left = Math.min(...visible.map((node) => place(node).x));
+  const right = Math.max(...visible.map((node) => place(node).x + WIDTH));
+  const top = Math.min(...visible.map((node) => place(node).y));
+  const inlets = new Map(shown.inlets.map((inlet, index) => [inlet.id, { x: left - STUB - STUB_GAP, y: top + index * (ROW + 14) }]));
+  const outlets = new Map(shown.outlets.flatMap((outlet) => {
+    const node = nodes.get(outlet.node);
+    return node ? [[outlet.id, { x: right + STUB_GAP, y: place(node).y + HEAD }] as const] : [];
+  }));
+  /** Where the wire that leaves `end` starts on the canvas. */
+  const outAnchor = (end: GraphViewEnd): Point | null => {
+    const stub = inlets.get(end.item);
+    if (stub) return { x: stub.x + STUB + PAD / 2, y: stub.y + ROW / 2 };
+    const box = boxes.find(({ box }) => box.id === end.item);
+    if (box) {
+      const at = place(box.group);
+      return { x: at.x + WIDTH + PAD / 2, y: at.y + HEAD + ROW * (Math.max(0, box.box.outputs.findIndex((port) => port.node === end.node)) + 0.5) };
+    }
+    const node = nodes.get(end.item);
+    const at = node && place(node);
+    return at ? { x: at.x + WIDTH + PAD / 2, y: at.y + HEAD + ROW / 2 } : null;
+  };
+  /** Where the wire that ends at `end` stops on the canvas. */
+  const inAnchor = (end: GraphViewEnd): Point | null => {
+    const stub = outlets.get(end.item);
+    if (stub) return { x: stub.x - PAD / 2, y: stub.y + ROW / 2 };
+    const box = boxes.find(({ box }) => box.id === end.item);
+    if (box) {
+      const at = place(box.group);
+      const index = Math.max(0, box.box.inputs.findIndex((port) => port.node === end.node && port.input === end.port));
+      return { x: at.x - PAD / 2, y: at.y + HEAD + ROW * (box.box.outputs.length + index + 0.5) };
+    }
+    const node = nodes.get(end.item);
+    const at = node && place(node);
+    const index = node ? types.get(node.kind)?.inputs.findIndex((port) => port.name === end.port) ?? -1 : -1;
+    return at && index >= 0 ? { x: at.x - PAD / 2, y: at.y + HEAD + ROW * (index + 1.5) } : null;
+  };
+  /** Where the wire into input `input` of `node` comes from, to pick it up from there. */
+  const sourceAnchor = (node: string, input: string) => {
+    const wire = shown.edges.find(({ to }) => to.node === node && to.port === input);
+    return wire ? outAnchor(wire.from) : null;
+  };
 
   useEffect(() => {
     lastView.current = view;
     const time = window.setTimeout(() => writeView(viewKey, view), 150);
     return () => window.clearTimeout(time);
   }, [view, viewKey]);
+
+  useEffect(() => { if (autoFocus) board.current?.focus({ preventScroll: true }); }, []);
 
   useEffect(() => {
     const saveView = () => writeView(viewKey, lastView.current);
@@ -153,7 +219,7 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
     const viewport = board.current;
     const { x, y, zoom } = lastView.current;
     if (!viewport) return [];
-    return patch.nodes.filter((node) => thumbed(node) &&
+    return visible.filter((node) => thumbed(node) &&
       node.x * zoom + x < viewport.clientWidth && (node.x + WIDTH) * zoom + x > 0 &&
       node.y * zoom + y < viewport.clientHeight && (node.y + height(node)) * zoom + y > 0).map(({ id }) => id);
   };
@@ -214,21 +280,22 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
   function fit() {
     const viewport = board.current;
     if (!viewport || pan.current || marquee.current || drag.current || wire.current) return;
-    if (!patch.nodes.length && !comments.length) {
+    const items = [...visible.map((node) => ({ ...node, h: height(node) })),
+      ...boxes.map(({ group, box }) => ({ ...group, h: boxHeight(box) })),
+      ...comments.map((comment) => ({ ...comment, h: COMMENT_HEIGHT }))];
+    if (!items.length) {
       setView(HOME_VIEW);
       return;
     }
-    const items = [...patch.nodes, ...comments];
-    const left = Math.min(...items.map(({ x }) => x)) - PAD;
-    const right = Math.max(...items.map(({ x }) => x + WIDTH)) + PAD;
-    const top = Math.min(...items.map(({ y }) => y));
-    const bottom = Math.max(...patch.nodes.map((node) => node.y + height(node)),
-      ...comments.map(({ y }) => y + COMMENT_HEIGHT));
+    const areaLeft = Math.min(...items.map(({ x }) => x)) - PAD;
+    const areaRight = Math.max(...items.map(({ x }) => x + WIDTH)) + PAD;
+    const areaTop = Math.min(...items.map(({ y }) => y));
+    const areaBottom = Math.max(...items.map(({ y, h }) => y + h));
     const { clientWidth: width, clientHeight: heightPx } = viewport;
     if (!width || !heightPx) return;
-    const zoom = Math.min(1, Math.max(1, width - FIT_MARGIN * 2) / (right - left),
-      Math.max(1, heightPx - FIT_MARGIN * 2) / (bottom - top));
-    setView({ zoom, x: (width - (left + right) * zoom) / 2, y: (heightPx - (top + bottom) * zoom) / 2 });
+    const zoom = Math.min(1, Math.max(1, width - FIT_MARGIN * 2) / (areaRight - areaLeft),
+      Math.max(1, heightPx - FIT_MARGIN * 2) / (areaBottom - areaTop));
+    setView({ zoom, x: (width - (areaLeft + areaRight) * zoom) / 2, y: (heightPx - (areaTop + areaBottom) * zoom) / 2 });
   }
 
   function reset() {
@@ -328,7 +395,8 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
           return x <= area.x + area.width && x + WIDTH * view.zoom >= area.x &&
             y <= area.y + area.height && y + itemHeight * view.zoom >= area.y;
         };
-        select([...new Set([...selected, ...patch.nodes.filter((node) => intersects(node, height(node))).map(({ id }) => id),
+        select([...new Set([...selected, ...visible.filter((node) => intersects(node, height(node))).map(({ id }) => id),
+          ...boxes.filter(({ group, box }) => intersects(group, boxHeight(box))).map(({ group }) => group.id),
           ...comments.filter((comment) => intersects(comment, COMMENT_HEIGHT)).map(({ id }) => id)])]);
       }
       return;
@@ -370,7 +438,7 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
     if (commit && current && (current.dx || current.dy)) move(current.ids, current.dx, current.dy);
   }
 
-  function handle(item: { id: string }) {
+  function handle(item: { id: string }, onOpen?: () => void) {
     const isSelected = selected.includes(item.id);
     return {
       "aria-pressed": isSelected,
@@ -378,6 +446,7 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
         if (event.detail > 0 && suppressNodeClick.current) return;
         select(event.shiftKey ? isSelected ? selected.filter((id) => id !== item.id) : [...selected, item.id] : [item.id]);
       },
+      onDoubleClick: onOpen,
       onPointerDown: (event: PointerEvent<HTMLButtonElement>) => start(event, item),
       onPointerMove: track,
       onPointerUp: () => finish(true),
@@ -385,6 +454,11 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
       onLostPointerCapture: () => finish(false),
       onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
         if (event.ctrlKey || event.metaKey || event.altKey) return;
+        if (onOpen && event.key === "Enter") {
+          event.preventDefault();
+          onOpen();
+          return;
+        }
         const dx = event.key === "ArrowLeft" ? -12 : event.key === "ArrowRight" ? 12 : 0;
         const dy = event.key === "ArrowUp" ? -12 : event.key === "ArrowDown" ? 12 : 0;
         if (dx || dy) {
@@ -420,18 +494,19 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
       id: current.id,
       x: (x - rect.left) / view.zoom,
       y: (y - rect.top) / view.zoom,
+      from: current.origin,
       edge: targetAt(current.id, x, y),
       picked: current.edge ?? null,
     });
   }
 
   /** A wire starts at the output of `node`, or is picked up at the input it ends in (`edge`, from `node`). */
-  function startWire(event: PointerEvent<HTMLButtonElement>, node: GraphNode, edge?: GraphEdge) {
-    if (event.button !== 0 || !event.isPrimary || event.altKey || wire.current || pan.current || drag.current) return;
+  function startWire(event: PointerEvent<HTMLButtonElement>, node: GraphNode, origin: Point | null, edge?: GraphEdge) {
+    if (!origin || event.button !== 0 || !event.isPrimary || event.altKey || wire.current || pan.current || drag.current) return;
     const button = event.currentTarget;
     button.setPointerCapture?.(event.pointerId);
     suppressPortClick.current = false;
-    wire.current = { id: node.id, edge, button, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, cursor: null };
+    wire.current = { id: node.id, edge, button, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, cursor: null, origin };
   }
 
   /** Opens the search of the nodes a wire from `from` can go into, at the point where it was dropped. */
@@ -476,10 +551,10 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
       if (edge) {
         const picked = current.edge;
         if (!picked) {
-          select([edge.to]);
+          select([itemOf(edge.to)]);
           connect(edge);
         } else if (picked.to !== edge.to || picked.input !== edge.input) {
-          select([edge.to]);
+          select([itemOf(edge.to)]);
           reconnect(picked, edge.to, edge.input);
         }
       } else if (under && board.current?.contains(under) && !under.closest(".graph-node")) {
@@ -493,6 +568,45 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
     }
   }
 
+  /** The input `input` of the real node `node`, drawn on `owner` (the node, or the subgraph box that stands for it). */
+  function inputPort(owner: string, node: string, input: string, type: PortType, full: string, text: ReactNode, className = "") {
+    const edge = patch.edges.find((item) => item.to === node && item.input === input);
+    const origin = edge && nodes.get(edge.from);
+    const ready = !!sourceNode && compatible(sourceNode.id, node, type);
+    const dropTarget = preview?.edge?.to === node && preview.edge.input === input;
+    return (
+      <button type="button" className={`graph-port graph-port-in${className}`} data-type={type} aria-label={full}
+        data-node={node} data-input={input} data-drop-target={dropTarget}
+        data-linked={!!edge} data-ready={ready} aria-disabled={sourceNode && !ready ? true : undefined}
+        onPointerDown={(event) => { if (edge && origin) startWire(event, origin, sourceAnchor(node, input), edge); }}
+        onPointerMove={trackWire} onPointerUp={finishWire} onPointerCancel={finishWire} onLostPointerCapture={finishWire}
+        onClick={(event) => {
+          if (event.detail > 0 && suppressPortClick.current) return;
+          select([owner]);
+          if (event.altKey && edge) {
+            disconnect(edge);
+          } else if (sourceNode && ready) {
+            connect({ from: sourceNode.id, to: node, input });
+            setSource(null);
+          }
+        }}>{text}</button>
+    );
+  }
+
+  /** An output of the real node `node`: a wire is dragged from it, or it is clicked and then an input. */
+  function outputPort(owner: string, node: GraphNode, type: PortType, at: Point | null, full: string) {
+    return (
+      <button type="button" className="graph-port graph-port-out" data-type={type} aria-pressed={source === node.id}
+        onPointerDown={(event) => startWire(event, node, at)}
+        onPointerMove={trackWire} onPointerUp={finishWire} onPointerCancel={finishWire} onLostPointerCapture={finishWire}
+        onClick={(event) => {
+          if (event.detail > 0 && suppressPortClick.current) return;
+          select([owner]);
+          setSource(source === node.id ? null : node.id);
+        }}>{full}</button>
+    );
+  }
+
   const zoomPercent = Math.round(view.zoom * 1000) / 10;
 
   return (
@@ -500,7 +614,8 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
       if (event.key === "Escape") {
         if (wire.current || source) { finishWire(); setSource(null); }
         else if (search) setSearch(null);
-        else select([]);
+        else if (selected.length) select([]);
+        else if (scope !== null) back();
       }
     }}>
       <div className="graph-navigation">
@@ -527,31 +642,25 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
         transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`,
       }}>
         <svg className="graph-wires" aria-hidden="true">
-          {patch.edges.map(({ from, to, input }) => {
-            const origin = nodes.get(from);
-            const target = nodes.get(to);
-            const index = target ? types.get(target.kind)?.inputs.findIndex((port) => port.name === input) ?? -1 : -1;
-            if (!origin || !target || index < 0) return null;
-            const a = place(origin);
-            const b = place(target);
-            if (preview?.picked?.to === to && preview.picked.input === input) return null;
-            const x1 = a.x + WIDTH + PAD / 2;
-            const y1 = a.y + HEAD + ROW / 2;
-            const x2 = b.x - PAD / 2;
-            const y2 = b.y + HEAD + ROW * (index + 1.5);
-            const d = wirePath(x1, y1, x2, y2);
-            return <Fragment key={`${to}:${input}`}>
+          {shown.edges.map(({ from, to }) => {
+            const origin = nodes.get(from.node);
+            const a = outAnchor(from);
+            const b = inAnchor(to);
+            if (!origin || !a || !b) return null;
+            if (to.port && preview?.picked?.to === to.node && preview.picked.input === to.port) return null;
+            const d = wirePath(a.x, a.y, b.x, b.y);
+            return <Fragment key={`${from.item}:${from.node}>${to.item}:${to.port ?? ""}`}>
               <path data-type={types.get(origin.kind)?.output} d={d} />
-              <path className="graph-wire-hit" d={d} onPointerDown={(event) => {
+              {to.port && <path className="graph-wire-hit" d={d} onPointerDown={(event) => {
                 if (!event.altKey || event.button !== 0) return;
                 event.preventDefault();
                 event.stopPropagation();
-                disconnect({ from, to, input });
-              }} />
+                disconnect({ from: from.node, to: to.node, input: to.port! });
+              }} />}
             </Fragment>;
           })}
           {preview && sourceNode && <path data-type={sourceType} className="graph-wire-preview"
-            d={wirePath(place(sourceNode).x + WIDTH + PAD / 2, place(sourceNode).y + HEAD + ROW / 2, preview.x, preview.y)} />}
+            d={wirePath(preview.from.x, preview.from.y, preview.x, preview.y)} />}
         </svg>
         {comments.map((comment) => {
           const point = place(comment);
@@ -562,32 +671,76 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
             <p style={{ height: COMMENT_HEIGHT - HEAD }}>{comment.text || t("graph.commentEmpty")}</p>
           </article>;
         })}
-        {patch.nodes.map((node) => {
+        {boxes.map(({ box, group }) => {
+          const point = place(group);
+          const tag = box.macro;
+          const kind = tag ? t("graph.macroTag", { name: tag.name }) : "";
+          return (
+            <article key={box.id} className="graph-node graph-group" style={{ left: point.x, top: point.y, width: WIDTH }}
+              data-selected={selected.includes(box.id)} data-macro={!!tag} aria-label={t("graph.groupBox", { name: box.name })}>
+              <button type="button" className="graph-node-handle graph-group-handle" title={t("graph.openHint")}
+                {...handle(group, () => open(box.id))}>
+                <span className="graph-group-name">{box.name}</span>
+                {(tag || box.containsOutput) && <small>{kind}
+                  {tag?.changed && <em title={t("graph.macroEditedHint")}>{kind && " · "}{t("graph.macroEdited")}</em>}
+                  {box.containsOutput && <>{(kind || tag?.changed) && " · "}{t("graph.patchOutput")}</>}</small>}
+              </button>
+              {box.outputs.map((port, index) => {
+                const real = nodes.get(port.node);
+                if (!real) return null;
+                const name = nodeLabel(t, port.name);
+                const full = t("graph.port", { name, type: typeLabel(t, port.type) });
+                return <Fragment key={`out:${port.node}`}>{outputPort(box.id, real, port.type,
+                  { x: point.x + WIDTH + PAD / 2, y: point.y + HEAD + ROW * (index + 0.5) }, full)}</Fragment>;
+              })}
+              {box.inputs.map((port) => {
+                if (!port.input) return null;
+                const label = portLabel(t, port.name);
+                const full = t("graph.port", { name: label, type: typeLabel(t, port.type) });
+                return <div key={`in:${port.node}:${port.input}`} className="graph-row">
+                  {inputPort(box.id, port.node, port.input, port.type, full, full)}
+                </div>;
+              })}
+            </article>
+          );
+        })}
+        {shown.inlets.map((inlet) => {
+          const at = inlets.get(inlet.id);
+          const real = nodes.get(inlet.source);
+          if (!at || !real) return null;
+          const name = t("graph.inlet", { name: nodeLabel(t, inlet.name) });
+          return (
+            <article key={inlet.id} className="graph-node graph-stub" style={{ left: at.x, top: at.y, width: STUB }} aria-label={name}>
+              {outputPort(inlet.source, real, inlet.type, outAnchor({ item: inlet.id, node: inlet.source }),
+                t("graph.port", { name, type: typeLabel(t, inlet.type) }))}
+            </article>
+          );
+        })}
+        {shown.outlets.map((outlet) => {
+          const at = outlets.get(outlet.id);
+          const real = nodes.get(outlet.node);
+          if (!at || !real) return null;
+          return (
+            <article key={outlet.id} className="graph-node graph-stub graph-outlet" style={{ left: at.x, top: at.y, width: STUB }}
+              data-type={types.get(real.kind)?.output} aria-label={t("graph.outlet")}>
+              <span>{t("graph.outlet")}</span>
+            </article>
+          );
+        })}
+        {visible.map((node) => {
           const definition = types.get(node.kind);
           if (!definition) return null;
           const point = place(node);
           const title = nodeLabel(t, node.kind);
+          const outputName = t("graph.port", { name: t(patch.output === node.id ? "graph.patchOutput" : "graph.output"), type: typeLabel(t, definition.output) });
           return (
             <article key={node.id} className="graph-node" style={{ left: point.x, top: point.y, width: WIDTH }}
               data-selected={selected.includes(node.id)} aria-label={title}>
               <button type="button" className="graph-node-handle" data-thumbed={thumbed(node)} {...handle(node)}>{title}</button>
               {thumbed(node) && <div className="graph-thumb" aria-hidden="true"><canvas ref={thumbnail(node.id)} width={96} height={54} /></div>}
-              <button type="button" className="graph-port graph-port-out" data-type={definition.output}
-                aria-pressed={sourceNode?.id === node.id}
-                onPointerDown={(event) => startWire(event, node)}
-                onPointerMove={trackWire} onPointerUp={finishWire} onPointerCancel={finishWire} onLostPointerCapture={finishWire}
-                onClick={(event) => {
-                  if (event.detail > 0 && suppressPortClick.current) return;
-                  select([node.id]);
-                  setSource(source === node.id ? null : node.id);
-                }}>
-                {t("graph.port", { name: t(patch.output === node.id ? "graph.patchOutput" : "graph.output"), type: typeLabel(t, definition.output) })}
-              </button>
+              {outputPort(node.id, node, definition.output, { x: point.x + WIDTH + PAD / 2, y: point.y + HEAD + ROW / 2 }, outputName)}
               {definition.inputs.map((input) => {
                 const edge = patch.edges.find((edge) => edge.to === node.id && edge.input === input.name);
-                const origin = edge && nodes.get(edge.from);
-                const ready = !!sourceNode && compatible(sourceNode.id, node.id, input.type);
-                const dropTarget = preview?.edge?.to === node.id && preview.edge.input === input.name;
                 const label = inputLabel(t, input.name);
                 const full = t("graph.port", { name: label, type: typeLabel(t, input.type) });
                 const exposed = patch.exposed?.find((field) => field.node === node.id && field.input === input.name);
@@ -597,21 +750,8 @@ export function GraphCanvas({ ref, patch, types, selected, select, move, connect
                 const value = node.values[input.name] ?? input.default ?? 0;
                 return (
                   <div key={input.name} className="graph-row">
-                    <button type="button" className={`graph-port graph-port-in${valued ? " graph-port-valued" : ""}`} data-type={input.type} aria-label={full}
-                      data-node={node.id} data-input={input.name} data-drop-target={dropTarget}
-                      data-linked={!!edge} data-ready={ready} aria-disabled={sourceNode && !ready ? true : undefined}
-                      onPointerDown={(event) => { if (edge && origin) startWire(event, origin, edge); }}
-                      onPointerMove={trackWire} onPointerUp={finishWire} onPointerCancel={finishWire} onLostPointerCapture={finishWire}
-                      onClick={(event) => {
-                        if (event.detail > 0 && suppressPortClick.current) return;
-                        select([node.id]);
-                        if (event.altKey && edge) {
-                          disconnect(edge);
-                        } else if (sourceNode && ready) {
-                          connect({ from: sourceNode.id, to: node.id, input: input.name });
-                          setSource(null);
-                        }
-                      }}><span className="graph-port-name">{valued ? label : full}</span></button>
+                    {inputPort(node.id, node.id, input.name, input.type, full,
+                      <span className="graph-port-name">{valued ? label : full}</span>, valued ? " graph-port-valued" : "")}
                     {valued && <NodeValue label={label} input={input} value={value} set={node.values[input.name] !== undefined}
                       shown={input.options?.length ? optionLabel(t, node.kind, input.options[Math.round(value)] ?? "") : undefined}
                       change={(next, gesture) => setValue(node.id, input.name, next, gesture)} />}
