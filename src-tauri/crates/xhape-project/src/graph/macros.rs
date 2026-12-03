@@ -937,4 +937,107 @@ mod tests {
         assert_eq!(back, library);
         assert_eq!(ids(&grouped().0).len(), 5);
     }
+
+    fn scoped(
+        patch: Patch,
+        group: &str,
+        selected: &[&str],
+        edit: CanvasEdit,
+    ) -> (Patch, Vec<String>) {
+        let result = patch
+            .edit_canvas_in(
+                selected.iter().map(|s| (*s).into()).collect(),
+                edit,
+                &[],
+                Some(group),
+            )
+            .unwrap();
+        (result.patch.unwrap(), result.selected)
+    }
+
+    #[test]
+    fn nodes_created_in_a_scope_join_its_subgraph() {
+        let (draft, group) = grouped();
+        let members = |p: &Patch| p.groups[0].nodes.clone();
+        let (draft, added) = scoped(
+            draft,
+            &group,
+            &[],
+            CanvasEdit::Add {
+                kind: NodeKind::Time,
+                x: 1.0,
+                y: 2.0,
+            },
+        );
+        assert_eq!(members(&draft).last(), added.first());
+        assert_eq!(members(&draft).len(), 3);
+        let (draft, connected) = scoped(
+            draft,
+            &group,
+            &[],
+            CanvasEdit::AddConnected {
+                kind: NodeKind::Tint,
+                from: "b".into(),
+                x: 0.0,
+                y: 0.0,
+            },
+        );
+        assert!(members(&draft).contains(&connected[0]));
+        let (draft, pasted) = scoped(draft, &group, &["a"], CanvasEdit::Duplicate);
+        assert!(members(&draft).contains(&pasted[0]));
+        assert_eq!(draft.groups.len(), 1);
+        // At the top level a new node stays out, and a macro is not inserted in a subgraph.
+        let top = draft
+            .clone()
+            .edit_canvas(
+                vec![],
+                CanvasEdit::Add {
+                    kind: NodeKind::Time,
+                    x: 0.0,
+                    y: 0.0,
+                },
+            )
+            .unwrap();
+        assert_eq!(top.patch.unwrap().groups[0].nodes.len(), 5);
+        let insert = CanvasEdit::InsertMacro {
+            r#macro: "m".into(),
+            x: 0.0,
+            y: 0.0,
+        };
+        assert!(
+            draft
+                .edit_canvas_in(vec![], insert, &[], Some(&group))
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn a_node_added_to_a_linked_copy_makes_it_changed_and_an_update_adds_it_to_the_macro() {
+        let (mut library, draft, group) = saved();
+        let (draft, added) = scoped(
+            draft,
+            &group,
+            &[],
+            CanvasEdit::Add {
+                kind: NodeKind::Time,
+                x: 0.0,
+                y: 0.0,
+            },
+        );
+        let tag = |p: &Patch, l: &Library| {
+            p.view(None, &l.macros).unwrap().groups[0]
+                .macro_tag
+                .as_ref()
+                .unwrap()
+                .changed
+        };
+        assert!(tag(&draft, &library));
+        let mut draft = draft;
+        library
+            .save_macro(&mut draft, &group, "Pair".into())
+            .unwrap();
+        assert!(library.macros[0].nodes.iter().any(|n| n.id == added[0]));
+        assert!(!tag(&draft, &library));
+        library.validate().unwrap();
+    }
 }

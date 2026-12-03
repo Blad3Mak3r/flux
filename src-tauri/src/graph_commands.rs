@@ -160,6 +160,7 @@ pub async fn graph_canvas_edit(
     patch: Patch,
     selected: Vec<String>,
     edit: CanvasEdit,
+    scope: Option<String>,
 ) -> Result<CanvasEditResult> {
     // The library is only asked for by an edit that inserts a macro: a drag must not copy it.
     let macros = if edit.macro_id().is_some() {
@@ -167,7 +168,7 @@ pub async fn graph_canvas_edit(
     } else {
         Vec::new()
     };
-    patch.edit_canvas_with(selected, edit, &macros)
+    patch.edit_canvas_in(selected, edit, &macros, scope.as_deref())
 }
 
 /// What the canvas draws of the draft: its top level, or the inside of the subgraph `scope`.

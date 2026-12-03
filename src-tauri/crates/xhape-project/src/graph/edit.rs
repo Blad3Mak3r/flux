@@ -3,10 +3,11 @@ use uuid::Uuid;
 
 use super::{
     BTreeMap, BTreeSet, Comment, Control, Edge, ExposedInput, Group, MAX_COORDINATE,
-    MAX_EXPOSED_INPUTS, MAX_GROUPS, MAX_NODES, Macro, Node, NodeKind, Patch, invalid,
+    MAX_EXPOSED_INPUTS, MAX_GROUPS, MAX_NODES, Macro, Node, NodeKind, NodeMedia, Patch, invalid,
     valid_control, valid_text,
 };
 use crate::Result;
+use crate::generator::TextAlign;
 
 const MAX_COMMENTS: usize = 64;
 const MAX_COMMENT_BYTES: usize = 4096;
@@ -77,6 +78,12 @@ pub enum CanvasEdit {
     AddConnected {
         kind: NodeKind,
         from: String,
+        x: f32,
+        y: f32,
+    },
+    /// Adds a node of `kind` at the point; it is selected.
+    Add {
+        kind: NodeKind,
         x: f32,
         y: f32,
     },
@@ -164,11 +171,30 @@ impl Patch {
 
     /// As `edit_canvas`, with the macros of the project's library for an edit that inserts one.
     pub fn edit_canvas_with(
-        mut self,
+        self,
         selected: Vec<String>,
         edit: CanvasEdit,
         macros: &[Macro],
     ) -> Result<CanvasEditResult> {
+        self.edit_canvas_in(selected, edit, macros, None)
+    }
+
+    /// As `edit_canvas_with`, for the canvas showing the inside of the subgraph `scope`: the nodes
+    /// the edit creates join it.
+    pub fn edit_canvas_in(
+        mut self,
+        selected: Vec<String>,
+        edit: CanvasEdit,
+        macros: &[Macro],
+        scope: Option<&str>,
+    ) -> Result<CanvasEditResult> {
+        if scope.is_some() && matches!(edit, CanvasEdit::InsertMacro { .. }) {
+            return Err(invalid(
+                "a macro is inserted in the graph, not in a subgraph",
+            ));
+        }
+        let before: BTreeSet<String> = self.nodes.iter().map(|n| n.id.clone()).collect();
+        let groups_before = self.groups.len();
         let selection: BTreeSet<_> = selected.iter().map(String::as_str).collect();
         let mut result = CanvasEditResult {
             selected: selected.clone(),
@@ -295,6 +321,32 @@ impl Patch {
                 self.connect(from, id.clone(), port.to_owned())?;
                 result.selected = vec![id];
             }
+            CanvasEdit::Add { kind, x, y } => {
+                let spec = kind.spec();
+                if !spec.patch_kinds.is_empty() && !spec.patch_kinds.contains(&self.kind) {
+                    return Err(invalid("this node is not allowed in this graph"));
+                }
+                if self.nodes.len() >= MAX_NODES {
+                    return Err(invalid("too many nodes in the graph"));
+                }
+                let id = Uuid::new_v4().to_string();
+                self.nodes.push(Node {
+                    id: id.clone(),
+                    kind,
+                    x,
+                    y,
+                    values: BTreeMap::new(),
+                    code: None,
+                    media: (kind == NodeKind::Text).then(|| NodeMedia::Text {
+                        text: "Text".into(),
+                        font: "Inter".into(),
+                        size: 0.12,
+                        colour: "#ffffff".into(),
+                        align: TextAlign::Center,
+                    }),
+                });
+                result.selected = vec![id];
+            }
             CanvasEdit::Expose { node, input, name } => self.expose(&node, &input, name)?,
             CanvasEdit::SetControl {
                 node,
@@ -332,6 +384,20 @@ impl Patch {
                     y,
                 });
             }
+        }
+        if let Some(scope) = scope {
+            if self.groups.len() != groups_before {
+                return Err(invalid("subgraphs do not nest"));
+            }
+            let grouped: BTreeSet<&String> = self.groups.iter().flat_map(|g| &g.nodes).collect();
+            let joined: Vec<String> = self
+                .nodes
+                .iter()
+                .map(|n| &n.id)
+                .filter(|id| !before.contains(*id) && !grouped.contains(id))
+                .cloned()
+                .collect();
+            self.group_mut(scope)?.nodes.extend(joined);
         }
         let nodes = self
             .nodes
