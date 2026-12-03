@@ -532,6 +532,8 @@ export interface AudioAsset {
 }
 
 export interface VideoAsset {
+  /** Marked for quick access in the VJ media browser. */
+  favorite?: boolean;
   /** Original tempo set during preparation. */
   bpm?: number;
   id: string;

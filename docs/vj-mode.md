@@ -53,7 +53,14 @@ the individual layer settings. Right-click it to return it to full. The composit
 Import media with **Ctrl+I** or the **Import** button of the **Media** panel (videos and still images: PNG, JPEG, WebP,
 BMP, TIFF, GIF, SVG). The **Media** panel's button only adds the files to the project's media (linked by path, with their
 thumbnails and loading bar in the panel) and places them on no clip; **Ctrl+I** and the layer menu's import also put
-each file in the layer's first empty cell. Then drag media from the browser onto the grid:
+each file in the layer's first empty cell.
+
+Type in **Search media** to find files by name. The search works together with the media type and **Favorites** filters.
+Click a file's star to save it as a favorite in this project, even before putting it on the grid. Hover over a file (or
+focus it with Tab) to preview it in the browser. Videos loop a short section from the start without sound. Images stay
+still, and neither preview plays on an output.
+
+Then drag media from the browser onto the grid:
 
 - **On a cell** (the middle of it) the clip goes in that cell, in place of the one there.
 - **Between two clips**: near the left or right edge of a cell a phosphor-green line shows in the gap, and the drop

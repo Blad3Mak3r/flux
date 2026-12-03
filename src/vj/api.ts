@@ -85,6 +85,7 @@ export type VjOp =
   | { op: "removeClip"; clip: string }
   /** A copy of the clip in the empty cell to its right, or in a new column after its own. */
   | { op: "duplicateClip"; clip: string }
+  | { op: "toggleVideoFavorite"; asset: string }
   | { op: "setVideoBpm"; asset: string; value: string }
   | { op: "setBpm"; bpm: number }
   | { op: "nudgeBpm"; by: number }

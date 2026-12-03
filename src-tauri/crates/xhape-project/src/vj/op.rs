@@ -200,6 +200,9 @@ pub enum VjOp {
         on: bool,
     },
     /// Records or clears the original tempo of a video asset.
+    ToggleVideoFavorite {
+        asset: String,
+    },
     SetVideoBpm {
         asset: String,
         value: String,

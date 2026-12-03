@@ -33,9 +33,11 @@ impl SaveSnapshot {
         let mut saved = self.project.clone();
         saved.format_version = FORMAT_VERSION;
         saved.meta.stamp();
-        // Removing a video track leaves its file behind; the save drops what no clip shows.
+        // Keep favorites in the browser even when no clip shows them.
         let used: HashSet<String> = saved.used_assets().into_iter().map(String::from).collect();
-        saved.videos.retain(|video| used.contains(&video.id));
+        saved
+            .videos
+            .retain(|video| video.favorite || used.contains(&video.id));
         media::relativize(&mut saved, &self.path);
         let archive = archive::prepare_save(
             &self.path,
@@ -86,7 +88,9 @@ impl SaveSnapshot {
                     .project
                     .videos
                     .iter()
-                    .filter(|asset| asset.link.is_none() && used.contains(asset.id.as_str()))
+                    .filter(|asset| {
+                        asset.link.is_none() && (asset.favorite || used.contains(asset.id.as_str()))
+                    })
                     .map(|asset| &asset.id);
                 if audio.chain(video).any(|id| {
                     matches!(session.sources.get(id), Some(AssetSource::Archive(path)) if overwritten_archives.contains(path))

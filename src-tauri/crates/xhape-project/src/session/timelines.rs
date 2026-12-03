@@ -81,7 +81,9 @@ impl Session {
                 .map(String::from)
                 .collect();
             project.assets.retain(|asset| used.contains(&asset.id));
-            project.videos.retain(|video| used.contains(&video.id));
+            project
+                .videos
+                .retain(|video| video.favorite || used.contains(&video.id));
             if active == id {
                 let neighbour = index.min(project.timelines.len() - 1);
                 *active = project.timelines[neighbour].id.clone();

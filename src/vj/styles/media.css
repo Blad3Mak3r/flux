@@ -56,6 +56,48 @@
 .vj-deck { max-width: 200px; min-width: 0; }
 .vj-dname { min-width: 0; }
 .vj-ph .vj-tools { min-width: 0; }
+.vj-media-tools {
+  height: auto;
+  min-height: 32px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding-block: 4px;
+
+  & .vj-tools { flex-wrap: wrap; }
+}
+.vj-media-search { flex: 1 1 120px; min-width: 0; }
+.vj-media-star {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  display: grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--vj-black);
+  border: 1px solid var(--vj-line);
+  border-radius: 2px;
+
+  &[aria-pressed="true"] { color: var(--amber); }
+  &[aria-pressed="true"] svg { fill: currentcolor; }
+  &:hover { background: var(--vj-ctl-hi); }
+}
+.vj-media-preview-label {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-start: 4px;
+  padding: 2px 4px;
+  color: var(--ink);
+  background: var(--vj-black);
+  border-radius: 2px;
+  font-size: 10px;
+  pointer-events: none;
+}
+.vj-motion-preview { animation-name: vj-media-preview; animation-iteration-count: infinite; }
+@keyframes vj-media-preview { to { background-position: 100% 0; } }
+@media (prefers-reduced-motion: reduce) { .vj-motion-preview { animation-name: none; } }
 
 /* Transform: three numbers set by dragging their label, as in Resolume. */
 .vj-scrubs {

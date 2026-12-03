@@ -840,6 +840,7 @@ mod tests {
     fn build_should_make_a_cue_of_each_video_clip_as_long_as_it_shows() {
         let mut project = Project::new("Show", FrameRate::Fps25);
         project.videos.push(VideoAsset {
+            favorite: false,
             bpm: None,
             id: "v1".into(),
             name: "Intro".into(),
