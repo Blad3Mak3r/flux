@@ -25,7 +25,7 @@ fn vj_transforms_preview_and_commit_to_the_project() {
     };
     session.preview_vj(turn(45.0)).unwrap();
     assert_eq!(
-        session.grid_copy().unwrap().layers[0].clips[0]
+        session.grid_shared().unwrap().layers[0].clips[0]
             .transform
             .rotation,
         45.0
@@ -51,7 +51,7 @@ fn vj_transforms_preview_and_commit_to_the_project() {
             value: 2.0,
         })
         .unwrap();
-    let grid = session.grid_copy().unwrap();
+    let grid = session.grid_shared().unwrap();
     assert_eq!(grid.layers[0].transform.anchor, [0.0, 0.5]);
     assert_eq!(grid.layers[0].clips[0].crop, [0.0, 0.0, 1.0, 0.0]);
 }
@@ -71,7 +71,7 @@ fn preview_vj_should_move_a_level_in_place_and_refuse_other_edits() {
         value: 0.25,
     };
     session.preview_vj(op).unwrap();
-    let grid = session.grid_copy().unwrap();
+    let grid = session.grid_shared().unwrap();
     assert_eq!(grid.layers[0].master, 0.25);
     assert!(session.revision().0 > before, "the screens see it");
     let add = crate::VjOp::AddLayer { global: false };
@@ -94,14 +94,19 @@ fn preview_vj_should_move_a_level_in_place_and_refuse_other_edits() {
     };
     session.preview_vj(params).unwrap();
     assert_eq!(
-        session.grid_copy().unwrap().layers[0].effects[0].kind,
+        session.grid_shared().unwrap().layers[0].effects[0].kind,
         crate::vj::EffectKind::Blur { radius: 0.7 }
     );
     let remove = crate::VjOp::RemoveEffect {
-        effect: session.grid_copy().unwrap().layers[0].effects[0].id.clone(),
+        effect: session.grid_shared().unwrap().layers[0].effects[0]
+            .id
+            .clone(),
     };
     assert!(session.preview_vj(remove).is_err());
-    assert_eq!(session.grid_copy().unwrap().layers.len(), grid.layers.len());
+    assert_eq!(
+        session.grid_shared().unwrap().layers.len(),
+        grid.layers.len()
+    );
 }
 
 #[test]
@@ -132,7 +137,7 @@ fn preview_vj_should_move_a_speed_and_a_region_but_not_a_direction_or_a_cue() {
             end: 0.5,
         })
         .unwrap();
-    let held = session.grid_copy().unwrap().layers[0].clips[0].clone();
+    let held = session.grid_shared().unwrap().layers[0].clips[0].clone();
     assert_eq!(held.speed, 2.0);
     assert_eq!((held.region.start, held.region.end), (0.25, 0.5));
     let direction = crate::VjOp::ClipDirection {
@@ -146,4 +151,21 @@ fn preview_vj_should_move_a_speed_and_a_region_but_not_a_direction_or_a_cue() {
         position: Some(0.5),
     };
     assert!(session.preview_vj(cue).is_err());
+}
+
+#[test]
+fn the_shared_grid_should_be_the_same_until_the_document_changes() {
+    use crate::VjOp;
+
+    let mut session = Session::default();
+    let project = session.new_project_of("Show", FrameRate::Fps25, crate::ProjectMode::Vj);
+    let first = session.grid_shared().unwrap();
+    assert!(Arc::ptr_eq(&first, &session.grid_shared().unwrap()));
+    let layer = project.vj.layers[0].id.clone();
+    session
+        .edit_vj(VjOp::LayerBypass { layer, on: true })
+        .unwrap();
+    let second = session.grid_shared().unwrap();
+    assert!(!Arc::ptr_eq(&first, &second));
+    assert!(second.layers[0].bypass);
 }

@@ -64,7 +64,7 @@ fn build(app: &AppHandle, session: &SharedSession, grid: &SharedGrid) -> GridMix
     let vj = session
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .grid_copy();
+        .grid_shared();
     // The grid as it sounds now: a layer's volume or master may be modulated.
     let bpm = session
         .lock()

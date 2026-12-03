@@ -1,10 +1,10 @@
 use super::*;
 
-fn grid_of(session: &SharedSession) -> Result<Vj> {
+fn grid_of(session: &SharedSession) -> Result<Arc<Vj>> {
     session
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .grid_copy()
+        .grid_shared()
         .ok_or_else(|| ProjectError::Invalid("only a VJ project has a grid".into()))
 }
 

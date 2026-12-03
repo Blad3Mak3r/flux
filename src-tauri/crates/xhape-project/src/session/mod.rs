@@ -83,6 +83,8 @@ pub struct Session {
     pub show_lock: std::sync::Arc<std::sync::atomic::AtomicBool>,
     recovery_id: String,
     recovery_revision: u64,
+    /// The grid last shared by [`Session::grid_shared`], with the identity and revision it was taken at.
+    shared_grid: Option<((String, u64), Arc<crate::vj::Vj>)>,
     document: Option<Document>,
     sources: HashMap<String, AssetSource>,
     voice_sources: HashMap<String, AssetSource>,

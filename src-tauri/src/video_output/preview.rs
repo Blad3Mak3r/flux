@@ -201,7 +201,7 @@ impl VideoOutputs {
         trace::lock_waited(waiting.elapsed());
         let frames = &mut *guard;
         {
-            let session = session.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut session = session.lock().unwrap_or_else(PoisonError::into_inner);
             let (revision, active) = session.revision();
             if frames
                 .grid
@@ -217,11 +217,7 @@ impl VideoOutputs {
                     frames.history = xhape_render::History::default();
                     frames.last = None;
                 }
-                frames.grid = Some((
-                    revision,
-                    active.to_owned(),
-                    session.grid_copy().map(Arc::new),
-                ));
+                frames.grid = Some((revision, active.to_owned(), session.grid_shared()));
                 frames.drawn = None;
                 frames.pictures.clear();
                 frames.gpu.invalidate();
