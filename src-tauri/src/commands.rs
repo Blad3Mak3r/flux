@@ -574,25 +574,30 @@ pub(crate) fn check_video(path: &Path) -> Result<()> {
 }
 
 /// Edits the VJ grid of a VJ project (see [`xhape_project::vj`]); the answer is the project with
-/// the edit made.
+/// the edit made. `project` is `None` when the window knows the backend already holds its project,
+/// which spares sending it.
 #[tauri::command]
 pub async fn vj_edit(
     app: AppHandle,
     session: State<'_, SharedSession>,
-    project: Project,
+    project: Option<Project>,
     op: xhape_project::VjOp,
 ) -> Result<ProjectState> {
-    if let xhape_project::VjOp::SetVideoBpm { asset, .. } = &op {
-        let mut prepared = project.clone();
-        xhape_project::vj::apply(&mut prepared, op.clone(), String::new)?;
-        if let Some(video) = prepared.videos.iter().find(|video| video.id == *asset) {
-            crate::vj_media_tempos::remember(&app, video)?;
-        }
-    }
+    let remember_app = app.clone();
     let graph_app =
         matches!(&op, xhape_project::VjOp::SetGraphParameter { .. }).then(|| app.clone());
     let state = run(&session, move |s| {
-        s.update(project);
+        if let Some(project) = project {
+            s.update(project);
+        }
+        if let xhape_project::VjOp::SetVideoBpm { asset, .. } = &op
+            && let Some(mut prepared) = s.vj_project().cloned()
+        {
+            xhape_project::vj::apply(&mut prepared, op.clone(), String::new)?;
+            if let Some(video) = prepared.videos.iter().find(|video| video.id == *asset) {
+                crate::vj_media_tempos::remember(&remember_app, video)?;
+            }
+        }
         let state = s.edit_vj(op)?;
         if let Some(app) = graph_app {
             let _ = app.emit("graph-patches-changed", &state.project.vj.graphs.patches);
@@ -688,12 +693,16 @@ pub async fn vj_preview(
     op: xhape_project::VjOp,
 ) -> Result<()> {
     let session = Arc::clone(&session);
+    // A look-only move cannot change what is heard, so the audio mix is not rebuilt for it.
+    let look_only = op.is_look_only();
     blocking(move || {
         session
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .preview_vj(op)?;
-        crate::vj_audio::refresh(&app);
+        if !look_only {
+            crate::vj_audio::refresh(&app);
+        }
         Ok(())
     })
     .await

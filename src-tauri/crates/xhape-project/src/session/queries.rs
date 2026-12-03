@@ -1,5 +1,7 @@
 //! Read-only copies of what the document holds.
 
+use std::sync::Arc;
+
 use super::{ProjectState, Session};
 use crate::model::{Project, Timeline};
 
@@ -30,10 +32,23 @@ impl Session {
             .is_some_and(|document| document.project.mode == crate::ProjectMode::Vj)
     }
 
-    /// A copy of the VJ grid, `None` unless the project is a VJ project.
-    pub fn grid_copy(&self) -> Option<crate::vj::Vj> {
+    /// The VJ grid, shared: readers that poll it get the same `Arc` until the document changes
+    /// (the key is the document's identity and revision), so no one copies the grid per tick.
+    /// `None` unless the project is a VJ project.
+    pub fn grid_shared(&mut self) -> Option<Arc<crate::vj::Vj>> {
+        let key = (self.recovery_id.clone(), self.recovery_revision);
+        if let Some((held, grid)) = &self.shared_grid
+            && *held == key
+        {
+            return Some(Arc::clone(grid));
+        }
         let project = &self.document.as_ref()?.project;
-        (project.mode == crate::ProjectMode::Vj).then(|| project.vj.clone())
+        if project.mode != crate::ProjectMode::Vj {
+            return None;
+        }
+        let grid = Arc::new(project.vj.clone());
+        self.shared_grid = Some((key, Arc::clone(&grid)));
+        Some(grid)
     }
 
     /// The project of a VJ show, where it is held.

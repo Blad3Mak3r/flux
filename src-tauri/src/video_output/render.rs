@@ -367,14 +367,14 @@ impl Render {
 
     /// Copies the timeline being edited and the slices again when the document changed.
     fn refresh(&mut self) {
-        let session = self.session.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut session = self.session.lock().unwrap_or_else(PoisonError::into_inner);
         let (revision, active) = session.revision();
         if (revision, active) == (self.seen.0, self.seen.1.as_str()) {
             return;
         }
         self.seen = (revision, active.to_owned());
         self.timeline = session.active_timeline_copy();
-        self.vj = session.grid_copy().map(Arc::new);
+        self.vj = session.grid_shared();
         self.drawn = None;
         let screens = session.video_screens();
         self.outlines = xhape_project::mapping::outline_inputs(&screens);

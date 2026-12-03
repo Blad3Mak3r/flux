@@ -244,7 +244,7 @@ fn record(
         // Late by whole ticks: they are left out, and the recorder repeats the frame before.
         tick = tick.max(tick_at(elapsed, rate));
         let changed = {
-            let session = session.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut session = session.lock().unwrap_or_else(PoisonError::into_inner);
             if project_gone(
                 &document,
                 session.recovery_revision().0,
@@ -257,7 +257,7 @@ fn record(
             let changed = (revision, active) != (seen.0, seen.1.as_str());
             if changed {
                 seen = (revision, active.to_owned());
-                vj = session.grid_copy();
+                vj = session.grid_shared();
                 bpm = session.tempo_bpm();
                 drawn = None;
             }

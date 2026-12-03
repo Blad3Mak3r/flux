@@ -589,3 +589,17 @@ fn video_bpm_is_validated_and_saved_with_the_asset() {
     run(&mut project, op(""), &mut new_id);
     assert_eq!(project.videos[0].bpm, None);
 }
+
+#[test]
+fn a_look_only_preview_should_leave_the_sound_out() {
+    let opacity = VjOp::LayerOpacity {
+        layer: "g1".into(),
+        value: 0.5,
+    };
+    let volume = VjOp::LayerVolume {
+        layer: "g1".into(),
+        value: 0.5,
+    };
+    assert!(opacity.is_look_only() && opacity.is_preview());
+    assert!(!volume.is_look_only() && volume.is_preview());
+}

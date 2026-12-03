@@ -4,6 +4,7 @@
 import { fail } from "../state/fail";
 import { Channel } from "@tauri-apps/api/core";
 import { create } from "zustand";
+import { backendHolds, flushDocumentSync, markSynced, markUnsynced, syncMark } from "../state/persist";
 import { dispatch, useDoc } from "../state/store";
 import { say } from "../state/ui";
 import { probeVideos } from "../state/video";
@@ -101,9 +102,13 @@ export function edit(op: VjOp): Promise<boolean> {
   editing = editing.then(async () => {
     // A move still on its way must not land after the value kept.
     await previewed;
+    await flushDocumentSync();
     try {
-      const { project, active } = await vjEdit(useDoc.getState().project, op);
+      const held = useDoc.getState().project;
+      const mark = syncMark();
+      const { project, active } = await vjEdit(backendHolds(held) ? null : held, op);
       if (op.op !== "setGraphParameter") {
+        markSynced(project, mark);
         dispatch({ type: "apply", project, active });
       }
       return true;
@@ -179,7 +184,11 @@ function previewMove(run: () => Promise<unknown>): void {
     if (move) await move().catch(() => undefined);
   });
 }
-export const preview = (op: VjOp) => previewMove(() => vjPreview(op));
+export const preview = (op: VjOp) => previewMove(() => {
+  // The backend moves its own document: the window's project is no longer what it holds.
+  markUnsynced();
+  return vjPreview(op);
+});
 export const previewMaster = (value: number) => previewMove(() => vjMaster(value));
 
 // An eject followed by a launch must reach the grid in that order.

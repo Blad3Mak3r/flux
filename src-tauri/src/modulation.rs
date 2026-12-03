@@ -112,7 +112,7 @@ pub fn vj_modulation_values(
     let Some(vj) = session
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .grid_copy()
+        .grid_shared()
     else {
         return Values::default();
     };

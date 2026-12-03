@@ -559,6 +559,27 @@ impl VjOp {
         )
     }
 
+    /// Whether the op never changes what is heard, so a preview of it leaves the audio mix alone:
+    /// only the picture follows (`GridPlay::sound_level` reads the volumes, masters, crossfader
+    /// sides, bypasses and solos, none of which these touch).
+    pub fn is_look_only(&self) -> bool {
+        matches!(
+            self,
+            Self::LayerOpacity { .. }
+                | Self::GroupOpacity { .. }
+                | Self::LayerMixer { .. }
+                | Self::GroupMixer { .. }
+                | Self::ClipScale { .. }
+                | Self::ClipPosition { .. }
+                | Self::ClipTransform { .. }
+                | Self::LayerTransform { .. }
+                | Self::ClipCrop { .. }
+                | Self::ClipGenerator { .. }
+                | Self::EffectParams { .. }
+                | Self::SetGraphParameter { .. }
+        )
+    }
+
     /// Whether the op can take something a mapping or a link names out of the grid.
     pub(super) fn may_remove(&self) -> bool {
         matches!(
