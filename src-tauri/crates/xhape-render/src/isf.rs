@@ -134,6 +134,7 @@ pub fn import(source: &str, file_stem: &str) -> Result<Patch, String> {
         edges,
         output: "shader".into(),
         comments: Vec::new(),
+        groups: Vec::new(),
         exposed,
     };
     patch.order().map_err(|err| err.to_string())?;

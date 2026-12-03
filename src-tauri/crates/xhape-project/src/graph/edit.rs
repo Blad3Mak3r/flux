@@ -2,8 +2,9 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::{
-    BTreeMap, BTreeSet, Comment, Control, Edge, ExposedInput, MAX_COORDINATE, MAX_EXPOSED_INPUTS,
-    MAX_NODES, Node, NodeKind, Patch, invalid, valid_control, valid_text,
+    BTreeMap, BTreeSet, Comment, Control, Edge, ExposedInput, Group, MAX_COORDINATE,
+    MAX_EXPOSED_INPUTS, MAX_GROUPS, MAX_NODES, Macro, Node, NodeKind, Patch, invalid,
+    valid_control, valid_text,
 };
 use crate::Result;
 
@@ -15,6 +16,22 @@ pub struct CanvasClipboard {
     nodes: Vec<Node>,
     edges: Vec<Edge>,
     comments: Vec<Comment>,
+    #[serde(default)]
+    groups: Vec<Group>,
+}
+
+impl CanvasClipboard {
+    /// Where its items sit on the canvas: the nodes in no subgraph, the boxes and the comments.
+    fn points(&self) -> Vec<(f32, f32)> {
+        let grouped: BTreeSet<&String> = self.groups.iter().flat_map(|g| &g.nodes).collect();
+        self.nodes
+            .iter()
+            .filter(|n| !grouped.contains(&n.id))
+            .map(|n| (n.x, n.y))
+            .chain(self.groups.iter().map(|g| (g.x, g.y)))
+            .chain(self.comments.iter().map(|c| (c.x, c.y)))
+            .collect()
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -76,17 +93,47 @@ pub enum CanvasEdit {
         input: String,
         control: Control,
     },
+    /// Makes the selected nodes, and the members of the selected subgraphs, one new subgraph.
+    Group {
+        name: String,
+    },
+    /// Dissolves the selected subgraphs; their nodes stay and are selected.
+    Ungroup,
+    RenameGroup {
+        group: String,
+        name: String,
+    },
+    /// Clears the link of a subgraph to the macro it is a copy of.
+    Unlink {
+        group: String,
+    },
+    /// Adds a linked copy of a library macro as a subgraph; it is selected.
+    InsertMacro {
+        r#macro: String,
+        x: f32,
+        y: f32,
+    },
+}
+
+impl CanvasEdit {
+    /// The macro the edit needs from the project's library.
+    pub fn macro_id(&self) -> Option<&str> {
+        match self {
+            Self::InsertMacro { r#macro, .. } => Some(r#macro),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Default, Serialize)]
 pub struct CanvasEditResult {
     pub(crate) patch: Option<Patch>,
-    selected: Vec<String>,
-    clipboard: Option<CanvasClipboard>,
+    pub(crate) selected: Vec<String>,
+    pub(crate) clipboard: Option<CanvasClipboard>,
 }
 
 /// The player reads a Media node's speed and offset before the graph is drawn, so they hold numbers.
-fn wireable(kind: NodeKind, input: &str) -> bool {
+pub(super) fn wireable(kind: NodeKind, input: &str) -> bool {
     kind != NodeKind::Media || !matches!(input, "speed" | "offset")
 }
 
@@ -111,13 +158,18 @@ impl Patch {
         Ok(())
     }
 
-    pub fn edit_canvas(
+    pub fn edit_canvas(self, selected: Vec<String>, edit: CanvasEdit) -> Result<CanvasEditResult> {
+        self.edit_canvas_with(selected, edit, &[])
+    }
+
+    /// As `edit_canvas`, with the macros of the project's library for an edit that inserts one.
+    pub fn edit_canvas_with(
         mut self,
         selected: Vec<String>,
         edit: CanvasEdit,
+        macros: &[Macro],
     ) -> Result<CanvasEditResult> {
         let selection: BTreeSet<_> = selected.iter().map(String::as_str).collect();
-        let has = |id: &str| selection.contains(id);
         let mut result = CanvasEditResult {
             selected: selected.clone(),
             ..CanvasEditResult::default()
@@ -128,12 +180,9 @@ impl Patch {
                 return Ok(result);
             }
             CanvasEdit::Paste { clipboard, x, y } => {
-                let points = clipboard
-                    .nodes
-                    .iter()
-                    .map(|n| (n.x, n.y))
-                    .chain(clipboard.comments.iter().map(|c| (c.x, c.y)));
-                let (left, top) = points
+                let (left, top) = clipboard
+                    .points()
+                    .into_iter()
                     .fold((f32::INFINITY, f32::INFINITY), |(left, top), (x, y)| {
                         (left.min(x), top.min(y))
                     });
@@ -172,14 +221,37 @@ impl Patch {
                 }
             }
             CanvasEdit::Delete => {
-                self.nodes.retain(|node| !has(&node.id));
-                self.edges.retain(|edge| !has(&edge.from) && !has(&edge.to));
-                self.comments.retain(|comment| !has(&comment.id));
-                self.exposed.retain(|input| !has(&input.node));
-                if has(&self.output) {
+                let doomed = self.with_members(&selection);
+                self.nodes.retain(|node| !doomed.contains(&node.id));
+                self.edges
+                    .retain(|edge| !doomed.contains(&edge.from) && !doomed.contains(&edge.to));
+                self.comments
+                    .retain(|comment| !doomed.contains(&comment.id));
+                self.exposed.retain(|input| !doomed.contains(&input.node));
+                self.groups.retain(|group| !doomed.contains(&group.id));
+                self.leave_groups(&doomed);
+                if doomed.contains(&self.output) {
                     self.output.clear();
                 }
                 result.selected.clear();
+            }
+            CanvasEdit::Group { name } => {
+                result.selected = vec![self.group_selection(&selection, name)?];
+            }
+            CanvasEdit::Ungroup => result.selected = self.ungroup(&selection)?,
+            CanvasEdit::RenameGroup { group, name } => {
+                if !valid_text(&name) {
+                    return Err(invalid("invalid subgraph name"));
+                }
+                self.group_mut(&group)?.name = name;
+            }
+            CanvasEdit::Unlink { group } => self.group_mut(&group)?.macro_id = None,
+            CanvasEdit::InsertMacro { r#macro, x, y } => {
+                let found = macros
+                    .iter()
+                    .find(|m| m.id == r#macro)
+                    .ok_or_else(|| invalid("the macro is missing"))?;
+                result.selected = vec![self.insert_macro(found, x, y)?];
             }
             CanvasEdit::Disconnect { node, input } => {
                 let before = self.edges.len();
@@ -267,6 +339,7 @@ impl Patch {
             .map(|node| (node.id.as_str(), node))
             .collect();
         self.validate_comments(&nodes)?;
+        self.validate_groups(&nodes)?;
         if self
             .nodes
             .iter()
@@ -276,6 +349,13 @@ impl Patch {
         }
         result.patch = Some(self);
         Ok(result)
+    }
+
+    fn group_mut(&mut self, group: &str) -> Result<&mut Group> {
+        self.groups
+            .iter_mut()
+            .find(|g| g.id == group)
+            .ok_or_else(|| invalid("the subgraph is missing"))
     }
 
     fn kind_of(&self, node: &str) -> Result<NodeKind> {
@@ -373,6 +453,12 @@ impl Patch {
             .filter(|n| selection.contains(n.id.as_str()))
             .map(|n| (&mut n.x, &mut n.y))
             .chain(
+                self.groups
+                    .iter_mut()
+                    .filter(|g| selection.contains(g.id.as_str()))
+                    .map(|g| (&mut g.x, &mut g.y)),
+            )
+            .chain(
                 self.comments
                     .iter_mut()
                     .filter(|c| selection.contains(c.id.as_str()))
@@ -381,19 +467,18 @@ impl Patch {
     }
 
     fn copy_canvas(&self, selection: &BTreeSet<&str>) -> CanvasClipboard {
+        let ids = self.with_members(selection);
         CanvasClipboard {
             nodes: self
                 .nodes
                 .iter()
-                .filter(|node| selection.contains(node.id.as_str()))
+                .filter(|node| ids.contains(&node.id))
                 .cloned()
                 .collect(),
             edges: self
                 .edges
                 .iter()
-                .filter(|edge| {
-                    selection.contains(edge.from.as_str()) && selection.contains(edge.to.as_str())
-                })
+                .filter(|edge| ids.contains(&edge.from) && ids.contains(&edge.to))
                 .cloned()
                 .collect(),
             comments: self
@@ -402,21 +487,20 @@ impl Patch {
                 .filter(|comment| selection.contains(comment.id.as_str()))
                 .cloned()
                 .collect(),
+            groups: self
+                .groups
+                .iter()
+                .filter(|group| selection.contains(group.id.as_str()))
+                .cloned()
+                .collect(),
         }
     }
 
     fn paste_overlaps(&self, clipboard: &CanvasClipboard, dx: f32, dy: f32) -> bool {
-        let positions = self
-            .nodes
-            .iter()
-            .map(|n| (n.x, n.y))
-            .chain(self.comments.iter().map(|c| (c.x, c.y)));
-        positions.into_iter().any(|(x, y)| {
-            clipboard
-                .nodes
+        let pasted = clipboard.points();
+        self.canvas_points().into_iter().any(|(x, y)| {
+            pasted
                 .iter()
-                .map(|n| (n.x, n.y))
-                .chain(clipboard.comments.iter().map(|c| (c.x, c.y)))
                 .any(|(cx, cy)| (x - cx - dx).abs() < 24.0 && (y - cy - dy).abs() < 24.0)
         })
     }
@@ -430,6 +514,7 @@ impl Patch {
         if self.nodes.len() + clipboard.nodes.len() > MAX_NODES
             || self.edges.len() + clipboard.edges.len() > MAX_NODES * 5
             || self.comments.len() + clipboard.comments.len() > MAX_COMMENTS
+            || self.groups.len() + clipboard.groups.len() > MAX_GROUPS
             || clipboard.nodes.iter().any(|node| {
                 let spec = node.kind.spec();
                 !spec.patch_kinds.is_empty() && !spec.patch_kinds.contains(&self.kind)
@@ -437,17 +522,39 @@ impl Patch {
         {
             return Err(invalid("selection cannot be pasted into this graph"));
         }
+        // A subgraph's members keep their coordinates, which are inside its box. A copy of a linked
+        // subgraph keeps the ids that tie each member to the macro, under the new group's id.
+        let groups: BTreeMap<String, (&Group, String)> = clipboard
+            .groups
+            .iter()
+            .map(|group| (group.id.clone(), (group, Uuid::new_v4().to_string())))
+            .collect();
+        let mut owner = BTreeMap::new();
+        for (group, id) in groups.values() {
+            for node in &group.nodes {
+                owner.insert(node.as_str(), (group, id));
+            }
+        }
         let mut ids = BTreeMap::new();
         let mut selected = Vec::new();
-        for mut node in clipboard.nodes {
-            let id = Uuid::new_v4().to_string();
+        for mut node in clipboard.nodes.clone() {
+            let id = match owner.get(node.id.as_str()) {
+                Some((group, new)) if group.macro_id.is_some() => {
+                    let local = node.id.strip_prefix(&format!("{}~", group.id));
+                    format!("{new}~{}", local.unwrap_or(&node.id))
+                }
+                _ => Uuid::new_v4().to_string(),
+            };
+            let grouped = owner.contains_key(node.id.as_str());
             if ids.insert(node.id, id.clone()).is_some() {
                 return Err(invalid("duplicate node in graph clipboard"));
             }
             node.id = id.clone();
-            node.x += dx;
-            node.y += dy;
-            selected.push(id);
+            if !grouped {
+                node.x += dx;
+                node.y += dy;
+                selected.push(id);
+            }
             self.nodes.push(node);
         }
         for mut edge in clipboard.edges {
@@ -457,6 +564,22 @@ impl Patch {
             edge.from.clone_from(from);
             edge.to.clone_from(to);
             self.edges.push(edge);
+        }
+        for (group, id) in groups.values() {
+            let nodes = group
+                .nodes
+                .iter()
+                .map(|node| ids.get(node).cloned())
+                .collect::<Option<Vec<_>>>()
+                .ok_or_else(|| invalid("graph clipboard subgraph is missing a node"))?;
+            selected.push(id.clone());
+            self.groups.push(Group {
+                id: id.clone(),
+                x: group.x + dx,
+                y: group.y + dy,
+                nodes,
+                ..(*group).clone()
+            });
         }
         for mut comment in clipboard.comments {
             comment.id = Uuid::new_v4().to_string();
@@ -512,6 +635,7 @@ mod tests {
                 x: 40.0,
                 y: 70.0,
             }],
+            groups: Vec::new(),
         };
         let selected = vec!["color".into(), "first".into(), "note".into()];
         let copied = patch
@@ -573,6 +697,7 @@ mod tests {
             output: "circle".into(),
             exposed: Vec::new(),
             comments: Vec::new(),
+            groups: Vec::new(),
         }
     }
 
