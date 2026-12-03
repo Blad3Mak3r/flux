@@ -49,7 +49,7 @@ postponed). Workers/OffscreenCanvas for monitors were studied and rejected.
 | F9 | Mesh/bezier warping and edge blending with an overlap zone and gamma. | Four-corner keystone and a soft edge to black. | Large. | open |
 | F10 | DMX output and pixel mapping (Art-Net out). | Art-Net is an input for mapping only. | Large. | open |
 | F11 | Clip triggering from timecode (LTC/MTC). | Timecode in is display only; `vj.clock` is stored and never read. | | open |
-| F12 | Media browser search, favourites and preview on hover. | Filter All/Video/Image only (`src/vj/BrowserPanels.tsx`). | Search by name and filter by type and favorites together. Favorites are saved with the project. Hover or Tab focus previews media silently in the browser. | open |
+| F12 | Media browser search, favourites and preview on hover. | Filter All/Video/Image only (`src/vj/BrowserPanels.tsx`). | Search by name and filter by type and favorites together. Favorites are saved with the project. Hover or Tab focus previews media silently in the browser. | open ([#251](https://github.com/Blad3Mak3r/xhape/pull/251)) |
 | F13 | Image sequences as clips. | Not supported. | | open |
 | F14 | Nested groups, moving a group, modulating a group. | Not supported (`docs/vj-mode.md:187`). | | open |
 | F15 | Random play direction for a clip. | Forward, reverse, pause. | | open |
