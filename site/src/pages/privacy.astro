@@ -1,3 +1,40 @@
 ---
-return Astro.redirect("/docs/privacy");
+import "../styles/site.css";
+import { Content as PrivacyPolicy } from "../../../docs/privacy.md";
+const base = import.meta.env.BASE_URL;
 ---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="How Xhape handles local data and network connections.">
+  <meta name="color-scheme" content="dark">
+  <title>Privacy policy · Xhape</title>
+  <link rel="icon" href={base + "img/xhape-symbol.svg"} type="image/svg+xml">
+  <link rel="preload" href={base + "fonts/archivo-latin-wdth-normal.woff2"} as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+  <a class="skip" href="#privacy">Skip to content</a>
+  <header class="bar">
+    <div class="bar-inner">
+      <a class="brand" href="/" aria-label="Xhape home"><img src={base + "img/xhape-symbol.svg"} alt="" width="28" height="28"><span>Xhape</span></a>
+      <nav class="links" aria-label="Main navigation"><a href="/">Home</a><a href="/docs/">Docs</a><a href="/downloads">Download</a></nav>
+    </div>
+  </header>
+  <main id="privacy" class="privacy wrap" tabindex="-1">
+    <article><PrivacyPolicy /></article>
+  </main>
+  <footer class="foot"><a href="/">Xhape</a><span class="sp"></span><a href="https://github.com/Blad3Mak3r/xhape">GitHub</a></footer>
+</body>
+</html>
+<style>
+  .privacy { padding-block: clamp(56px, 8vw, 112px) 100px; }
+  .privacy :global(article) { max-width: 75ch; }
+  .privacy :global(h1) { margin-block: 0 40px; font-size: clamp(3rem, 2rem + 4vw, 5.5rem); line-height: 1; letter-spacing: -0.035em; }
+  .privacy :global(h2) { margin-block: 48px 16px; font-size: clamp(1.5rem, 2vw, 2rem); line-height: 1.2; }
+  .privacy :global(p), .privacy :global(li) { color: var(--ink-dim); }
+  .privacy :global(li) { margin-block: 12px; }
+  .privacy :global(strong) { color: var(--ink); }
+  .privacy :global(code) { font-family: var(--measure); }
+</style>
