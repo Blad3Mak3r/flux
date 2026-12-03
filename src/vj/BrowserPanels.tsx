@@ -23,6 +23,7 @@ import { findVjMedia, vjMediaHover } from "../video/api";
 import type { VideoStrip } from "../video/api";
 import { NO_VIDEOS, DRAG } from "./shared";
 import type { Dragged } from "./shared";
+import { MediaLibrary } from "./MediaLibrary";
 
 const MEDIA_KINDS: MediaKind[] = ["all", "video", "image"];
 
@@ -78,6 +79,20 @@ function useBrowserLayer(grid: VjGrid): VjLayer {
 
 export function FilesPanel({ grid }: { grid: VjGrid }) {
   const t = useT();
+  const documentKey = useDoc((doc) => doc.path ?? doc.project.timelines[0]?.id);
+  const [source, setSource] = useState<"library" | "project">("library");
+  return (
+    <>
+      <header className="vj-ph">
+        <Segments options={["library", "project"]} value={source} label={(option) => t(`vj.library.${option}`)} onPick={setSource} />
+      </header>
+      {source === "library" ? <MediaLibrary key={documentKey} /> : <ProjectFiles grid={grid} />}
+    </>
+  );
+}
+
+function ProjectFiles({ grid }: { grid: VjGrid }) {
+  const t = useT();
   const videos = useDoc((doc) => doc.project.videos ?? NO_VIDEOS);
   const probes = useDoc((doc) => doc.video);
   const thumbs = useDoc((doc) => doc.thumbs);
@@ -91,8 +106,10 @@ export function FilesPanel({ grid }: { grid: VjGrid }) {
   const [favorites, setFavorites] = useState(false);
   const [hovered, setHovered] = useState<string>();
   const [focused, setFocused] = useState<string>();
-  const filtered = query !== "" || kind !== "all" || favorites;
-  const search = useMemo(() => ({ videos, query, kind, favorites, probes }), [videos, query, kind, favorites, probes]);
+  const hasEmbedded = videos.some((video) => !video.link);
+  const embeddedFavorites = hasEmbedded && favorites;
+  const filtered = query !== "" || kind !== "all" || embeddedFavorites;
+  const search = useMemo(() => ({ videos, query, kind, favorites: embeddedFavorites, probes }), [videos, query, kind, embeddedFavorites, probes]);
   const [matches, setMatches] = useState<{ search: typeof search; ids: Set<string> }>();
   useEffect(() => {
     if (!filtered) return;
@@ -146,8 +163,9 @@ export function FilesPanel({ grid }: { grid: VjGrid }) {
           onChange={(event) => setQuery(event.target.value)} />
         <div className="vj-tools">
           <Segments options={MEDIA_KINDS} value={kind} label={(o) => t(`vj.media.kind.${o}`)} onPick={showMedia} />
-          <button type="button" className={`vj-tb${favorites ? " on" : ""}`} title={t("vj.media.favorites")}
-            aria-label={t("vj.media.favorites")} aria-pressed={favorites} onClick={() => setFavorites(!favorites)}><StarIcon /></button>
+          {hasEmbedded && <button type="button" className={`vj-tb${favorites ? " on" : ""}`}
+            title={t("vj.media.favorites")} aria-label={t("vj.media.favorites")} aria-pressed={favorites}
+            onClick={() => setFavorites(!favorites)}><StarIcon /></button>}
           <button type="button" className="vj-tb" title={t("vj.media.importNote")}
             onClick={() => void importFiles()}><ImportIcon />{t("vj.media.import")}</button>
         </div>
@@ -174,12 +192,12 @@ export function FilesPanel({ grid }: { grid: VjGrid }) {
                   onPointerDown={(event) => { setHovered(undefined); dragFrom(event, video.id, video.name); }}>
                   <MediaThumb asset={video.id} poster={thumbs[video.id]} still={probe?.still} active={(hovered ?? focused) === video.id}>
                     {probe && <span className="vj-d">{probe.vector ? t("vj.media.vector") : probe.still ? t("vj.media.still") : clock(probe.frames * probe.rateDen / probe.rateNum)}</span>}
-                    <button type="button" className="vj-media-star"
-                      aria-label={t("vj.media.favoriteAsset", { name: video.name })} title={t("vj.media.favoriteAsset", { name: video.name })}
-                      aria-pressed={!!video.favorite} onPointerDown={(event) => event.stopPropagation()}
+                    {!video.link && <button type="button" className="vj-media-star"
+                      aria-label={t("vj.media.favoriteAsset", { name: video.name })} aria-pressed={!!video.favorite}
+                      onPointerDown={(event) => event.stopPropagation()}
                       onClick={(event) => { event.stopPropagation(); void edit({ op: "toggleVideoFavorite", asset: video.id }); }}>
                       <StarIcon />
-                    </button>
+                    </button>}
                   </MediaThumb>
                   <figcaption><Marquee>{video.name}</Marquee><span className="vj-c">{probe?.codec ?? ""}</span></figcaption>
                 </figure>

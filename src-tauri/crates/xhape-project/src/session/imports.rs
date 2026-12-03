@@ -196,13 +196,31 @@ impl Session {
             .map(|file| video_asset(file))
             .collect::<Result<Vec<_>>>()?;
         self.change(|project, _| {
-            let sources = assets
+            let existing = |asset: &VideoAsset| {
+                asset
+                    .link
+                    .as_ref()
+                    .and_then(|link| Path::new(&link.path).canonicalize().ok())
+            };
+            let mut ids: std::collections::HashMap<_, _> = project
+                .videos
                 .iter()
-                .map(|asset| DropSource::Video {
-                    asset: asset.id.clone(),
-                })
+                .filter_map(|asset| Some((existing(asset)?, asset.id.clone())))
                 .collect();
-            project.videos.extend(assets.iter().cloned());
+            let mut sources = Vec::with_capacity(assets.len());
+            for asset in assets {
+                let id = existing(&asset)
+                    .and_then(|path| ids.get(&path).cloned())
+                    .unwrap_or_else(|| {
+                        let id = asset.id.clone();
+                        if let Some(path) = existing(&asset) {
+                            ids.insert(path, id.clone());
+                        }
+                        project.videos.push(asset);
+                        id
+                    });
+                sources.push(DropSource::Video { asset: id });
+            }
             let op = crate::VjOp::DropClips {
                 sources,
                 layer: layer.to_owned(),

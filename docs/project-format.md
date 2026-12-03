@@ -619,7 +619,7 @@ A VJ show and a cue show are two apps in one, and their `project.json` files hav
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `videos` | as above, plus `bpm?: number`, `favorite?: boolean` | The videos and images the grid plays, linked by path (`link`) or, in an older show, bundled under `video/`. An optional original tempo (20–400 BPM) belongs to the video asset and is shared by clips referring to it. `favorite` marks the asset in the VJ media browser, absent when false. |
+| `videos` | as above, plus `bpm?: number`, `favorite?: boolean` | The videos and images the grid plays, linked by path (`link`) or, in an older show, bundled under `video/`. An optional original tempo (20–400 BPM) belongs to the video asset and is shared by clips referring to it. `favorite` is the legacy project-local VJ favorite flag. The shared library imports it when the linked file is available and stores later favorite changes on this computer. |
 | `tempo` | `{ bpm, beatsPerBar, click }` | The show's tempo. |
 | `timecode` | `{ frameRate, start }` | The timecode of the show's internal clock. |
 | `screens`, `composition` | as `output.screens` / `output.composition` | Where the picture goes (Advanced Output). |

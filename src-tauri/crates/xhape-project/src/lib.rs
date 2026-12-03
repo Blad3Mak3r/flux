@@ -18,6 +18,7 @@ pub(crate) mod meta;
 mod migrate;
 mod model;
 pub mod operator;
+pub mod vj_library;
 pub use operator::{Alignment, GeneratedVoice, OperatorOp, VoiceOrder, VoiceStatus, VoiceView};
 pub mod mapping;
 mod outputs;

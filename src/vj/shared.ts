@@ -13,4 +13,4 @@ export const DRAG = "application/x-xhape-vj";
 export const DRAG_LAYER = "application/x-xhape-vj-layer";
 
 /** What a drag carries: a clip, the media assets of the panel (in its order), or a generator. */
-export type Dragged = { clip: string } | { assets: string[] } | { generator: VjGenerator };
+export type Dragged = { clip: string } | { assets: string[] } | { paths: string[] } | { generator: VjGenerator };

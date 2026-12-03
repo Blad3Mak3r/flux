@@ -413,7 +413,7 @@ pub fn vj_find_media(
     videos
         .into_iter()
         .filter(|video| {
-            (!favorites || video.favorite)
+            (!favorites || (video.link.is_none() && video.favorite))
                 && (query.is_empty() || video.name.to_lowercase().contains(&query))
                 && match kind {
                     MediaKind::All => true,
@@ -439,18 +439,26 @@ pub async fn vj_media_hover(
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .video_file(&asset, &cache)?;
-        let made = xhape_video::hover_preview(&path)
-            .map_err(|err| ProjectError::Invalid(format!("{asset}: {err}")))?;
-        Ok(VideoThumbs {
-            width: made.width,
-            height: made.height,
-            count: made.count,
-            seconds: made.seconds,
-            data: format!("data:image/jpeg;base64,{}", BASE64.encode(made.jpeg)),
-        })
+        hover_thumbs(&path, true)
     })
     .await
     .map_err(|err| ProjectError::Io(io::Error::other(err)))?
+}
+
+pub(crate) fn hover_thumbs(path: &std::path::Path, moving: bool) -> Result<VideoThumbs> {
+    let made = if moving {
+        xhape_video::hover_preview(path)
+    } else {
+        xhape_video::poster(path)
+    }
+    .map_err(|err| ProjectError::Invalid(format!("{}: {err}", path.display())))?;
+    Ok(VideoThumbs {
+        width: made.width,
+        height: made.height,
+        count: made.count,
+        seconds: made.seconds,
+        data: format!("data:image/jpeg;base64,{}", BASE64.encode(made.jpeg)),
+    })
 }
 
 /// What the timeline draws of a video's sound: its waveform, as for an audio file, and its tempo.

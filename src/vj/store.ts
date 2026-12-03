@@ -28,12 +28,13 @@ import {
   vjRelease,
   vjScrub,
   vjAddMedia,
+  vjDropMedia,
   vjImport,
   vjModulationValues,
   vjStop,
   vjToggleBlackout,
 } from "./api";
-import type { DockNode, ClipSize, DockTarget, FrameSource, GridState, LayoutState, ModValues, MonitorKind, VjBeatOp, VjOp } from "./api";
+import type { DockNode, ClipSize, DockTarget, DropAt, FrameSource, GridState, LayoutState, ModValues, MonitorKind, VjBeatOp, VjOp } from "./api";
 
 /** A video file being copied into the project, shown where it will land until it is there. */
 export interface Importing {
@@ -121,6 +122,27 @@ export function edit(op: VjOp): Promise<boolean> {
 }
 
 let imports = 0;
+/** Imports only what lands on the grid, within the same undo step as placement. */
+export function dropLibraryMedia(paths: string[], layer: string, at: DropAt): Promise<boolean> {
+  const previewed = moving;
+  editing = editing.then(async () => {
+    await previewed;
+    try {
+      const project = useDoc.getState().project;
+      const placed = await vjDropMedia(project, paths, layer, at);
+      dispatch({ type: "apply", project: placed.project, active: placed.active });
+      if (placed.skipped > 0) say("status.dropSkipped", { count: placed.skipped });
+      void probeVideos((placed.project.videos ?? []).filter((asset) =>
+        !project.videos?.some((old) => old.id === asset.id)));
+      return true;
+    } catch (error) {
+      fail(error);
+      return false;
+    }
+  });
+  return editing;
+}
+
 const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
 /**
