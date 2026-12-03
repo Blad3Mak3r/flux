@@ -8,7 +8,7 @@
 //! of it. `--safe-graphics` (or `XHAPE_SAFE_GRAPHICS=1`) ignores the file for one run, for a driver
 //! that leaves the window blank.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -154,6 +154,23 @@ fn merged(existing: Option<&str>, name: &str, value: &str) -> Option<String> {
     }
 }
 
+const WEBVIEW2_FOLDER_VAR: &str = "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER";
+
+/// Whether the packaged app should point WebView2 at its bundled Fixed Version runtime: only when
+/// packaged, when the folder holds it, and when the user has not chosen a runtime already.
+fn use_bundled_webview2(packaged: bool, runtime_present: bool, existing: Option<&OsStr>) -> bool {
+    packaged && runtime_present && existing.is_none_or(|value| value.is_empty())
+}
+
+/// The `WebView2` folder beside the executable, if it holds the runtime.
+fn bundled_webview2() -> Option<PathBuf> {
+    let folder = std::env::current_exe().ok()?.parent()?.join("WebView2");
+    folder
+        .join("msedgewebview2.exe")
+        .is_file()
+        .then_some(folder)
+}
+
 /// Where the preferences are kept. It is computed from the system's app data folder and the app's
 /// identifier, because it is needed before Tauri has an `AppHandle`.
 fn prefs_file() -> Option<PathBuf> {
@@ -192,6 +209,7 @@ fn safe_mode(args: impl IntoIterator<Item = OsString>, env: Option<OsString>) ->
 struct Effective {
     prefs: GraphicsPrefs,
     safe_mode: bool,
+    bundled_webview2: bool,
 }
 
 static EFFECTIVE: OnceLock<Effective> = OnceLock::new();
@@ -218,9 +236,21 @@ pub fn apply_early() {
             unsafe { std::env::set_var(name, next) };
         }
     }
+    let bundled = bundled_webview2();
+    let existing = std::env::var_os(WEBVIEW2_FOLDER_VAR);
+    let use_bundled = use_bundled_webview2(
+        xhape_store::has_package_identity(),
+        bundled.is_some(),
+        existing.as_deref(),
+    );
+    if let Some(folder) = bundled.filter(|_| use_bundled) {
+        // SAFETY: called first thing in `run`, before any thread exists.
+        unsafe { std::env::set_var(WEBVIEW2_FOLDER_VAR, folder) };
+    }
     let _ = EFFECTIVE.set(Effective {
         prefs,
         safe_mode: safe,
+        bundled_webview2: use_bundled,
     });
 }
 
@@ -229,9 +259,10 @@ pub fn describe() -> String {
     let effective = EFFECTIVE.get().copied().unwrap_or(Effective {
         prefs: GraphicsPrefs::default(),
         safe_mode: false,
+        bundled_webview2: false,
     });
     format!(
-        "graphics: acceleration {}, api {:?}{}",
+        "graphics: acceleration {}, api {:?}{}{}",
         if effective.prefs.hardware_acceleration {
             "on"
         } else {
@@ -240,6 +271,11 @@ pub fn describe() -> String {
         effective.prefs.api,
         if effective.safe_mode {
             " (safe mode)"
+        } else {
+            ""
+        },
+        if effective.bundled_webview2 {
+            ", bundled WebView2"
         } else {
             ""
         }
@@ -279,6 +315,7 @@ pub fn state() -> GraphicsState {
     let effective = EFFECTIVE.get().copied().unwrap_or(Effective {
         prefs: GraphicsPrefs::default(),
         safe_mode: false,
+        bundled_webview2: false,
     });
     let saved = prefs_file().map_or_else(GraphicsPrefs::default, |file| load(&file));
     state_for(saved, effective, platform)
@@ -469,6 +506,7 @@ mod tests {
         let running = Effective {
             prefs: prefs(true, GraphicsApi::Auto),
             safe_mode: false,
+            bundled_webview2: false,
         };
         assert!(
             !state_for(prefs(true, GraphicsApi::Auto), running, Platform::Windows).restart_needed
@@ -480,6 +518,16 @@ mod tests {
         assert!(
             !state_for(prefs(true, GraphicsApi::Vulkan), running, Platform::Linux).restart_needed
         );
+    }
+
+    #[test]
+    fn bundled_webview2_should_be_used_only_when_packaged_present_and_not_chosen() {
+        let set = OsStr::new("C:\\Other");
+        assert!(use_bundled_webview2(true, true, None));
+        assert!(use_bundled_webview2(true, true, Some(OsStr::new(""))));
+        assert!(!use_bundled_webview2(false, true, None));
+        assert!(!use_bundled_webview2(true, false, None));
+        assert!(!use_bundled_webview2(true, true, Some(set)));
     }
 
     #[test]
