@@ -6,7 +6,8 @@ import { useT } from "../i18n";
 import type { MessageKey } from "../i18n";
 import { CloseIcon, RefreshIcon } from "./icons";
 import { DOCS_URL, ISSUES_URL, REPO_URL, releaseUrl } from "./links";
-import { updateCheck, updateInstall } from "./updateApi";
+import { onUpdateProgress, updateChannel, updateCheck, updateInstall, updateOpenStore } from "./updateApi";
+import type { UpdateChannel } from "./updateApi";
 import { hasNativeWindow } from "./WindowControls";
 
 /** What the update panel shows. The backend decides every transition; this only names the state. */
@@ -35,11 +36,19 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
   const native = hasNativeWindow();
   const [version, setVersion] = useState<string | null>(null);
   const [update, setUpdate] = useState<UpdateState>({ step: "idle" });
+  // Who updates this installation, asked once; the backend decides.
+  const [channel, setChannel] = useState<UpdateChannel>("github");
+  const [mandatory, setMandatory] = useState(false);
+  // How far the install is, 0..1; unknown until the backend reports it.
+  const [progress, setProgress] = useState<number | null>(null);
 
   const check = () => {
     setUpdate({ step: "checking" });
     updateCheck().then(
-      (found) => setUpdate(found ? { step: "available", version: found } : { step: "current" }),
+      (found) => {
+        setMandatory(found?.mandatory ?? false);
+        setUpdate(found ? { step: "available", version: found.version } : { step: "current" });
+      },
       (error) => setUpdate({ step: "failed", code: String(error) }),
     );
   };
@@ -48,14 +57,28 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
     ref.current?.showModal();
     // The version of the bundle, as set in tauri.conf.json. Without the desktop shell there is none.
     getVersion().then(setVersion, () => undefined);
+    if (!native) return;
+    const listening = onUpdateProgress(setProgress);
     // Opening About is asking which build this is: answer whether it is the latest too.
-    if (native) check();
+    updateChannel().then(
+      (found) => {
+        setChannel(found);
+        if (found !== "none") check();
+      },
+      () => check(),
+    );
+    return () => void listening.then((unlisten) => unlisten(), () => undefined);
   }, [native]);
 
   const install = (next: string) => {
+    setProgress(null);
     setUpdate({ step: "installing", version: next });
     // On success the app restarts, so there is no state to come back to.
-    updateInstall().catch((error) => setUpdate({ step: "failed", code: String(error), version: next }));
+    updateInstall().catch((error) => {
+      const code = String(error);
+      // The Store's own dialog was dismissed: the update is still there, so go back to offering it.
+      setUpdate(code === "updateCanceled" ? { step: "available", version: next } : { step: "failed", code, version: next });
+    });
   };
 
   const busy = update.step === "checking" || update.step === "installing";
@@ -84,28 +107,39 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
         </h3>
         <p className="about-update-status" role="status">
           <span className="lamp" data-state={LAMP[update.step]} aria-hidden="true" />
-          <span>{updateMessage(update, t, native)}</span>
+          <span>{updateMessage(update, t, native, channel)}</span>
         </p>
         {update.step === "failed" && update.code !== "updatePlaying" ? (
           <p className="about-update-detail" title={update.code}>{update.code}</p>
         ) : null}
-        {update.step === "installing" ? <progress aria-label={t("about.update.installing")} /> : null}
+        {channel === "store" && (update.step === "available" || update.step === "installing") && mandatory ? (
+          <p className="about-update-detail">{t("about.update.mandatory")}</p>
+        ) : null}
+        {channel === "store" ? <p className="about-update-detail">{t("about.update.storeStatus")}</p> : null}
+        {update.step === "installing" ? (
+          <progress aria-label={t("about.update.installing")} value={progress ?? undefined} max={1} />
+        ) : null}
         <div className="about-update-actions">
           {update.step === "available" || (update.step === "failed" && update.version) ? (
             <>
               <button type="button" className="button primary" onClick={() => install(update.version!)}>
-                {t(update.step === "failed" ? "about.update.retryInstall" : "about.update.install", { version: update.version! })}
+                {t(installLabel(update.step === "failed", channel), { version: update.version! })}
               </button>
               <button type="button" className="button" onClick={open(releaseUrl(update.version!))}>
                 {t("about.update.notes")}
               </button>
             </>
-          ) : (
+          ) : channel === "none" ? null : (
             <button type="button" className="button" onClick={check} disabled={!native || busy}>
               <RefreshIcon />
               {t(checkLabel(update.step))}
             </button>
           )}
+          {channel === "store" ? (
+            <button type="button" className="button" onClick={() => void updateOpenStore().catch(() => undefined)} disabled={!native}>
+              {t("about.update.openStore")}
+            </button>
+          ) : null}
         </div>
       </section>
 
@@ -125,7 +159,13 @@ function checkLabel(step: UpdateState["step"]): MessageKey {
   return step === "failed" ? "about.update.retry" : "about.update.checkAgain";
 }
 
-function updateMessage(update: UpdateState, t: ReturnType<typeof useT>, native: boolean): string {
+function installLabel(failed: boolean, channel: UpdateChannel): MessageKey {
+  if (failed) return "about.update.retryInstall";
+  return channel === "store" ? "about.update.storeInstall" : "about.update.install";
+}
+
+function updateMessage(update: UpdateState, t: ReturnType<typeof useT>, native: boolean, channel: UpdateChannel): string {
+  if (native && channel === "none") return t("about.update.none");
   switch (update.step) {
     case "idle":
       return t(native ? "about.update.idle" : "about.update.desktopOnly");
@@ -134,9 +174,9 @@ function updateMessage(update: UpdateState, t: ReturnType<typeof useT>, native: 
     case "current":
       return t("about.update.current");
     case "available":
-      return t("about.update.available", { version: update.version });
+      return t(channel === "store" ? "about.update.storeAvailable" : "about.update.available", { version: update.version });
     case "installing":
-      return t("about.update.installingVersion", { version: update.version });
+      return t(channel === "store" ? "about.update.storeInstalling" : "about.update.installingVersion", { version: update.version });
     case "failed":
       if (update.code === "updatePlaying") return t("about.update.playing");
       return t("about.update.failed");
