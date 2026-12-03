@@ -122,7 +122,7 @@ folder and runs `makeappx pack /d <stage> /p Xhape_<version>_x64.msix /o`. The l
 
 | Topic | What happens in MSIX | Action |
 | --- | --- | --- |
-| WebView2 | An MSIX cannot run Tauri's WebView2 bootstrapper. Windows 11 and updated Windows 10 have it. | Accept; startup already fails with Tauri's message if it is missing. Mention it in the Store's system requirements. |
+| WebView2 | An MSIX cannot run Tauri's WebView2 bootstrapper or offline installer (`webviewInstallMode` only affects the NSIS/MSI installers), and the manifest's `win32dependencies:ExternalDependency` on WebView2 is honoured only by App Installer, not by the Store. | S11: ship the WebView2 **Fixed Version** runtime inside the MSIX and point the webview at it when packaged. |
 | App data | `app_data_dir()` / `app_log_dir()` / `dirs` (used before Tauri in `graphics.rs:apply_early`) all see the same redirected folder, so the app is consistent. Explorer, outside the package, sees the real path, where the files are not. | S8: "Open log folder" (`diagnostics/mod.rs:95`) and any other "show in folder" of app data open `%LOCALAPPDATA%\Packages\<family name>\LocalCache\Roaming\app.xhape.desktop\…` when packaged. Recordings already default to the Videos folder (`vj_record.rs`), not app data. |
 | ASIO | cpal reads the ASIO drivers' COM registration from HKLM; a full-trust package sees the real registry for reads. | Test with a real ASIO device (S10). |
 | FFmpeg DLLs | Loaded from the executable's folder, inside the package. | None. |
@@ -161,21 +161,22 @@ folder and runs `makeappx pack /d <stage> /p Xhape_<version>_x64.msix /o`. The l
 
 | Id | Item | Depends on | Status |
 | --- | --- | --- | --- |
-| S1 | `xhape-store` crate: package identity detection (all platforms, false outside Windows packages). | | open |
-| S2 | Updater abstraction: `updater/` module, `UpdateSource`, `Updater::detect()`, GitHub backend moved behind it, plugin registered only for that channel, `update_channel` command, progress event. No behaviour change for NSIS. | S1 | open |
-| S3 | Store backend: `StoreContext` check and install with `IInitializeWithWindow`, `RegisterApplicationRestart`, state-to-code mapping. | S1, S2 | open |
-| S4 | About dialog: channel-specific wording, progress bar, mandatory label, Store link; en/es strings. | S2 (S3 for the Store texts) | open |
-| S5 | Manifest template, `identity.json`, `scripts/msix.mjs` (render, stage, makeappx). | | open |
-| S6 | `release.yml`: build the MSIX on the Windows job and attach it to every GitHub Release. | S5 | open |
-| S7 | `release.yml`: optional `store` job with `msstore publish`; `docs/releasing.md` section. | S6 | open |
-| S8 | Open-folder actions resolve the real path when packaged (logs first). | S1 | open |
-| S9 | Firewall rules, webcam/microphone capabilities, `.xhape` association in the manifest. | S5 | open |
+| S1 | `xhape-store` crate: package identity detection (all platforms, false outside Windows packages). | | done (this PR) |
+| S2 | Updater abstraction: `updater/` module, `UpdateSource`, `Updater::detect()`, GitHub backend moved behind it, plugin registered only for that channel, `update_channel` command, progress event. No behaviour change for NSIS. | S1 | done (this PR) |
+| S3 | Store backend: `StoreContext` check and install with `IInitializeWithWindow`, `RegisterApplicationRestart`, state-to-code mapping. | S1, S2 | done (this PR) |
+| S4 | About dialog: channel-specific wording, progress bar, mandatory label, Store link; en/es strings. | S2 (S3 for the Store texts) | done (this PR) |
+| S5 | Manifest template, `identity.json`, `scripts/msix.mjs` (render, stage, makeappx). | | done (this PR) |
+| S6 | `release.yml`: build the MSIX on the Windows job and attach it to every GitHub Release. | S5 | done (this PR) |
+| S7 | `release.yml`: optional `store` job with `msstore publish`; `docs/releasing.md` section. | S6 | done (this PR) |
+| S8 | Open-folder actions resolve the real path when packaged (logs first). | S1 | done (this PR) |
+| S9 | Firewall rules, webcam/microphone capabilities, `.xhape` association in the manifest. | S5 | done (this PR) |
+| S11 | WebView2 Fixed Version runtime in the MSIX: a pinned cab (URL + SHA-256 in `src-tauri/msix/webview2.json`) expanded by `scripts/msix.mjs` into `WebView2/`; at startup, before any webview exists (`graphics.rs` `apply_early`), a packaged process with that folder sets `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` unless already set. Same binary as NSIS. Adds ~180–250 MB; a new WebView2 reaches users as a Store update, so the pin is bumped regularly. | S1, S5 | partly done (this PR): packaging and startup switch; the cab is not pinned yet in `webview2.json` |
 | S10 | Manual test pass on Windows (local package) and a Store flight update. | all | open |
 
 ## Order of work
 
 1. **S1 + S2** in one PR: refactor with no visible change; NSIS keeps updating as today.
-2. **S5 + S9 + S8**: a local MSIX that installs and runs correctly.
+2. **S5 + S9 + S8 + S11**: a local MSIX that installs and runs correctly, with its own WebView2.
 3. **S3 + S4**: the Store updater and its UI.
 4. **S6 + S7**: CI and the automated submission.
 5. **S10**, then the first real submission from Partner Center with the CI-built package.
