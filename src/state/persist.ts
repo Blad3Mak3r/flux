@@ -11,6 +11,17 @@ import { dispatch, useDoc } from "./store";
  * backend answers with the active timeline, which an undo in the window can have changed.
  */
 let waiting: Project | null = null;
+/** The project object the backend is known to hold, which needs no sending. */
+let synced: Project | null = null;
+
+export const backendHolds = (project: Project): boolean => project === synced;
+/** The backend holds `project` already, because it is the one that answered with it. */
+export const markSynced = (project: Project, mark = generation): void => { if (mark === generation) synced = project; };
+/** The backend changed its document without the window knowing (a fader preview). */
+export const markUnsynced = (): void => { synced = null; generation++; };
+/** Taken before a call that answers with the project: a preview meanwhile makes `markSynced` ignore the answer. */
+export const syncMark = (): number => generation;
+let generation = 0;
 let running: Promise<void> | null = null;
 
 function send(project: Project): void {
@@ -20,7 +31,9 @@ function send(project: Project): void {
       const next = waiting;
       waiting = null;
       try {
+        const mark = generation;
         const id = await syncProject(next);
+        markSynced(next, mark);
         if (id && useDoc.getState().project.meta.id === next.meta.id) dispatch({ type: "active", id });
       } catch { /* A document may have closed while its last sync was in flight. */ }
     }
@@ -47,6 +60,6 @@ export function changeHistory(type: "undo" | "redo"): void {
 /** Sends every new state of the project to the backend. Call once from the root; call the result to stop. */
 export function bindDocumentSync(): () => void {
   return useDoc.subscribe((doc, before) => {
-    if (doc.project !== before.project) send(doc.project);
+    if (doc.project !== before.project && doc.project !== synced) send(doc.project);
   });
 }
