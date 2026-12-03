@@ -1,6 +1,6 @@
 # Microsoft Store distribution plan (MSIX)
 
-Plan written on 2026-12-03 from the code at `main` (v0.5.0). Nothing here is implemented yet. Xhape is published today
+Plan written on 2026-12-03 from the code at `main` (v0.5.0); the owner's answers of the same day are folded in. Xhape is published today
 as an NSIS installer on GitHub Releases that updates itself through `tauri-plugin-updater`. This plan adds a second
 Windows channel: an **MSIX package in the Microsoft Store**, which is updated **only by the Store**.
 
@@ -18,11 +18,13 @@ Windows channel: an **MSIX package in the Microsoft Store**, which is updated **
 | Topic | Decision |
 | --- | --- |
 | Channels | Two Windows channels from the same release run: **NSIS** (GitHub Releases, Tauri updater, as today) and **MSIX** (Microsoft Store, Store updater). Linux is unchanged. |
-| Product type | Partner Center **MSIX** product (the submission is already prepared as such). Not the "EXE or MSI" product type, which only links to an installer hosted elsewhere. |
+| Product type | Partner Center **MSIX** product, **free** (the submission is already prepared as such). Not the "EXE or MSI" product type, which only links to an installer hosted elsewhere. |
+| Identity | Name `BladeMaker.Xhape`, Publisher `CN=E163EF0C-8D20-43D9-A75C-AF59A2A5A868`, Publisher display name `BladeMaker`, Store id `9NLR6P4MWB2S` (Partner Center > Product identity). |
+| Architectures | x64 only for now. |
 | Binary | The MSIX holds the **same `xhape.exe`** the NSIS build produces. No second compile. |
 | Which updater runs | Chosen **at runtime, once at startup, from package identity**: a process with package identity is the Store build and uses the Store updater; without identity it uses the Tauri updater. A packaged process never builds the Tauri updater plugin, so the Store build cannot self-update through GitHub even by mistake. |
 | Packaging tool | `makeappx.exe` from the Windows SDK (already on `windows-latest`), from a manifest template in the repo. `winapp` CLI only as an optional local tool (`winapp run` to debug with identity). |
-| Signing | The Store signs the package. CI uploads it unsigned. A self-signed certificate is used only to install test packages locally. |
+| Signing | The Store signs the package. CI builds it unsigned and attaches it to every GitHub Release, so it can be uploaded to Partner Center by hand when the automatic submission does not run. An unsigned MSIX cannot be installed by double-click; a self-signed certificate is used only to install test packages locally. |
 | Data folder | Default MSIX file-system virtualisation stays on: `%APPDATA%\app.xhape.desktop` is redirected into the package's private folder, so uninstalling removes it and the NSIS and Store installs do not share settings. The places that show a folder to the user are fixed to open the real path (S8). |
 
 ## Architecture: the updater abstraction
@@ -81,7 +83,7 @@ src-tauri/crates/xhape-store/   (new, no Tauri)
 - **github**: as today, plus a determinate progress bar from `update://progress`.
 - **store**: status line "Updates come from the Microsoft Store"; "Check for updates" and "Install" as today. Install says
   the Store will ask for confirmation and Xhape will restart. A mandatory update is labelled as such. "Release notes" opens
-  the GitHub Release as today; a second link "Open in Microsoft Store" opens `ms-windows-store://pdp/?productid=<id>`.
+  the GitHub Release as today; a second link "Open in Microsoft Store" opens `ms-windows-store://pdp/?productid=9NLR6P4MWB2S`.
 - **none**: "This installation cannot update itself" (DEB/RPM: use the package manager; sideloaded MSIX).
 - New i18n keys in `en.ts` and `es.ts` for every string above.
 
@@ -90,7 +92,8 @@ src-tauri/crates/xhape-store/   (new, no Tauri)
 ### Manifest (`src-tauri/msix/AppxManifest.xml.in`)
 
 - `Identity Name`, `Publisher` (`CN=…`) and `PublisherDisplayName`: copied **exactly** from Partner Center > Product
-  identity. They are not secret and live in `src-tauri/msix/identity.json`. A mismatch is the most common rejection.
+  identity (see Decisions). They are not secret and live in `src-tauri/msix/identity.json` with the Store id. A mismatch
+  is the most common rejection.
 - `Version`: `X.Y.Z.0`, filled in by `scripts/msix.mjs` at build time from the version in `tauri.conf.json`. The
   Store requires the fourth part to be `0` and every submission to be higher than the last.
 - `TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0"`.
@@ -132,14 +135,15 @@ folder and runs `makeappx pack /d <stage> /p Xhape_<version>_x64.msix /o`. The l
 ## CI and release
 
 - `release.yml`, Windows job, after `tauri-action`: `node scripts/msix.mjs` (makeappx is on the runner's Windows SDK),
-  then upload the `.msix` as a **workflow artifact**, not to the GitHub Release: an unsigned MSIX cannot be installed by
-  users, and GitHub must not look like a third download.
+  then `gh release upload` the `Xhape_<version>_x64.msix` to the draft Release, on **every** release, whether or not the
+  Store submission runs. The Release text says it is the Microsoft Store package (unsigned, for Partner Center), so it is
+  not taken for a third installer.
 - Store submission, optional and gated by a new input `store` (default `false`) in a job `store` that runs after `publish`:
   `microsoft/microsoft-store-apppublisher` action, `msstore reconfigure` with the secrets `AZURE_AD_TENANT_ID`,
   `AZURE_AD_APPLICATION_CLIENT_ID`, `AZURE_AD_APPLICATION_SECRET`, `SELLER_ID`, then
-  `msstore publish Xhape_<v>_x64.msix -id <Store product id>`. Requirements: the **first** submission is made by hand in
-  Partner Center (already prepared), an Entra app registration with the Manager role, and a free product (the CLI does
-  not update paid ones yet).
+  `msstore publish Xhape_<v>_x64.msix -id <Store product id>`. The submission is optional: when the input is off (the default, and always for the first
+  submission), the `.msix` on the Release is uploaded to Partner Center by hand. Requirements for the automatic one: the
+  first submission already made by hand, an Entra app registration with the Manager role, and a free product (Xhape is).
 - `latest.json` keeps only the NSIS entry (`updaterJsonPreferNsis: true`); the MSIX never appears in it.
 - `docs/releasing.md`: a "Microsoft Store" section with the one-time setup (identity, secrets, Entra app) and the flow.
 
@@ -162,7 +166,7 @@ folder and runs `makeappx pack /d <stage> /p Xhape_<version>_x64.msix /o`. The l
 | S3 | Store backend: `StoreContext` check and install with `IInitializeWithWindow`, `RegisterApplicationRestart`, state-to-code mapping. | S1, S2 | open |
 | S4 | About dialog: channel-specific wording, progress bar, mandatory label, Store link; en/es strings. | S2 (S3 for the Store texts) | open |
 | S5 | Manifest template, `identity.json`, `scripts/msix.mjs` (render, stage, makeappx). | | open |
-| S6 | `release.yml`: build the MSIX on the Windows job, upload it as an artifact. | S5 | open |
+| S6 | `release.yml`: build the MSIX on the Windows job and attach it to every GitHub Release. | S5 | open |
 | S7 | `release.yml`: optional `store` job with `msstore publish`; `docs/releasing.md` section. | S6 | open |
 | S8 | Open-folder actions resolve the real path when packaged (logs first). | S1 | open |
 | S9 | Firewall rules, webcam/microphone capabilities, `.xhape` association in the manifest. | S5 | open |
