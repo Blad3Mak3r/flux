@@ -1,6 +1,6 @@
 // A cell of the grid (a clip slot) and the head of a column.
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { InlineName } from "../components/InlineName";
 import { Marquee } from "../components/Marquee";
 import { useT } from "../i18n";
@@ -17,7 +17,7 @@ import { clipName } from "./names";
 import { graphName } from "./generators";
 import { mappable } from "./mapModel";
 import { EffectBadge, carriesEffect, dropEffect } from "./EffectStack";
-import { useVideoState, VideoState, stripOf, Thumb } from "./VideoThumb";
+import { useVideoState, VideoState, Thumb } from "./VideoThumb";
 import { NO_VIDEOS, DRAG } from "./shared";
 import { NO_DROP, dropAtPoint, dropDragged, useGridDrop } from "./gridDrop";
 import type { Dragged } from "./shared";
@@ -29,12 +29,13 @@ function clipAt(layer: VjLayer, column: VjColumn, at: number): VjClip | undefine
 }
 
 /** `next` is the column after this one in the deck, if any. */
-export function Cell({ layer, column, at, next, graphs }: { layer: VjLayer; column: VjColumn; at: number; next?: VjColumn; graphs: VjGrid["graphs"] }) {
+export const Cell = memo(function Cell({ layer, column, at, next, graphs }: { layer: VjLayer; column: VjColumn; at: number; next?: VjColumn; graphs: VjGrid["graphs"] }) {
   const t = useT();
   const videos = useDoc((doc) => doc.project.videos ?? NO_VIDEOS);
-  const thumbs = useDoc((doc) => doc.thumbs);
-  const [over, setOver] = useState(false);
   const clip = clipAt(layer, column, at);
+  // Only this clip's own strip, so a thumbnail arriving elsewhere does not draw every cell.
+  const strip = useDoc((doc) => (clip?.asset ? doc.thumbs[clip.asset] : undefined));
+  const [over, setOver] = useState(false);
   // Only the cell whose clip plays, or is selected, draws again when that changes.
   const selected = useVj((vj) => clip !== undefined && vj.clip === clip.id);
   const live = useVj((vj) => clip !== undefined && vj.play.playing.some((p) => p.layer === layer.id && p.clip === clip.id));
@@ -108,7 +109,7 @@ export function Cell({ layer, column, at, next, graphs }: { layer: VjLayer; colu
       }}
     >
       <div className="vj-pic">
-        <Thumb strip={stripOf(thumbs, clip)} generator={clip.generator} />
+        <Thumb strip={strip} generator={clip.generator} />
         <span className="vj-shade" />
         <EffectBadge count={clip.effects?.length ?? 0} />
         {pending && <span className="vj-queued">{t("vj.quantize.pending")}</span>}
@@ -144,7 +145,7 @@ export function Cell({ layer, column, at, next, graphs }: { layer: VjLayer; colu
       </div>
     </div>
   );
-}
+});
 
 /** The zone after the last column of a layer's row: a drop on it adds columns at the end of the deck. */
 export function EndZone({ layer }: { layer: VjLayer }) {

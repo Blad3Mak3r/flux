@@ -2,7 +2,7 @@
 // direction, speed and tempo, and its eight cues. The backend owns where the playhead is and how it moves; this draws
 // what the play state says and forwards what the hand does.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Frame } from "./VideoThumb";
 import type { PointerEvent, ReactElement, RefObject } from "react";
 import { ClipWave } from "../components/ClipWave";
@@ -58,11 +58,23 @@ function useClipWave(clip: VjClip, bar: RefObject<HTMLDivElement | null>) {
   return { ...size, peaks: sound.peaks, seconds };
 }
 
+/**
+ * The playhead of the clip on its strip. It alone follows the position pushed many times a second, so the strip
+ * (tiles, waveform, handles) is not drawn again; the slider's value is written on the strip's element from here.
+ */
+function Playhead({ clip, bar }: { clip: string; bar: RefObject<HTMLDivElement | null> }) {
+  const position = useVj((vj) => vj.play.playing.find((p) => p.clip === clip && !p.stopping)?.position ?? null);
+  useLayoutEffect(() => {
+    bar.current?.setAttribute("aria-valuenow", String(Math.round((position ?? 0) * 100)));
+  }, [bar, position]);
+  return position != null ? <u className="vj-head" style={{ left: percent(position) }} /> : null;
+}
+
 /** The strip of the clip: its region with in and out handles, the cues and the playhead; a click or a drag on it moves the playhead. */
 function Strip({ clip, layer, strip }: { clip: VjClip; layer: string; strip: VideoStrip | undefined }) {
   const t = useT();
   const bar = useRef<HTMLDivElement>(null);
-  const playing = useVj((vj) => vj.play.playing.find((p) => p.clip === clip.id && !p.stopping));
+  const playing = useVj((vj) => vj.play.playing.some((p) => p.clip === clip.id && !p.stopping));
   const [held, setHeld] = useState<{ which: "start" | "end"; start: number; end: number } | null>(null);
   const [scrubbing, setScrubbing] = useState(false);
   const wave = useClipWave(clip, bar);
@@ -120,7 +132,6 @@ function Strip({ clip, layer, strip }: { clip: VjClip; layer: string; strip: Vid
       aria-label={t("vj.transport.bar")}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={Math.round((playing?.position ?? 0) * 100)}
       title={t("vj.transport.bar")}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
@@ -152,7 +163,7 @@ function Strip({ clip, layer, strip }: { clip: VjClip; layer: string; strip: Vid
       {cues.map((position, index) => position != null && (
         <b key={index} className="vj-cuemark" style={{ left: percent(position) }}>{index + 1}</b>
       ))}
-      {playing?.position != null && <u className="vj-head" style={{ left: percent(playing.position) }} />}
+      <Playhead clip={clip.id} bar={bar} />
       <span className="vj-handle start" style={{ left: percent(region.start) }} role="separator" aria-orientation="vertical"
         aria-label={t("vj.transport.in")} title={t("vj.transport.in")} {...handle("start")} />
       <span className="vj-handle end" style={{ left: percent(region.end) }} role="separator" aria-orientation="vertical"
