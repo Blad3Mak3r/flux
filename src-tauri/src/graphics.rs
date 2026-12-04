@@ -6,7 +6,8 @@
 //! app's, not the project's, and lives in `graphics.json` in the app data folder. A file that is
 //! missing or unreadable means the defaults, never an error: a show must not fail to start because
 //! of it. `--safe-graphics` (or `XHAPE_SAFE_GRAPHICS=1`) ignores the file for one run, for a driver
-//! that leaves the window blank.
+//! that leaves the window blank. On Linux the webview always starts with
+//! `WEBKIT_DISABLE_DMABUF_RENDERER=1`; set it to `0` in the environment to opt back in.
 
 use std::ffi::OsString;
 use std::fs;
@@ -138,7 +139,11 @@ pub fn environment(prefs: GraphicsPrefs, platform: Platform) -> Vec<(&'static st
             ("WEBKIT_DISABLE_DMABUF_RENDERER", "1".to_owned()),
             ("LIBGL_ALWAYS_SOFTWARE", "1".to_owned()),
         ],
-        _ => Vec::new(),
+        // WebKitGTK's DMA-BUF renderer glitches or blanks the window on many drivers and the UI does
+        // not need it. `WEBKIT_DISABLE_DMABUF_RENDERER=0` in the environment opts back in, because
+        // `merged` leaves a variable the user set alone.
+        Platform::Linux => vec![("WEBKIT_DISABLE_DMABUF_RENDERER", "1".to_owned())],
+        Platform::Other => Vec::new(),
     }
 }
 
@@ -329,10 +334,13 @@ mod tests {
     }
 
     #[test]
-    fn defaults_should_be_accelerated_and_automatic() {
+    fn defaults_should_be_accelerated_and_automatic_and_linux_skips_the_dmabuf_renderer() {
         assert_eq!(GraphicsPrefs::default(), prefs(true, GraphicsApi::Auto));
         assert!(environment(GraphicsPrefs::default(), Platform::Windows).is_empty());
-        assert!(environment(GraphicsPrefs::default(), Platform::Linux).is_empty());
+        assert_eq!(
+            environment(GraphicsPrefs::default(), Platform::Linux),
+            [("WEBKIT_DISABLE_DMABUF_RENDERER", "1".to_owned())]
+        );
     }
 
     #[test]
@@ -363,7 +371,7 @@ mod tests {
     }
 
     #[test]
-    fn linux_should_only_switch_acceleration_off() {
+    fn linux_should_switch_acceleration_off_on_top_of_the_dmabuf_default() {
         let off = environment(prefs(false, GraphicsApi::Auto), Platform::Linux);
         let names: Vec<_> = off.iter().map(|(name, _)| *name).collect();
         assert_eq!(
@@ -374,7 +382,10 @@ mod tests {
                 "LIBGL_ALWAYS_SOFTWARE"
             ]
         );
-        assert!(environment(prefs(true, GraphicsApi::Vulkan), Platform::Linux).is_empty());
+        assert_eq!(
+            environment(prefs(true, GraphicsApi::Vulkan), Platform::Linux),
+            [("WEBKIT_DISABLE_DMABUF_RENDERER", "1".to_owned())]
+        );
     }
 
     #[test]

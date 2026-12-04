@@ -61,3 +61,5 @@ steady playback they point at a slow disk or network drive.
 started the webview with), the audio devices and the MIDI output and input ports the system lists, and the `OutputInfo` of the running output
 (or `not running`). The zip is written to a temporary file and renamed, so a
 failed export leaves any file already there as it was.
+
+On Linux, Xhape starts WebKitGTK with `WEBKIT_DISABLE_DMABUF_RENDERER=1`, because its DMA-BUF renderer causes repaint glitches or blank windows on many drivers; set the variable to `0` before launching to opt back in. On Intel Ivy Bridge, Bay Trail and Haswell GPUs, whose Mesa Vulkan driver is incomplete, the video output draws through OpenGL instead of Vulkan, and the log says so once. Set `WGPU_BACKEND` (for example `vulkan`) to choose the backend yourself.
