@@ -328,7 +328,8 @@ impl VideoOutputs {
             scope.is_none() && !play.blackout(),
             (bpm, modulation.bands()),
             scope.is_none() && !play.blackout(),
-            (width.is_some() || mapping
+            (width.is_some()
+                || mapping
                 || !drawn.graphs.is_empty()
                 || shown.iter().any(|layer| layer.graph.is_some()))
             .then(|| {
