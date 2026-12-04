@@ -32,11 +32,19 @@ launching clips and mixing visuals on the fly. Each section links to its corresp
 | `site/src/pages/index.astro` | The page and English strings, including the mode sections, download links and the inline signal path diagram. |
 | `site/src/styles/site.css` | The landing layout, dark palette, grid background and screenshot frames. |
 | `site/src/scripts/site.js` | Spanish translations, the EN/ES selector, the CUE/VJ image comparison and the demo clock. |
+| `site/src/platform.js` | The stable download URLs and `detectPlatform`, shared by both pages and their scripts. |
+| `site/src/components/` | `GetButtons.astro` (the download buttons the landing adapts to the visitor's system) and `OsSprite.astro` (the OS icons as an SVG sprite). |
+| `site/src/pages/downloads.astro` | The downloads page: static links to the stable names, no API call. |
 | `site/public/img/` | Xhape screenshots and the Xhape symbol. The video guide uses copies of some screenshots in `docs/screenshots/`. |
 | `site/public/fonts/` | Archivo (variable, latin), self-hosted, with its OFL licence. |
 
 The three version labels read the root package.json at build time. scripts/set-version.mjs updates that source
 with the other app versions; no separate landing version needs synchronizing.
+
+The version is read when the site is built, so the site is redeployed after each release: pushes made with
+`GITHUB_TOKEN` do not trigger `pages.yml`, so the release workflow dispatches it as its last step. The download buttons
+use the system detected from the user agent (Windows, Debian-like or Fedora-like Linux, macOS, else a single link to
+/downloads); macOS has no build, so it shows a note.
 
 The CUE/VJ comparison panel starts inclined by 20 degrees and turns face-on as it enters the viewport. Scroll moves
 the whole frame; the existing divider still compares the screenshots by mouse, touch and keyboard. It does not
