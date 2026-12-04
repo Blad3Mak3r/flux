@@ -181,11 +181,11 @@ fn a_surface_stays_lost_after_three_refreshes_in_a_row() {
 }
 
 #[test]
-fn incomplete_vulkan_should_match_only_intel_gen7() {
+fn intel_gen7_should_match_only_intel_gen7() {
     for device in [0x0A26, 0x0D22, 0x0412, 0x0C02, 0x0166, 0x0F31] {
-        assert!(super::incomplete_vulkan(0x8086, device), "{device:#06x}");
+        assert!(super::intel_gen7(0x8086, device), "{device:#06x}");
     }
-    assert!(!super::incomplete_vulkan(0x8086, 0x0A84), "Broxton");
-    assert!(!super::incomplete_vulkan(0x8086, 0x1916), "Skylake");
-    assert!(!super::incomplete_vulkan(0x1002, 0x0A26), "AMD");
+    assert!(!super::intel_gen7(0x8086, 0x0A84), "Broxton");
+    assert!(!super::intel_gen7(0x8086, 0x1916), "Skylake");
+    assert!(!super::intel_gen7(0x1002, 0x0A26), "AMD");
 }

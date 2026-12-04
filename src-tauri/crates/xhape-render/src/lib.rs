@@ -266,7 +266,7 @@ pub type Errors = std::sync::Arc<std::sync::Mutex<Option<String>>>;
 
 /// Whether Mesa's Vulkan driver for this Intel GPU (PCI ids) is known to be incomplete: Ivy Bridge,
 /// Bay Trail and Haswell (Gen7), which Mesa serves with `hasvk`. Its OpenGL driver is mature.
-fn incomplete_vulkan(vendor: u32, device: u32) -> bool {
+pub fn intel_gen7(vendor: u32, device: u32) -> bool {
     const INTEL: u32 = 0x8086;
     const IVY_BRIDGE_BAY_TRAIL: [u32; 11] = [
         0x0152, 0x0155, 0x0156, 0x0157, 0x015A, 0x0162, 0x0166, 0x016A, 0x0F31, 0x0F32, 0x0F33,
@@ -292,7 +292,7 @@ fn gl_fallback() -> Option<wgpu::Backends> {
         let all_gen7 = !adapters.is_empty()
             && adapters.iter().all(|adapter| {
                 let info = adapter.get_info();
-                incomplete_vulkan(info.vendor, info.device)
+                intel_gen7(info.vendor, info.device)
             });
         all_gen7.then_some(wgpu::Backends::GL)
     })
