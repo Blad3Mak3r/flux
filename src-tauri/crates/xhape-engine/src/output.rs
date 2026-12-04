@@ -94,6 +94,8 @@ pub enum OutputError {
     Stream(String),
     #[error("stop microphone recording before playback")]
     Recording,
+    #[error("the system audio service is not running")]
+    AudioService,
     #[error("the output is not running")]
     NotRunning,
     #[error(transparent)]
@@ -107,6 +109,9 @@ impl Serialize for OutputError {
             && code.starts_with("show.error.")
         {
             return serializer.serialize_str(code);
+        }
+        if matches!(self, Self::AudioService) {
+            return serializer.serialize_str("output.error.audioService");
         }
         if matches!(self, Self::Recording) {
             serializer.serialize_str("voiceRecordingActive")
