@@ -54,7 +54,16 @@ const signature = (doc: Doc) => JSON.stringify(setup(doc));
 
 const project = () => useDoc.getState().project;
 const timeline = () => activeTimeline(useDoc.getState());
-const report = (error: unknown) => error === "voiceRecordingActive" ? say("voice.stopRecordingToPlay") : sayError(errorMessage(error));
+/** The audio-service message is long and every reconnect repeats it: it shows once per outage. */
+let audioServiceShown = false;
+const report = (error: unknown) => {
+  if (error === "voiceRecordingActive") return say("voice.stopRecordingToPlay");
+  if (error === "output.error.audioService") {
+    if (audioServiceShown) return;
+    audioServiceShown = true;
+  }
+  sayError(errorMessage(error));
+};
 
 let openedFor: string | null = null;
 /** The start offset the open output counts from; a parked playhead is absolute, so it is only carried over while this holds. */
@@ -259,6 +268,7 @@ async function open(force = false): Promise<void> {
   }
   const restored = position && openedStart === timecode.start && openedTimeline === timelineId;
   const info = await api.startOutput(doc.project, advance, audition, lanes(++run));
+  audioServiceShown = false;
   openedFor = key;
   openedStart = timecode.start;
   openedTimeline = timelineId;
