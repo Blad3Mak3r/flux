@@ -55,7 +55,7 @@ postponed). Workers/OffscreenCanvas for monitors were studied and rejected.
 | F15 | Random play direction for a clip. | Forward, reverse, pause. | | open |
 | F16 | Controller preset library. | APC40 / APC mini colours only. | | open |
 | F17 | Graph Editor macros and subgraphs. | Nodes can be grouped into subgraphs, and a subgraph saved as a macro that is inserted as linked copies and updated everywhere. | Subgraphs group nodes of a flat patch; macros are linked copies kept in the project library. | done ([#249](https://github.com/Blad3Mak3r/xhape/pull/249)) |
-| F18 | Shared media library across VJ projects. | Media browser only shows project assets. | Link and scan folders, browse by folder, search by name, and filter by type and favorites. Keep library favorites across projects and add a media asset to a project only when it is dropped onto the grid. Show offline folders and files. | open ([#252](https://github.com/Blad3Mak3r/xhape/pull/252)) |
+| F18 | Shared media library across VJ projects. | Link or drop folders into the library and browse by folder, name, type, or favorites. | Keep favorites across projects and add assets to a project when dropped onto the grid. Show scan and import status, and mark offline folders and files. | done ([#252](https://github.com/Blad3Mak3r/xhape/pull/252)) |
 
 ## 3. Performance
 
