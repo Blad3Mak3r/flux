@@ -26,7 +26,7 @@
 .timeline-bar {
   flex-wrap: wrap; height: auto; min-height: 42px; flex-shrink: 0; row-gap: 0;
   & > * { flex-shrink: 0; min-height: 42px; }
-  & .timeline-strip { flex: 1 1 auto; min-width: 100px; min-height: 42px; }
+  & .timeline-strip { flex: 1 1 0; min-width: 140px; min-height: 42px; }
 }
 
 .zoom {
@@ -346,4 +346,22 @@ body.dragging {
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink);
+}
+
+@media (width <= 1440px) {
+  .timeline-bar {
+    gap: 10px;
+    padding-inline: 12px;
+
+    & .legend,
+    & .setlists-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
 }
