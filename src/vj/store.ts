@@ -404,6 +404,11 @@ export function bindOutput(draw: (picture: ImageData | null) => void): () => voi
   return bindFrames({ type: "composition" }, draw);
 }
 
+/** The larger composition for the Advanced Output canvas. */
+export function bindMapping(draw: (picture: ImageData | null) => void): () => void {
+  return bindFrames({ type: "mapping" }, draw);
+}
+
 /** Like {@link bindOutput}, for what one screen outputs: the composition through its slices and masks. */
 export function bindScreen(screen: string, draw: (picture: ImageData | null) => void): () => void {
   return bindFrames({ type: "screen", id: screen }, draw);

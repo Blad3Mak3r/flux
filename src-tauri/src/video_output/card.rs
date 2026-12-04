@@ -120,9 +120,7 @@ impl CardPreview {
                 .zip(slices)
                 .filter_map(|(card, slice)| (*everywhere || slice.card.show).then_some(card))
                 .collect();
-            // Match the output stage's detail while bounding portrait and landscape allocations.
-            let width = 1280 * size.0 / size.0.max(size.1);
-            let (width, height, rgba) = xhape_render::pattern::preview(&shown, *size, width);
+            let (width, height, rgba) = xhape_render::pattern::preview(&shown, *size, size.0);
             self.revision = self.revision.wrapping_add(1).max(1);
             self.bytes = Vec::with_capacity(rgba.len() + 8);
             self.bytes.extend_from_slice(&self.revision.to_le_bytes());
@@ -219,10 +217,10 @@ mod tests {
     }
 
     #[test]
-    fn portrait_preview_bounds_the_longer_side() {
+    fn portrait_preview_matches_composition_size() {
         let bytes = CardPreview::default().response(input(), 0);
-        assert_eq!(bytes.len(), 8 + 20 * 1280 * 4);
-        assert_eq!(&bytes[4..8], &[20, 0, 0, 5]);
+        assert_eq!(bytes.len(), 8 + 32 * 2048 * 4);
+        assert_eq!(&bytes[4..8], &[32, 0, 0, 8]);
     }
 
     #[test]

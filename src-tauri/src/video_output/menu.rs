@@ -107,7 +107,7 @@ impl VideoOutputs {
     /// Saves the composition's picture as a PNG in `dir`.
     fn snapshot(&self, app: &AppHandle, dir: &std::path::Path) -> Result<Snapshot, String> {
         let picture = self
-            .draw_composition(app, None, None)?
+            .draw_composition(app, None, None, false)?
             .ok_or("a snapshot needs a VJ show")?;
         let size = |at: usize| u32::from(u16::from_le_bytes([picture[at], picture[at + 1]]));
         let (width, height) = (size(0), size(2));
