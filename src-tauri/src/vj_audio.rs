@@ -183,6 +183,7 @@ fn voice(
         length: Duration::from_secs_f64(length),
         gain,
         ramp: None,
+        watch: 0,
     })
 }
 

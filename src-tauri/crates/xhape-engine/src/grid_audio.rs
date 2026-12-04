@@ -12,6 +12,11 @@
 //! ends or starts moving), the old voice fades out and the new one fades in over one chunk, about
 //! 5 ms, so the jump does not click. A loop wrapping around is not smoothed: it is as continuous
 //! as the video's own loop is.
+//!
+//! The callback counts the grid's clock in the frames it renders, and the device's clock is never
+//! quite the system's. The count is kept in step with the wall clock gradually: the smoothed drift
+//! bends the pace of the clock by at most 0.2 % (inaudible), and every voice reads with that same
+//! pace, so there is no jump. Only a big gap (a stalled callback) starts the count over.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -25,9 +30,41 @@ use crate::streamed::{Cursor, Heading, StreamedSound};
 
 const SCALE: f32 = 1.0 / 32_768.0;
 
-/// How far the callback's own count of the grid clock may drift from the wall clock before it
-/// starts over from it.
-const RESYNC: Duration = Duration::from_millis(30);
+/// How far the callback's own count of the grid clock may be from the wall clock before it starts
+/// over from it (a stalled callback, a new origin): a jump, so only for big gaps.
+const RESET: Duration = Duration::from_millis(250);
+
+/// The most the clock's pace is bent to follow the wall clock: 0.2 %, about 3.5 cents, inaudible.
+const MAX_PACE: f64 = 0.002;
+
+/// How much of each buffer's drift enters the smoothed drift, to filter callback timing jitter.
+const SMOOTHING: f64 = 0.05;
+
+/// Seconds over which a drift is meant to be absorbed by the pace.
+const CATCH_UP: f64 = 4.0;
+
+/// What the clock does about the gap between itself and the wall clock.
+#[derive(Debug, PartialEq)]
+enum Steer {
+    /// Start over from the wall clock.
+    Reset,
+    /// Go on, at this pace (1.0 is real time) with this smoothed drift in seconds.
+    Pace { pace: f64, drift: f64 },
+}
+
+/// Compares the clock with the wall clock, in seconds, `smoothed` being the drift filtered so far.
+/// A small drift is corrected gradually by a tiny change of pace, so the sound stays continuous.
+fn steer(clock: f64, wall: f64, smoothed: f64) -> Steer {
+    let gap = wall - clock;
+    if gap.abs() >= RESET.as_secs_f64() {
+        return Steer::Reset;
+    }
+    let drift = smoothed + (gap - smoothed) * SMOOTHING;
+    Steer::Pace {
+        pace: 1.0 + (drift / CATCH_UP).clamp(-MAX_PACE, MAX_PACE),
+        drift,
+    }
+}
 
 /// A fade of a voice: it follows the transition of its layer.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -118,6 +155,9 @@ pub struct GridVoice {
     /// Linear gain: the layer's volume, master and crossfader side.
     pub gain: f32,
     pub ramp: Option<Ramp>,
+    /// Which of its streamed sound's reading slots this voice writes; assigned by
+    /// [`GridAudio::set`].
+    pub watch: usize,
 }
 
 /// How far apart two courses are, in frames, when the voice is taken to have jumped.
@@ -147,16 +187,18 @@ impl GridVoice {
     }
 
     /// Adds the sound for the frames from the grid time `now` on to `left` and `right`, with the
-    /// voice's gain moving linearly from `previous` to `target` across them.
+    /// voice's gain moving linearly from `previous` to `target` across them. The clock runs at
+    /// `pace` times real time.
     fn add(
         &self,
         now: Duration,
+        pace: f64,
         (previous, target): (f32, f32),
         left: &mut [f32],
         right: &mut [f32],
     ) {
         let frames = left.len().min(right.len());
-        let end = now + Duration::from_secs_f64(frames as f64 / f64::from(ENGINE_RATE));
+        let end = now + Duration::from_secs_f64(frames as f64 * pace / f64::from(ENGINE_RATE));
         let fade = |at| self.ramp.map_or(1.0, |ramp| ramp.at(at));
         let (from, to) = (previous * fade(now), target * fade(end));
         if (from <= 0.0 && to <= 0.0) || self.course.rate == 0.0 {
@@ -169,7 +211,7 @@ impl GridVoice {
         };
         let mut reached = (None, 0.0);
         for out in 0..frames {
-            let seconds = base + out as f64 / f64::from(ENGINE_RATE);
+            let seconds = base + out as f64 * pace / f64::from(ENGINE_RATE);
             let Some(frame) = self.frame_at(seconds) else {
                 continue;
             };
@@ -184,7 +226,11 @@ impl GridVoice {
             reached = (reached.0.or(Some(frame)), frame);
         }
         if let (VoiceAudio::Streamed(audio), (Some(first), last)) = (&self.audio, reached) {
-            audio.want(self.key, first as usize, self.heading(first, last, frames));
+            audio.want(
+                self.watch,
+                first as usize,
+                self.heading(first, last, frames),
+            );
         }
     }
 
@@ -220,10 +266,34 @@ impl GridMix {
         }
     }
 
+    /// Gives each voice of a streamed sound the reading slot of its own: the number of voices of
+    /// that sound before it.
+    fn assign_watches(&mut self) {
+        for at in 0..self.voices.len() {
+            let watch = match &self.voices[at].audio {
+                VoiceAudio::Streamed(sound) => self.voices[..at]
+                    .iter()
+                    .filter(|earlier| {
+                        matches!(&earlier.audio, VoiceAudio::Streamed(other) if Arc::ptr_eq(sound, other))
+                    })
+                    .count(),
+                VoiceAudio::Memory(_) => 0,
+            };
+            self.voices[at].watch = watch;
+        }
+    }
+
     /// Adds the voices' sound for the frames from the grid time `now` on to `left` and `right`,
-    /// which have the same length of at most `MIX_CHUNK`.
+    /// which have the same length of at most `MIX_CHUNK`, with the clock at `pace` times real time.
     /// `applied` holds the gain each voice ended the last chunk on, by index; it is updated.
-    fn mix(&self, now: Duration, applied: &mut [(u64, f32)], left: &mut [f32], right: &mut [f32]) {
+    fn mix(
+        &self,
+        now: Duration,
+        pace: f64,
+        applied: &mut [(u64, f32)],
+        left: &mut [f32],
+        right: &mut [f32],
+    ) {
         for (index, voice) in self.voices.iter().enumerate() {
             let previous = applied.get_mut(index).map(|slot| {
                 let before = slot.1;
@@ -231,7 +301,7 @@ impl GridMix {
                 before
             });
             let from = previous.unwrap_or(voice.gain);
-            voice.add(now, (from, voice.gain), left, right);
+            voice.add(now, pace, (from, voice.gain), left, right);
         }
     }
 }
@@ -256,7 +326,8 @@ impl Default for GridAudio {
 }
 
 impl GridAudio {
-    pub fn set(&self, mix: GridMix) {
+    pub fn set(&self, mut mix: GridMix) {
+        mix.assign_watches();
         let old = std::mem::replace(
             &mut *self.slot.lock().unwrap_or_else(PoisonError::into_inner),
             Arc::new(mix),
@@ -274,6 +345,10 @@ pub struct GridPlayer {
     seen: u64,
     mix: Arc<GridMix>,
     clock: Option<Duration>,
+    /// The drift of the clock from the wall clock, in seconds, smoothed over buffers.
+    drift: f64,
+    /// How fast the clock runs against real time, to bring it back to the wall clock.
+    pace: f64,
     /// The key and last gain of each voice of `mix`, by index; voices past the end are not smoothed.
     applied: [(u64, f32); MAX_SMOOTHED],
     /// Voices that were taken somewhere else by the last mix, fading out where they were.
@@ -301,6 +376,8 @@ impl Default for GridPlayer {
             seen: 0,
             mix: Arc::new(GridMix::silent()),
             clock: None,
+            drift: 0.0,
+            pace: 1.0,
             applied: [(0, 0.0); MAX_SMOOTHED],
             tails: std::array::from_fn(|_| None),
         }
@@ -347,9 +424,12 @@ impl GridPlayer {
             return;
         }
         let wall = self.mix.origin.elapsed();
-        match self.clock {
-            Some(clock) if clock.abs_diff(wall) < RESYNC => {}
-            _ => self.clock = Some(wall),
+        let steered = self
+            .clock
+            .map(|clock| steer(clock.as_secs_f64(), wall.as_secs_f64(), self.drift));
+        match steered {
+            Some(Steer::Pace { pace, drift }) => (self.pace, self.drift) = (pace, drift),
+            _ => (self.clock, self.pace, self.drift) = (Some(wall), 1.0, 0.0),
         }
     }
 
@@ -366,9 +446,15 @@ impl GridPlayer {
             // the voices and the tails fading out, the same mix that is played.
             let mut own_left = [0.0f32; MIX_CHUNK];
             let mut own_right = [0.0f32; MIX_CHUNK];
-            self.add_tails(now, &mut own_left[..frames], &mut own_right[..frames]);
+            self.add_tails(
+                now,
+                self.pace,
+                &mut own_left[..frames],
+                &mut own_right[..frames],
+            );
             self.mix.mix(
                 now,
+                self.pace,
                 &mut self.applied,
                 &mut own_left[..frames],
                 &mut own_right[..frames],
@@ -380,20 +466,21 @@ impl GridPlayer {
                 right[at] += own_right[at];
             }
         } else {
-            self.add_tails(now, left, right);
-            self.mix.mix(now, &mut self.applied, left, right);
+            self.add_tails(now, self.pace, left, right);
+            self.mix.mix(now, self.pace, &mut self.applied, left, right);
         }
-        self.clock =
-            Some(now + Duration::from_secs_f64(left.len() as f64 / f64::from(ENGINE_RATE)));
+        self.clock = Some(
+            now + Duration::from_secs_f64(left.len() as f64 * self.pace / f64::from(ENGINE_RATE)),
+        );
     }
 
     /// Adds the fading voices for this chunk, once: a tail is spent by it.
-    fn add_tails(&mut self, now: Duration, left: &mut [f32], right: &mut [f32]) {
+    fn add_tails(&mut self, now: Duration, pace: f64, left: &mut [f32], right: &mut [f32]) {
         for slot in &mut self.tails {
             if let Some(tail) = slot.take()
                 && let Some(voice) = tail.mix.voices.get(tail.index)
             {
-                voice.add(now, (tail.gain, 0.0), left, right);
+                voice.add(now, pace, (tail.gain, 0.0), left, right);
             }
         }
     }
@@ -442,6 +529,7 @@ mod tests {
             length: Duration::from_secs_f64(length),
             gain: 1.0,
             ramp: None,
+            watch: 0,
         }
     }
 
@@ -531,6 +619,7 @@ mod tests {
         // From 10 frames in, at half speed: 5, 5.5, 6, 6.5 of the sound.
         slow.add(
             Duration::from_secs_f64(seconds(10)),
+            1.0,
             (1.0, 1.0),
             &mut l,
             &mut r,
@@ -548,7 +637,7 @@ mod tests {
             100,
         );
         let (mut l, mut r) = ([0.0f32; 4], [0.0f32; 4]);
-        paused.add(Duration::ZERO, (1.0, 1.0), &mut l, &mut r);
+        paused.add(Duration::ZERO, 1.0, (1.0, 1.0), &mut l, &mut r);
         assert_eq!(l, [0.0; 4]);
         assert_eq!(paused.frame_at(1.0), None);
     }
@@ -639,7 +728,7 @@ mod tests {
         v.gain = 0.5;
         let (mut l, mut r) = ([1.0f32; 4], [0.0f32; 4]);
         let now = Duration::from_secs_f64(seconds(2));
-        v.add(now, (v.gain, v.gain), &mut l, &mut r);
+        v.add(now, 1.0, (v.gain, v.gain), &mut l, &mut r);
         // Frames 2..6 of the sound, at half.
         for (i, (l, r)) in l.iter().zip(&r).enumerate() {
             let sound = (2 + i) as f32 * 100.0 * SCALE * 0.5;
@@ -659,9 +748,15 @@ mod tests {
             level: 1.0,
         });
         let (mut l, mut r) = ([0.0f32; 4], [0.0f32; 4]);
-        v.add(Duration::from_secs(2), (v.gain, v.gain), &mut l, &mut r);
+        v.add(
+            Duration::from_secs(2),
+            1.0,
+            (v.gain, v.gain),
+            &mut l,
+            &mut r,
+        );
         assert_eq!(l, [0.0; 4]);
-        v.add(Duration::ZERO, (v.gain, v.gain), &mut l, &mut r);
+        v.add(Duration::ZERO, 1.0, (v.gain, v.gain), &mut l, &mut r);
         assert_eq!(l[0], 0.0, "frame 0 is silent anyway");
         assert!(l[3] > 0.0);
     }
@@ -745,6 +840,87 @@ mod tests {
         assert_eq!(player.applied[0].1, 1.0);
     }
 
+    #[test]
+    fn a_small_drift_bends_the_pace_and_never_past_the_limit() {
+        let Steer::Pace { pace, drift } = steer(1.0, 1.02, 0.0) else {
+            panic!("a small gap is not a reset");
+        };
+        assert!(pace > 1.0 && drift > 0.0, "behind the wall: faster");
+        let Steer::Pace { pace, .. } = steer(1.0, 0.98, 0.0) else {
+            panic!("a small gap is not a reset");
+        };
+        assert!(pace < 1.0, "ahead of the wall: slower");
+        let Steer::Pace { pace, .. } = steer(1.0, 1.2, 0.2) else {
+            panic!("under the reset");
+        };
+        assert!((pace - (1.0 + MAX_PACE)).abs() < 1e-12);
+        let Steer::Pace { pace, .. } = steer(1.0, 1.0, 0.0) else {
+            panic!("no gap");
+        };
+        assert_eq!(pace, 1.0);
+    }
+
+    #[test]
+    fn a_big_gap_starts_the_clock_over() {
+        assert_eq!(steer(1.0, 1.3, 0.0), Steer::Reset);
+        assert_eq!(steer(1.3, 1.0, 0.0), Steer::Reset);
+    }
+
+    #[test]
+    fn voices_of_one_streamed_sound_should_each_have_a_reading_slot() {
+        let memory = voice(1000, Playback::Loop, 1000);
+        let sound = Arc::new(StreamedSound::new(1000));
+        let streamed = |key: u64, sound: &Arc<StreamedSound>| GridVoice {
+            key,
+            audio: Arc::clone(sound).into(),
+            ..memory.clone()
+        };
+        let other = Arc::new(StreamedSound::new(1000));
+        // Keys equal modulo 8 and 32.
+        let mut mix = GridMix {
+            origin: Instant::now(),
+            voices: vec![
+                streamed(1, &sound),
+                memory.clone(),
+                streamed(33, &sound),
+                streamed(1 + 32 * 8, &other),
+                streamed(65, &sound),
+            ],
+        };
+        mix.assign_watches();
+        let watches: Vec<_> = mix.voices.iter().map(|v| v.watch).collect();
+        assert_eq!(watches, [0, 0, 1, 0, 2]);
+        let shared = GridAudio::default();
+        let mut player = GridPlayer::default();
+        mix.voices.truncate(3);
+        shared.set(mix);
+        player.begin(&shared);
+        let (mut l, mut r) = ([0.0f32; 64], [0.0f32; 64]);
+        player.chunk(&mut l, &mut r);
+        assert_eq!(sound.take_wanted().len(), 2);
+    }
+
+    #[test]
+    fn a_pace_keeps_the_sound_continuous_across_chunks() {
+        let v = voice(48_000, Playback::Loop, 48_000);
+        let pace = 1.0 + MAX_PACE;
+        let (mut whole, mut r) = ([0.0f32; 128], [0.0f32; 128]);
+        v.add(Duration::ZERO, pace, (1.0, 1.0), &mut whole, &mut r);
+        let (mut first, mut second) = ([0.0f32; 64], [0.0f32; 64]);
+        v.add(
+            Duration::ZERO,
+            pace,
+            (1.0, 1.0),
+            &mut first,
+            &mut r[..64].to_vec(),
+        );
+        let next = Duration::from_secs_f64(64.0 * pace / f64::from(ENGINE_RATE));
+        v.add(next, pace, (1.0, 1.0), &mut second, &mut r[..64].to_vec());
+        for (a, b) in whole.iter().zip(first.iter().chain(&second)) {
+            assert!((a - b).abs() < 1e-5, "{a} {b}");
+        }
+    }
+
     /// The ramp voice of `frames` frames as a streamed sound whose blocks `loaded` are in place.
     fn streamed_like(memory: &GridVoice, loaded: &[usize]) -> GridVoice {
         let VoiceAudio::Memory(audio) = &memory.audio else {
@@ -764,7 +940,7 @@ mod tests {
 
     fn rendered(voice: &GridVoice, from: Duration) -> Vec<f32> {
         let (mut left, mut right) = ([0.0f32; 256], [0.0f32; 256]);
-        voice.add(from, (1.0, 1.0), &mut left, &mut right);
+        voice.add(from, 1.0, (1.0, 1.0), &mut left, &mut right);
         left.to_vec()
     }
 
