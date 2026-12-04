@@ -264,6 +264,59 @@ pub struct Adapter {
 /// panics: the picture it hit is lost and drawing goes on.
 pub type Errors = std::sync::Arc<std::sync::Mutex<Option<String>>>;
 
+/// Whether Mesa's Vulkan driver for this Intel GPU (PCI ids) is known to be incomplete: Ivy Bridge,
+/// Bay Trail and Haswell (Gen7), which Mesa serves with `hasvk`. Its OpenGL driver is mature.
+fn incomplete_vulkan(vendor: u32, device: u32) -> bool {
+    const INTEL: u32 = 0x8086;
+    const IVY_BRIDGE_BAY_TRAIL: [u32; 11] = [
+        0x0152, 0x0155, 0x0156, 0x0157, 0x015A, 0x0162, 0x0166, 0x016A, 0x0F31, 0x0F32, 0x0F33,
+    ];
+    vendor == INTEL
+        && (IVY_BRIDGE_BAY_TRAIL.contains(&device)
+            || (matches!(device >> 8, 0x04 | 0x0A | 0x0C | 0x0D) && device & 0xFF < 0x30))
+}
+
+/// The backends to use when `WGPU_BACKEND` does not say: OpenGL when every Vulkan adapter is an
+/// Intel Gen7 GPU, else `None` for wgpu's defaults. Decided once, on Linux only.
+fn gl_fallback() -> Option<wgpu::Backends> {
+    static CHOICE: std::sync::OnceLock<Option<wgpu::Backends>> = std::sync::OnceLock::new();
+    *CHOICE.get_or_init(|| {
+        if !cfg!(target_os = "linux") || wgpu::Backends::from_env().is_some() {
+            return None;
+        }
+        let probe = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: wgpu::Backends::VULKAN,
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
+        });
+        let adapters = pollster::block_on(probe.enumerate_adapters(wgpu::Backends::VULKAN));
+        let all_gen7 = !adapters.is_empty()
+            && adapters.iter().all(|adapter| {
+                let info = adapter.get_info();
+                incomplete_vulkan(info.vendor, info.device)
+            });
+        all_gen7.then_some(wgpu::Backends::GL)
+    })
+}
+
+/// What to log once, if the screens draw through OpenGL because Vulkan is incomplete on this GPU.
+/// The crate never logs itself: the app does, after the first screen started.
+pub fn backend_note() -> Option<&'static str> {
+    gl_fallback().map(
+        |_| "video output: Vulkan is incomplete on this Intel GPU (Gen7), drawing through OpenGL",
+    )
+}
+
+/// The wgpu instance of a screen. `WGPU_BACKEND` wins over everything else.
+fn new_instance() -> wgpu::Instance {
+    // Without a display handle: Vulkan, DX12 and Metal take what they need from the window,
+    // and the GL backend's handle check refuses some window systems' handles.
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    if let Some(backends) = wgpu::Backends::from_env().or_else(gl_fallback) {
+        descriptor.backends = backends;
+    }
+    wgpu::Instance::new(descriptor)
+}
+
 impl Screen {
     /// Makes the GPU surface of `window`. Call it on the thread the platform wants windows touched
     /// from (the main thread on macOS); [`Screen::new`] can then run on any thread.
@@ -271,9 +324,7 @@ impl Screen {
     where
         W: HasWindowHandle + HasDisplayHandle + Send + Sync + 'static,
     {
-        // Without a display handle: Vulkan, DX12 and Metal take what they need from the window,
-        // and the GL backend's handle check refuses some window systems' handles.
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let instance = new_instance();
         let window: std::sync::Arc<dyn Window> = std::sync::Arc::new(window);
         let surface = instance.create_surface(std::sync::Arc::clone(&window))?;
         Ok(Target {
@@ -330,7 +381,7 @@ impl Screen {
 
     /// Starts the GPU with no window, to draw the composition with [`Screen::capture`].
     pub fn offscreen() -> Result<Self, RenderError> {
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let instance = new_instance();
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
             ..Default::default()
