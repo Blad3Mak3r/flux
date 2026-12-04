@@ -313,3 +313,12 @@
   }
   & button.on { color: var(--ink); background: var(--vj-ctl-hi); }
 }
+
+@media (height <= 820px) {
+  .vj-grid {
+    --vj-clip-w: 104px;
+
+    &[data-size="small"] { --vj-clip-w: 80px; }
+    &[data-size="large"] { --vj-clip-w: 144px; }
+  }
+}

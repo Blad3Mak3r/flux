@@ -160,3 +160,9 @@ output.vj-tc-v { color: var(--ink-faint); }
   &:hover { background: var(--vj-ctl); }
   &[data-signal="missing"], &[data-signal="error"], &[data-signal="unset"] { color: var(--ink-dim); border-color: var(--rule); }
 }
+
+@media (height <= 820px) {
+  .vj-bpm-v, .vj-tc-v { height: 26px; }
+
+  .vj-bpm-k button, .vj-tap, .vj-tc-keys button { height: 24px; }
+}
