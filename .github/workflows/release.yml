@@ -144,6 +144,9 @@ jobs:
     name: Publish v${{ inputs.version }}
     needs: [prepare, build]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
     env:
       GH_TOKEN: ${{ github.token }}
       SHA: ${{ needs.prepare.outputs.sha }}
@@ -187,3 +190,8 @@ jobs:
 
       - name: Delete the release branch
         run: git push origin --delete "$BRANCH"
+
+      # A push made with GITHUB_TOKEN never triggers other workflows, so the move of main above does not
+      # run pages.yml. A manual dispatch does, and it redeploys the site with the new version.
+      - name: Redeploy the website
+        run: gh workflow run pages.yml --ref main
