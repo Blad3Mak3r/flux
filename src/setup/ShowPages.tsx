@@ -10,7 +10,7 @@ import { useT } from "../i18n";
 import type { MessageKey } from "../i18n";
 import type { FrameRate } from "../project/types";
 import { DEFAULT_GRAPHICS, graphicsGet, graphicsRestart, graphicsSet } from "../graphics/api";
-import type { GraphicsApi, GraphicsPrefs, GraphicsState } from "../graphics/api";
+import type { GraphicsApi, GraphicsPrefs, GraphicsState, OutputBackend, Switch } from "../graphics/api";
 import { projectSetAutosave } from "../project/api";
 import { editItem } from "../state/items";
 import { isDirty } from "../state/doc";
@@ -135,6 +135,16 @@ export function GraphicsPage() {
   const { saved } = state;
   const choosable = state.apis.length > 1;
   const playing = running && isPlaying();
+  const { dmabufAuto } = state;
+  const dmabufAutoLabel = dmabufAuto
+    ? t("setup.graphics.autoResolved", {
+        value: dmabufAuto.enabled
+          ? t("setup.graphics.on")
+          : dmabufAuto.reason
+            ? t(`setup.graphics.offBecause.${dmabufAuto.reason}`)
+            : t("setup.graphics.off"),
+      })
+    : t("setup.graphics.api.auto");
 
   return (
     <div className="setup-fields">
@@ -178,6 +188,35 @@ export function GraphicsPage() {
           ))}
         </SelectField>
       )}
+      {state.dmabufConfigurable && (
+        <SelectField
+          label={t("setup.graphics.dmabuf")}
+          value={saved.dmabuf}
+          disabled={!saved.hardwareAcceleration}
+          hint={t("setup.graphics.dmabufNote")}
+          onChange={(dmabuf) => change({ ...saved, dmabuf: dmabuf as Switch })}
+        >
+          <option value="auto">{dmabufAutoLabel}</option>
+          <option value="on">{t("setup.graphics.on")}</option>
+          <option value="off">{t("setup.graphics.off")}</option>
+        </SelectField>
+      )}
+      {state.outputBackends.length > 1 && (
+        <SelectField
+          label={t("setup.graphics.output")}
+          value={saved.outputBackend}
+          hint={t("setup.graphics.outputNote")}
+          onChange={(backend) => change({ ...saved, outputBackend: backend as OutputBackend })}
+        >
+          {state.outputBackends.map((backend) => (
+            <option key={backend} value={backend}>
+              {backend === "auto" && state.outputAuto
+                ? t("setup.graphics.autoResolved", { value: t(`setup.graphics.output.${state.outputAuto}`) })
+                : t(`setup.graphics.output.${backend}`)}
+            </option>
+          ))}
+        </SelectField>
+      )}
       {state.restartNeeded && (
         <div className="setup-refresh">
           <button
@@ -203,7 +242,9 @@ export function GraphicsPage() {
           disabled={
             saved.hardwareAcceleration ===
               DEFAULT_GRAPHICS.hardwareAcceleration &&
-            saved.api === DEFAULT_GRAPHICS.api
+            saved.api === DEFAULT_GRAPHICS.api &&
+            saved.dmabuf === DEFAULT_GRAPHICS.dmabuf &&
+            saved.outputBackend === DEFAULT_GRAPHICS.outputBackend
           }
           onClick={() => change(DEFAULT_GRAPHICS)}
         >
