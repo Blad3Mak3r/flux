@@ -32,7 +32,8 @@
   --measure: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
   --display: "Archivo", system-ui, "Segoe UI", Arial, sans-serif;
 
-  --bar: 72px;
+  --bar: 56px;
+  --bar-tall: 72px;
   --gutter: clamp(16px, 4vw, 48px);
   --width: 1152px;
 }
@@ -91,64 +92,184 @@ a {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--stage);
-  border-block-end: 1px solid var(--stage-rule);
+  height: var(--bar-tall);
+  /* The painted bar shrinks while the space it takes stays put, so scrolling never nudges the page. */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: var(--bar-tall);
+    border-block-end: 1px solid transparent;
+    transition: height 200ms ease-out, background-color 200ms ease-out, border-color 200ms ease-out;
+  }
+  &[data-compact]::before {
+    height: var(--bar);
+    background: color-mix(in oklab, var(--stage) 80%, transparent);
+    border-block-end-color: var(--stage-rule);
+    backdrop-filter: blur(12px) saturate(1.2);
+  }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  .bar[data-compact]::before { background: var(--stage); }
 }
 .wrap, .bar-inner {
   width: min(calc(100% - 2 * var(--gutter)), var(--width));
   margin-inline: auto;
 }
 .bar-inner {
-  min-height: var(--bar);
+  height: var(--bar-tall);
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 24px;
+  transition: height 200ms ease-out;
+  .bar[data-compact] & { height: var(--bar); }
 }
 .brand {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   text-decoration: none;
-  font: 850 1.125rem/1 var(--display);
-  letter-spacing: 0.09em;
+  font: 700 1.0625rem/1 var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  & span { margin-inline-end: -0.16em; }
 }
-.links {
+.bar-menu {
+  flex: 1;
+  align-self: stretch;
   display: flex;
   align-items: center;
-  gap: clamp(18px, 3vw, 42px);
-  margin-inline: auto;
+  gap: 20px;
+}
+.links {
+  align-self: stretch;
+  display: flex;
+  gap: clamp(18px, 2.4vw, 32px);
+  margin-inline-end: auto;
+  padding-inline-start: 8px;
   font-size: 0.9375rem;
   font-weight: 600;
 
   & a {
+    position: relative;
     display: inline-flex;
-    min-height: 44px;
     align-items: center;
     color: var(--ink-dim);
     text-decoration: none;
   }
-
-  & a:hover { color: var(--phosphor); }
+  & a:hover, & a[aria-current] { color: var(--ink); }
+  & a[aria-current]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 2px;
+    background: var(--phosphor);
+  }
 }
 .lang {
-  display: flex; gap: 2px;
+  display: flex;
+  align-items: center;
+  color: var(--ink-dim);
   & button {
-    min-width: 36px;
+    min-width: 32px;
     min-height: 40px;
-    padding: 0 7px;
+    padding: 0 4px;
     background: none;
     border: 0;
-    border-radius: 4px;
     color: var(--ink-dim);
     cursor: pointer;
-    font: 700 0.75rem/1 var(--ui);
+    font: 700 0.8125rem/1 var(--ui);
+    letter-spacing: 0.06em;
   }
   & button:hover { color: var(--ink); }
   & button[aria-pressed="true"] {
-    background: #181d1c;
-    color: var(--phosphor);
+    color: var(--ink);
+    text-decoration: underline 2px var(--phosphor);
+    text-underline-offset: 8px;
   }
+}
+.gh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--ink-dim);
+  text-decoration: none;
+  &:hover { color: var(--ink); }
+  & .ico { width: 20px; height: 20px; }
+  & .gh-t { display: none; }
+}
+.menu-toggle { display: none; }
+.sr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* Under 760px the links, language and GitHub fold into a panel under the bar. */
+@media (width <= 760px) {
+  :root { --bar-tall: var(--bar); }
+  .bar-inner { gap: 8px; }
+  .brand { margin-inline-end: auto; }
+  .bar-menu {
+    position: absolute;
+    inset: var(--bar) 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 8px var(--gutter) 16px;
+    background: var(--stage);
+    border-block-end: 1px solid var(--stage-rule);
+  }
+  .links {
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 1.0625rem;
+    & a { min-height: 48px; border-block-end: 1px solid var(--stage-rule); }
+    & a[aria-current]::after { inset: 8px auto 8px 0; width: 2px; height: auto; }
+  }
+  .gh {
+    order: 1;
+    justify-content: flex-start;
+    gap: 12px;
+    width: auto;
+    height: 48px;
+    border-block-end: 1px solid var(--stage-rule);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    & .gh-t { display: inline; }
+  }
+  .lang {
+    order: 2;
+    justify-content: flex-start;
+    margin-inline-start: -14px;
+    padding-block-start: 8px;
+    & button { min-width: 48px; min-height: 48px; font-size: 0.875rem; }
+  }
+  .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    background: none;
+    border: 0;
+    color: var(--ink);
+    cursor: pointer;
+    & .ico { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+    & path { transform-box: fill-box; transform-origin: center; transition: transform 160ms ease-out; }
+    .bar[data-open] & path:first-child { transform: translateY(4px) rotate(45deg); }
+    .bar[data-open] & path:last-child { transform: translateY(-4px) rotate(-45deg); }
+  }
+  html.js .bar:not([data-open]) .bar-menu { display: none; }
+  /* Without JavaScript the panel stays open, so the bar scrolls with the page instead of covering it. */
+  html:not(.js) .bar { position: static; height: auto; }
+  html:not(.js) .bar-menu { position: static; }
+  html:not(.js) .bar-inner { height: auto; flex-wrap: wrap; padding-block: 8px; }
+  html:not(.js) .bar-menu { flex-basis: 100%; }
 }
 
 /* Page sections */
@@ -547,28 +668,12 @@ figcaption { margin-block-start: 14px; font-size: 0.875rem; line-height: 1.5; co
 /* Footer */
 .foot {
   width: min(calc(100% - 2 * var(--gutter)), var(--width)); margin-inline: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 24px 0; border-block-start: 1px solid var(--stage-rule); font-size: 0.875rem; color: var(--ink-dim);
-  & .brand-t { color: var(--ink); font-weight: 700; letter-spacing: 0.16em; }
+  & .brand-t { color: var(--ink); font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
   & .sp { flex: 1; }
   & a { color: var(--ink-dim); }
 }
 
 @media (width <= 660px) {
-  html { scroll-padding-top: 116px; }
-  .bar-inner {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 0 8px;
-    padding-block-start: 6px;
-  }
-  .bar .btn-sm { padding-inline: 10px; }
-  .brand { margin-inline-end: auto; }
-  .links {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-content: center;
-    gap: clamp(22px, 7vw, 44px);
-    margin: 0;
-  }
   h1 { font-size: clamp(1.875rem, 9.25vw, 3rem); }
   .hero-actions .btn, .hero-actions .btn-2 { padding-inline: 14px; }
   .mode-index { grid-template-columns: 1fr; gap: 24px; }
@@ -594,24 +699,4 @@ figcaption { margin-block-start: 14px; font-size: 0.875rem; line-height: 1.5; co
     transform: rotateX(var(--showcase-angle, 20deg)) scale(var(--showcase-scale, 0.94));
   }
 }
-.bar-inner {
-  max-width: var(--width);
-  border: 1px solid transparent;
-  transition: max-width 300ms cubic-bezier(0.16, 1, 0.3, 1), padding 300ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.bar[data-compact] {
-  border-block-end-color: transparent;
-  & .bar-inner {
-    max-width: 960px;
-    padding-inline: 20px;
-    background: var(--stage);
-    border-color: var(--stage-rule);
-    border-radius: 6px;
-  }
-}
-@media (width <= 660px) {
-  .bar[data-compact] .bar-inner { padding-inline: 8px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .bar-inner { transition: none; }
-}
+

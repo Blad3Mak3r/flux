@@ -2,6 +2,7 @@
 import { version } from "../../../package.json";
 import "../styles/site.css";
 import GetButtons from "../components/GetButtons.astro";
+import SiteHeader from "../components/SiteHeader.astro";
 import OsSprite from "../components/OsSprite.astro";
 const base = import.meta.env.BASE_URL;
 ---
@@ -33,24 +34,9 @@ const base = import.meta.env.BASE_URL;
 <body>
 <a class="skip" href="#general" data-i18n="skip">Skip to content</a>
 
-<header class="bar">
-  <div class="bar-inner">
-    <a class="brand" href="#general" aria-label="Xhape">
-      <img src={base + "img/xhape-symbol.svg"} alt="" width="28" height="28">
-      <span>Xhape</span>
-    </a>
-    <nav class="links" aria-label="Main navigation" data-i18n-aria="nav_label">
-      <a href="#cue">CUE</a>
-      <a href="#vj">VJ</a>
-      <a href={base + "docs/"} data-i18n="docs">Docs</a>
-    </nav>
-    <div class="lang" role="group" aria-label="Language" data-i18n-aria="lang_label">
-      <button type="button" data-lang="en" aria-pressed="true" lang="en" title="English">EN</button>
-      <button type="button" data-lang="es" aria-pressed="false" lang="es" title="Español">ES</button>
-    </div>
-    <a class="btn btn-sm" href="/downloads" data-i18n="download">Download</a>
-  </div>
-</header>
+<SiteHeader text="data-i18n" brandHref="#general" brandLabel="Xhape" translateAria download links={[
+  { href: "#cue", label: "CUE" }, { href: "#vj", label: "VJ" }, { href: base + "docs/", label: "Docs", key: "docs" },
+]} />
 
 <OsSprite />
 <main>

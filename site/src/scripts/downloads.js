@@ -2,7 +2,7 @@ import { detectPlatform } from "../platform.js";
 
 const translations = {
   es: {
-    skip: "Saltar al contenido", home: "Inicio", docs: "Documentación", title: "Descargar Xhape",
+    skip: "Saltar al contenido", menu: "Menú", home: "Inicio", docs: "Documentación", title: "Descargar Xhape",
     intro: "Elige tu plataforma y prepárate para crear, actuar y dirigir tu espectáculo.",
     release: "Última versión", notes: "Notas de la versión", windows_detail: "64 bits · Instalador",
     windows_button: "Descargar para Windows (x64)", linux_detail: "64 bits · Elige un paquete para tu sistema",

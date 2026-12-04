@@ -1,6 +1,7 @@
 ---
 import { version } from "../../../package.json";
 import { DOWNLOADS } from "../platform.js";
+import SiteHeader from "../components/SiteHeader.astro";
 import OsSprite from "../components/OsSprite.astro";
 import "../styles/site.css";
 const base = import.meta.env.BASE_URL;
@@ -31,13 +32,9 @@ const base = import.meta.env.BASE_URL;
 <body>
   <OsSprite />
   <a class="skip" href="#downloads" data-text="skip">Skip to content</a>
-  <header class="bar">
-    <div class="bar-inner">
-      <a class="brand" href="/" aria-label="Xhape home"><img src={base + "img/xhape-symbol.svg"} alt="" width="28" height="28"><span>Xhape</span></a>
-      <nav class="links" aria-label="Main navigation"><a href="/" data-text="home">Home</a><a href="/docs/" data-text="docs">Docs</a></nav>
-      <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true" lang="en">EN</button><button type="button" data-lang="es" aria-pressed="false" lang="es">ES</button></div>
-    </div>
-  </header>
+  <SiteHeader text="data-text" brandHref="/" brandLabel="Xhape home" links={[
+    { href: "/", label: "Home", key: "home" }, { href: base + "docs/", label: "Docs", key: "docs" },
+  ]} />
   <main id="downloads" class="downloads wrap" tabindex="-1">
     <div class="downloads-intro">
       <h1 data-text="title">Download Xhape</h1>

@@ -8,7 +8,7 @@ const ES = {
   title: "Xhape — Control de shows y visuales en directo",
   desc: "Monta shows en una línea de tiempo, usa timecode LTC o MTC y mezcla visuales en directo en modo VJ. Xhape es una app de escritorio para Windows y Linux.",
   skip: "Saltar al contenido", docs: "Documentación", download: "Descargar",
-  lang_label: "Idioma", nav_label: "Navegación principal",
+  lang_label: "Idioma", menu: "Menú", nav_label: "Navegación principal",
   h1a: "Control del show.", h1b: "Visuales en directo.",
   lead: "Crea líneas de tiempo y ejecuta cues con timecode en CUE. Lanza y mezcla visuales sobre la marcha en VJ. Dos modos en una app de escritorio para espectáculos en directo.",
   download_xhape: "Descargar Xhape", all_downloads: "Ver todas las descargas",
@@ -376,14 +376,12 @@ heroRange.addEventListener("input", () => {
 
 // Scroll schedules at most one frame; the panel stays flat without motion or JavaScript.
 (() => {
-  const header = $(".bar");
   const showcase = $(".hero-figure");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let visible = true;
   let frame = 0;
   function update() {
     frame = 0;
-    header.toggleAttribute("data-compact", window.scrollY > 100);
     showcase.toggleAttribute("data-motion", !reduced.matches);
     if (reduced.matches || !visible) return;
     const bounds = showcase.getBoundingClientRect();
