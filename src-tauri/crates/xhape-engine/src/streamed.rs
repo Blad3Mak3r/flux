@@ -4,8 +4,8 @@
 //!
 //! The audio callback only ever reads: a block is a slot that is either there or not, read without a
 //! lock; a block that is not there plays silence and is counted as a miss. It also says, in
-//! [`StreamedSound::wanted`], which block each voice is reading, which is how the streaming thread
-//! knows where to read ahead. Blocks that leave are not freed where they are taken from the slot but
+//! [`StreamedSound::wanted`], which block each voice is reading (one slot per voice, which
+//! `GridAudio::set` assigns), which is how the streaming thread knows where to read ahead. Blocks that leave are not freed where they are taken from the slot but
 //! parked in `retired` until the callback has let go of them, so the callback never frees memory.
 
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -19,8 +19,8 @@ pub const BLOCK_FRAMES: usize = 48_000;
 /// How many blocks at the start of a sound are always kept, so a clip starts at once.
 const HEAD_BLOCKS: usize = 2;
 
-/// How many voices of one sound the streamer can follow at a time.
-const WATCHED: usize = 8;
+/// How many voices of one sound the streamer can follow at a time; past it, slots are shared.
+const WATCHED: usize = 32;
 
 /// The slot of a voice that is not reading.
 const NONE: u64 = u64::MAX;
@@ -213,13 +213,13 @@ impl StreamedSound {
             .collect()
     }
 
-    /// For the callback: says that the voice `key` is reading `frame` going `heading`.
-    pub(crate) fn want(&self, key: u64, frame: usize, heading: Heading) {
+    /// For the callback: says that the voice in reading `slot` is reading `frame` going `heading`.
+    pub(crate) fn want(&self, slot: usize, frame: usize, heading: Heading) {
         let reading = Reading {
             block: frame / BLOCK_FRAMES,
             heading,
         };
-        self.wanted[key as usize % WATCHED].store(reading.pack(), Ordering::Relaxed);
+        self.wanted[slot % WATCHED].store(reading.pack(), Ordering::Relaxed);
     }
 
     /// For the callback: a cursor that reads this sound's frames.
@@ -341,6 +341,14 @@ mod tests {
             }]
         );
         assert!(sound.take_wanted().is_empty());
+    }
+
+    #[test]
+    fn voices_in_different_slots_are_both_taken() {
+        let sound = StreamedSound::new(BLOCK_FRAMES * 4);
+        sound.want(0, 5, Heading::Forward);
+        sound.want(1, BLOCK_FRAMES * 3, Heading::Backward);
+        assert_eq!(sound.take_wanted().len(), 2);
     }
 
     #[test]
