@@ -117,6 +117,15 @@ pub fn open_audio(hint: &str, driver: Option<&str>) -> Option<cpal::Device> {
     find_by_name(hint, &devices, 0, |(name, _)| name).map(|(_, device)| device.clone())
 }
 
+/// Whether the audio system answers: the output device exists and reports its format. On WASAPI that
+/// activates an audio client, so it fails while the Windows Audio service is down.
+pub fn audio_service_available(driver: Option<&str>) -> bool {
+    join_mta();
+    host_for(driver)
+        .default_output_device()
+        .is_some_and(|device| device.default_output_config().is_ok())
+}
+
 /// The output devices of the host `driver` names worth offering, one per physical output.
 pub fn list_audio(driver: Option<&str>) -> Vec<AudioDevice> {
     let host = host_for(driver);
