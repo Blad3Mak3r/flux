@@ -7,6 +7,7 @@ import symbol from "../assets/xhape-symbol.svg";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { MenuHost } from "../components/Menu";
 import { UnsavedDialog } from "../components/UnsavedDialog";
+import { Select } from "../components/Select";
 import { WindowControls, hasNativeWindow } from "../components/WindowControls";
 import { I18nProvider, useT } from "../i18n";
 import { graphPresetLabel } from "../vj/generators";
@@ -387,10 +388,10 @@ export function GraphEditor() {
               ))}
             </div>
             <div className="graph-library-actions">
-              <select aria-label={t("graph.chooseTemplate")} value={template} disabled={busy}
-                onChange={(event) => setTemplate(event.currentTarget.value as GraphKind)}>
+              <Select aria-label={t("graph.chooseTemplate")} value={template} disabled={busy}
+                onChange={(value) => setTemplate(value as GraphKind)}>
                 {graphKinds.map((kind) => <option key={kind} value={kind}>{t(`graph.${kind}`)}</option>)}
-              </select>
+              </Select>
               <button className="button" type="button" disabled={busy} onClick={() => protect(async () => {
                 const item = await graphTemplate(template);
                 openDraft(patchDraft({ ...item, name: t(`graph.${template}`) }, null, library?.id ?? null));
@@ -430,11 +431,11 @@ export function GraphEditor() {
             <section aria-labelledby="graph-preset-title">
               <h2 id="graph-preset-title">{t("graph.builtInPresets")}</h2>
               <div className="graph-library-actions">
-                <select aria-labelledby="graph-preset-title" value={presetId} disabled={busy}
-                  onChange={(event) => setPresetId(event.currentTarget.value)}>
+                <Select aria-label={t("graph.builtInPresets")} value={presetId} disabled={busy}
+                  onChange={setPresetId}>
                   <option value="" disabled>{t("graph.choosePreset")}</option>
                   {presets.map(({ id, name }) => <option key={id} value={id}>{graphPresetLabel(t, id) ?? name}</option>)}
-                </select>
+                </Select>
                 <button className="button" type="button" disabled={busy || !presetId} onClick={() => protect(async () => {
                   const item = await graphCopyPreset(presetId);
                   const name = graphPresetLabel(t, presetId) ?? item.name;

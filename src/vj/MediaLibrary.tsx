@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
 import { CloseIcon, StarIcon } from "../components/icons";
 import { Marquee } from "../components/Marquee";
+import { Select } from "../components/Select";
 import { useT } from "../i18n";
 import { fail } from "../state/fail";
 import { startDrag } from "../state/pointerDrag";
@@ -137,11 +138,11 @@ export function MediaLibrary() {
       <header className="vj-ph vj-media-tools">
         <input type="search" className="vj-input vj-media-search" value={query} aria-label={t("vj.media.search")}
           placeholder={t("vj.media.search")} onChange={(event) => setQuery(event.target.value)} />
-        {scopes.length > 0 && <select className="vj-input vj-library-scope" aria-label={t("vj.library.folder")}
-          value={scope} onChange={(event) => setScope(event.target.value)}>
+        {scopes.length > 0 && <Select className="vj-input vj-library-scope" aria-label={t("vj.library.folder")}
+          value={scope} onChange={setScope}>
           <option value="">{t("vj.library.allFolders")}</option>
           {scopes.map((folder) => <option key={folder.path} value={folder.path}>{folder.name}</option>)}
-        </select>}
+        </Select>}
         <div className="vj-tools">
           <Segments options={KINDS} value={kind} label={(o) => t(`vj.media.kind.${o}`)} onPick={setKind} />
           <button type="button" className={`vj-tb${favorites ? " on" : ""}`} title={t("vj.media.favorites")}
