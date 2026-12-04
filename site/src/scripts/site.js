@@ -2,6 +2,8 @@
 // English lives in the HTML (it reads fine without JS); Spanish is swapped in from ES below.
 "use strict";
 
+import { DOWNLOADS, detectPlatform } from "../platform.js";
+
 const ES = {
   title: "Xhape — Control de shows y visuales en directo",
   desc: "Monta shows en una línea de tiempo, usa timecode LTC o MTC y mezcla visuales en directo en modo VJ. Xhape es una app de escritorio para Windows y Linux.",
@@ -9,7 +11,9 @@ const ES = {
   lang_label: "Idioma", nav_label: "Navegación principal",
   h1a: "Control del show.", h1b: "Visuales en directo.",
   lead: "Crea líneas de tiempo y ejecuta cues con timecode en CUE. Lanza y mezcla visuales sobre la marcha en VJ. Dos modos en una app de escritorio para espectáculos en directo.",
-  download_xhape: "Descargar Xhape", explore: "Explorar los modos",
+  download_xhape: "Descargar Xhape", all_downloads: "Ver todas las descargas",
+  dl_windows: "Descargar para Windows (x64)", dl_deb: "Descargar .deb", dl_rpm: "Descargar .rpm",
+  deb_for: "Debian, Ubuntu", rpm_for: "Fedora, openSUSE", mac_soon: "Versión para macOS próximamente",
   hero_alt: "Vista Edit de Xhape con audio, vídeo, notas, MIDI y OSC en una línea de tiempo",
   hero_vj_alt: "Interfaz VJ de Xhape con clips visuales, capas, monitores y efectos",
   hero_compare_label: "Comparar las vistas CUE y VJ",
@@ -139,6 +143,37 @@ const original = {
   title: document.title,
   desc: $('meta[name="description"]').content,
 };
+// ------------------------------------------------------------ download buttons
+// The static markup is a single "Download Xhape" button to /downloads; here it adapts to the system.
+const PICK = {
+  windows: { icon: "windows", key: "dl_windows", en: "Download for Windows (x64)", href: DOWNLOADS.windows },
+  deb: { icon: "debian", key: "dl_deb", en: "Download .deb", href: DOWNLOADS.deb, sub: ["deb_for", "Debian, Ubuntu"] },
+  rpm: { icon: "fedora", key: "dl_rpm", en: "Download .rpm", href: DOWNLOADS.rpm, sub: ["rpm_for", "Fedora, openSUSE"] },
+};
+function setButton(a, pick, withSub) {
+  const [label, sub] = [$("span span", a), $("small", a)];
+  a.href = pick.href;
+  $("use", a).setAttribute("href", `#icon-${pick.icon}`);
+  $(".ico", a).removeAttribute("hidden");
+  label.dataset.i18n = pick.key;
+  label.textContent = pick.en;
+  sub.hidden = !withSub;
+  if (withSub) { sub.dataset.i18n = pick.sub[0]; sub.textContent = pick.sub[1]; }
+  a.hidden = false;
+}
+{
+  const system = detectPlatform();
+  for (const group of $$(".get")) {
+    const part = (name) => $(`[data-get="${name}"]`, group);
+    if (system === "windows") setButton(part("a"), PICK.windows);
+    else if (system === "deb" || system === "rpm") setButton(part("a"), PICK[system]);
+    else if (system === "linux") { setButton(part("a"), PICK.deb, true); setButton(part("b"), PICK.rpm, true); }
+    else if (system === "mac") { part("a").hidden = true; part("note").hidden = false; }
+    else continue;
+    part("all").hidden = false;
+  }
+}
+
 for (const el of $$("[data-i18n]")) el.dataset.en = el.innerHTML;
 for (const el of $$("[data-i18n-aria]")) el.dataset.enAria = el.getAttribute("aria-label");
 for (const el of $$("[data-i18n-alt]")) el.dataset.enAlt = el.getAttribute("alt");

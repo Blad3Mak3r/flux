@@ -62,9 +62,11 @@ a {
   &:focus { top: 8px; }
 }
 
+[hidden] { display: none !important; }
+
 /* Buttons */
 .btn {
-  display: inline-flex; align-items: center; justify-content: center;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   min-height: 48px; padding: 0 28px;
   background: var(--ink); color: var(--stage);
   font: 700 1rem/1 var(--ui); text-decoration: none;
@@ -73,6 +75,11 @@ a {
 
   &:hover { background: var(--phosphor); }
 }
+.ico { width: 18px; height: 18px; flex: none; fill: currentColor; }
+.btn .stack { display: grid; gap: 3px; text-align: start; }
+.btn small { font-size: 0.75rem; font-weight: 500; opacity: 0.7; }
+.get { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+.get-note { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; color: var(--ink-dim); font-size: 1rem; }
 .btn-sm { min-height: 40px; padding: 0 16px; font-size: 0.875rem; }
 .btn-2 {
   background: var(--panel-hi); color: var(--ink); border-color: var(--rule); min-height: 36px; padding: 0 14px; font-size: 0.875rem; font-weight: 600;
@@ -378,12 +385,19 @@ h1 {
   & dt { font: 600 0.6875rem/1.4 var(--ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim); }
   & dd { margin: 2px 0 0; font-weight: 700; font-size: 1rem; }
   & .btn { border-radius: 0; min-height: 60px; flex: 1 1 auto; }
+  & .get { flex: 1 1 auto; gap: 0; padding-inline: 12px; }
+  & .get .btn { flex: 0 1 auto; }
+  & .get-note { padding-inline: 20px; }
 }
 @media (width <= 560px) {
   .order {
     width: 100%;
     & dl > div { flex: 1 1 33%; padding: 10px 12px; }
     & .btn { flex-basis: 100%; }
+    & .get { flex-basis: 100%; padding-inline: 0; }
+    & .get .btn { flex: 1 1 100%; min-height: 56px; }
+    & .get .btn + .btn { border-block-start-color: var(--rule); }
+    & .get-note { padding-block: 14px; }
   }
 }
 
