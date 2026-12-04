@@ -92,9 +92,9 @@
 }
 
 .dialog.about {
-  position: relative;
   width: 380px;
   max-width: 92vw;
+  block-size: fit-content;
   padding: 0;
 
   &[open] {
