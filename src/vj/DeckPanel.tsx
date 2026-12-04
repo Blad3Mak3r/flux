@@ -232,6 +232,7 @@ export function DeckPanel({ grid }: { grid: VjGrid }) {
   const sideNames = (side: VjSide) => grid.layers.filter((l) => l.crossfade === side).map((l) => layerName(t, grid, l)).join(", ");
   const columns = { "--columns": deck.columns.length } as CSSProperties;
   const clipSize = useVj((vj) => vj.layout?.clipSize ?? "medium");
+  const importing = useVj((vj) => vj.gridImports > 0);
   // An effect dropped on the composition bar goes to the composition's stack.
   const composition = useCompositionDrop();
   const mapping = useMap((state) => state.on);
@@ -239,6 +240,7 @@ export function DeckPanel({ grid }: { grid: VjGrid }) {
     <section className="vj-panel vj-deck-panel" aria-label={t("vj.grid")}>
       <header className="vj-ph">
         <h2>{t("vj.grid")}</h2>
+        <span className="vj-dim" role="status">{importing ? t("vj.state.importing") : ""}</span>
         {mapping && <MapBar grid={grid} />}
         <div className="vj-tools">
           <Segments options={CLIP_SIZES} value={clipSize} label={(o) => t(`vj.clipSize.${o}.short`)} title={(o) => t(`vj.clipSize.${o}`)}

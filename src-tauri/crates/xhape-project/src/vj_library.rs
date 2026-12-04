@@ -32,7 +32,7 @@ struct FolderScan {
 pub enum LibraryOp {
     List,
     Refresh,
-    Link { path: PathBuf },
+    Link { paths: Vec<PathBuf> },
     Unlink { path: PathBuf },
     Favorite { path: PathBuf },
 }
@@ -147,15 +147,23 @@ impl VjLibrary {
                     .cloned()
                     .collect();
             }
-            LibraryOp::Link { path } => {
-                let path = path.canonicalize()?;
-                if !path.is_dir() || path.to_str().is_none() {
-                    return Err(ProjectError::Invalid(
-                        "not a supported library folder".into(),
-                    ));
+            LibraryOp::Link { paths } => {
+                if paths.is_empty() {
+                    return Ok(false);
                 }
-                let entries = scan(&path)?;
-                self.folders.insert(path, entries);
+                let mut folders = BTreeMap::new();
+                for path in paths {
+                    let path = path.canonicalize()?;
+                    if !path.is_dir() || path.to_str().is_none() {
+                        return Err(ProjectError::Invalid(format!(
+                            "not a supported library folder: {}",
+                            path.display()
+                        )));
+                    }
+                    let entries = scan(&path)?;
+                    folders.insert(path, entries);
+                }
+                self.folders.extend(folders);
             }
             LibraryOp::Unlink { path } => {
                 self.folders.remove(&path);
@@ -261,6 +269,27 @@ mod tests {
     use tempfile::TempDir;
 
     #[test]
+    fn a_failed_folder_drop_keeps_the_library_unchanged() {
+        let temp = TempDir::new().unwrap();
+        let file = temp.path().join("clip.mp4");
+        fs::write(&file, []).unwrap();
+        let mut library = VjLibrary::default();
+        assert!(
+            library
+                .change(LibraryOp::Link {
+                    paths: vec![temp.path().to_owned(), file],
+                })
+                .is_err()
+        );
+        assert!(
+            library
+                .view("", LibraryKind::All, false, None)
+                .folders
+                .is_empty()
+        );
+    }
+
+    #[test]
     fn library_tracks_subfolders_favorites_and_offline_files() {
         let temp = TempDir::new().unwrap();
         let root = temp.path().canonicalize().unwrap();
@@ -274,7 +303,9 @@ mod tests {
 
         let mut library = VjLibrary::default();
         library
-            .change(LibraryOp::Link { path: root.clone() })
+            .change(LibraryOp::Link {
+                paths: vec![root.clone()],
+            })
             .unwrap();
         assert_eq!(
             library
@@ -326,7 +357,9 @@ mod tests {
         fs::write(subfolder.join("clip.mp4"), []).unwrap();
         let mut library = VjLibrary::default();
         library
-            .change(LibraryOp::Link { path: root.clone() })
+            .change(LibraryOp::Link {
+                paths: vec![root.clone()],
+            })
             .unwrap();
         fs::rename(&root, root.with_extension("offline")).unwrap();
         library.change(LibraryOp::Refresh).unwrap();
