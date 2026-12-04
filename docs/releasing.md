@@ -55,9 +55,10 @@ File names are the ones Tauri gives them, so the exact spelling can differ.
 | `latest.json` | What the app reads: the newest version and, per platform, the file to download and its signature. |
 
 New releases also contain copies named `Xhape-Windows-x64-setup.exe`, `Xhape-Linux-x86_64.AppImage`,
-`Xhape-Linux-amd64.deb` and `Xhape-Linux-x86_64.rpm`. The website queries the GitHub Releases API for the latest
-release and links directly to the available assets, including versioned files in older releases without these aliases.
-The updater continues to use the original versioned files and their signatures.
+`Xhape-Linux-amd64.deb` and `Xhape-Linux-x86_64.rpm`. The website links to these names under `releases/latest/download/`, which
+GitHub always resolves to the newest release, so it never calls the API. The version it shows is the root `package.json` one;
+because a push made with `GITHUB_TOKEN` does not trigger workflows, the `publish` job ends by dispatching `pages.yml`
+(`gh workflow run`) to redeploy the site. The updater continues to use the original versioned files and their signatures.
 
 The Windows installer's sidebar and header pictures are `src-tauri/installer/nsis-*.bmp`, drawn by `python3 branding/installer/nsis-images.py`.
 
