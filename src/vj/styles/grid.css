@@ -315,6 +315,11 @@
 }
 
 @media (height <= 820px) {
+  .vj-ph { height: 26px; }
+
+  .vj-row { margin-block-start: 3px; }
+  .vj-row.head { height: 20px; }
+
   .vj-grid {
     --vj-clip-w: 104px;
 
