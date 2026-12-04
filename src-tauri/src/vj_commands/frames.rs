@@ -96,6 +96,7 @@ pub struct FrameStreams(Arc<Mutex<HashMap<u32, SyncSender<()>>>>);
 #[serde(tag = "type", content = "id", rename_all = "camelCase")]
 pub enum FrameSource {
     Composition,
+    Mapping,
     Layer(String),
     Group(String),
     Preview(String),
@@ -110,6 +111,7 @@ impl FrameSource {
     ) -> std::result::Result<Vec<u8>, String> {
         match self {
             Self::Composition => Ok(output.composition(app)?.unwrap_or_default()),
+            Self::Mapping => Ok(output.mapping_composition(app)?.unwrap_or_default()),
             Self::Layer(id) => output.scoped(app, &Scope::Layer(id.clone())),
             Self::Group(id) => output.scoped(app, &Scope::Group(id.clone())),
             Self::Preview(clip) => output.preview(app, Some(clip)),

@@ -171,6 +171,10 @@ impl VideoOutputs {
         monitor.history = xhape_render::History::default();
         monitor.last = None;
         monitor.pictures.clear();
+        *self
+            .mapping_monitor
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = MonitorFrames::default();
     }
 
     /// What a VJ project's grid sends to the screens now, before their mapping, drawn small:
@@ -178,7 +182,12 @@ impl VideoOutputs {
     /// project that is not VJ. It decodes the playing clips itself,
     /// so it shows them with no screen open too.
     pub fn composition(&self, app: &AppHandle) -> Result<Option<Vec<u8>>, String> {
-        self.draw_composition(app, Some(MONITOR_WIDTH), None)
+        self.draw_composition(app, Some(MONITOR_WIDTH), None, false)
+    }
+
+    /// The larger composition used by the Advanced Output canvas.
+    pub fn mapping_composition(&self, app: &AppHandle) -> Result<Option<Vec<u8>>, String> {
+        self.draw_composition(app, None, None, true)
     }
 
     /// What `scope` alone contributes to the composition, as the picture of [`Self::composition`]
@@ -187,7 +196,7 @@ impl VideoOutputs {
     /// is unknown. It reads the pictures the shared deck decodes for the grid, so it opens nothing.
     pub fn scoped(&self, app: &AppHandle, scope: &Scope) -> Result<Vec<u8>, String> {
         Ok(self
-            .draw_composition(app, Some(MONITOR_WIDTH), Some(scope))?
+            .draw_composition(app, Some(MONITOR_WIDTH), Some(scope), false)?
             .unwrap_or_default())
     }
 
@@ -198,11 +207,17 @@ impl VideoOutputs {
         app: &AppHandle,
         width: Option<u32>,
         scope: Option<&Scope>,
+        mapping: bool,
     ) -> Result<Option<Vec<u8>>, String> {
         let session = Arc::clone(&app.state::<SharedSession>());
         // The grid is copied again only when the session moved.
         let waiting = Instant::now();
-        let mut guard = self.monitor.lock().unwrap_or_else(PoisonError::into_inner);
+        let monitor = if mapping {
+            &self.mapping_monitor
+        } else {
+            &self.monitor
+        };
+        let mut guard = monitor.lock().unwrap_or_else(PoisonError::into_inner);
         trace::lock_waited(waiting.elapsed());
         let frames = &mut *guard;
         {
@@ -295,7 +310,7 @@ impl VideoOutputs {
         }
         let mut fresh = xhape_render::History::default();
         let mut scoped_last = None;
-        let (history, last) = if width.is_some() && scope.is_none() {
+        let (history, last) = if (width.is_some() || mapping) && scope.is_none() {
             (&mut frames.history, &mut frames.last)
         } else {
             (&mut fresh, &mut scoped_last)
@@ -314,6 +329,7 @@ impl VideoOutputs {
             (bpm, modulation.bands()),
             scope.is_none() && !play.blackout(),
             (width.is_some()
+                || mapping
                 || !drawn.graphs.is_empty()
                 || shown.iter().any(|layer| layer.graph.is_some()))
             .then(|| {
@@ -322,7 +338,7 @@ impl VideoOutputs {
                 } else {
                     &mut frames.scoped_gpu
                 };
-                (gpu, key.as_str(), width.is_none())
+                (gpu, key.as_str(), width.is_none() && !mapping)
             }),
         );
         if width == Some(MONITOR_WIDTH) {

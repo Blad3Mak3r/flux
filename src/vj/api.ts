@@ -251,7 +251,7 @@ export const vjCrossfaderReset = () => invoke<GridState>("vj_crossfader_reset");
 export const vjCrossfader = (position: number) => invoke<GridState>("vj_crossfader", { position });
 export const vjMaster = (value: number) => invoke<GridState>("vj_master", { value });
 export const vjToggleBlackout = () => invoke<GridState>("vj_toggle_blackout");
-export type FrameSource = { type: "composition" } | { type: "layer" | "group" | "preview" | "screen"; id: string };
+export type FrameSource = { type: "composition" | "mapping" } | { type: "layer" | "group" | "preview" | "screen"; id: string };
 export const vjWatchFrames = (source: FrameSource, onFrame: Channel<ArrayBuffer>) =>
   invoke<void>("vj_frames_watch", { source, onFrame });
 export const vjFrameReady = (id: number) => invoke<void>("vj_frames_ready", { id });
