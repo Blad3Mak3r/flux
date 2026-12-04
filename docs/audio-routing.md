@@ -28,6 +28,10 @@ ASIO is built from the Steinberg ASIO SDK 2.3.4 kept in `third_party/asiosdk` (o
 
 Not tested on hardware: whether two streams on the same ASIO driver both open (many drivers serve one client per process).
 
+## Windows Audio service is not running
+
+On Windows, WASAPI needs the Windows Audio service. When it is missing, disabled or blocked (an antivirus can do it), the output cannot open and Xhape says so once, instead of a raw system error. Open Services (`services.msc`), start "Windows Audio" and set its startup type to Automatic. The backend keeps checking every two seconds and opens the output by itself when audio answers again.
+
 ## Pending changes and reporting
 
 Routing changes during Play retain the active prepared membership. Ordinary clip edits still reach those active memberships; new track IDs remain silent until the pending routes are applied. The backend prepares the latest pending programme and applies it once Pause/Stop has been consumed by the callback. Play and hardware transitions are serialized, including remote transport commands, so Play waits for pending routing. Reopening restores the exact sample position and paused/stopped state without an intermediate Play. Undoing back to active routing cancels pending changes.

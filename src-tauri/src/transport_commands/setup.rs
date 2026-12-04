@@ -25,6 +25,7 @@ pub async fn output_start(
     on_audio_routing: Channel<AudioRoutingState>,
 ) -> Result<OutputInfo, OutputError> {
     project.validate()?;
+    let app_again = app.clone();
     let prefs =
         crate::preferences::preferences_get(app.clone(), prefs).map_err(OutputError::Stream)?;
     let audition = audition && prefs.preview.is_some();
@@ -125,8 +126,37 @@ pub async fn output_start(
     .map_err(|err| OutputError::Stream(err.to_string()))?;
     if let Err(err) = &started {
         log::error!("output could not start: {err}");
+        watch_audio_service(&app_again, err);
     }
     started
+}
+
+/// Set while a thread waits for the system audio service to come back, so only one does.
+static WATCHING_AUDIO_SERVICE: AtomicBool = AtomicBool::new(false);
+
+/// When `err` says the system audio service is down, waits on a thread of its own until audio
+/// answers again and then tells the window to open the output, as it does for a returning device.
+fn watch_audio_service(app: &AppHandle, err: &OutputError) {
+    if !matches!(err, OutputError::AudioService)
+        || WATCHING_AUDIO_SERVICE.swap(true, Ordering::AcqRel)
+    {
+        return;
+    }
+    log::warn!("the system audio service is not running; waiting for it");
+    let app = app.clone();
+    let spawned = thread::Builder::new()
+        .name("xhape-audio-service".into())
+        .spawn(move || {
+            while !xhape_engine::devices::audio_service_available(None) {
+                thread::sleep(Duration::from_secs(2));
+            }
+            log::info!("the system audio service is back");
+            WATCHING_AUDIO_SERVICE.store(false, Ordering::Release);
+            let _ = app.emit(OUTPUT_DEVICE_BACK, ());
+        });
+    if spawned.is_err() {
+        WATCHING_AUDIO_SERVICE.store(false, Ordering::Release);
+    }
 }
 
 /// Brings the running output's LTC and MTC outputs in line with the project's, without touching the
@@ -151,6 +181,7 @@ pub async fn output_reconfigure(
             info: Box::new(running.output.info().clone()),
         });
     }
+    let app_again = app.clone();
     let prefs = crate::preferences::preferences_get(app, prefs).map_err(OutputError::Stream)?;
     let audition = audition && prefs.preview.is_some();
     let (state, session, audio) = (Arc::clone(&state), Arc::clone(&session), Arc::clone(&audio));
@@ -234,7 +265,10 @@ pub async fn output_reconfigure(
     match &done {
         Ok(Reconfigured::Applied { info }) => diagnostics::output_reconfigured(info),
         Ok(Reconfigured::NeedsRestart) => log::info!("output settings changed, restart needed"),
-        Err(err) => log::warn!("the output could not be reconfigured: {err}"),
+        Err(err) => {
+            log::warn!("the output could not be reconfigured: {err}");
+            watch_audio_service(&app_again, err);
+        }
     }
     done
 }

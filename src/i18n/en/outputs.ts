@@ -51,6 +51,7 @@ export const outputs = {
   "output.default": "System default",
   "output.state.fast": "Not real time",
   "output.clockFast": "This audio device does not keep real time, so the timecode runs wrong. Choose another device in Preferences.",
+  "output.error.audioService": "Windows Audio is not running, so Xhape cannot play sound or timecode. Open Services (services.msc), start “Windows Audio” and set its startup type to Automatic, or check that your antivirus is not blocking it. Xhape reconnects by itself when it is back.",
   "output.notSet": "None",
   "output.count": "{count} outputs",
   "out.driver": "Audio driver",

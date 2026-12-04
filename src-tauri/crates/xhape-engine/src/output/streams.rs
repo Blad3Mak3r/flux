@@ -120,7 +120,7 @@ pub(super) fn open_device(
 
     let ranges: Vec<ConfigRange> = device
         .supported_output_configs()
-        .map_err(|err| OutputError::Stream(err.to_string()))?
+        .map_err(stream_error)?
         .map(|config| ConfigRange {
             channels: config.channels(),
             min_rate: config.min_sample_rate(),
@@ -382,9 +382,7 @@ pub(super) fn start_stream<F: Fill>(
             "unsupported sample format {other}"
         ))),
     }?;
-    stream
-        .play()
-        .map_err(|err| OutputError::Stream(err.to_string()))?;
+    stream.play().map_err(stream_error)?;
     Ok(stream)
 }
 
@@ -410,5 +408,46 @@ where
             on_error,
             None,
         )
-        .map_err(|err| OutputError::Stream(err.to_string()))
+        .map_err(stream_error)
+}
+
+/// Windows HRESULTs (as the `os error` cpal prints) that mean the Windows Audio service is not
+/// there: `ERROR_SERVICE_DOES_NOT_EXIST`, `ERROR_SERVICE_DISABLED` and `AUDCLNT_E_SERVICE_NOT_RUNNING`.
+const AUDIO_SERVICE_ERRORS: [i32; 3] = [-2_147_023_836, -2_147_023_838, -2_004_287_472];
+
+/// An error of a cpal stream call. cpal hands over a description string, so the service codes are
+/// found in its text.
+pub(super) fn stream_error(err: impl std::fmt::Display) -> OutputError {
+    let text = err.to_string();
+    if AUDIO_SERVICE_ERRORS
+        .iter()
+        .any(|code| text.contains(&format!("os error {code}")))
+    {
+        OutputError::AudioService
+    } else {
+        OutputError::Stream(text)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_windows_audio_service_is_its_own_error() {
+        let text = "Failed to get audio client: El servicio especificado no existe como servicio instalado. (os error -2147023836)";
+        assert!(matches!(stream_error(text), OutputError::AudioService));
+        assert!(matches!(
+            stream_error("x (os error -2147023838)"),
+            OutputError::AudioService
+        ));
+        assert!(matches!(
+            stream_error("x (os error -2004287472)"),
+            OutputError::AudioService
+        ));
+        assert!(matches!(
+            stream_error("device busy (os error -2147023728)"),
+            OutputError::Stream(_)
+        ));
+    }
 }

@@ -53,6 +53,7 @@ export const outputs = {
   "output.default": "Predeterminado del sistema",
   "output.state.fast": "Sin tiempo real",
   "output.clockFast": "Este dispositivo de audio no marca el tiempo real, así que el timecode va mal. Elige otro dispositivo en Preferencias.",
+  "output.error.audioService": "El servicio Audio de Windows no está en marcha, así que Xhape no puede reproducir sonido ni timecode. Abre Servicios (services.msc), inicia «Audio de Windows» y pon su tipo de inicio en Automático, o comprueba que el antivirus no lo bloquea. Xhape se reconecta solo cuando vuelva.",
   "output.notSet": "Ninguno",
   "output.count": "{count} salidas",
   "out.driver": "Driver de audio",
