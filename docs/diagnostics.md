@@ -61,3 +61,5 @@ steady playback they point at a slow disk or network drive.
 started the webview with), the audio devices and the MIDI output and input ports the system lists, and the `OutputInfo` of the running output
 (or `not running`). The zip is written to a temporary file and renamed, so a
 failed export leaves any file already there as it was.
+
+On Linux, Xhape detects the GPU at start and turns WebKitGTK's DMA-BUF renderer off where it is known to cause repaint glitches or blank windows: older Intel GPUs (Sandy Bridge to Haswell), the NVIDIA driver, virtual machines and machines with no render node. Elsewhere it stays on. In Preferences > Graphics, **Interface DMA-BUF renderer** forces it on or off, and **Video output backend** picks Vulkan or OpenGL for the video output (Automatic uses OpenGL on Intel Ivy Bridge, Bay Trail and Haswell GPUs, whose Mesa Vulkan driver is incomplete, and the log says so once). Both apply after a restart and are logged at start. A variable already set in the environment wins over the preferences: `WEBKIT_DISABLE_DMABUF_RENDERER=0` or `1`, and `WGPU_BACKEND` (for example `vulkan` or `gl`).

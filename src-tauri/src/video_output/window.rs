@@ -211,6 +211,9 @@ impl VideoOutput {
             .name("xhape-video-output".into())
             .spawn(move || match Screen::new(target, width, height) {
                 Ok(screen) => {
+                    if let Some(note) = xhape_render::backend_note() {
+                        log::info!("{note}");
+                    }
                     let adapter = screen.adapter();
                     let gpu = xhape_hardware::Gpu {
                         name: adapter.name.clone(),
