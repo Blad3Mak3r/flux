@@ -6,7 +6,7 @@
   align-items: center;
   gap: 18px;
   min-width: 0;
-  height: 44px;
+  height: 38px;
   padding: 0 0 0 14px;
   background: var(--panel-lo);
   border-block-end: 2px solid var(--rule);
@@ -288,7 +288,7 @@
 
   & button {
     white-space: nowrap;
-    height: 28px;
+    height: 26px;
     padding: 0 10px;
     background: transparent;
     border: 1px solid transparent;
@@ -296,8 +296,22 @@
   }
 
   & .icon-button {
-    width: 28px;
+    width: 26px;
     padding: 0;
+  }
+}
+
+@media (height <= 820px) {
+  .menubar {
+    height: 34px;
+
+    & button {
+      height: 24px;
+    }
+
+    & .icon-button {
+      width: 24px;
+    }
   }
 }
 

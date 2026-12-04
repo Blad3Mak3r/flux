@@ -184,7 +184,7 @@ function Lamps({ devices }: { devices: Devices }) {
 
   return (
     <section className="lamps" aria-labelledby="output-legend">
-      <h2 id="output-legend" className="legend">
+      <h2 id="output-legend" className="legend visually-hidden">
         {t("output.legend")}
       </h2>
       <ul>

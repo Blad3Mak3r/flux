@@ -10,6 +10,10 @@
   background: var(--panel-lo);
   border-block-start: 1px solid var(--rule);
   font-size: 12px;
+
+  @media (height <= 820px) {
+    height: 28px;
+  }
 }
 .message[data-tone="error"] {
   color: var(--signal);
