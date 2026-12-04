@@ -282,7 +282,15 @@
 }
 
 /* A short window gives the list the room: the panels and the countdown shrink first. */
-@media (height <= 700px) {
+@media (height <= 820px) {
+  .show-prepare {
+    padding: 12px 20px;
+  }
+
+  .show-header {
+    padding-block: 8px;
+  }
+
   .live-panel {
     min-height: 0;
     gap: 6px;

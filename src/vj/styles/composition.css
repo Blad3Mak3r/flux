@@ -74,3 +74,12 @@
   position: absolute; top: -6px; width: 1px; height: 18px; background: var(--rule-strong);
   &.mid { left: 50%; background: var(--ink-faint); }
 }
+
+@media (height <= 820px) {
+  .vj-comp {
+    padding-block: 4px;
+    row-gap: 4px;
+  }
+
+  .vj-meter { height: 26px; }
+}
