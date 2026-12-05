@@ -313,7 +313,7 @@ mod tests {
             .unwrap()
             .new_project("Before crash", FrameRate::Fps25);
         project.name = "Edit before process kill".into();
-        session.lock().unwrap().update(project);
+        session.lock().unwrap().update(project).unwrap();
         let mut worker = Worker::default();
         let start = Instant::now();
         worker.poll(&store, &session, start).unwrap();
@@ -444,7 +444,7 @@ mod tests {
             .unwrap()
             .new_project("Show", FrameRate::Fps25);
         project.name = "Edited show".into();
-        session.lock().unwrap().update(project);
+        session.lock().unwrap().update(project).unwrap();
         (dir, store, session)
     }
 
@@ -463,7 +463,7 @@ mod tests {
             );
             let mut project = session.lock().unwrap().document().unwrap().project;
             project.autosave.enabled = false;
-            session.lock().unwrap().update(project);
+            session.lock().unwrap().update(project).unwrap();
             assert!(
                 !worker
                     .poll(&store, &session, start + Duration::from_secs(60))

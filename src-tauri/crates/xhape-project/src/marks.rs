@@ -522,7 +522,7 @@ mod tests {
     #[test]
     fn the_session_should_answer_each_edit_with_the_project_and_an_older_one_should_undo_it() {
         let mut session = crate::session::Session::default();
-        session.update(sample_project());
+        session.update(sample_project()).unwrap();
         let before = sample_project();
         let marker = MarksOp::AddMarker {
             at: 42,
@@ -535,7 +535,7 @@ mod tests {
         // A refused edit leaves the document as it was.
         assert!(session.marks_edit(tempo_at(100, 1.0, 4, 4)).is_err());
         // The window undoes by handing back an older project, and the next edit builds on that.
-        session.update(before.clone());
+        session.update(before.clone()).unwrap();
         let state = session
             .marks_edit(MarksOp::RemoveMarker { id: "mk1".into() })
             .unwrap();

@@ -149,7 +149,7 @@ mod tests {
     fn relink_should_also_fix_the_offline_siblings_of_the_same_folder() {
         let dir = TempDir::new().unwrap();
         let (mut session, project, _) = linked_show(&dir);
-        session.update(project);
+        session.update(project).unwrap();
         fs::rename(dir.path().join("media"), dir.path().join("old")).unwrap();
         write_file(&dir.path().join("new"), "song.wav", b"song");
         write_file(&dir.path().join("new"), "clip.MP4", b"clip");
@@ -167,7 +167,7 @@ mod tests {
     fn relink_should_refuse_a_file_of_another_kind() {
         let dir = TempDir::new().unwrap();
         let (mut session, project, _) = linked_show(&dir);
-        session.update(project.clone());
+        session.update(project.clone()).unwrap();
         let image = write_file(dir.path(), "logo.png", b"png");
 
         let result = session.media_relink(&project.assets[0].id, &image);
@@ -179,7 +179,7 @@ mod tests {
     fn search_folder_should_relink_by_name_in_subfolders_and_report_the_rest() {
         let dir = TempDir::new().unwrap();
         let (mut session, project, _) = linked_show(&dir);
-        session.update(project);
+        session.update(project).unwrap();
         fs::remove_dir_all(dir.path().join("media")).unwrap();
         write_file(&dir.path().join("drive/a/b"), "SONG.wav", b"song");
         write_file(&dir.path().join("drive/.hidden"), "Clip.mp4", b"clip");

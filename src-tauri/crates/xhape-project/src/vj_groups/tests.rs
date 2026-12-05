@@ -176,7 +176,7 @@ fn an_edit_should_be_undone_by_the_project_it_started_from() {
         .unwrap()
         .project;
     assert_eq!(grouped.vj.groups.len(), 1);
-    session.update(project.clone());
+    session.update(project.clone()).unwrap();
     assert_eq!(*session.grid_shared().unwrap(), project.vj);
     assert!(session.grid_shared().unwrap().groups.is_empty());
 }

@@ -99,7 +99,7 @@ fn replace_video_should_move_every_clip_to_the_new_file_and_undo_should_bring_it
     assert_eq!(session.video_path(new, &cache).unwrap(), mov);
 
     // Undo is the old project sent back: its file is still known.
-    session.update(before.project.clone());
+    session.update(before.project.clone()).unwrap();
     assert_eq!(session.video_path(&old, &cache).unwrap(), mp4);
     let path = dir.path().join("show.xhape");
     session.save(&after.project, &path).unwrap();
@@ -113,7 +113,7 @@ fn replace_video_should_move_every_clip_to_the_new_file_and_undo_should_bring_it
     assert_eq!(bytes, b"hap");
     assert!(archive.video_reader(&old.file).is_err());
     // Undo past the save: the original is still read from where it was imported.
-    session.update(before.project);
+    session.update(before.project).unwrap();
     assert_eq!(session.video_path(&old, &cache).unwrap(), mp4);
 }
 
@@ -373,9 +373,9 @@ fn publishing_a_snapshot_should_preserve_an_embedded_video_restored_by_undo() {
     let opened = session.open(&path).unwrap();
     let mut edited = opened.clone();
     edited.timelines[0].tracks.clear();
-    session.update(edited.clone());
+    session.update(edited.clone()).unwrap();
     let snapshot = session.prepare_save(edited, &path).unwrap();
-    session.update(opened.clone());
+    session.update(opened.clone()).unwrap();
 
     assert!(snapshot.write().unwrap()(&mut session).is_err());
     let (saved, _) = archive::open(&path).unwrap();

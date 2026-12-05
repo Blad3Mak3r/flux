@@ -395,7 +395,7 @@ mod tests {
 
     fn session() -> Session {
         let mut session = Session::default();
-        session.update(sample_project());
+        session.update(sample_project()).unwrap();
         session
     }
 
@@ -454,7 +454,7 @@ mod tests {
         let mut project = sample_project();
         project.timelines[0].tracks.retain(|t| t.id != "t4");
         project.output.osc.clear();
-        s.update(project);
+        s.update(project).unwrap();
         let edited = add(&mut s, None, CueTrackKind::Osc, 10);
         let tracks = &edited.state.project.timelines[0].tracks;
         assert_eq!(tracks.last().unwrap().name, "New");

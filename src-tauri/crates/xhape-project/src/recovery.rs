@@ -299,7 +299,7 @@ mod tests {
             enabled: false,
             interval_seconds: 60,
         };
-        session.update(project.clone());
+        session.update(project.clone()).unwrap();
         let record = session.recovery().unwrap();
         write(dir.path(), &record).unwrap();
         fs::remove_file(archive_audio).unwrap();

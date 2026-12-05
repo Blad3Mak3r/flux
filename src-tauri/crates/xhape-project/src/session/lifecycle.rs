@@ -235,19 +235,18 @@ impl Session {
         Ok(project)
     }
 
-    /// Remembers the latest state of the project being edited.
-    pub fn update(&mut self, mut project: Project) {
+    /// Validates and remembers the latest state of the project being edited.
+    pub fn update(&mut self, mut project: Project) -> Result<()> {
         self.keep_graphs(&mut project);
-        if self.ensure_editable().is_err() {
-            return;
-        }
         if self
             .document
             .as_ref()
             .is_some_and(|doc| doc.project == project)
         {
-            return;
+            return Ok(());
         }
+        self.ensure_editable()?;
+        project.validate()?;
         self.recovery_revision += 1;
         match &mut self.document {
             Some(document) => {
@@ -259,6 +258,7 @@ impl Session {
                 self.document = Some(Document::new(project, None));
             }
         }
+        Ok(())
     }
 
     /// A delayed window sync must not resurrect a closed document or replace a different one.
@@ -275,7 +275,7 @@ impl Session {
         if self.document.as_ref().is_some_and(|d| d.project != project) {
             self.ensure_editable()?;
         }
-        self.update(project);
+        self.update(project)?;
         Ok(self.active())
     }
 

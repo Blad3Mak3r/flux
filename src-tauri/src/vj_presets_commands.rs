@@ -129,7 +129,7 @@ pub async fn vj_preset_apply(
     })
     .await?;
     let state = run(&session, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.edit_vj(match to {
             PresetTo::Effect(effect) => VjOp::ApplyEffectPreset { effect, preset },
             PresetTo::Stack(target) => VjOp::AddEffectPreset { target, preset },

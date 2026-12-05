@@ -482,7 +482,7 @@ pub async fn vj_record_stop(
     );
     let path = finished.path.clone();
     let state = crate::commands::run(&session, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.import_media(&path)
     })
     .await

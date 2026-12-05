@@ -54,7 +54,7 @@ fn add_timeline_should_start_the_new_one_at_zero_with_no_tracks() {
     let mut session = Session::default();
     let mut project = Project::new("Show", FrameRate::Fps25);
     project.timelines[0].timecode.start = 90_000;
-    session.update(project);
+    session.update(project).unwrap();
 
     let added = &session.add_timeline("Timeline").unwrap().project.timelines[1];
 
@@ -146,7 +146,7 @@ fn remove_timeline_should_drop_the_audio_no_clip_uses_any_more() {
     let dir = TempDir::new().unwrap();
     let (mut session, project) = imported_project(&dir);
     let first = project.timelines[0].id.clone();
-    session.update(project);
+    session.update(project).unwrap();
     session.add_timeline("Timeline").unwrap();
 
     let state = session.remove_timeline(&first).unwrap();
@@ -167,7 +167,7 @@ fn remove_timeline_should_keep_the_audio_another_timeline_uses() {
     }
     second.tracks.push(track);
     project.timelines.push(second);
-    session.update(project);
+    session.update(project).unwrap();
 
     let state = session.remove_timeline(&first).unwrap();
 
@@ -196,7 +196,7 @@ fn update_should_fall_back_to_the_first_timeline_when_the_active_one_is_gone() {
     let mut project = session.document().unwrap().project;
     project.timelines.retain(|timeline| timeline.id == first);
 
-    session.update(project);
+    session.update(project).unwrap();
 
     assert_eq!(session.active(), first);
 }

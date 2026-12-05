@@ -306,7 +306,7 @@ mod tests {
 
     fn session() -> Session {
         let mut session = Session::default();
-        session.update(sample_project());
+        session.update(sample_project()).unwrap();
         session
     }
 

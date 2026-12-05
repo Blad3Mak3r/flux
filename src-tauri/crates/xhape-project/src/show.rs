@@ -542,7 +542,7 @@ mod tests {
         );
         assert_eq!(statuses("entry-3", true), vec![Done, Omitted, Done, Done]);
         assert_eq!(project, before);
-        session.update(project);
+        session.update(project).unwrap();
         let moved = session
             .show_edit(ShowEdit::MoveEntry {
                 setlist_id: "show".into(),
@@ -562,7 +562,7 @@ mod tests {
         let mut session = Session::default();
         let mut project = session.new_project("Song", FrameRate::Fps30);
         project.timelines[0].timecode.start = 108000;
-        session.update(project.clone());
+        session.update(project.clone()).unwrap();
         let result = session
             .add_show_control(
                 &project.timelines[0].id,

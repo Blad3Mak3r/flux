@@ -84,7 +84,7 @@ Deleting clips, layers, columns and decks without confirmation is kept as is: ev
 
 | Id | Issue | Evidence | Status |
 | --- | --- | --- | --- |
-| S1 | `Session::update` stores the window's project without validation; `preview_vj` does not validate either. | `xhape-project/src/session/lifecycle.rs:235-258`, `edits.rs:340-358` | open |
+| S1 | `Session::update` stores the window's project without validation; `preview_vj` does not validate either. | `xhape-project/src/session/lifecycle.rs:235-258`, `edits.rs:340-358` | done (this PR) |
 | S2 | `project.json`, preview entries and `.xhapemap` files are read with no size cap. | `xhape-project/src/archive/read.rs:30,147,205`, `src-tauri/src/commands.rs:628,646` | open |
 | S3 | No rate limit on OSC/Art-Net/MIDI input; one OSC datagram can carry thousands of messages; Art-Net keeps every universe it sees. | `src-tauri/src/control/open.rs:75`, `xhape-engine/src/control/osc.rs:15-19`, `artnet.rs:82-93` | open |
 | S4 | OSC subscriptions reply to the sender's IP on a port the sender picks (reflection on an open network). OSC is off by default. | `src-tauri/src/osc_api.rs:412-430` | open |

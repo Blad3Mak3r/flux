@@ -555,8 +555,7 @@ pub enum VjOp {
 }
 
 impl VjOp {
-    /// Whether the op only moves a value, so that a fader or a controller can send it many times
-    /// a second without the project being copied and checked each time (see `Session::preview_vj`).
+    /// Whether a fader or a controller can apply the op as a live preview (see `Session::preview_vj`).
     pub fn is_preview(&self) -> bool {
         matches!(
             self,

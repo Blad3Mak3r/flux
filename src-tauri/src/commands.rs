@@ -183,7 +183,7 @@ pub async fn timeline_add(
     label: String,
 ) -> Result<ProjectState> {
     retime(&session, &output, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.add_timeline(&label)
     })
     .await
@@ -197,7 +197,7 @@ pub async fn timeline_rename(
     name: String,
 ) -> Result<ProjectState> {
     run(&session, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.rename_timeline(&id, &name)
     })
     .await
@@ -211,7 +211,7 @@ pub async fn timeline_remove(
     id: String,
 ) -> Result<ProjectState> {
     retime(&session, &output, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.remove_timeline(&id)
     })
     .await
@@ -225,7 +225,7 @@ pub async fn timeline_select(
     id: String,
 ) -> Result<ProjectState> {
     retime(&session, &output, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.select_timeline(&id)
     })
     .await
@@ -243,7 +243,7 @@ pub async fn timeline_move(
 ) -> Result<ProjectState> {
     ensure_stopped(&output)?;
     run(&session, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.move_timeline(&id, to)
     })
     .await
@@ -259,7 +259,7 @@ pub async fn timeline_set_timecode(
     start: u64,
 ) -> Result<ProjectState> {
     retime(&session, &output, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.set_timecode(frame_rate, start)
     })
     .await
@@ -280,7 +280,7 @@ pub async fn clip_edit(
     tauri::async_runtime::spawn_blocking(move || {
         let (asset, rate) = {
             let mut s = session.lock().unwrap_or_else(PoisonError::into_inner);
-            s.update(project);
+            s.update(project)?;
             s.clip_asset(&id)?
         };
         let samples = samples_of(&session, &audio, &asset).ok_or_else(|| {
@@ -304,7 +304,7 @@ pub async fn item_edit(
     op: ItemOp,
 ) -> Result<CueEdited> {
     run(&session, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.item_edit(op)
     })
     .await
@@ -348,7 +348,7 @@ pub async fn items_edit(
         session
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .update(project);
+            .update(project)?;
         let lengths = if op.needs_lengths() {
             clip_lengths(&session, &audio)?
         } else {
@@ -376,7 +376,7 @@ pub async fn marks_edit(
     op: MarksOp,
 ) -> Result<CueEdited> {
     run(&session, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.marks_edit(op)
     })
     .await
@@ -419,7 +419,7 @@ pub async fn items_extent(
         session
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .update(project);
+            .update(project)?;
         let lengths = clip_lengths(&session, &audio)?;
         session
             .lock()
@@ -439,7 +439,7 @@ pub async fn cue_edit(
     op: CueOp,
 ) -> Result<CueEdited> {
     run(&session, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.cue_edit(op)
     })
     .await
@@ -454,7 +454,7 @@ pub async fn dmx_edit(
     op: xhape_project::DmxOp,
 ) -> Result<CueEdited> {
     run(&session, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.dmx_edit(op)
     })
     .await
@@ -467,7 +467,7 @@ pub async fn output_signal_edit(
     op: xhape_project::SignalOp,
 ) -> Result<ProjectState> {
     run(&session, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.edit_signal(op)
     })
     .await
@@ -480,7 +480,7 @@ pub async fn audio_routing_edit(
     op: xhape_project::routing::AudioRoutingOp,
 ) -> std::result::Result<ProjectState, xhape_project::routing::RoutingError> {
     run(&session, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.edit_audio_routing(op)
     })
     .await
@@ -512,7 +512,7 @@ pub async fn project_import_video(
     log::info!("importing video {}", path.display());
     run(&session, move |s| {
         check_video(&path)?;
-        s.update(project);
+        s.update(project)?;
         s.import_video(&path, at)
     })
     .await
@@ -533,9 +533,9 @@ pub async fn project_import_vj_video(
     log::info!("importing video {} into the grid", path.display());
     run(&session, move |s| {
         let tempos = crate::vj_media_tempos::load(&app)?;
-        s.update(project.clone());
+        s.update(project.clone())?;
         let state = s.import_vj_video(&path, &layer, column.as_deref())?;
-        Ok(crate::vj_media_tempos::restore(&tempos, &project, s, state))
+        crate::vj_media_tempos::restore(&tempos, &project, s, state)
     })
     .await
 }
@@ -551,7 +551,7 @@ pub async fn project_import_image(
     log::info!("importing image {}", path.display());
     run(&session, move |s| {
         check_video(&path)?;
-        s.update(project);
+        s.update(project)?;
         s.import_media(&path)
     })
     .await
@@ -588,7 +588,7 @@ pub async fn vj_edit(
         matches!(&op, xhape_project::VjOp::SetGraphParameter { .. }).then(|| app.clone());
     let state = run(&session, move |s| {
         if let Some(project) = project {
-            s.update(project);
+            s.update(project)?;
         }
         if let xhape_project::VjOp::SetVideoBpm { asset, .. } = &op
             && let Some(mut prepared) = s.vj_project().cloned()
@@ -630,7 +630,7 @@ pub async fn vj_mappings_export(
     path: String,
 ) -> Result<()> {
     run(&session, move |s| {
-        s.update(project);
+        s.update(project)?;
         let text = s.export_vj_mappings()?;
         std::fs::write(&path, text)?;
         log::info!("mappings exported to {path}");
@@ -649,7 +649,7 @@ pub async fn vj_mappings_import_preview(
 ) -> Result<xhape_project::vj_mapfile::ImportPlan> {
     run(&session, move |s| {
         let file = xhape_project::vj_mapfile::parse(&std::fs::read_to_string(&path)?)?;
-        s.update(project);
+        s.update(project)?;
         s.plan_vj_mappings(&file)
     })
     .await
@@ -667,7 +667,7 @@ pub async fn vj_mappings_import(
 ) -> Result<MappingsImported> {
     run(&session, move |s| {
         let file = xhape_project::vj_mapfile::parse(&std::fs::read_to_string(&path)?)?;
-        s.update(project);
+        s.update(project)?;
         let (state, report) = s.import_vj_mappings(&file, &choice)?;
         log::info!(
             "mappings imported from {path}: {} taken, {} skipped",
@@ -809,7 +809,7 @@ pub async fn project_set_autosave(
         .parse()
         .map_err(|_| ProjectError::Invalid("invalid autosave interval".into()))?;
     run(&session, move |s| {
-        s.update(project);
+        s.update(project)?;
         s.set_autosave(xhape_project::Autosave {
             enabled,
             interval_seconds,

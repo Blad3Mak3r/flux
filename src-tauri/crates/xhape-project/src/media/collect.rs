@@ -241,7 +241,7 @@ mod tests {
         project.assets.push(session.import_embedded(&wav).unwrap());
         let saved = session.save(&project, &xhape_file).unwrap();
         fs::remove_file(&wav).unwrap();
-        session.update(saved);
+        session.update(saved).unwrap();
 
         let plan = session.media_collect_plan().unwrap();
         let mut last = 0;
@@ -269,7 +269,7 @@ mod tests {
         ));
 
         let (mut session, project, _) = linked_show(&dir);
-        session.update(project);
+        session.update(project).unwrap();
         fs::remove_file(dir.path().join("media/Clip.mp4")).unwrap();
         let plan = session.media_collect_plan().unwrap();
         assert_eq!((plan.jobs.len(), plan.skipped), (1, 1));
@@ -284,14 +284,14 @@ mod tests {
         project.assets.push(session.import_embedded(&wav).unwrap());
         let xhape_file = dir.path().join("show.xhape");
         let embedded = session.save(&project, &xhape_file).unwrap();
-        session.update(embedded.clone());
+        session.update(embedded.clone()).unwrap();
         let plan = session.media_collect_plan().unwrap();
         let placed = plan.run(|_| {}).unwrap();
         let collected = session.media_collect_apply(&placed).unwrap();
         session.save(&collected.project, &xhape_file).unwrap();
 
         // Undo brings back the embedded asset.
-        session.update(embedded.clone());
+        session.update(embedded.clone()).unwrap();
         let again = dir.path().join("again.xhape");
         session.save(&embedded, &again).unwrap();
 

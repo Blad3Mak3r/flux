@@ -94,7 +94,7 @@ pub async fn media_relink(
     log::info!("relinking media to {}", path.display());
     let before = project.clone();
     let relinked = run(&session, move |s| {
-        s.update(project);
+        s.update(project)?;
         let (state, found) = s.media_relink(&id, &path)?;
         let missing = xhape_project::media::offline_ids(&state.project).len();
         Ok(Relinked {
@@ -122,7 +122,7 @@ pub async fn media_search_folder(
     log::info!("searching {} for media", folder.display());
     let before = project.clone();
     let relinked = run(&session, move |s| {
-        s.update(project);
+        s.update(project)?;
         let (state, found, missing) = s.media_search(&folder)?;
         Ok(Relinked {
             state,
@@ -153,7 +153,7 @@ pub async fn media_collect(
     let collected = tauri::async_runtime::spawn_blocking(move || {
         let plan = {
             let mut s = shared.lock().unwrap_or_else(PoisonError::into_inner);
-            s.update(project);
+            s.update(project)?;
             s.media_collect_plan()?
         };
         log::info!(

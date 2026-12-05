@@ -258,7 +258,7 @@ mod tests {
         other.id = uuid::Uuid::new_v4().to_string();
         other.tracks[0].id = "b".into();
         p.timelines.push(other);
-        session.update(p.clone());
+        session.update(p.clone()).unwrap();
         assert_eq!(choices(&p)[2].users, 2);
         let removed = session
             .edit_audio_routing(AudioRoutingOp::Remove { id })
@@ -270,7 +270,7 @@ mod tests {
                 .iter()
                 .all(|t| t.tracks[0].audio_output == AudioAssignment::Silent)
         );
-        session.update(p.clone()); // undo applies the previous document through the same session boundary
+        session.update(p.clone()).unwrap(); // undo applies the previous document through the same session boundary
         let recovery = session.recovery().unwrap();
         let dir = tempfile::tempdir().unwrap();
         crate::recovery::write(dir.path(), &recovery).unwrap();
@@ -286,7 +286,7 @@ mod tests {
         assert_eq!(crate::open(&file).unwrap().0, p);
         let mut restored = crate::Session::default();
         assert_eq!(restored.restore_recovery(recovery).unwrap().project, p);
-        session.update(removed.clone());
+        session.update(removed.clone()).unwrap();
         assert_eq!(session.document().unwrap().project, removed);
     }
     #[test]

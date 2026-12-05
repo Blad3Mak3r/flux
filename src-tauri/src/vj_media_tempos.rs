@@ -84,7 +84,7 @@ pub(crate) fn restore(
     before: &Project,
     session: &mut Session,
     mut state: ProjectState,
-) -> ProjectState {
+) -> Result<ProjectState> {
     let previous: HashSet<&str> = before
         .videos
         .iter()
@@ -95,8 +95,8 @@ pub(crate) fn restore(
             asset.bpm = asset_key(asset).and_then(|key| tempos.get(&key).copied());
         }
     }
-    session.update(state.project.clone());
-    state
+    session.update(state.project.clone())?;
+    Ok(state)
 }
 
 #[cfg(test)]

@@ -16,7 +16,7 @@ pub fn linked_show(dir: &TempDir) -> (Session, Project, PathBuf) {
     let mut session = Session::default();
     let mut project = session.new_project("Show", FrameRate::Fps25);
     project.assets.push(session.import_audio(&song).unwrap());
-    session.update(project.clone());
+    session.update(project.clone()).unwrap();
     let state = session.import_video(&clip, 0).unwrap();
     let xhape_file = dir.path().join("show").join("show.xhape");
     fs::create_dir_all(xhape_file.parent().unwrap()).unwrap();

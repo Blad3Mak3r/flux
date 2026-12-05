@@ -81,7 +81,7 @@ fn large_project_edit_cost() {
         project.timelines.push(timeline);
     }
     let active = project.timelines[0].id.clone();
-    session.update(project.clone());
+    session.update(project.clone()).unwrap();
     let json = serde_json::to_string(&project).unwrap();
     let rounds = 20u32;
     let time = |what: &str, mut run: Box<dyn FnMut()>| {
@@ -135,7 +135,7 @@ fn imported_relative_sources_should_be_absolute_in_recovery() {
             .import_audio(std::path::Path::new("Cargo.toml"))
             .unwrap(),
     );
-    session.update(project);
+    session.update(project).unwrap();
     let record = session.recovery().unwrap();
     record.validate().unwrap();
     assert!(record.sources.values().all(|source| match source {
@@ -232,7 +232,7 @@ fn update_should_keep_the_latest_project_and_leave_the_baseline() {
     let mut edited = started.clone();
     edited.name = "Edited".into();
 
-    session.update(edited.clone());
+    session.update(edited.clone()).unwrap();
 
     let document = session.document().unwrap();
     assert_eq!(document.project, edited);
@@ -244,13 +244,27 @@ fn update_should_start_a_document_when_there_is_none() {
     let mut session = Session::default();
     let project = Project::new("Show", FrameRate::Fps25);
 
-    session.update(project.clone());
+    session.update(project.clone()).unwrap();
 
     let document = session.document().unwrap();
     assert_eq!(
         (document.project, document.baseline),
         (project.clone(), project)
     );
+}
+
+#[test]
+fn invalid_window_projects_should_leave_the_document_and_revision_unchanged() {
+    let mut session = Session::default();
+    let mut invalid = session.new_project("Show", FrameRate::Fps25);
+    invalid.timelines.clear();
+    let before = session.document();
+    let revision = session.revision().0;
+
+    assert!(session.update(invalid.clone()).is_err());
+    assert!(session.sync(invalid).is_err());
+    assert_eq!(session.document(), before);
+    assert_eq!(session.revision().0, revision);
 }
 
 #[test]
@@ -272,13 +286,13 @@ fn save_should_make_the_saved_project_the_baseline_and_remember_the_path() {
 fn publishing_a_snapshot_should_keep_project_edits_made_while_writing() {
     let dir = TempDir::new().unwrap();
     let (mut session, project) = imported_project(&dir);
-    session.update(project.clone());
+    session.update(project.clone()).unwrap();
     let path = dir.path().join("show.xhape");
     let snapshot = session.prepare_save(project.clone(), &path).unwrap();
 
     let mut edited = project.clone();
     edited.name = "Edited while saving".into();
-    session.update(edited.clone());
+    session.update(edited.clone()).unwrap();
     let publish = snapshot.write().unwrap();
     assert!(!path.exists());
 
@@ -383,7 +397,9 @@ fn a_failed_save_should_leave_the_document_as_it_was() {
     let dir = TempDir::new().unwrap();
     let (_, project) = imported_project(&dir);
     let mut session = Session::default();
-    session.update(Project::new("Other", FrameRate::Fps25));
+    session
+        .update(Project::new("Other", FrameRate::Fps25))
+        .unwrap();
     let before = session.document();
 
     assert!(

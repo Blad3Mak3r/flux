@@ -156,7 +156,7 @@ mod tests {
         if let TrackKind::Operator { orders, .. } = &mut project.timelines[0].tracks[0].kind {
             *orders = vec![ready, pending];
         }
-        session.update(project.clone());
+        session.update(project.clone()).unwrap();
         assert!(project.used_assets().contains(asset.id.as_str()));
         let recovery = session.recovery().unwrap();
         recovery.validate().unwrap();
@@ -178,7 +178,7 @@ mod tests {
         let mut original = session.new_project("Show", FrameRate::Fps25);
         let asset = session.import_embedded(&voice).unwrap();
         original.assets.push(asset.clone());
-        session.update(original.clone());
+        session.update(original.clone()).unwrap();
         let path = dir.path().join("show.xhape");
         session.save(&original, &path).unwrap();
         std::fs::remove_file(voice).unwrap();

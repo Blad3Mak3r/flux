@@ -30,7 +30,7 @@ fn vj_transforms_preview_and_commit_to_the_project() {
             .rotation,
         45.0
     );
-    session.update(state.project);
+    session.update(state.project).unwrap();
     assert_eq!(
         session.edit_vj(turn(90.0)).unwrap().project.vj.layers[0].clips[0]
             .transform
@@ -57,7 +57,7 @@ fn vj_transforms_preview_and_commit_to_the_project() {
 }
 
 #[test]
-fn preview_vj_should_move_a_level_in_place_and_refuse_other_edits() {
+fn preview_vj_should_move_a_level_and_refuse_other_edits() {
     let mut session = Session::default();
     let layer = session
         .new_project_of("Show", FrameRate::Fps25, crate::ProjectMode::Vj)
@@ -107,6 +107,34 @@ fn preview_vj_should_move_a_level_in_place_and_refuse_other_edits() {
         session.grid_shared().unwrap().layers.len(),
         grid.layers.len()
     );
+}
+
+#[test]
+fn an_invalid_preview_should_leave_the_project_and_revision_unchanged() {
+    use crate::{VjOp, generator::Generator};
+
+    let mut session = Session::default();
+    let project = session.new_project_of("Show", FrameRate::Fps25, crate::ProjectMode::Vj);
+    let state = session
+        .edit_vj(VjOp::PlaceGenerator {
+            generator: Generator::Bars,
+            layer: project.vj.layers[0].id.clone(),
+            column: project.vj.decks[0].columns[0].id.clone(),
+        })
+        .unwrap();
+    let clip = state.project.vj.layers[0].clips[0].id.clone();
+    let revision = session.revision().0;
+
+    let result = session.preview_vj(VjOp::ClipGenerator {
+        clip,
+        generator: Generator::Solid {
+            colour: "invalid".into(),
+        },
+    });
+
+    assert!(result.is_err());
+    assert_eq!(session.vj_project(), Some(&state.project));
+    assert_eq!(session.revision().0, revision);
 }
 
 #[test]

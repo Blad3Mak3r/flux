@@ -40,7 +40,7 @@ pub async fn project_drop_timeline(
     tauri::async_runtime::spawn_blocking(move || {
         let rate = {
             let mut s = session.lock().unwrap_or_else(PoisonError::into_inner);
-            s.update(project);
+            s.update(project)?;
             s.active_timeline_copy()
                 .ok_or_else(|| ProjectError::Invalid("no timeline".into()))?
                 .timecode
@@ -115,9 +115,9 @@ pub async fn project_drop_vj(
     run(&session, move |s| {
         let files = grid_media(&paths);
         let tempos = crate::vj_media_tempos::load(&app)?;
-        s.update(project.clone());
+        s.update(project.clone())?;
         let state = s.drop_on_grid(&files, &layer, at)?;
-        let state = crate::vj_media_tempos::restore(&tempos, &project, s, state);
+        let state = crate::vj_media_tempos::restore(&tempos, &project, s, state)?;
         Ok(DropPlaced {
             state,
             skipped: paths.len() - files.len(),
@@ -139,9 +139,9 @@ pub async fn project_add_vj_media(
     run(&session, move |s| {
         let files = grid_media(&paths);
         let tempos = crate::vj_media_tempos::load(&app)?;
-        s.update(project.clone());
+        s.update(project.clone())?;
         let state = s.add_vj_media(&files)?;
-        let state = crate::vj_media_tempos::restore(&tempos, &project, s, state);
+        let state = crate::vj_media_tempos::restore(&tempos, &project, s, state)?;
         Ok(DropPlaced {
             state,
             skipped: paths.len() - files.len(),

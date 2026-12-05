@@ -334,24 +334,21 @@ impl Session {
         crate::vj_mapfile::export(grid)
     }
 
-    /// Moves a level or a transform while a fader or a drag goes, on the project
-    /// held, without the copy and full check of an edit: what the screens show follows, and the
-    /// edit sent when the hand lets go is the one kept. Any other op is refused.
+    /// Validates and applies a live adjustment without returning the whole project to the window.
+    /// The edit sent when the hand lets go is the one kept. Any other op is refused.
     pub fn preview_vj(&mut self, op: crate::VjOp) -> Result<()> {
-        use crate::VjOp as Op;
-        let level = op.is_preview();
-        if !level {
+        if !op.is_preview() {
             return Err(ProjectError::Invalid(
                 "only a level, a transform, a generator, an effect or a modulation is previewed"
                     .into(),
             ));
         }
-        if let Op::ClipGenerator { generator, .. } = &op {
-            generator.clone().tidy().validate()?;
-        }
         self.ensure_editable()?;
         let document = self.document.as_mut().ok_or_else(no_project)?;
-        crate::vj::apply(&mut document.project, op, String::new)?;
+        let mut project = document.project.clone();
+        crate::vj::apply(&mut project, op, String::new)?;
+        project.validate()?;
+        document.project = project;
         // The screens copy the grid again when this moves.
         self.recovery_revision += 1;
         Ok(())
