@@ -8,7 +8,7 @@ import { backendHolds, flushDocumentSync, markSynced, markUnsynced, queueProject
 import { dispatch, useDoc } from "../state/store";
 import { say } from "../state/ui";
 import { probeVideos } from "../state/video";
-import { watch } from "../watch";
+import { watch, watchVisible } from "../watch";
 import { picture } from "./picture";
 import {
   vjBeat,
@@ -30,7 +30,6 @@ import {
   vjAddMedia,
   vjDropMedia,
   vjImport,
-  vjModulationValues,
   vjStop,
   vjToggleBlackout,
 } from "./api";
@@ -369,30 +368,11 @@ export function bindPlayState(): () => void {
   return watch<GridState>("vj_play_watch", (play) => useVj.setState({ play }), "onPlay");
 }
 
-/** How often the modulated values are asked for while the inspector shows something modulated: thirty times a second. */
-const MOD_EVERY = 1000 / 30;
-
-/** Asks the backend for the modulated values {@link MOD_EVERY}, to mark them on the controls. The UI never computes them. */
+/** Marks modulated values on the inspector controls as the backend sends them. */
 export function bindModulation(): () => void {
-  let stopped = false;
-  const tick = () => {
-    if (stopped) return;
-    if (document.hidden) {
-      window.setTimeout(tick, 100);
-      return;
-    }
-    vjModulationValues()
-      .then((mod) => {
-        if (!stopped) useVj.setState({ mod });
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!stopped) window.setTimeout(tick, MOD_EVERY);
-      });
-  };
-  tick();
+  const stop = watchVisible(() => watch<ModValues>("vj_modulation_watch", (mod) => useVj.setState({ mod })));
   return () => {
-    stopped = true;
+    stop();
     useVj.setState({ mod: NO_MOD });
   };
 }

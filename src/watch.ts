@@ -24,3 +24,22 @@ export function watch<T>(
     void started.then(() => invoke("watch_stop", { id: lane.id })).catch(() => undefined);
   };
 }
+
+/** Opens a watch only while the document is visible. */
+export function watchVisible(start: () => () => void): () => void {
+  let stop: (() => void) | undefined;
+  const visibility = () => {
+    if (document.hidden) {
+      stop?.();
+      stop = undefined;
+    } else {
+      stop ??= start();
+    }
+  };
+  document.addEventListener("visibilitychange", visibility);
+  visibility();
+  return () => {
+    document.removeEventListener("visibilitychange", visibility);
+    stop?.();
+  };
+}

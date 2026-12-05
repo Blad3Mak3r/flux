@@ -1,4 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { watch, watchVisible } from "../watch";
 import type {
   Project,
   VjClockSource,
@@ -379,8 +380,6 @@ export interface ModValues {
 /** The colours a pad gets on the controller of `port` before the user changes them, and the name of its colour table (`apc`), if its values are colours. */
 export const vjLightsPreset = (port?: string) => invoke<{ lights: VjLights; palette: string | null }>("vj_lights_preset", { port: port ?? null });
 
-export const vjModulationValues = () => invoke<ModValues>("vj_modulation_values");
-
 /** How loud the bands of the sound are, 0 to 1, and what the analysis listens to. */
 export interface AnalysisLevels {
   low: number;
@@ -391,7 +390,8 @@ export interface AnalysisLevels {
   state: "off" | "listening" | "missing" | "error";
 }
 
-export const vjAnalysisLevels = () => invoke<AnalysisLevels>("vj_analysis_levels");
+export const watchAnalysisLevels = (onLevels: (levels: AnalysisLevels) => void) =>
+  watchVisible(() => watch("vj_analysis_watch", onLevels));
 
 /** Waits for the next control touched, or OSC message, and makes it the source of `target`; `null` stops waiting. */
 export const vjLearn = (target: VjTarget | null) => invoke<void>("vj_learn", { target });
