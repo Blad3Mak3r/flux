@@ -1,16 +1,17 @@
 //! The external timecode the VJ clock shows: LTC from an audio input or MTC from a MIDI input,
-//! as the preferences choose. A reader is opened when the clock first asks for its source and
-//! stays open until the clock goes back to Xhape's own.
+//! as the preferences choose. A reader is shared while the clock or Preferences watches it.
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 use xhape_engine::chase::{Latest, LtcReader, MtcReader, Reading};
 use xhape_engine::control_in::ListenError;
 
-use crate::preferences::{self, Microphone};
+use crate::preferences::{Microphone, commands::timecode_inputs};
+use crate::watch::{Changes, Watches};
 
 /// How long to wait before trying again to open an input that failed.
 const RETRY: Duration = Duration::from_secs(2);
@@ -35,7 +36,7 @@ pub enum InputState {
     Error,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InputStatus {
     pub state: InputState,
@@ -52,6 +53,7 @@ struct Open<K, R> {
 
 #[derive(Default)]
 pub struct TimecodeIn {
+    watchers: [usize; 2],
     ltc: Option<Open<Microphone, LtcReader>>,
     mtc: Option<Open<String, MtcReader>>,
 }
@@ -106,22 +108,68 @@ fn status<K, R>(open: Option<&Open<K, R>>, failed: impl Fn(&R) -> bool) -> Input
     }
 }
 
-/// Where the external timecode of `source` is, opening its input first if it is not open yet.
-#[tauri::command]
-pub async fn timecode_in_status(app: AppHandle, source: Source) -> Result<InputStatus, String> {
-    tauri::async_runtime::spawn_blocking(move || status_of(&app, source))
-        .await
-        .map_err(|err| err.to_string())?
+/// Keeps the source open until its last watch ends.
+struct Subscription {
+    app: AppHandle,
+    source: Source,
 }
 
-/// The body of [`timecode_in_status`], which opens devices and so runs off the main thread.
-fn status_of(app: &AppHandle, source: Source) -> Result<InputStatus, String> {
-    let prefs = preferences::preferences_get(app.clone(), app.state::<preferences::Store>())?;
+impl Subscription {
+    fn new(app: AppHandle, source: Source) -> Self {
+        app.state::<SharedTimecodeIn>()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .watchers[source as usize] += 1;
+        Self { app, source }
+    }
+}
+
+impl Drop for Subscription {
+    fn drop(&mut self) {
+        self.app
+            .state::<SharedTimecodeIn>()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .unsubscribe(self.source);
+    }
+}
+
+impl TimecodeIn {
+    fn unsubscribe(&mut self, source: Source) {
+        let count = &mut self.watchers[source as usize];
+        *count -= 1;
+        if *count == 0 {
+            match source {
+                Source::Ltc => self.ltc = None,
+                Source::Mtc => self.mtc = None,
+            }
+        }
+    }
+}
+
+/// Sends changes in the reading or input state, opening devices on the watch thread.
+#[tauri::command]
+pub fn timecode_in_watch(
+    app: AppHandle,
+    source: Source,
+    watches: State<'_, Watches>,
+    on_state: Channel<InputStatus>,
+) {
+    let mut subscription = None;
+    let mut changes = Changes::default();
+    watches.start(on_state, Duration::from_millis(30), move || {
+        let input = subscription.get_or_insert_with(|| Subscription::new(app.clone(), source));
+        changes.next(status_of(&input.app, source))
+    });
+}
+
+fn status_of(app: &AppHandle, source: Source) -> InputStatus {
+    let (ltc, mtc) = timecode_inputs(app);
     let inputs = app.state::<SharedTimecodeIn>();
     let mut inputs = inputs.lock().unwrap_or_else(PoisonError::into_inner);
-    Ok(match source {
+    match source {
         Source::Ltc => {
-            let open = keep_open(&mut inputs.ltc, prefs.ltc_in.as_ref(), |input, latest| {
+            let open = keep_open(&mut inputs.ltc, ltc.as_ref(), |input, latest| {
                 LtcReader::open(
                     input.driver.clone(),
                     input.device.clone(),
@@ -133,7 +181,7 @@ fn status_of(app: &AppHandle, source: Source) -> Result<InputStatus, String> {
             status(open, LtcReader::failed)
         }
         Source::Mtc => {
-            let open = keep_open(&mut inputs.mtc, prefs.mtc_in.as_ref(), |port, latest| {
+            let open = keep_open(&mut inputs.mtc, mtc.as_ref(), |port, latest| {
                 MtcReader::open(port, latest).map_err(|error| match error {
                     ListenError::Missing => InputState::Missing,
                     ListenError::Unavailable(_) => InputState::Error,
@@ -141,13 +189,7 @@ fn status_of(app: &AppHandle, source: Source) -> Result<InputStatus, String> {
             });
             status(open, |_| false)
         }
-    })
-}
-
-/// Closes both inputs, when the clock goes back to Xhape's own or the VJ screen closes.
-#[tauri::command]
-pub fn timecode_in_close(inputs: State<'_, SharedTimecodeIn>) {
-    *inputs.lock().unwrap_or_else(PoisonError::into_inner) = TimecodeIn::default();
+    }
 }
 
 /// The MIDI inputs MTC can come in on.
@@ -156,4 +198,34 @@ pub fn timecode_midi_inputs() -> Result<Vec<String>, String> {
     xhape_engine::devices::list_midi_inputs()
         .map(|ports| ports.into_iter().map(|port| port.name).collect())
         .map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn last_watch_releases_only_its_source() {
+        let mut inputs = TimecodeIn {
+            watchers: [2, 1],
+            ..TimecodeIn::default()
+        };
+        let microphone = Microphone {
+            driver: None,
+            device: "test input".into(),
+            channel: 1,
+        };
+        keep_open(&mut inputs.ltc, Some(&microphone), |_, _| {
+            Err(InputState::Missing)
+        });
+        keep_open(&mut inputs.mtc, Some(&"test port".to_owned()), |_, _| {
+            Err(InputState::Missing)
+        });
+
+        inputs.unsubscribe(Source::Ltc);
+        assert!(inputs.ltc.is_some());
+        inputs.unsubscribe(Source::Ltc);
+        assert!(inputs.ltc.is_none());
+        assert!(inputs.mtc.is_some());
+    }
 }

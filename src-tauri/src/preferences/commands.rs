@@ -1,21 +1,28 @@
 use super::*;
 
+fn read<T>(app: &AppHandle, state: &Store, get: impl FnOnce(&Preferences) -> T) -> T {
+    let mut guard = state.0.lock().unwrap_or_else(PoisonError::into_inner);
+    get(guard.get_or_insert_with(|| {
+        file(app)
+            .map(|p| load(&p))
+            .unwrap_or_else(|error| Preferences {
+                warning: Some(error),
+                ..Default::default()
+            })
+    }))
+}
+
 /// What the audio analysis listens to now, loading the preferences if they are not yet.
 pub fn analysis_source(app: &AppHandle) -> AnalysisSource {
-    let state = app.state::<Store>();
-    let mut guard = state.0.lock().unwrap_or_else(PoisonError::into_inner);
-    guard
-        .get_or_insert_with(|| {
-            file(app)
-                .map(|p| load(&p))
-                .unwrap_or_else(|error| Preferences {
-                    warning: Some(error),
-                    ..Default::default()
-                })
-        })
-        .analysis
-        .clone()
-        .unwrap_or_default()
+    read(app, &app.state::<Store>(), |prefs| {
+        prefs.analysis.clone().unwrap_or_default()
+    })
+}
+
+pub(crate) fn timecode_inputs(app: &AppHandle) -> (Option<Microphone>, Option<String>) {
+    read(app, &app.state::<Store>(), |prefs| {
+        (prefs.ltc_in.clone(), prefs.mtc_in.clone())
+    })
 }
 
 impl Preferences {
@@ -28,18 +35,7 @@ impl Preferences {
 
 #[tauri::command]
 pub fn preferences_get(app: AppHandle, state: State<'_, Store>) -> Result<Preferences, String> {
-    let mut guard = state.0.lock().unwrap_or_else(PoisonError::into_inner);
-    Ok(guard
-        .get_or_insert_with(|| {
-            file(&app)
-                .map(|p| load(&p))
-                .unwrap_or_else(|error| Preferences {
-                    warning: Some(error),
-                    ..Default::default()
-                })
-        })
-        .clone()
-        .sent())
+    Ok(read(&app, &state, Clone::clone).sent())
 }
 
 #[tauri::command]

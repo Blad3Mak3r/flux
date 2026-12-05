@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 use xhape_project::vj::Vj;
 use xhape_project::vj_modulation::{self, Bands, Clock, Modulator, Values};
@@ -21,6 +22,7 @@ use xhape_project::vj_modulation::{self, Bands, Clock, Modulator, Values};
 use crate::analysis::SharedAnalysis;
 use crate::commands::SharedSession;
 use crate::vj_commands::SharedGrid;
+use crate::watch::{Changes, Watches};
 
 /// How often the grid's sound is rebuilt while a layer's volume or master is modulated.
 const SOUND_EVERY: Duration = Duration::from_millis(33);
@@ -104,11 +106,25 @@ pub fn clock(session: &SharedSession, grid: &SharedGrid) -> Clock {
 /// The modulated values of the grid now, for the inspector to mark on its controls; empty outside
 /// a VJ project or when nothing is modulated.
 #[tauri::command]
-pub fn vj_modulation_values(
+pub fn vj_modulation_watch(
     session: State<'_, SharedSession>,
     grid: State<'_, SharedGrid>,
     modulation: State<'_, SharedModulation>,
-) -> Values {
+    watches: State<'_, Watches>,
+    on_state: Channel<Values>,
+) {
+    let (session, grid, modulation) = (
+        Arc::clone(&session),
+        Arc::clone(&grid),
+        Arc::clone(&modulation),
+    );
+    let mut changes = Changes::default();
+    watches.start(on_state, Duration::from_millis(33), move || {
+        changes.next(values(&session, &grid, &modulation))
+    });
+}
+
+fn values(session: &SharedSession, grid: &SharedGrid, modulation: &Modulation) -> Values {
     let Some(vj) = session
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -119,7 +135,7 @@ pub fn vj_modulation_values(
     if !vj.is_modulated() {
         return Values::default();
     }
-    modulation.values(&vj, clock(&session, &grid))
+    modulation.values(&vj, clock(session, grid))
 }
 
 /// How often the timer looks at the grid while nothing needs it.

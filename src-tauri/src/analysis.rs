@@ -10,6 +10,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
+use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
 use xhape_engine::analysis::{self, Analyzer, InputTap, Ring, SharedBands};
 use xhape_project::vj::Vj;
@@ -17,6 +18,7 @@ use xhape_project::vj_modulation::Bands;
 
 use crate::commands::SharedSession;
 use crate::preferences::{self, AnalysisSource};
+use crate::watch::{Changes, Watches};
 
 /// How long to wait before trying again to open an input that failed.
 const RETRY: Duration = Duration::from_secs(2);
@@ -244,7 +246,7 @@ pub fn start(app: &AppHandle) {
         .spawn(move || run(&app, &shared));
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Levels {
     pub low: f32,
@@ -255,10 +257,21 @@ pub struct Levels {
     pub state: SourceState,
 }
 
-/// How loud the bands of the sound are now, 0 to 1, and what is listened to, for the meter of the
-/// composition bar.
+/// Sends the analysis levels and source state when they change, up to 15 times a second.
 #[tauri::command]
-pub fn vj_analysis_levels(analysis: State<'_, SharedAnalysis>) -> Levels {
+pub fn vj_analysis_watch(
+    analysis: State<'_, SharedAnalysis>,
+    watches: State<'_, Watches>,
+    on_state: Channel<Levels>,
+) {
+    let analysis = Arc::clone(&analysis);
+    let mut changes = Changes::default();
+    watches.start(on_state, Duration::from_millis(67), move || {
+        changes.next(levels(&analysis))
+    });
+}
+
+fn levels(analysis: &Analysis) -> Levels {
     analysis.touch(START.elapsed().as_millis() as u64);
     let bands = analysis.bands.load();
     Levels {

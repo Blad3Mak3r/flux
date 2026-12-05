@@ -9,7 +9,7 @@ import { listAudioHosts, type AudioHost } from "../devices/api";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n";
 import { changePreferences, usePreferences } from "../preferences/store";
-import { vjAnalysisLevels } from "../vj/api";
+import { watchAnalysisLevels } from "../vj/api";
 import type { AnalysisLevels } from "../vj/api";
 import { RowStatus } from "./rows";
 import { Select } from "../components/Select";
@@ -27,19 +27,7 @@ const BANDS = ["low", "mid", "high", "level"] as const;
 function Hearing() {
   const t = useT();
   const [levels, setLevels] = useState<AnalysisLevels | null>(null);
-  useEffect(() => {
-    let stopped = false;
-    const tick = () => {
-      vjAnalysisLevels()
-        .then((next) => !stopped && setLevels(next))
-        .catch(() => undefined)
-        .finally(() => !stopped && window.setTimeout(tick, 100));
-    };
-    tick();
-    return () => {
-      stopped = true;
-    };
-  }, []);
+  useEffect(() => watchAnalysisLevels(setLevels), []);
   const state = levels?.state ?? "off";
   const lamp = state === "listening" ? "on" : state === "off" ? "off" : "fault";
   return (
