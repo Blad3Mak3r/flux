@@ -151,6 +151,8 @@ pub struct VideoOutputs {
     closing: AtomicBool,
     /// What the editor's monitor remembers of its last frame, for the composition's feedback.
     monitor: Mutex<MonitorFrames>,
+    /// Independent high-resolution monitor for the Advanced Output.
+    mapping_monitor: Mutex<MonitorFrames>,
     /// The editor's preview of the selected clip: its own clock, playhead and decoders.
     preview: Arc<Mutex<Preview>>,
     card_preview: Mutex<CardPreview>,

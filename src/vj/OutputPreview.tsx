@@ -3,7 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { Mask, Point, Slice } from "../video/mapping";
-import { bindOutput } from "./store";
+import { bindMapping } from "./store";
 import { picture } from "./picture";
 
 /** Each slice is drawn in this many strips each way, so its perspective bends as the output's does. */
@@ -36,7 +36,7 @@ export function useLivePicture(screenId: string) {
   }, [source, frame, card]);
   useEffect(
     () =>
-      bindOutput((picture) => {
+      bindMapping((picture) => {
         const context = frame.getContext("2d");
         if (!context) return;
         if (picture) {

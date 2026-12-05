@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
+import { Select } from "../components/Select";
 import { picture } from "../vj/picture";
 import { graphPreview, type GraphPatch } from "./api";
 
@@ -92,14 +93,14 @@ export function GraphPreview({ patch, playing, setPlaying, showInput, setShowInp
         <button type="button" className="button" onClick={() => setPlaying(!playing)}>
           {t(playing ? "graph.previewPause" : "graph.previewResume")}
         </button>
-        {patch.kind !== "generator" && <select aria-label={t("graph.previewSource")}
-          value={showInput ? "show" : "sample"} onChange={(event) => {
-            setShowInput(event.target.value === "show");
+        {patch.kind !== "generator" && <Select aria-label={t("graph.previewSource")}
+          value={showInput ? "show" : "sample"} onChange={(value) => {
+            setShowInput(value === "show");
             setStatus("loading");
           }}>
           <option value="sample">{t("graph.previewSample")}</option>
           <option value="show">{t("graph.previewShow")}</option>
-        </select>}
+        </Select>}
       </div>
       <div className="graph-monitor">
         <canvas ref={canvas} hidden={status !== "ready"} aria-label={t("graph.preview")} role="img" />

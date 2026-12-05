@@ -132,3 +132,8 @@
   &:hover { color: var(--ink); background: var(--vj-ctl); }
   & .icon { width: 14px; height: 14px; }
 }
+
+@media (height <= 820px) {
+  .vj-dtabs { height: 24px; }
+  .vj-mfoot { height: 24px; }
+}

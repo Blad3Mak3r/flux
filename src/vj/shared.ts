@@ -8,6 +8,7 @@ export const NO_VIDEOS: VideoAsset[] = [];
 export const AUTOPILOTS: VjAutopilot[] = ["off", "next", "previous", "random"];
 
 export const DRAG = "application/x-xhape-vj";
+export const DROP_LIBRARY_FOLDERS = "xhape:drop-library-folders";
 
 /** What a layer dragged by its name carries: its id, to drop in or out of a group or at another place. */
 export const DRAG_LAYER = "application/x-xhape-vj-layer";

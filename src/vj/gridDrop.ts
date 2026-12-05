@@ -4,7 +4,7 @@
 // The same state is lit for drags inside the window and for files from the file explorer.
 
 import { create } from "zustand";
-import { dropLibraryMedia, edit } from "./store";
+import { dropGridMedia, edit } from "./store";
 import type { DropAt, DropSource } from "./api";
 import type { Dragged } from "./shared";
 
@@ -40,7 +40,7 @@ export function dropAtPoint(x: number, y: number): GridDrop | null {
 
 /** Drops what was dragged inside the window: its sources, in order, one undo step. */
 export function dropDragged(dragged: Dragged, layer: string, at: DropAt): Promise<boolean> {
-  if ("paths" in dragged) return dropLibraryMedia(dragged.paths, layer, at);
+  if ("paths" in dragged) return dropGridMedia(dragged.paths, layer, at);
   const sources: DropSource[] =
     "clip" in dragged ? [{ kind: "clip", clip: dragged.clip }]
     : "generator" in dragged ? [{ kind: "generator", generator: dragged.generator }]

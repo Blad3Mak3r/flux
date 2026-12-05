@@ -18,7 +18,6 @@ const pct = (value: number) => `${value * 100}%`;
 const polygon = (points: Point[]) => points.map((point) => `${point.x},${point.y}`).join(" ");
 const EMPTY_SLICES: Slice[] = [];
 const EMPTY_MASKS: Mask[] = [];
-const PREVIEW_WIDTH = 1280;
 const BOUNDS_CORNERS = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
 
 function visibleBounds(points: Point[]) {
@@ -104,10 +103,9 @@ export function Stages({
       context.clearRect(0, 0, width, height);
       context.drawImage(live.source, 0, 0);
     } else {
-      const height = Math.round((PREVIEW_WIDTH * size.height) / size.width);
-      if (target.width !== PREVIEW_WIDTH || target.height !== height) {
-        target.width = PREVIEW_WIDTH;
-        target.height = height;
+      if (target.width !== size.width || target.height !== size.height) {
+        target.width = size.width;
+        target.height = size.height;
       }
       drawScreen(context, live.source, drawnSlices, drawnMasks);
     }

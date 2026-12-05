@@ -88,11 +88,15 @@ export function startDrag(event: { button: number; clientX: number; clientY: num
     window.removeEventListener("pointercancel", cancel);
     window.removeEventListener("keydown", key, true);
     if (!ghost) return;
-    ghost.remove();
-    document.body.classList.remove("dragging");
     const at = e ? { x: e.clientX, y: e.clientY } : from;
-    over?.over?.(false, at, data);
-    if (drop) over?.drop(data, at);
+    try {
+      over?.over?.(false, at, data);
+      // An expanded media library hides during a drag so it cannot cover the release target.
+      if (drop) targetAt(at, data)?.drop(data, at);
+    } finally {
+      ghost.remove();
+      document.body.classList.remove("dragging");
+    }
     // The click that follows the release belongs to the drag, not to what is under the pointer.
     const swallow = (click: Event) => {
       click.stopPropagation();

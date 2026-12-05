@@ -35,8 +35,8 @@ it("opens a built-in preset as a fresh draft and applies it as a separate projec
   const user = userEvent.setup();
   answer("graph_copy_preset", { ...preset, id: "preset-copy" });
   render(<GraphWindow />);
-  const presets = await screen.findByRole("combobox", { name: "Built-in presets" });
-  await user.selectOptions(presets, preset.id);
+  await user.click(await screen.findByRole("button", { name: "Built-in presets" }));
+  await user.click(screen.getByRole("menuitemcheckbox", { name: preset.name }));
   await user.click(screen.getByRole("button", { name: "Edit a copy" }));
   const name = screen.getByRole("textbox", { name: "Graph name" });
   expect(name).toHaveProperty("value", "Line Weave (copy)");
@@ -49,7 +49,8 @@ it("opens a built-in preset as a fresh draft and applies it as a separate projec
     projectId: "project",
     patch: { id: "preset-copy", name: "Line Weave (copy) with changes", nodes: preset.nodes },
   }]);
-  expect(screen.getByRole("option", { name: preset.name })).toHaveProperty("value", preset.id);
+  await user.click(screen.getByRole("button", { name: "Built-in presets" }));
+  expect(screen.getByRole("menuitemcheckbox", { name: preset.name }).getAttribute("aria-checked")).toBe("true");
 });
 
 it("keeps an unsaved draft when opening a preset copy is canceled", async () => {
@@ -58,7 +59,8 @@ it("keeps an unsaved draft when opening a preset copy is canceled", async () => 
   await user.click(await screen.findByRole("button", { name: /Shapes/ }));
   const name = screen.getByRole("textbox", { name: "Graph name" });
   await user.type(name, " draft");
-  await user.selectOptions(screen.getByRole("combobox", { name: "Built-in presets" }), preset.id);
+  await user.click(screen.getByRole("button", { name: "Built-in presets" }));
+  await user.click(screen.getByRole("menuitemcheckbox", { name: preset.name }));
   await user.click(screen.getByRole("button", { name: "Edit a copy" }));
   await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
   expect(name).toHaveProperty("value", "Shapes draft");

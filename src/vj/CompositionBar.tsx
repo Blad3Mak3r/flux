@@ -5,6 +5,7 @@ import { pad2, parseDecimal } from "../format";
 import { useEffect, useRef, useState } from "react";
 import type { FocusEvent } from "react";
 import { PauseIcon, PlayIcon, StopIcon } from "../components/icons";
+import { Select } from "../components/Select";
 import { useT } from "../i18n";
 import type { MessageKey } from "../i18n";
 import type { VjClockSource, VjGrid } from "../project/types";
@@ -138,11 +139,11 @@ function LaunchQuantization() {
   return (
     <label className="vj-lbl vj-quantize">
       {t("vj.quantize.label")}
-      <select aria-label={t("vj.quantize.label")} value={quantum > 1 ? "bars" : String(quantum)} onChange={(event) => void beatClock({ op: "quantum", beats: event.target.value === "bars" ? 4 : Number(event.target.value) })}>
+      <Select className="vj-quantize-select" aria-label={t("vj.quantize.label")} value={quantum > 1 ? "bars" : String(quantum)} onChange={(value) => void beatClock({ op: "quantum", beats: value === "bars" ? 4 : Number(value) })}>
         <option value="0">{t("vj.quantize.off")}</option>
         <option value="1">{t("vj.quantize.beat")}</option>
         <option value="bars">{t("vj.quantize.bars")}</option>
-      </select>
+      </Select>
       {quantum > 1 && <input type="number" min="1" max="64" step="1" aria-label={t("vj.quantize.bars")} value={bars ?? quantum / 4} onChange={(event) => setBars(event.target.value)} onBlur={commitBars} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") { setBars(null); event.currentTarget.blur(); } }} />}
     </label>
   );

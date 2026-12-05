@@ -56,7 +56,8 @@ thumbnails and loading bar in the panel) and places them on no clip; **Ctrl+I** 
 each file in the layer's first empty cell.
 
 The **Library** tab in the Media panel browses folders shared by all VJ projects on this computer. Use **Link folder**
-to include a folder and its subfolders. Xhape scans when the library opens, and **Refresh** looks for new or moved files.
+or drop folders from the file explorer onto the Library tab's contents to include them and their subfolders. The library
+shows its scanning status when it opens, links folders, or looks for new or moved files with **Refresh**.
 Missing files and folders are marked offline. Unlinking a folder removes it from the library and leaves its files on disk.
 The **Project** tab shows media already linked to the current project.
 

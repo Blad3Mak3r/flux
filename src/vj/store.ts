@@ -49,6 +49,8 @@ export interface Importing {
 interface VjState {
   play: GridState;
   importing: Importing[];
+  /** File drops still waiting to be placed on the grid. */
+  gridImports: number;
   /** The clip the inspector shows. */
   clip: string | null;
   /** The empty slot selected instead of a clip (`layer/column`): the monitor and the inspector show nothing. */
@@ -82,6 +84,7 @@ export type MediaKind = "all" | "video" | "image";
 export const useVj = create<VjState>()(() => ({
   play: { playing: [], pending: [], hasPending: false, quantum: 0, column: null, crossfader: 0.5, master: 1, blackout: false, beats: 0, beatsPaused: false, linkPeers: null },
   importing: [],
+  gridImports: 0,
   clip: null,
   slot: null,
   layer: null,
@@ -123,22 +126,32 @@ export function edit(op: VjOp): Promise<boolean> {
 
 let imports = 0;
 /** Imports only what lands on the grid, within the same undo step as placement. */
-export function dropLibraryMedia(paths: string[], layer: string, at: DropAt): Promise<boolean> {
+export function dropGridMedia(paths: string[], layer: string, at: DropAt): Promise<boolean> {
   const previewed = moving;
+  const projectId = useDoc.getState().project.meta.id;
+  useVj.setState((vj) => ({ gridImports: vj.gridImports + 1 }));
   editing = editing.then(async () => {
     await previewed;
-    try {
-      const project = useDoc.getState().project;
-      const placed = await vjDropMedia(project, paths, layer, at);
-      dispatch({ type: "apply", project: placed.project, active: placed.active });
-      if (placed.skipped > 0) say("status.dropSkipped", { count: placed.skipped });
-      void probeVideos((placed.project.videos ?? []).filter((asset) =>
-        !project.videos?.some((old) => old.id === asset.id)));
-      return true;
-    } catch (error) {
-      fail(error);
-      return false;
-    }
+    await flushDocumentSync();
+    const project = useDoc.getState().project;
+    if (project.meta.id !== projectId) return false;
+    const mark = syncMark();
+    const placed = await vjDropMedia(project, paths, layer, at);
+    if (useDoc.getState().project.meta.id !== projectId) return false;
+    markSynced(placed.project, mark);
+    dispatch({ type: "apply", project: placed.project, active: placed.active });
+    const added = (placed.project.videos ?? []).filter((asset) =>
+      !project.videos?.some((old) => old.id === asset.id));
+    if (placed.skipped > 0) say("status.dropSkipped", { count: placed.skipped });
+    else if (added.length === 1) say("status.imported", { name: added[0].name });
+    else if (added.length > 1) say("status.importedMany", { count: added.length });
+    void probeVideos(added);
+    return true;
+  }).catch((error) => {
+    fail(error);
+    return false;
+  }).finally(() => {
+    useVj.setState((vj) => ({ gridImports: vj.gridImports - 1 }));
   });
   return editing;
 }
@@ -389,6 +402,11 @@ export function bindModulation(): () => void {
 /** Draws the composition the backend sends while this window is visible. */
 export function bindOutput(draw: (picture: ImageData | null) => void): () => void {
   return bindFrames({ type: "composition" }, draw);
+}
+
+/** The larger composition for the Advanced Output canvas. */
+export function bindMapping(draw: (picture: ImageData | null) => void): () => void {
+  return bindFrames({ type: "mapping" }, draw);
 }
 
 /** Like {@link bindOutput}, for what one screen outputs: the composition through its slices and masks. */

@@ -297,7 +297,7 @@ export function Timeline() {
         <h2 id="tracks-legend" className="legend">
           {t("tracks.legend")}
         </h2>
-        <button type="button" className="button" onClick={openSetlists}><ListIcon />{t("show.workspace")}</button>
+        <button type="button" className="button setlists-button" title={t("show.workspace")} onClick={openSetlists}><ListIcon /><span className="setlists-label">{t("show.workspace")}</span></button>
         <TimelineStrip />
         <TempoBar />
         <SnapControl />

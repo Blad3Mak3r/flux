@@ -19,10 +19,11 @@ const DIGITS: Record<string, string[]> = {
 };
 
 const ROWS = 7;
-/** Cell size in CSS pixels at 1x: 9 on a wide window, 7 on a narrow one. */
-const CELL_WIDE = 9;
-const CELL_NARROW = 7;
+/** Cell size in CSS pixels at 1x: 8 on a wide, tall window, 6 on a narrow or short one. */
+const CELL_WIDE = 8;
+const CELL_NARROW = 6;
 const NARROW_BELOW = 1180;
+const SHORT_UP_TO = 820;
 
 /**
  * A cell is a whole number of *device* pixels with a gap of at least one, whatever the display
@@ -31,7 +32,8 @@ const NARROW_BELOW = 1180;
 function useCell(): { css: number; pixel: number } {
   const measure = () => {
     const dpr = window.devicePixelRatio || 1;
-    const base = window.innerWidth < NARROW_BELOW ? CELL_NARROW : CELL_WIDE;
+    const roomy = window.innerWidth >= NARROW_BELOW && window.innerHeight > SHORT_UP_TO;
+    const base = roomy ? CELL_WIDE : CELL_NARROW;
     const device = Math.max(4, Math.round(base * dpr));
     const gap = Math.max(1, Math.round(device * 0.12));
     return { css: device / dpr, pixel: (device - gap) / device };

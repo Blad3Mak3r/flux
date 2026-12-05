@@ -13,11 +13,14 @@ import { snapFrame, snapTargets } from "./snap";
 import { dispatch, useDoc } from "./store";
 import { say, useUi } from "./ui";
 import { NO_DROP, dropAtPoint, useGridDrop } from "../vj/gridDrop";
+import { DROP_LIBRARY_FOLDERS } from "../vj/shared";
+import { dropGridMedia } from "../vj/store";
 import type { DropAt } from "../vj/api";
 import { probeVideos } from "./video";
 
-/** Where a file would land: a place of the VJ grid (lit by `useGridDrop`), or a time on the timeline and the track it is on, if any. */
+/** Where dropped paths go: the VJ library, a place on the grid, or a time and optional track on the timeline. */
 interface Target {
+  library: HTMLElement | null;
   cell: { layer: string; at: DropAt; zone: boolean } | null;
   timeline: { track: string | null; frame: number } | null;
 }
@@ -25,18 +28,20 @@ interface Target {
 /** What the timeline lights while files are dragged over it. */
 export const useFileDrop = create<Pick<Target, "timeline">>(() => ({ timeline: null }));
 
-const NONE: Target = { cell: null, timeline: null };
+const NONE: Target = { library: null, cell: null, timeline: null };
 
 function targetAt(x: number, y: number): Target {
   const el = document.elementFromPoint(x, y);
+  const library = el?.closest<HTMLElement>("[data-drop-library]");
+  if (library) return { ...NONE, library };
   const place = dropAtPoint(x, y);
-  if (place?.layer && place.at) return { cell: { layer: place.layer, at: place.at, zone: place.zone }, timeline: null };
+  if (place?.layer && place.at) return { ...NONE, cell: { layer: place.layer, at: place.at, zone: place.zone } };
   const timeline = el?.closest("[data-drop-timeline]");
   if (!el || !timeline) return NONE;
   const left = timeline.getBoundingClientRect().left;
   const frame = Math.max(0, snapFrame(Math.round((x - left) / useUi.getState().zoom), snapTargets()));
   const track = el.closest<HTMLElement>("[data-drop-track]")?.dataset.dropTrack ?? null;
-  return { cell: null, timeline: { track, frame } };
+  return { ...NONE, timeline: { track, frame } };
 }
 
 /** Lights the target: the grid's place, or the timeline's. */
@@ -48,14 +53,18 @@ function show(target: Target): void {
 type Placed = ProjectState & { skipped: number };
 
 async function drop(paths: string[], target: Target): Promise<void> {
+  if (target.library) {
+    target.library.dispatchEvent(new CustomEvent(DROP_LIBRARY_FOLDERS, { detail: paths }));
+    return;
+  }
+  if (target.cell) {
+    await dropGridMedia(paths, target.cell.layer, target.cell.at);
+    return;
+  }
+  if (!target.timeline) return;
   const { project } = useDoc.getState();
   try {
-    const placed = target.cell
-      ? await invoke<Placed>("project_drop_vj", { project, paths, layer: target.cell.layer, at: target.cell.at })
-      : target.timeline
-        ? await invoke<Placed>("project_drop_timeline", { project, paths, track: target.timeline.track, at: target.timeline.frame })
-        : null;
-    if (!placed) return;
+    const placed = await invoke<Placed>("project_drop_timeline", { project, paths, track: target.timeline.track, at: target.timeline.frame });
     dispatch({ type: "apply", project: placed.project, active: placed.active });
     const fresh = <T extends { id: string }>(now: T[] | undefined, before: T[] | undefined) =>
       (now ?? []).filter((item) => !before?.some((old) => old.id === item.id));

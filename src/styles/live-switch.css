@@ -14,8 +14,8 @@
   border-radius: 3px;
 
   & button {
-    height: 28px;
-    min-width: 84px;
+    height: 24px;
+    min-width: 80px;
     padding: 0 18px;
     border: 0;
     border-radius: 2px;
@@ -42,5 +42,11 @@
     background: var(--signal);
     box-shadow: none;
     color: var(--panel-lo);
+  }
+}
+
+@media (height <= 820px) {
+  .menubar .view-switch button {
+    height: 20px;
   }
 }

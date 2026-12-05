@@ -113,6 +113,18 @@
   border-radius: 2px;
 }
 
+.vj-quantize-select {
+  height: 26px;
+  padding: 0 6px;
+  color: var(--ink-dim);
+  font: 600 12px var(--font-ui);
+  background: var(--vj-ctl);
+  border: 0;
+  border-radius: 2px;
+
+  &:hover { color: var(--ink); background: var(--vj-ctl-hi); }
+}
+
 .vj-bpm-k button:hover, .vj-tap:hover, .vj-tc-keys button:hover { color: var(--ink); background: var(--vj-ctl-hi); }
 .vj-tap {
   min-width: 44px; color: var(--vj-master); letter-spacing: 0.06em; text-transform: uppercase;
@@ -159,4 +171,10 @@ output.vj-tc-v { color: var(--ink-faint); }
   display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--vj-video); font: 600 11px var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; background: none; border: 1px solid oklch(0.78 0.11 210 / 0.4); border-radius: 2px; line-height: 22px;
   &:hover { background: var(--vj-ctl); }
   &[data-signal="missing"], &[data-signal="error"], &[data-signal="unset"] { color: var(--ink-dim); border-color: var(--rule); }
+}
+
+@media (height <= 820px) {
+  .vj-bpm-v, .vj-tc-v { height: 26px; }
+
+  .vj-bpm-k button, .vj-tap, .vj-tc-keys button, .vj-quantize-select { height: 24px; }
 }
