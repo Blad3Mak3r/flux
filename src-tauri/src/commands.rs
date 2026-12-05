@@ -551,7 +551,7 @@ pub async fn project_import_image(
     log::info!("importing image {}", path.display());
     run(&session, move |s| {
         check_video(&path)?;
-        s.update(project);
+        s.sync(project)?;
         s.import_media(&path)
     })
     .await

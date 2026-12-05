@@ -9,8 +9,8 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useT } from "../i18n";
 import { TextField } from "../components/fields";
-import type { ProjectState } from "../project/types";
-import { dispatch, useDoc } from "../state/store";
+import { useDoc } from "../state/store";
+import { editOutputProject } from "../video/outputWindow";
 import { mappingEdit } from "../video/mapping";
 import type { CardLayers, CardMode, Slice, TestCard } from "../video/mapping";
 import { ColourField, Segments } from "./controls";
@@ -51,12 +51,8 @@ export function TestCardFields({ screenId, slice, index }: { screenId: string; s
       const path = await open({ filters: [IMAGE_FILES] });
       if (typeof path !== "string") return;
       const before = useDoc.getState().project.videos ?? [];
-      const state = await invoke<ProjectState>("project_import_image", {
-        project: useDoc.getState().project,
-        path,
-      });
-      dispatch({ type: "apply", project: state.project, active: state.active });
-      const added = (state.project.videos ?? []).find((video) => !before.some((old) => old.id === video.id));
+      await editOutputProject("project_import_image", { path });
+      const added = (useDoc.getState().project.videos ?? []).find((video) => !before.some((old) => old.id === video.id));
       if (added) send({ logo: added.id, showLogo: true });
     } catch (err) {
       fail(err);

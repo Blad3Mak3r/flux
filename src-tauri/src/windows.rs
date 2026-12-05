@@ -1,4 +1,4 @@
-//! Xhape's startup windows and the graph editor owned by an open VJ window.
+//! Xhape's startup windows and the tools owned by an open VJ window.
 //!
 //! Only the launcher is created from `tauri.conf.json`; the others are declared there with
 //! `create: false` and built here, one after the other. The next window is always created before
@@ -19,9 +19,13 @@ const LAUNCHER: &str = "launcher";
 const WELCOME: &str = "welcome";
 const EDITOR: &str = "main";
 const GRAPH: &str = "graph";
+const ADVANCED_OUTPUT: &str = "advanced-video-output";
 
 #[derive(Default)]
 pub struct GraphWindow(tauri::async_runtime::Mutex<()>);
+
+#[derive(Default)]
+pub struct AdvancedOutputWindow(tauri::async_runtime::Mutex<()>);
 
 fn build(app: &AppHandle, label: &str, url: &str) -> Result<WebviewWindow, String> {
     let mut config = app
@@ -47,8 +51,12 @@ fn close(app: &AppHandle, label: &str) {
 pub fn window_gone(app: &AppHandle, label: &str) {
     if label == EDITOR {
         close(app, GRAPH);
+        close(app, ADVANCED_OUTPUT);
     } else if label == GRAPH {
         let _ = app.emit_to(EDITOR, "graph-window-closed", ());
+    } else if label == ADVANCED_OUTPUT {
+        crate::video_output::card::video_output_pattern(app.state(), false);
+        let _ = app.emit_to(EDITOR, "advanced-output-closed", ());
     }
 }
 
@@ -90,6 +98,49 @@ pub async fn window_close_graph(
     }
     let _closing = graph.0.lock().await;
     if let Some(window) = app.get_webview_window(GRAPH) {
+        window.destroy().map_err(|err| err.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn window_open_advanced_output(
+    app: AppHandle,
+    session: State<'_, SharedSession>,
+    tool: State<'_, AdvancedOutputWindow>,
+) -> Result<(), String> {
+    let _opening = tool.0.lock().await;
+    if !session
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .is_vj()
+        || app.get_webview_window(EDITOR).is_none()
+    {
+        return Err("advanced output requires an open VJ project".into());
+    }
+    let window = match app.get_webview_window(ADVANCED_OUTPUT) {
+        Some(window) => window,
+        None => build(&app, ADVANCED_OUTPUT, "/advanced-video-output")?,
+    };
+    (|| {
+        window.show()?;
+        window.unminimize()?;
+        window.set_focus()
+    })()
+    .map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+pub async fn window_close_advanced_output(
+    app: AppHandle,
+    caller: WebviewWindow,
+    tool: State<'_, AdvancedOutputWindow>,
+) -> Result<(), String> {
+    if caller.label() != EDITOR {
+        return Err("only the main editor can close its advanced output window".into());
+    }
+    let _closing = tool.0.lock().await;
+    if let Some(window) = app.get_webview_window(ADVANCED_OUTPUT) {
         window.destroy().map_err(|err| err.to_string())?;
     }
     Ok(())

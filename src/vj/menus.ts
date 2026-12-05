@@ -8,6 +8,7 @@ import { pickMediaPaths } from "../project/api";
 import type { VjClip, VjGrid, VjGroup, VjLayer, VjSide } from "../project/types";
 import { useDoc } from "../state/store";
 import { changeHistory } from "../state/persist";
+import { openAdvancedOutput } from "../video/outputWindow";
 import { openSetup } from "../state/ui";
 import type { MenuItem } from "../state/ui";
 import { closeDocument, newDocument, openDocument, saveDocument } from "../state/workflows";
@@ -169,10 +170,6 @@ export async function snapshot(): Promise<void> {
     fail(err);
   }
 }
-
-/** The Advanced Output: the screens, their slices and masks. */
-export const openOutput = () => useVj.setState({ output: true });
-export const closeOutput = () => useVj.setState({ output: false });
 
 // ---- Menu bar ----
 
@@ -336,7 +333,7 @@ const FULLSCREEN = ["fullscreen1", "fullscreen2", "fullscreen3", "fullscreen4", 
 function outputMenu(t: Translate): MenuItem[] {
   const { disabled, testCard, displays, fullscreen } = useOutput.getState();
   return [
-    { label: t("vj.menu.advancedOutput"), shortcut: acceleratorOf("output"), run: openOutput },
+    { label: t("vj.menu.advancedOutput"), shortcut: acceleratorOf("output"), run: openAdvancedOutput },
     { label: t("setup.video.presetImport"), run: () => void importOutputPreset(t) },
     { label: t("setup.video.presetExport"), run: () => void exportOutputPreset(t) },
     "-",
@@ -454,7 +451,7 @@ const KEYS: Record<ShortcutAction, (t: Translate) => void> = {
   mapMidi: toggleMapMode,
   mapOsc: toggleMapMode,
   mapDmx: toggleMapMode,
-  output: openOutput,
+  output: openAdvancedOutput,
   disableOutput: toggleDisable,
   testCard: toggleTestCard,
   snapshot: () => void snapshot(),

@@ -13,7 +13,6 @@ import { loadPresets } from "./presets";
 import { bindVjControl } from "./mapping";
 import { bindOutputState } from "./output";
 import { bindRecordState } from "./record";
-import { AdvancedOutput } from "./AdvancedOutput";
 import { loadEffectCatalog } from "./effects";
 import { bindHardwareStats, useHardwareStats } from "./hardware";
 import "./vj.css";
@@ -51,7 +50,6 @@ export function VjScreen() {
     <div className="vj-app">
       <Dock deck={<DeckPanel grid={grid} />} renderPanel={(id) => panelOf(grid, id, monitors ?? [])} />
       <ModulationBinding grid={grid} />
-      <AdvancedOutput />
       <MapLayer grid={grid} />
       <MapImportDialog />
       <NameDialog />

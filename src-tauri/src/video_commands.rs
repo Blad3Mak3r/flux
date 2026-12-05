@@ -514,7 +514,7 @@ pub async fn video_mapping_edit(
     let session = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
         let mut s = session.lock().unwrap_or_else(PoisonError::into_inner);
-        s.update(project);
+        s.sync(project)?;
         s.edit_mapping(&screen, op)
     })
     .await
@@ -532,7 +532,7 @@ pub async fn video_mask_edit(
     let session = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
         let mut s = session.lock().unwrap_or_else(PoisonError::into_inner);
-        s.update(project);
+        s.sync(project)?;
         s.edit_masks(&screen, op)
     })
     .await
@@ -559,7 +559,7 @@ pub async fn video_mapping_transform(
     let session = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
         let mut s = session.lock().unwrap_or_else(PoisonError::into_inner);
-        s.update(project);
+        s.sync(project)?;
         s.transform_mapping(&screen, &transform)
     })
     .await
@@ -578,7 +578,7 @@ pub async fn video_composition_set(
     let session = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
         let mut s = session.lock().unwrap_or_else(PoisonError::into_inner);
-        s.update(project);
+        s.sync(project)?;
         s.set_composition(&width, &height)
     })
     .await

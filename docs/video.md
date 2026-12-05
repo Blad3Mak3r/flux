@@ -255,7 +255,7 @@ The clock shows the incoming time and rate, carried on between readings while it
 the timecode runs; a click on the tag opens the page. Xhape's own transport does not chase it. A layer folds to a thin row with the arrow beside its number, its right-click menu or Layer > Collapse layer, as in
 Resolume; it keeps playing, and the fold is saved with the show (`collapsed`).
 
-Output > Advanced output (Ctrl+Shift+A) opens the VJ show's video output over the whole window, as on a media server
+Output > Advanced output (Ctrl+Shift+A) opens the VJ show's video output in its own window
 (`src/vj/AdvancedOutput.tsx`). On the left are the screens, each with its slices and masks and an eye to hide one. In
 the middle, **Input selection** shows the live composition with each slice's rectangle to move or resize, and **Output
 transformation** shows the selected screen as it will look: each slice cut from the composition and placed on its four

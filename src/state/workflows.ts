@@ -4,6 +4,7 @@
 import { emitTo } from "@tauri-apps/api/event";
 import { hasNativeWindow } from "../components/WindowControls";
 import { closeGraphWindow } from "../graph/api";
+import { closeAdvancedOutput } from "../video/outputWindow";
 import { protectGraphWork } from "../graph/protect";
 import { fail } from "./fail";
 import { protectVoiceWork } from "../voice/store";
@@ -59,7 +60,10 @@ function load({ project, active }: ProjectState, path: string | null): void {
   documentEpoch++;
   forgetAnalyses();
   dispatch({ type: "load", project, path, active });
-  if (hasNativeWindow()) void closeGraphWindow().catch(fail);
+  if (hasNativeWindow()) {
+    void closeGraphWindow().catch(fail);
+    void closeAdvancedOutput().catch(fail);
+  }
   showDocument(project);
   resetView();
   seek(activeTimeline(useDoc.getState()).timecode.start);

@@ -58,7 +58,19 @@
         "minWidth": 640,
         "minHeight": 420,
         "center": true,
-          "decorations": false,
+        "decorations": false,
+        "create": false
+      },
+      {
+        "label": "advanced-video-output",
+        "title": "Xhape Advanced Output",
+        "url": "/advanced-video-output",
+        "width": 1200,
+        "height": 760,
+        "minWidth": 720,
+        "minHeight": 480,
+        "center": true,
+        "decorations": false,
         "create": false
       }
     ],

@@ -87,6 +87,7 @@ pub fn run() {
         .manage(timecode_in::SharedTimecodeIn::default())
         .manage(windows::PendingOpen::from_args(std::env::args_os().skip(1)))
         .manage(windows::GraphWindow::default())
+        .manage(windows::AdvancedOutputWindow::default())
         .setup(move |app| {
             recovery::start(app.handle())?;
             diagnostics::start(app.handle());
@@ -308,6 +309,8 @@ pub fn run() {
             windows::window_close_editor,
             windows::window_open_graph,
             windows::window_close_graph,
+            windows::window_open_advanced_output,
+            windows::window_close_advanced_output,
             audio_commands::audio_analyze,
             audio_commands::audio_detect_bpm,
             device_commands::devices_list_hosts,
