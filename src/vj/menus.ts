@@ -20,6 +20,7 @@ import { acceleratorOf, shortcutOf } from "./shortcuts";
 import type { ShortcutAction } from "./shortcuts";
 import { exportMappings, importMappings } from "./mapFile";
 import { askName, managePresets, saveTemplate } from "./presets";
+import { exportOutputPreset, importOutputPreset } from "../video/outputPreset";
 import { fullscreenOn, saveSnapshot, toggleDisable, toggleTestCard, useOutput } from "./output";
 import { usePreferences } from "../preferences/store";
 import { startRecording, stopRecording, useRecord } from "./record";
@@ -336,6 +337,8 @@ function outputMenu(t: Translate): MenuItem[] {
   const { disabled, testCard, displays, fullscreen } = useOutput.getState();
   return [
     { label: t("vj.menu.advancedOutput"), shortcut: acceleratorOf("output"), run: openOutput },
+    { label: t("setup.video.presetImport"), run: () => void importOutputPreset(t) },
+    { label: t("setup.video.presetExport"), run: () => void exportOutputPreset(t) },
     "-",
     { label: t("vj.menu.disableOutput"), shortcut: acceleratorOf("disableOutput"), checked: disabled, run: toggleDisable },
     { label: t("vj.menu.testCard"), shortcut: acceleratorOf("testCard"), checked: testCard, run: toggleTestCard },

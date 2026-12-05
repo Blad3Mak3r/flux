@@ -1,12 +1,12 @@
 import { fail } from "../state/fail";
 import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
 import { useT } from "../i18n";
 import type { Translate } from "../i18n/messages";
 import { SelectField, TextField } from "../components/fields";
 import { useDoc } from "../state/store";
 import { ScreenSwitch } from "../video/ScreenSwitch";
 import { MAIN_SCREEN, compositionSet, screenEdit, useComposition } from "../video/mapping";
+import { exportOutputPreset, importOutputPreset } from "../video/outputPreset";
 import { MappingEditor } from "./MappingEditor";
 import { watch } from "../watch";
 
@@ -21,6 +21,7 @@ export interface ScreenStatus {
   id: string;
   name: string;
   chosen: string | null;
+  fullscreen: boolean | null;
   open: boolean;
   missing: boolean;
   error: string | null;
@@ -43,19 +44,46 @@ export function useOutputStatus() {
     () => watch<VideoOutputStatus>("video_output_status_watch", setStatus, "onState", { onError: fail }),
     [screens],
   );
-  /** Puts `screen` on `display` ({@link OFF} for none). */
-  const choose = (screen: string, display: string) =>
-    invoke<VideoOutputStatus>("video_output_choose", {
-      screen,
-      display: display === OFF ? null : display,
-    }).then(setStatus, (err) => fail(err));
-  return { status, choose };
+  return status;
 }
 
 /** How a display is named in its select. */
-export function displayLabel(t: Translate, display: Display, index: number): string {
+function displayLabel(t: Translate, display: Display, index: number): string {
   const name = t("setup.video.choice", { n: index + 1, width: display.width, height: display.height });
   return display.main ? t("setup.video.thisScreen", { name }) : name;
+}
+
+/** Display assignment and window mode for a screen, in either editor. */
+export function ScreenPlacement({ current, displays }: { current: ScreenStatus; displays: Display[] }) {
+  const t = useT();
+  const chosen = current.chosen ?? OFF;
+  const mode = current.fullscreen === null ? "auto" : current.fullscreen ? "fullscreen" : "windowed";
+  return (
+    <>
+      <SelectField
+        label={t("setup.video.display")}
+        value={chosen}
+        onChange={(id) => void screenEdit({ op: "display", id: current.id, display: id === OFF ? null : id })}
+      >
+        <option value={OFF}>{t("setup.video.off")}</option>
+        {displays.map((display, index) => (
+          <option key={display.id} value={display.id}>{displayLabel(t, display, index)}</option>
+        ))}
+        {current.missing && <option value={chosen}>{t("setup.video.disconnected", { display: chosen })}</option>}
+      </SelectField>
+      <SelectField
+        label={t("setup.video.windowMode")}
+        value={mode}
+        hint={mode === "auto" ? t("setup.video.mainNote") : undefined}
+        onChange={(mode) => void screenEdit({ op: "fullscreen", id: current.id, fullscreen: mode === "auto" ? null : mode === "fullscreen" })}
+      >
+        <option value="auto">{t("setup.video.automatic")}</option>
+        <option value="fullscreen">{t("setup.video.fullscreen")}</option>
+        <option value="windowed">{t("vj.menu.windowed")}</option>
+      </SelectField>
+      <p className="field-note" role="status">{screenNote(t, current)}</p>
+    </>
+  );
 }
 
 /** What a screen's window is doing, as a sentence. */
@@ -72,7 +100,7 @@ export function screenNote(t: Translate, screen: ScreenStatus): string {
  */
 export function VideoPage() {
   const t = useT();
-  const { status, choose: chooseFor } = useOutputStatus();
+  const status = useOutputStatus();
   const [selected, setSelected] = useState(MAIN_SCREEN);
   const composition = useComposition();
 
@@ -81,8 +109,6 @@ export function VideoPage() {
   const current =
     status.screens.find((s) => s.id === selected) ?? status.screens[0];
   if (!current) return null;
-  const choose = (display: string) => chooseFor(current.id, display);
-  const label = (display: Display, index: number) => displayLabel(t, display, index);
   const chosen = current.chosen ?? OFF;
   const screen =
     status.displays.find((display) => display.id === chosen) ?? null;
@@ -91,6 +117,14 @@ export function VideoPage() {
     <>
       <div className="setup-fields">
         <p className="setup-intro">{t("setup.video.intro")}</p>
+        <div className="button-row">
+          <button type="button" className="button" onClick={() => void importOutputPreset(t)}>
+            {t("setup.video.presetImport")}
+          </button>
+          <button type="button" className="button" onClick={() => void exportOutputPreset(t)}>
+            {t("setup.video.presetExport")}
+          </button>
+        </div>
         <h4 id="composition-title">{t("setup.video.composition")}</h4>
         <fieldset className="mapping-values" aria-labelledby="composition-title">
           <TextField
@@ -162,25 +196,7 @@ export function VideoPage() {
           <label htmlFor="screen-output">{t("vj.ao.screenOutput")}</label>
           <ScreenSwitch id={current.id} switchId="screen-output" />
         </div>
-        <SelectField
-          label={t("setup.video.display")}
-          value={chosen}
-          hint={t("setup.video.mainNote")}
-          onChange={(id) => void choose(id)}
-        >
-          <option value={OFF}>{t("setup.video.off")}</option>
-          {status.displays.map((display, index) => (
-            <option key={display.id} value={display.id}>
-              {label(display, index)}
-            </option>
-          ))}
-          {current.missing && (
-            <option value={chosen}>{t("setup.video.disconnected")}</option>
-          )}
-        </SelectField>
-        <p className="field-note" role="status">
-          {screenNote(t, current)}
-        </p>
+        <ScreenPlacement current={current} displays={status.displays} />
         {status.decoding && (
           <p className="field-note">
             {status.decoding === "cpu"

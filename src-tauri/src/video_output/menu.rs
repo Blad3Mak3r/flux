@@ -62,48 +62,6 @@ impl VideoOutputs {
         }
     }
 
-    /// Puts the main screen full screen on display `n` (from 1), or back in a window on the
-    /// display it is on.
-    fn set_fullscreen(&self, app: &AppHandle, display: Option<u32>) -> Result<(), String> {
-        let main = self
-            .outputs
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(xhape_project::mapping::MAIN_SCREEN)
-            .cloned()
-            .ok_or("the project has no output screen")?;
-        let wish = match display {
-            Some(n) => {
-                let all: Vec<Display> = displays(app).into_iter().map(|(d, _)| d).collect();
-                let id = display_at(&all, n)
-                    .ok_or_else(|| format!("there is no display {n}"))?
-                    .id
-                    .clone();
-                preferences::preferences_change(
-                    app.clone(),
-                    app.state::<preferences::Store>(),
-                    Change::VideoDisplay {
-                        screen: xhape_project::mapping::MAIN_SCREEN.into(),
-                        display: Some(id),
-                    },
-                )?;
-                true
-            }
-            None => false,
-        };
-        *main
-            .fullscreen
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(wish);
-        self.sync(app);
-        let (open, error) = main.state();
-        match (open, error) {
-            (_, Some(error)) => Err(error),
-            (false, None) => Err("the output is not on a display".into()),
-            _ => Ok(()),
-        }
-    }
-
     /// Saves the composition's picture as a PNG in `dir`.
     fn snapshot(&self, app: &AppHandle, dir: &std::path::Path) -> Result<Snapshot, String> {
         let picture = self
@@ -157,21 +115,42 @@ pub fn video_output_toggle(
     output.output_state(&app)
 }
 
-/// Puts the output full screen on display `display` (from 1), or in a window when there is none.
+/// Sets the main screen's display and fullscreen mode in the project.
 #[tauri::command]
 pub async fn video_output_fullscreen(
     app: AppHandle,
-    output: State<'_, SharedVideoOutput>,
+    session: State<'_, SharedSession>,
+    project: xhape_project::Project,
     display: Option<u32>,
-) -> Result<OutputState, String> {
-    let output = Arc::clone(&output);
-    let worker_app = app.clone();
+) -> xhape_project::Result<xhape_project::ProjectState> {
+    use xhape_project::{ProjectError, mapping};
+    let session = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
-        output.set_fullscreen(&worker_app, display)?;
-        Ok(output.output_state(&worker_app))
+        let chosen = display
+            .map(|n| {
+                let all: Vec<_> = displays(&app).into_iter().map(|(d, _)| d).collect();
+                display_at(&all, n)
+                    .cloned()
+                    .ok_or_else(|| ProjectError::Invalid(format!("there is no display {n}")))
+            })
+            .transpose()?;
+        let mut session = session.lock().unwrap_or_else(PoisonError::into_inner);
+        session.sync(project)?;
+        session.change(|project, _| {
+            let screen = mapping::screen_mut(&mut project.output.screens, mapping::MAIN_SCREEN)?;
+            if let Some(chosen) = chosen {
+                let already_fullscreen = screen.display.as_deref() == Some(chosen.id.as_str())
+                    && screen.fullscreen.unwrap_or(!chosen.main);
+                screen.display = Some(chosen.id);
+                screen.fullscreen = Some(!already_fullscreen);
+            } else {
+                screen.fullscreen = Some(false);
+            }
+            Ok(())
+        })
     })
     .await
-    .map_err(|err| err.to_string())?
+    .map_err(|err| ProjectError::Io(std::io::Error::other(err)))?
 }
 
 /// Saves a PNG of the composition in the snapshot folder of the preferences.
@@ -217,27 +196,27 @@ impl VideoOutputs {
         else {
             return Ok(Vec::new());
         };
-        let cached = self
-            .monitor
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .display_sizes
-            .get(id)
-            .filter(|(at, _)| at.elapsed() < DISPLAY_SIZE_KEPT)
-            .map(|(_, size)| *size);
-        let chosen = cached.unwrap_or_else(|| {
-            let chosen =
-                preferences::preferences_get(app.clone(), app.state::<preferences::Store>())
-                    .ok()
-                    .and_then(|p| p.video_display_for(id))
-                    .and_then(|id| displays(app).into_iter().find(|(d, _)| d.id == id))
-                    .map(|(d, _)| (d.width.max(1), d.height.max(1)));
-            self.monitor
+        let chosen = found.display.as_ref().and_then(|id| {
+            let cached = self
+                .monitor
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .display_sizes
-                .insert(id.to_owned(), (Instant::now(), chosen));
-            chosen
+                .get(id)
+                .filter(|(at, _)| at.elapsed() < DISPLAY_SIZE_KEPT)
+                .map(|(_, size)| *size);
+            cached.unwrap_or_else(|| {
+                let chosen = displays(app)
+                    .into_iter()
+                    .find(|(d, _)| &d.id == id)
+                    .map(|(d, _)| (d.width.max(1), d.height.max(1)));
+                self.monitor
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .display_sizes
+                    .insert(id.clone(), (Instant::now(), chosen));
+                chosen
+            })
         });
         let (ow, oh) = chosen.unwrap_or_else(|| composition_size(&session));
         let off = !found.enabled || self.controls.disabled.load(Ordering::Relaxed);

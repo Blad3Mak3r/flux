@@ -146,6 +146,8 @@ export interface VideoScreen {
   name: string;
   slices?: Slice[];
   masks?: Mask[];
+  display?: string;
+  fullscreen?: boolean;
   /** Absent is on; off, the window stays open and black. */
   enabled?: boolean;
 }
@@ -162,6 +164,8 @@ export type ScreenOp =
   | { op: "add" }
   | { op: "remove"; id: string }
   | { op: "rename"; id: string; name: string }
+  | { op: "display"; id: string; display: string | null }
+  | { op: "fullscreen"; id: string; fullscreen: boolean | null }
   | { op: "enable"; id: string; enabled: boolean };
 
 export type MappingOp =
@@ -256,7 +260,7 @@ export async function compositionSet(width: string, height: string): Promise<voi
   }
 }
 
-/** Adds, removes or renames a screen; its window opens or closes on its own. */
+/** Edits a screen; its window follows the project. */
 export async function screenEdit(op: ScreenOp): Promise<void> {
   try {
     const state = await invoke<ProjectState>("video_screen_edit", {

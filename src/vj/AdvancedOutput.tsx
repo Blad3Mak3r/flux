@@ -6,12 +6,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useT } from "../i18n";
-import { SelectField, TextField } from "../components/fields";
+import { TextField } from "../components/fields";
 import { CloseIcon, EyeIcon, EyeOffIcon, MaskIcon, PlusIcon, ScreenIcon, SliceIcon } from "../components/icons";
 import { dispatch, useDoc } from "../state/store";
 import { DEFAULT_SIZE } from "../setup/MappingEditor";
 import { MaskFields, SliceFields } from "../setup/SliceFields";
-import { OFF, displayLabel, screenNote, useOutputStatus } from "../setup/VideoPage";
+import { OFF, ScreenPlacement, screenNote, useOutputStatus } from "../setup/VideoPage";
 import { MAIN_SCREEN, compositionSet, maskEdit, mappingEdit, screenEdit, showTestPattern, useComposition } from "../video/mapping";
 import { ScreenSwitch } from "../video/ScreenSwitch";
 import type { Mask, Size, Slice, VideoScreen } from "../video/mapping";
@@ -41,12 +41,11 @@ export function AdvancedOutput() {
 function OutputDialog() {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
-  const { status, choose } = useOutputStatus();
+  const status = useOutputStatus();
   const screens = useDoc((doc) => doc.project.output.screens ?? NO_SCREENS);
   const composition = useComposition();
   const [stage, setStage] = useState<Stage>("input");
   const [screenId, setScreenId] = useState(MAIN_SCREEN);
-  const live = useLivePicture(screenId);
   const [picked, setSelection] = useState<OutputSelection>(NO_SELECTION);
   const [settings, setSettings] = useState(readOutputTools);
   const [mode, setMode] = useState<TransformMode>("move");
@@ -59,6 +58,7 @@ function OutputDialog() {
 
   const listed = status?.screens ?? [];
   const current = listed.find((s) => s.id === screenId) ?? listed[0];
+  const live = useLivePicture(current?.id ?? MAIN_SCREEN);
   const screen = screens.find((s) => s.id === current?.id);
   const slices = screen?.slices ?? NO_SLICES;
   const masks = screen?.masks ?? NO_MASKS;
@@ -272,18 +272,7 @@ function OutputDialog() {
                 <label htmlFor="screen-output">{t("vj.ao.screenOutput")}</label>
                 <ScreenSwitch id={current.id} switchId="screen-output" />
               </div>
-              <SelectField label={t("setup.video.display")} value={chosen} hint={t("setup.video.mainNote")} onChange={(id) => void choose(current.id, id)}>
-                <option value={OFF}>{t("setup.video.off")}</option>
-                {status?.displays.map((d, index) => (
-                  <option key={d.id} value={d.id}>
-                    {displayLabel(t, d, index)}
-                  </option>
-                ))}
-                {current.missing && <option value={chosen}>{t("setup.video.disconnected")}</option>}
-              </SelectField>
-              <p className="field-note" role="status">
-                {screenNote(t, current)}
-              </p>
+              <ScreenPlacement current={current} displays={status?.displays ?? []} />
               <dl className="vj-meta">
                 <div>
                   <dt>{t("vj.ao.slices")}</dt>

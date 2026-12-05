@@ -7,8 +7,8 @@
 //! overlap blend into one; a screen's masks black out shapes of it, or everything but them.
 //!
 //! The output has one or more screens, each a window on a display of its own with its own slices.
-//! The main screen always exists, even when the project does not list it; which display each
-//! screen opens on is a preference of the computer, not of the project.
+//! An open project always has a main screen, even when the project does not list it. Each screen
+//! remembers its display in the project.
 //!
 //! Every number is a fraction of a width or height, from the top left corner, so a mapping keeps
 //! its shape on a screen of another resolution.
@@ -16,6 +16,7 @@
 mod apply;
 mod card;
 mod mask;
+mod preset;
 mod screen;
 mod slice;
 #[cfg(test)]
@@ -25,6 +26,7 @@ mod transform;
 pub use apply::*;
 pub use card::*;
 pub use mask::*;
+pub use preset::OutputPreset;
 pub use screen::*;
 pub use slice::*;
 #[cfg(test)]

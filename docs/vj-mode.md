@@ -273,11 +273,12 @@ The **Output** menu has Resolume's functions for the screens, with its shortcuts
 | **Disable output** | Ctrl+Shift+D | Every screen goes black; press it again to bring the picture back. It affects the show, so while it is on the Output panel shows a solid vermilion **Output disabled** tag (click it to turn the screens back on) and the monitor is dimmed and framed in vermilion. Clips keep playing underneath. |
 | **Show test card** | Ctrl+Shift+L | Every screen shows the [test card](#the-test-card) of each slice instead of the picture, so you can line a wall or a projector up. An amber **Test card** tag shows while it is on. Disable output wins over it. |
 | **Snapshot** | Ctrl+Shift+P | Saves a PNG of the composition, at the composition's resolution, in the snapshot folder (`Pictures/Xhape Snapshots` by default, or the app's data folder when there is no Pictures folder) as `Xhape <date> <time>.png`, and says so in the status bar. It is the composition before the slices, as the Output monitor draws it but at full size. It needs a VJ show. |
-| **Full screen output > Display N** | Ctrl+Shift+1 to 9 | Puts the main screen's output full screen on display N (counted from 1, in the order the system lists the displays, the same order as Preferences > Video) and remembers the display. Pressing the same key again, or **Windowed**, takes it back to a window on that display. Other screens keep the display chosen in Preferences. |
+| **Full screen output > Display N** | Ctrl+Shift+1 to 9 | Puts the main screen's output full screen on display N (counted from 1, in the order the system lists the displays, the same order as Preferences > Video) and saves the display and window mode in the project. Pressing the same key again, or **Windowed**, takes it back to a window on that display. Other screens keep the display chosen in Preferences. |
+| **Import video output… / Export video output…** | | Apply or save a [reusable video output preset](./video-output.md#reusing-a-video-output). |
 
 **Preferences > Snapshots** sets the snapshot folder and whether each snapshot is also added to the project's media as
-an image clip (in the selected layer, as with **File > Import media**). Disable output and the test card are
-not saved with the project: they are off again when Xhape starts.
+an image clip (in the selected layer, as with **File > Import media**). **Disable output** and **Show test card** reset
+when another project opens.
 
 ### The test card
 

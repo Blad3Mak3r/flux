@@ -11,6 +11,12 @@ use crate::{ProjectError, Result};
 pub struct VideoScreen {
     pub id: String,
     pub name: String,
+    /// The display this project's screen opens on; absent leaves its window closed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display: Option<String>,
+    /// Absent uses the automatic mode based on the display hosting the editor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fullscreen: Option<bool>,
     /// None is the whole picture fitted to the screen.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub slices: Vec<Slice>,
@@ -35,6 +41,8 @@ impl VideoScreen {
         Self {
             id: MAIN_SCREEN.into(),
             name: "Screen 1".into(),
+            display: None,
+            fullscreen: None,
             slices: Vec::new(),
             masks: Vec::new(),
             enabled: true,
@@ -54,6 +62,16 @@ pub enum ScreenOp {
     Rename {
         id: String,
         name: String,
+    },
+    /// Assigns the screen to a display or closes it.
+    Display {
+        id: String,
+        display: Option<String>,
+    },
+    /// Overrides automatic fullscreen placement.
+    Fullscreen {
+        id: String,
+        fullscreen: Option<bool>,
     },
     /// Off: the screen's window outputs black. The main screen too.
     Enable {
@@ -115,6 +133,8 @@ pub fn edit_screens(
             screens.push(VideoScreen {
                 id: new_id(),
                 name: format!("Screen {number}"),
+                display: None,
+                fullscreen: None,
                 slices: Vec::new(),
                 masks: Vec::new(),
                 enabled: true,
@@ -133,6 +153,10 @@ pub fn edit_screens(
         ScreenOp::Rename { id, name } => {
             screen_mut(screens, &id)?.name = name.trim().to_owned();
         }
+        ScreenOp::Display { id, display } => screen_mut(screens, &id)?.display = display,
+        ScreenOp::Fullscreen { id, fullscreen } => {
+            screen_mut(screens, &id)?.fullscreen = fullscreen;
+        }
         ScreenOp::Enable { id, enabled } => screen_mut(screens, &id)?.enabled = enabled,
     }
     Ok(())
@@ -150,6 +174,13 @@ pub fn validate_screens(screens: &[VideoScreen]) -> Result<()> {
         }
         if screen.name.is_empty() || screen.name.chars().count() > MAX_NAME {
             return invalid("a screen name is empty or too long");
+        }
+        if screen
+            .display
+            .as_ref()
+            .is_some_and(|id| id.trim().is_empty())
+        {
+            return invalid("a display name is empty");
         }
         validate(&screen.slices)?;
         validate_masks(&screen.masks)?;
@@ -213,6 +244,8 @@ mod tests {
         assert!(!serde_json::to_string(&list[0]).unwrap().contains("enabled"));
         let old: VideoScreen = serde_json::from_str(r#"{"id":"a","name":"A"}"#).unwrap();
         assert!(old.enabled);
+        assert!(old.display.is_none());
+        assert!(old.fullscreen.is_none());
         let gone = ScreenOp::Enable {
             id: "gone".into(),
             enabled: false,
@@ -234,6 +267,8 @@ mod tests {
         let screen = |id: &str, enabled: bool, slices: Vec<Slice>| VideoScreen {
             id: id.into(),
             name: id.into(),
+            display: None,
+            fullscreen: None,
             slices,
             masks: Vec::new(),
             enabled,

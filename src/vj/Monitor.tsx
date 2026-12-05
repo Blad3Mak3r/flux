@@ -81,7 +81,7 @@ function gearItems(t: Translate, grid: VjGrid, screens: VideoScreen[], id: strin
 /** "Screen 1 · 1920×1080": the screen's name and the size of the display it is on (the composition's without one). */
 function ScreenLabel({ screen }: { screen: VideoScreen }) {
   const size = useComposition();
-  const { status } = useOutputStatus();
+  const status = useOutputStatus();
   const chosen = status?.screens.find((s) => s.id === screen.id)?.chosen;
   const display = status?.displays.find((d) => d.id === chosen);
   const label = `${screen.name} · ${display ? `${display.width}×${display.height}` : `${size.width}×${size.height}`}`;

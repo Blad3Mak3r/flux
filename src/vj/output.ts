@@ -5,6 +5,8 @@ import { fail } from "../state/fail";
 import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { watch } from "../watch";
+import { dispatch, useDoc } from "../state/store";
+import type { ProjectState } from "../project/types";
 
 /** Mirrors `OutputState` in src-tauri/src/video_output.rs. */
 export interface OutputState {
@@ -37,8 +39,11 @@ export const toggleTestCard = () => void invoke<OutputState>("video_output_toggl
 
 /** Covers display `display` (from 1) with the output, or goes back to a window when it is the one covered or `null`. */
 export function fullscreenOn(display: number | null): void {
-  const next = display === useOutput.getState().fullscreen ? null : display;
-  void invoke<OutputState>("video_output_fullscreen", { display: next }).then(accept, fail);
+  const { project } = useDoc.getState();
+  void invoke<ProjectState>("video_output_fullscreen", { project, display })
+    .then((state) => {
+      if (useDoc.getState().project.meta.id === state.project.meta.id) dispatch({ type: "apply", ...state });
+    }, fail);
 }
 
 export const saveSnapshot = () => invoke<Snapshot>("video_output_snapshot");

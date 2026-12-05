@@ -209,6 +209,48 @@ fn new_project_should_start_an_unsaved_document() {
 }
 
 #[test]
+fn video_output_should_follow_only_the_open_project() {
+    use crate::mapping::{MAIN_SCREEN, ScreenOp};
+
+    let mut session = Session::default();
+    assert!(session.video_screens().is_empty());
+    assert!(session.document_id().is_none());
+
+    session.new_project("Stage", FrameRate::Fps25);
+    let first = session.document_id().unwrap().to_owned();
+    assert!(session.video_screens()[0].display.is_none());
+    session
+        .edit_screens(ScreenOp::Display {
+            id: MAIN_SCREEN.into(),
+            display: Some("Projector".into()),
+        })
+        .unwrap();
+    let edited = session
+        .edit_screens(ScreenOp::Fullscreen {
+            id: MAIN_SCREEN.into(),
+            fullscreen: Some(false),
+        })
+        .unwrap();
+
+    let dir = TempDir::new().unwrap();
+    let path = dir.path().join("Stage.xhape");
+    session.save(&edited.project, &path).unwrap();
+    assert_eq!(session.document_id(), Some(first.as_str()));
+    session.new_project("Another stage", FrameRate::Fps25);
+    assert_ne!(session.document_id(), Some(first.as_str()));
+    assert!(session.video_screens()[0].display.is_none());
+
+    session.open(&path).unwrap();
+    let main = &session.video_screens()[0];
+    assert_eq!(main.display.as_deref(), Some("Projector"));
+    assert_eq!(main.fullscreen, Some(false));
+
+    session.clear();
+    assert!(session.video_screens().is_empty());
+    assert!(session.document_id().is_none());
+}
+
+#[test]
 fn reopening_after_closing_a_new_project_should_load_the_original_archive() {
     let dir = TempDir::new().unwrap();
     let (mut session, project) = imported_project(&dir);

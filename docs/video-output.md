@@ -54,15 +54,24 @@ its own, with its own slices and masks. Every project has one screen; **Add scre
 one per projector. The tabs at the top choose the screen being edited, and the dot on a tab is lit while its window is
 open. The **Output to this screen** switch turns a screen off without closing it: its window stays where it is and shows black, until the switch is turned back on. A screen can be renamed (its window title follows) and removed, except the first one.
 
-**Display** chooses where the screen opens. On a display that already has a Xhape window, the screen opens as a window you
-can move aside, so it never covers the editor; on any other display it fills the screen. **Off** closes it.
+**Display** chooses where the screen opens. **Off** closes it. **Window mode** can be **Automatic**, **Full screen**
+or **Windowed**. In automatic mode, the output opens in a window on Xhape’s display and fills another display.
 
-The screens, their slices and masks belong to the project and travel with it. Which display each screen opens on is a
-setting of the computer, like the audio devices, so a show opened on another machine only needs its displays chosen
-again. Every screen draws from the same decoded video, so adding screens does not decode a clip again.
+The display assignments, window modes, slices and masks are saved with the project. Xhape opens video windows only for
+the open project, and only on its assigned displays. A new project or an older project with no saved assignments starts
+with its outputs closed. If a saved display is disconnected, its window opens when the display becomes available or
+you choose another one. All screens share the decoded video.
 
-Show check warns when a show has video clips and every screen is off, and reports an error when a screen's display is
-not connected.
+For shows with video clips, Show check warns when every screen is off and reports an error when an enabled screen’s
+saved display is disconnected.
+
+## Reusing a video output
+
+Use **Export video output…** in **Preferences > Outputs > Video** or the VJ **Output** menu to save an
+`.xhapeoutput` preset. It contains the composition size and the screens with their display assignments, window modes,
+slices, masks and test-card settings. Use **Import video output…** in another project to replace its video output in one
+undoable step. A test-card logo is stored as a reference to a project image. If the target project lacks that image,
+choose a logo there after importing. Check the saved display assignments when moving the preset to a different rig.
 
 ## Slices
 
@@ -165,6 +174,6 @@ files smoothly. When the card cannot take a file, it is decoded on the processor
 
 ## Running the show
 
-Choose each screen's display before the show and run Show check. The windows open with the project and follow the
-transport and the setlist like the timecode: whatever timeline plays is the one whose video shows. If an output window
-is closed by hand, choose its display again to reopen it.
+Choose each screen's display before the show and run Show check. The windows open with the project and show the
+timeline playing in the transport or setlist. If you close an output window by hand, set **Display** to **Off** and
+select the display again to reopen it.

@@ -32,6 +32,9 @@ pub(super) struct Render {
     pub(super) screen: Screen,
     /// The id of the screen it draws, whose slices it shows.
     pub(super) screen_id: String,
+    /// The open document and display that created this window.
+    pub(super) document: String,
+    pub(super) assigned_display: String,
     pub(super) deck: SharedDeck,
     pub(super) shared_frame: Arc<SharedFrame>,
     pub(super) session: SharedSession,
@@ -106,7 +109,12 @@ impl Render {
 
     /// Draws one refresh; `false` when it drew black or nothing.
     fn step(&mut self) -> bool {
-        self.refresh();
+        if !self.refresh() {
+            let _ = self
+                .screen
+                .draw(&[], self.card_size, &[], &[], &Default::default());
+            return false;
+        }
         let bpm = self.timeline.as_ref().map_or(120.0, |t| t.tempo.bpm);
         let at = Instant::now();
         let dt = self
@@ -368,27 +376,32 @@ impl Render {
         u64::MAX - self.card_seq
     }
 
-    /// Copies the timeline being edited and the slices again when the document changed.
-    fn refresh(&mut self) {
+    /// Refreshes the mapping and timeline while the window still belongs to the project’s route.
+    fn refresh(&mut self) -> bool {
         let mut session = self.session.lock().unwrap_or_else(PoisonError::into_inner);
+        if session.document_id() != Some(self.document.as_str()) {
+            return false;
+        }
         let (revision, active) = session.revision();
         if (revision, active) == (self.seen.0, self.seen.1.as_str()) {
-            return;
+            return true;
         }
+        let screens = session.video_screens();
+        let Some(screen) = screens.iter().find(|screen| {
+            screen.id == self.screen_id
+                && screen.display.as_deref() == Some(self.assigned_display.as_str())
+        }) else {
+            return false;
+        };
         self.seen = (revision, active.to_owned());
         self.timeline = session.active_timeline_copy();
         self.vj = session.grid_shared();
         self.drawn = None;
-        let screens = session.video_screens();
         self.outlines = xhape_project::mapping::outline_inputs(&screens);
-        let this = screens.iter().find(|screen| screen.id == self.screen_id);
-        let slices = this.map_or(&[][..], |screen| &screen.slices);
-        self.masks = this.map_or_else(Vec::new, |screen| masks_of(&screen.masks));
-        if let Some(screen) = this {
-            self.screen_name.clone_from(&screen.name);
-            self.enabled = screen.enabled;
-        }
-        let shown = slices.iter().filter(|slice| !slice.hidden);
+        self.masks = masks_of(&screen.masks);
+        self.screen_name.clone_from(&screen.name);
+        self.enabled = screen.enabled;
+        let shown = screen.slices.iter().filter(|slice| !slice.hidden);
         self.quads = shown.clone().map(quad_of).collect();
         let mut card_slices: Vec<CardSlice> = shown.map(card_slice).collect();
         if card_slices.is_empty() {
@@ -408,6 +421,7 @@ impl Render {
             self.card_slices = card_slices;
             self.cards = None;
         }
+        true
     }
 }
 

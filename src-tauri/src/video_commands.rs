@@ -585,7 +585,7 @@ pub async fn video_composition_set(
     .map_err(|err| ProjectError::Io(io::Error::other(err)))?
 }
 
-/// Adds, removes or renames a screen of the video output; its window follows on its own.
+/// Edits a screen of the video output; its window follows the project.
 #[tauri::command]
 pub async fn video_screen_edit(
     session: State<'_, SharedSession>,
@@ -594,9 +594,37 @@ pub async fn video_screen_edit(
 ) -> Result<ProjectState> {
     let session = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
-        let mut s = session.lock().unwrap_or_else(PoisonError::into_inner);
-        s.update(project);
-        s.edit_screens(op)
+        let mut session = session.lock().unwrap_or_else(PoisonError::into_inner);
+        session.sync(project)?;
+        session.edit_screens(op)
+    })
+    .await
+    .map_err(|err| ProjectError::Io(io::Error::other(err)))?
+}
+
+/// Saves just the video output as a reusable preset.
+#[tauri::command]
+pub async fn video_output_preset_export(project: Project, path: PathBuf) -> Result<()> {
+    tauri::async_runtime::spawn_blocking(move || {
+        xhape_project::mapping::OutputPreset::from_output(&project.output).write(&path)
+    })
+    .await
+    .map_err(|err| ProjectError::Io(io::Error::other(err)))?
+}
+
+/// Replaces the open project's video output with the preset as one project edit.
+#[tauri::command]
+pub async fn video_output_preset_import(
+    session: State<'_, SharedSession>,
+    project: Project,
+    path: PathBuf,
+) -> Result<ProjectState> {
+    let session = Arc::clone(&session);
+    tauri::async_runtime::spawn_blocking(move || {
+        let preset = xhape_project::mapping::OutputPreset::read(&path)?;
+        let mut session = session.lock().unwrap_or_else(PoisonError::into_inner);
+        session.sync(project)?;
+        session.change(|project, _| preset.apply(project))
     })
     .await
     .map_err(|err| ProjectError::Io(io::Error::other(err)))?

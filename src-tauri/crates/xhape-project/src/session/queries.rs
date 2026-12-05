@@ -16,13 +16,16 @@ impl Session {
         self.document.as_ref()?.project.videos.first().cloned()
     }
 
-    /// The screens of the video output, the main one first; only the main one with no project.
+    /// The screens of an open project, including its implicit main screen.
     pub fn video_screens(&self) -> Vec<crate::mapping::VideoScreen> {
-        crate::mapping::screens(
-            self.document
-                .as_ref()
-                .map_or(&[], |document| &document.project.output.screens),
-        )
+        self.document.as_ref().map_or_else(Vec::new, |document| {
+            crate::mapping::screens(&document.project.output.screens)
+        })
+    }
+
+    /// The identity of this open document, even across a Save As. Reopening begins a new session.
+    pub fn document_id(&self) -> Option<&str> {
+        self.document.as_ref().map(|_| self.recovery_id.as_str())
     }
 
     /// Whether the project open is a VJ project.

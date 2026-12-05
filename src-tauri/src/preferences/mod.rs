@@ -17,7 +17,7 @@ pub(crate) mod commands;
 mod store;
 
 pub use self::change::Change;
-pub use self::commands::{analysis_source, preferences_change, preferences_get};
+pub use self::commands::{analysis_source, preferences_get};
 use self::store::*;
 pub use xhape_project::UNASSIGNED_DEVICE as UNASSIGNED;
 
@@ -44,14 +44,6 @@ pub struct Preferences {
     /// The MIDI port MIDI clock goes to, for a cue show and a VJ show alike; the show decides
     /// whether it is sent.
     pub midi_clock: Option<MtcOutput>,
-    /// The display the main screen of the video output opened on before screens had ids of
-    /// their own; read as the main screen's when `video_displays` does not name it.
-    #[serde(default)]
-    pub video_display: Option<String>,
-    /// The display each screen of the video output opens on, by screen id and display name; a
-    /// screen not listed stays closed.
-    #[serde(default)]
-    pub video_displays: BTreeMap<String, String>,
     /// The folder Output > Snapshot saves into; absent is `Pictures/Xhape Snapshots`.
     pub snapshot_dir: Option<String>,
     /// A snapshot is also added to the project's media as an image clip.
