@@ -177,6 +177,7 @@ export const parameterKey = (field: GraphParameter) => `${field.node}.${field.in
 
 export interface GraphLibrary {
   patches: GraphPatch[];
+  macros?: GraphMacro[];
   active: Partial<Record<GraphKind, string>>;
 }
 

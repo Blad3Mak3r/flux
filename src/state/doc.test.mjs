@@ -51,6 +51,100 @@ test("graph changes keep the main redo stack and are preserved through both hist
   assert.equal(doc.project.timelines[0].tracks[0].gainDb, undefined);
 });
 
+const outputEdit = (doc, kind, after) => docReducer(doc, {
+  type: "outputEdit", change: { kind, before: doc.project.output[kind], after },
+});
+
+test("Advanced Output and the main editor undo and redo only their own edits", () => {
+  const clean = twoTimelines();
+  const first = [{ id: "main", name: "Screen 1" }];
+  const second = [{ id: "main", name: "LED wall" }];
+  let doc = docReducer(initialDoc(clean), { type: "apply", project: withGain(clean, -12), active: TL });
+  doc = docReducer(doc, { type: "undo" });
+  doc = outputEdit(doc, "screens", first);
+  doc = outputEdit(doc, "screens", second);
+  assert.equal(isDirty(doc), true);
+
+  doc = docReducer(doc, { type: "outputUndo" });
+  assert.equal(doc.project.output.screens, first);
+  assert.equal(doc.future.length, 1);
+  doc = docReducer(doc, { type: "redo" });
+  assert.equal(doc.project.timelines[0].tracks[0].gainDb, -12);
+  assert.equal(doc.project.output.screens, first);
+
+  doc = docReducer(doc, { type: "outputRedo" });
+  assert.equal(doc.project.output.screens, second);
+  doc = docReducer(doc, { type: "undo" });
+  assert.equal(doc.project.timelines[0].tracks[0].gainDb, undefined);
+  assert.equal(doc.project.output.screens, second);
+
+  doc = docReducer(doc, { type: "outputUndo" });
+  doc = docReducer(doc, { type: "outputUndo" });
+  assert.equal(doc.project.output.screens, undefined);
+  assert.equal(isDirty(doc), false);
+});
+
+test("an overlapping main editor edit invalidates only the affected Advanced Output scope", () => {
+  let doc = initialDoc(project());
+  doc = outputEdit(doc, "composition", { width: 1920, height: 1080 });
+  doc = outputEdit(doc, "screens", [{ id: "main", name: "Output edit" }]);
+  const mainEdit = { ...doc.project, output: { ...doc.project.output, screens: [{ id: "main", name: "Main edit" }] } };
+  doc = docReducer(doc, { type: "apply", project: mainEdit, active: TL });
+  assert.deepEqual(doc.outputPast.map(({ kind }) => kind), ["composition"]);
+  doc = docReducer(doc, { type: "outputUndo" });
+  assert.equal(doc.project.output.composition, undefined);
+  assert.equal(doc.project.output.screens[0].name, "Main edit");
+  doc = docReducer(doc, { type: "undo" });
+  assert.equal(doc.project.output.screens[0].name, "Output edit");
+  assert.equal(doc.project.output.composition, undefined);
+});
+
+test("undoing older main edits cannot take the mapping back before an Advanced Output edit", () => {
+  let doc = initialDoc(project());
+  doc = docReducer(doc, { type: "apply", project: withGain(doc.project, -6), active: TL });
+  doc = docReducer(doc, {
+    type: "apply",
+    project: { ...doc.project, output: { ...doc.project.output, screens: [{ id: "main", name: "Main edit" }] } },
+    active: TL,
+  });
+  const screens = [{ id: "main", name: "Output edit" }];
+  doc = outputEdit(doc, "screens", screens);
+  doc = docReducer(doc, { type: "undo" });
+  assert.equal(doc.project.timelines[0].tracks[0].gainDb, undefined);
+  assert.equal(doc.project.output.screens, screens);
+  doc = docReducer(doc, { type: "redo" });
+  assert.equal(doc.project.timelines[0].tracks[0].gainDb, -6);
+  assert.equal(doc.project.output.screens, screens);
+});
+
+test("an imported output logo survives undo as long as a main redo could use it", () => {
+  const logo = { id: "logo", name: "Logo", file: "video/logo.png" };
+  let doc = docReducer(initialDoc(project()), { type: "outputEdit", change: { kind: "media", asset: logo, index: 0 } });
+  const withClip = { ...doc.project, vj: { layers: [{ clips: [{ id: "clip", asset: logo.id }] }] } };
+  doc = docReducer(doc, { type: "apply", project: withClip, active: TL });
+  doc = docReducer(doc, { type: "undo" });
+  doc = docReducer(doc, { type: "outputUndo" });
+  assert.equal(doc.project.videos[0], logo);
+  assert.equal(doc.outputFuture.length, 0);
+  doc = docReducer(doc, { type: "redo" });
+  assert.equal(doc.project.vj.layers[0].clips[0].asset, doc.project.videos[0].id);
+});
+
+test("a standalone edit is clean after undo to a saved project and a new edit clears only its redo", () => {
+  const baseline = project();
+  let doc = docReducer(initialDoc(baseline), { type: "load", project: baseline, path: "/show.xhape", active: TL });
+  doc = outputEdit(doc, "screens", [{ id: "main", name: "Edited" }]);
+  assert.equal(isDirty(doc), true);
+  doc = docReducer(doc, { type: "outputUndo" });
+  assert.equal(isDirty(doc), false);
+  doc = docReducer(doc, { type: "apply", project: withGain(doc.project, -12), active: TL });
+  doc = docReducer(doc, { type: "undo" });
+  assert.equal(doc.outputFuture.length, 1);
+  doc = outputEdit(doc, "screens", [{ id: "main", name: "New branch" }]);
+  assert.equal(doc.outputFuture.length, 0);
+  assert.equal(doc.future.length, 1);
+});
+
 test("the saved baseline uses the graph library written by the backend", () => {
   const snapshot = { ...project(), vj: {} };
   const graphs = { patches: [{ id: "mixer" }], active: {} };

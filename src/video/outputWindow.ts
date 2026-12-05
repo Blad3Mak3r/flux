@@ -2,11 +2,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { hasNativeWindow } from "../components/WindowControls";
-import { errorMessage } from "../project/api";
+import { errorMessage, syncProject } from "../project/api";
 import type { ProjectState } from "../project/types";
+import { docReducer } from "../state/doc";
 import { fail } from "../state/fail";
 import { flushDocumentSync, queueProjectEdit } from "../state/persist";
 import { dispatch, useDoc } from "../state/store";
+import type { OutputChange } from "../state/outputHistory";
 
 const LABEL = "advanced-video-output";
 const REQUEST = "advanced-output-request";
@@ -57,33 +59,46 @@ async function request(action: Action): Promise<void> {
   }
 }
 
-async function apply(action: Action) {
+async function apply(action: Action, independent: boolean) {
   if ("history" in action) {
-    dispatch({ type: action.history });
+    const history = { type: action.history === "undo" ? "outputUndo" : "outputRedo" } as const;
+    const before = useDoc.getState();
+    const candidate = docReducer(before, history).project;
+    if (candidate !== before.project) await syncProject(candidate);
+    if (useDoc.getState().project.meta.id === before.project.meta.id) dispatch(history);
+    await flushDocumentSync();
     return;
   }
   const { project } = useDoc.getState();
   const state = await invoke<ProjectState>(action.command, { ...action.args, project });
   const current = useDoc.getState();
-  if (current.project === project) {
+  if (!independent && current.project === project) {
     dispatch({ type: "apply", ...state });
     return;
   }
   if (current.project.meta.id !== project.meta.id) return;
-  // Take only the part this command edits, in case the main window changed something else meanwhile.
-  const next = { ...current.project };
-  if (action.command === "project_import_image") {
-    const videos = state.project.videos ?? [];
-    const added = videos[videos.length - 1];
-    if (!added) return;
-    next.videos = [...(current.project.videos ?? []), added];
-  } else {
-    const { screens, composition } = state.project.output;
-    next.output = action.command === "video_composition_set"
-      ? { ...next.output, composition }
-      : { ...next.output, screens };
+  // Keep the command's scope when a controller or another editor changed the project meanwhile.
+  const change = outputChange(action.command, current.project, state.project);
+  if (change && independent) {
+    dispatch({ type: "outputEdit", change });
+  } else if (change) {
+    const next = { ...current.project };
+    if (change.kind === "media") next.videos = [...(next.videos ?? []), change.asset];
+    else next.output = { ...next.output, [change.kind]: change.after };
+    dispatch({ type: "apply", project: next, active: current.active });
   }
-  dispatch({ type: "apply", project: next, active: current.active });
+}
+
+function outputChange(command: EditCommand, before: ProjectState["project"], after: ProjectState["project"]): OutputChange | undefined {
+  if (command === "project_import_image") {
+    const videos = after.videos ?? [];
+    const asset = videos[videos.length - 1];
+    return asset && { kind: "media", asset, index: before.videos?.length ?? 0 };
+  }
+  if (command === "video_composition_set") {
+    return { kind: "composition", before: before.output.composition, after: after.output.composition };
+  }
+  return { kind: "screens", before: before.output.screens, after: after.output.screens };
 }
 
 export function editOutputProject(command: EditCommand, args: Record<string, unknown>): Promise<void> {
@@ -93,10 +108,10 @@ export function editOutputProject(command: EditCommand, args: Record<string, unk
 
 export const outputHistory = (history: "undo" | "redo") => request({ history });
 
-function enqueue(action: Action, projectId: string): Promise<void> {
+function enqueue(action: Action, projectId: string, independent = false): Promise<void> {
   return queueProjectEdit(async () => {
     await flushDocumentSync();
-    if (useDoc.getState().project.meta.id === projectId) await apply(action);
+    if (useDoc.getState().project.meta.id === projectId) await apply(action, independent);
   });
 }
 
@@ -112,7 +127,7 @@ export async function openAdvancedOutput() {
 
 export const closeAdvancedOutput = () => invoke<void>("window_close_advanced_output");
 
-/** The main editor owns all project mutations and the shared undo history. */
+/** The main editor owns project mutations and keeps both undo histories. */
 export function bindAdvancedOutput() {
   if (!hasNativeWindow()) return;
   let connected = false;
@@ -121,7 +136,7 @@ export function bindAdvancedOutput() {
   const listener = listen<Request>(REQUEST, async ({ payload }) => {
     connected = true;
     try {
-      if ("action" in payload) await enqueue(payload.action, payload.projectId);
+      if ("action" in payload) await enqueue(payload.action, payload.projectId, true);
       await send(payload.id);
     } catch (error) {
       await send(payload.id, errorMessage(error));

@@ -19,7 +19,7 @@ afterEach(() => {
   useDoc.setState(original, true);
 });
 
-it("applies an advanced-output edit and its undo in the main editor's history", async () => {
+it("keeps an advanced-output edit and its undo out of main history", async () => {
   vi.stubGlobal("__TAURI_INTERNALS__", {});
   ipc.label = "main";
   useDoc.setState(initialDoc(project), true);
@@ -37,7 +37,10 @@ it("applies an advanced-output edit and its undo in the main editor's history", 
     });
     expect(calls("video_screen_edit")).toEqual([{ project, op: { op: "add" } }]);
     expect(useDoc.getState().project.output.screens).toBeUndefined();
-    expect(useDoc.getState().future[0]?.output.screens).toEqual(screens);
+    expect(useDoc.getState().past).toEqual([]);
+    expect(useDoc.getState().future).toEqual([]);
+    expect(useDoc.getState().outputFuture[0]).toMatchObject({ kind: "screens", after: screens });
+    expect(calls("project_sync")).toEqual([{ project }]);
   } finally {
     unbind?.();
   }
@@ -66,5 +69,29 @@ it("uses the freshest snapshot in the mapping window and sends only the edit int
     expect(calls("video_screen_edit")).toHaveLength(0);
   } finally {
     unfollow?.();
+  }
+});
+
+it("keeps the Advanced Output history in place if its undo cannot reach the backend", async () => {
+  vi.stubGlobal("__TAURI_INTERNALS__", {});
+  ipc.label = "main";
+  useDoc.setState(initialDoc(project), true);
+  const screens = [{ id: "main", name: "Screen A" }];
+  answer("video_screen_edit", { active: "placeholder", project: { ...project, output: { ...project.output, screens } } });
+  answer("project_sync", () => { throw new Error("Show is locked"); });
+  const unbind = bindAdvancedOutput();
+
+  try {
+    emit("advanced-output-request", { id: "edit", projectId: project.meta.id, action: { command: "video_screen_edit", args: { op: { op: "add" } } } });
+    emit("advanced-output-request", { id: "undo", projectId: project.meta.id, action: { history: "undo" } });
+
+    await vi.waitFor(() => {
+      expect(ipc.emitTo).toHaveBeenCalledWith("advanced-video-output", "advanced-output-response", expect.objectContaining({ id: "undo", error: "Show is locked" }));
+    });
+    expect(useDoc.getState().project.output.screens).toEqual(screens);
+    expect(useDoc.getState().outputPast).toHaveLength(1);
+    expect(useDoc.getState().outputFuture).toHaveLength(0);
+  } finally {
+    unbind?.();
   }
 });

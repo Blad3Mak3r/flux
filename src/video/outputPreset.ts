@@ -3,6 +3,7 @@ import { ask, open, save } from "@tauri-apps/plugin-dialog";
 import type { Translate } from "../i18n/messages";
 import type { ProjectState } from "../project/types";
 import { fail } from "../state/fail";
+import { flushDocumentSync, queueProjectEdit } from "../state/persist";
 import { dispatch, useDoc } from "../state/store";
 import { say } from "../state/ui";
 
@@ -32,12 +33,15 @@ export async function importOutputPreset(t: Translate): Promise<void> {
       okLabel: t("setup.video.presetApply"),
       cancelLabel: t("dialog.cancel"),
     })) return;
-    const { project } = useDoc.getState();
-    if (project.meta.id !== before.meta.id) return;
-    const state = await invoke<ProjectState>("video_output_preset_import", { project, path });
-    if (useDoc.getState().project.meta.id !== state.project.meta.id) return;
-    dispatch({ type: "apply", ...state });
-    say("setup.video.presetImported");
+    await queueProjectEdit(async () => {
+      await flushDocumentSync();
+      const { project } = useDoc.getState();
+      if (project.meta.id !== before.meta.id) return;
+      const state = await invoke<ProjectState>("video_output_preset_import", { project, path });
+      if (useDoc.getState().project.meta.id !== state.project.meta.id) return;
+      dispatch({ type: "apply", ...state });
+      say("setup.video.presetImported");
+    });
   } catch (error) {
     fail(error);
   }

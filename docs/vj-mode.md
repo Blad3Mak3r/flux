@@ -660,6 +660,9 @@ show; the show never refers back to it, and deleting a preset or a template chan
 with their slices and masks. The canvas shows the composition with each slice's rectangle, and the right panel shows
 the selected item's properties. It uses the mapping described in [Video and projection mapping](video-output.md).
 
+Ctrl+Z and Ctrl+Y in Advanced Output undo and redo its own edits. The VJ editor has a separate history for its edits
+to the same project.
+
 ![Advanced Output in Input selection: the LED wall screen with two slices on the left, the 1920 x 1080 composition with each slice's rectangle over the picture in the middle, and the selected slice's picture and corners in pixels on the right](./screenshots/vj-advanced-output-input.jpg)
 
 The switch in front of each screen turns the output to it on or off, as in Resolume: a screen that is off keeps its window

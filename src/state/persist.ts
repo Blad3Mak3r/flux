@@ -63,7 +63,14 @@ export function bindGraphProject(): () => void {
 }
 
 export function changeHistory(type: "undo" | "redo"): void {
-  dispatch({ type });
+  const { project } = useDoc.getState();
+  if (project.mode !== "vj") {
+    dispatch({ type });
+    return;
+  }
+  void queueProjectEdit(() => {
+    if (useDoc.getState().project.meta.id === project.meta.id) dispatch({ type });
+  });
 }
 
 /** Sends every new state of the project to the backend. Call once from the root; call the result to stop. */
