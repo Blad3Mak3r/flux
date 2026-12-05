@@ -274,11 +274,12 @@ The **Output** menu has Resolume's functions for the screens, with its shortcuts
 | **Disable output** | Ctrl+Shift+D | Every screen goes black; press it again to bring the picture back. It affects the show, so while it is on the Output panel shows a solid vermilion **Output disabled** tag (click it to turn the screens back on) and the monitor is dimmed and framed in vermilion. Clips keep playing underneath. |
 | **Show test card** | Ctrl+Shift+L | Every screen shows the [test card](#the-test-card) of each slice instead of the picture, so you can line a wall or a projector up. An amber **Test card** tag shows while it is on. Disable output wins over it. |
 | **Snapshot** | Ctrl+Shift+P | Saves a PNG of the composition, at the composition's resolution, in the snapshot folder (`Pictures/Xhape Snapshots` by default, or the app's data folder when there is no Pictures folder) as `Xhape <date> <time>.png`, and says so in the status bar. It is the composition before the slices, as the Output monitor draws it but at full size. It needs a VJ show. |
-| **Full screen output > Display N** | Ctrl+Shift+1 to 9 | Puts the main screen's output full screen on display N (counted from 1, in the order the system lists the displays, the same order as Preferences > Video) and remembers the display. Pressing the same key again, or **Windowed**, takes it back to a window on that display. Other screens keep the display chosen in Preferences. |
+| **Full screen output > Display N** | Ctrl+Shift+1 to 9 | Puts the main screen's output full screen on display N (counted from 1, in the order the system lists the displays, the same order as Preferences > Video) and saves the display and window mode in the project. Pressing the same key again, or **Windowed**, takes it back to a window on that display. Other screens keep the display chosen in Preferences. |
+| **Import video output… / Export video output…** | | Apply or save a [reusable video output preset](./video-output.md#reusing-a-video-output). |
 
 **Preferences > Snapshots** sets the snapshot folder and whether each snapshot is also added to the project's media as
-an image clip (in the selected layer, as with **File > Import media**). Disable output and the test card are
-not saved with the project: they are off again when Xhape starts.
+an image clip (in the selected layer, as with **File > Import media**). **Disable output** and **Show test card** reset
+when another project opens.
 
 ### The test card
 
@@ -655,10 +656,12 @@ show; the show never refers back to it, and deleting a preset or a template chan
 
 ## Advanced Output
 
-**Output > Advanced output** (Ctrl+Shift+A) opens the video output over the whole window, as on a media server: the
-screens with their slices and masks on the left, the composition with each slice's rectangle in the middle, and the
-properties of the selected item on the right. It is the same mapping described in
-[Video and projection mapping](video-output.md).
+**Output > Advanced output** (Ctrl+Shift+A) opens the video output in its own window. The left panel lists the screens
+with their slices and masks. The canvas shows the composition with each slice's rectangle, and the right panel shows
+the selected item's properties. It uses the mapping described in [Video and projection mapping](video-output.md).
+
+Ctrl+Z and Ctrl+Y in Advanced Output undo and redo its own edits. The VJ editor has a separate history for its edits
+to the same project.
 
 ![Advanced Output in Input selection: the LED wall screen with two slices on the left, the 1920 x 1080 composition with each slice's rectangle over the picture in the middle, and the selected slice's picture and corners in pixels on the right](./screenshots/vj-advanced-output-input.jpg)
 

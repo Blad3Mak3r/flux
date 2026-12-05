@@ -41,7 +41,7 @@ export function saveOutputTools(settings: OutputToolsSettings) {
   try {
     localStorage.setItem(KEY, JSON.stringify(settings));
   } catch {
-    // The active dialog still keeps its settings when storage is unavailable.
+    // The active window still keeps its settings when storage is unavailable.
   }
 }
 

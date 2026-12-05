@@ -16,47 +16,42 @@ impl VideoOutput {
         }
     }
 
-    /// Opens the window on the chosen display, or closes it when there is none or it is not
-    /// connected. When it is already open there it only takes the screen's new name.
+    /// Reopens only when the connected display or fullscreen mode changes.
     pub(super) fn apply(
         self: &Arc<Self>,
         app: &AppHandle,
-        chosen: Option<&str>,
-        name: &str,
-        index: usize,
+        route: &super::outputs::Route,
+        target: Option<&(Display, Monitor)>,
     ) {
+        let Some((display, monitor)) = target else {
+            self.close();
+            *self.error.lock().unwrap_or_else(PoisonError::into_inner) = None;
+            return;
+        };
+        let fullscreen = route.fullscreen.unwrap_or(!display.main);
         {
             let mut live = self.live.lock().unwrap_or_else(PoisonError::into_inner);
-            let wish = *self
-                .fullscreen
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
             if let Some(live) = live.as_mut()
-                && chosen == Some(live.display.as_str())
-                && wish.is_none_or(|full| full == live.fullscreen)
+                && display.id == live.display
+                && fullscreen == live.fullscreen
             {
-                if live.name != name {
-                    let _ = live.window.set_title(&title(name));
-                    live.name = name.to_owned();
+                if live.name != route.name {
+                    let _ = live.window.set_title(&title(&route.name));
+                    live.name.clone_from(&route.name);
                 }
                 return;
             }
         }
         self.close();
-        let Some(chosen) = chosen else {
-            *self.error.lock().unwrap_or_else(PoisonError::into_inner) = None;
-            return;
-        };
-        let Some((display, monitor)) = displays(app).into_iter().find(|(d, _)| d.id == chosen)
-        else {
-            log::warn!("video output {name}: display {chosen} is not connected");
-            return;
-        };
-        let result = self.open(app, &display, &monitor, name, index);
+        let name = &route.name;
+        let result = self.open(app, display, monitor, route, fullscreen);
         if let Err(err) = &result {
-            log::warn!("video output {name} could not open on {chosen}: {err}");
+            log::warn!(
+                "video output {name} could not open on {}: {err}",
+                display.id
+            );
         } else {
-            log::info!("video output {name} open on {chosen}");
+            log::info!("video output {name} open on {}", display.id);
         }
         *self.error.lock().unwrap_or_else(PoisonError::into_inner) = result.err();
     }
@@ -66,15 +61,16 @@ impl VideoOutput {
         app: &AppHandle,
         display: &Display,
         monitor: &Monitor,
-        name: &str,
-        index: usize,
+        route: &super::outputs::Route,
+        fullscreen: bool,
     ) -> Result<(), String> {
+        let name = &route.name;
         let scale = monitor.scale_factor();
         let at = monitor.position();
         let (x, y) = (f64::from(at.x) / scale, f64::from(at.y) / scale);
         // On the editor's own display it is a window that can be moved aside, so a single screen
         // is not covered; on any other it fills the display.
-        let label = format!("{LABEL_PREFIX}{}", self.screen);
+        let label = format!("{LABEL_PREFIX}{}", uuid::Uuid::new_v4());
         let mut builder = Window::builder(app, label)
             .title(title(name))
             .visible(true)
@@ -82,14 +78,9 @@ impl VideoOutput {
         if let Some(icon) = app.default_window_icon().cloned() {
             builder = builder.icon(icon).map_err(|err| err.to_string())?;
         }
-        let wish = *self
-            .fullscreen
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        let fullscreen = wish.unwrap_or(!display.main);
         let window = if !fullscreen {
             // Each screen a little further in, so windows on one display do not hide each other.
-            let step = 80.0 + 40.0 * index as f64;
+            let step = 80.0 + 40.0 * route.index as f64;
             builder
                 .inner_size(960.0, 540.0)
                 .position(x + step, y + step)
@@ -107,6 +98,21 @@ impl VideoOutput {
         }
         .map_err(|err| err.to_string())?;
 
+        let result = self.start_render(app, window.clone(), display, name, fullscreen);
+        if result.is_err() {
+            let _ = window.destroy();
+        }
+        result
+    }
+
+    fn start_render(
+        self: &Arc<Self>,
+        app: &AppHandle,
+        window: Window,
+        display: &Display,
+        name: &str,
+        fullscreen: bool,
+    ) -> Result<(), String> {
         let size = Arc::new(AtomicU64::new(pack(
             window.inner_size().unwrap_or_default(),
         )));
@@ -140,14 +146,8 @@ impl VideoOutput {
         .map_err(|err| err.to_string())?;
         let target = match target_rx.recv_timeout(Duration::from_secs(10)) {
             Ok(Ok(target)) => target,
-            Ok(Err(err)) => {
-                let _ = window.destroy();
-                return Err(err.to_string());
-            }
-            Err(_) => {
-                let _ = window.destroy();
-                return Err("the window did not answer".into());
-            }
+            Ok(Err(err)) => return Err(err.to_string()),
+            Err(_) => return Err("the window did not answer".into()),
         };
 
         let session = Arc::clone(&app.state::<SharedSession>());
@@ -167,11 +167,15 @@ impl VideoOutput {
         let pattern = Arc::clone(&self.pattern);
         let controls = Arc::clone(&self.controls);
         let screen_id = self.screen.clone();
+        let document = self.document.clone();
+        let assigned_display = display.id.clone();
         let app = app.clone();
         let render = move |screen| Render {
             app,
             screen,
             screen_id,
+            document,
+            assigned_display,
             deck,
             shared_frame,
             session,
@@ -235,7 +239,6 @@ impl VideoOutput {
             Ok(started) => started,
             Err(err) => {
                 stop.store(true, Ordering::Relaxed);
-                let _ = window.destroy();
                 return Err(err);
             }
         };

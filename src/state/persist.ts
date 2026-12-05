@@ -45,6 +45,15 @@ export async function flushDocumentSync(): Promise<void> {
   while (running) await running;
 }
 
+let edits = Promise.resolve();
+
+/** Project mutations from the VJ grid and its tools share the same document. */
+export function queueProjectEdit<T>(edit: () => T | Promise<T>): Promise<T> {
+  const result = edits.then(edit);
+  edits = result.then(() => undefined, () => undefined);
+  return result;
+}
+
 export function bindGraphProject(): () => void {
   if (!hasNativeWindow()) return () => {};
   const listening = listen<ProjectState>("graph-project-changed", ({ payload: { project } }) => {
@@ -54,7 +63,14 @@ export function bindGraphProject(): () => void {
 }
 
 export function changeHistory(type: "undo" | "redo"): void {
-  dispatch({ type });
+  const { project } = useDoc.getState();
+  if (project.mode !== "vj") {
+    dispatch({ type });
+    return;
+  }
+  void queueProjectEdit(() => {
+    if (useDoc.getState().project.meta.id === project.meta.id) dispatch({ type });
+  });
 }
 
 /** Sends every new state of the project to the backend. Call once from the root; call the result to stop. */

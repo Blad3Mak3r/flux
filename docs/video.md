@@ -176,15 +176,14 @@ saved with the video.
 
 ## Output window
 
-The output has one or more **screens**, each a window on a display of its own with its own slices (see Mapping). The
-main screen always exists; **Add screen** in **Preferences > Outputs > Video** adds up to eight, which can be renamed and
-removed. The screens belong to the project (`output.screens`); which display each opens on is a local preference
-(`videoDisplays`, by screen id, like the audio devices; the older single `videoDisplay` is read as the main screen's). On
-a display that has a Xhape window on it, a screen opens as a window that can be moved aside, so one screen is never
-covered; on any other display it fills the screen without decorations.
+An open project has one or more **screens**, each with its own slices and optional display assignment. **Add screen** in
+**Preferences > Outputs > Video** adds up to eight, which can be renamed and removed except for the main screen. The
+project stores the display identifier and window mode in `output.screens`. In automatic mode the output is windowed on
+Xhape’s display and full screen on another display. To share a setup across projects, see [Reusing a video output](video-output.md#reusing-a-video-output).
 
-`src-tauri/src/video_output/` owns the windows. A thread (`xhape-video-screens`) follows the project and opens,
-renames or closes a window when a screen is added, renamed or removed or another project opens. Each window's surface is made on the main thread (macOS requires it), and a
+`src-tauri/src/video_output/` owns the windows. The `xhape-video-screens` thread follows the open document, its assigned
+displays and their availability. It closes the old project’s windows when the document changes and opens only the assigned
+screens of the current project. Each window's surface is made on the main thread (macOS requires it), and a
 render thread (`xhape-video-output`, one per window, all sharing one `VideoDeck`, so a clip is decoded once however many screens show it) starts the GPU device and then, once per display refresh, reads the transport
 (`PositionReader::timeline_frame`), asks the `VideoDeck` for the layers at that frame and draws them with
 `xhape-render`, from the top one down to the first opaque one that fills the composition (at most `MAX_LAYERS`, 16), one
@@ -256,7 +255,7 @@ The clock shows the incoming time and rate, carried on between readings while it
 the timecode runs; a click on the tag opens the page. Xhape's own transport does not chase it. A layer folds to a thin row with the arrow beside its number, its right-click menu or Layer > Collapse layer, as in
 Resolume; it keeps playing, and the fold is saved with the show (`collapsed`).
 
-Output > Advanced output (Ctrl+Shift+A) opens the VJ show's video output over the whole window, as on a media server
+Output > Advanced output (Ctrl+Shift+A) opens the VJ show's video output in its own window
 (`src/vj/AdvancedOutput.tsx`). On the left are the screens, each with its slices and masks and an eye to hide one. In
 the middle, **Input selection** shows the live composition with each slice's rectangle to move or resize, and **Output
 transformation** shows the selected screen as it will look: each slice cut from the composition and placed on its four
@@ -565,16 +564,15 @@ of its screen, or, inverted, everything but its shape; up to 8 masks of up to 32
 fragment shader: the soft edge from each fragment's place in its slice, and the masks with an even-odd test against
 their outlines, passed in a uniform (`video_mask_edit` edits them).
 
-The slices belong to the project (`output.screens`, see [the format](project-format.md)), so they travel with the show,
-while the display stays a local preference. Every number is a fraction of a width or height, so a mapping keeps its
-shape on another resolution. `src-tauri/crates/xhape-project/src/mapping.rs` owns the operations (`video_mapping_edit`):
-it clamps a rectangle inside the picture and a corner to one screen past each edge, and each drag reaches it once, on
-release, so it is one undo step. `xhape-render` draws each slice as two triangles with perspective-correct texture
+The slices and display assignments belong to the project (`output.screens`, see [the format](project-format.md)).
+Slice coordinates are fractions of a width or height, so a mapping keeps its shape on another resolution.
+The operations in `src-tauri/crates/xhape-project/src/mapping/` keep a rectangle inside the picture and a corner within
+one screen past each edge. The editor sends `video_mapping_edit` at the end of the drag, so a drag is one undo step. `xhape-render` draws each slice as two triangles with perspective-correct texture
 coordinates (each corner weighted by its distance to where the diagonals cross), so a leaning slice does not bend
 along its diagonal.
 
-Show check reports a show with video clips whose screens are all off (a warning) or a screen whose display is not
-connected (an error).
+For shows with video clips, Show check warns when every screen is off and reports an error when an enabled screen’s
+saved display is disconnected.
 
 ## Building
 

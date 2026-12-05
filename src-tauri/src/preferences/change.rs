@@ -28,11 +28,6 @@ pub enum Change {
     Voice {
         voice: Option<String>,
     },
-    VideoDisplay {
-        #[serde(default = "main_screen")]
-        screen: String,
-        display: Option<String>,
-    },
     SnapshotDir {
         dir: Option<String>,
     },
@@ -74,15 +69,6 @@ pub enum Change {
 }
 
 impl Preferences {
-    /// The display the screen `screen` of the video output opens on.
-    pub fn video_display_for(&self, screen: &str) -> Option<String> {
-        self.video_displays.get(screen).cloned().or_else(|| {
-            (screen == xhape_project::mapping::MAIN_SCREEN)
-                .then(|| self.video_display.clone())
-                .flatten()
-        })
-    }
-
     pub(super) fn apply(&mut self, change: Change) -> Result<(), String> {
         match change {
             Change::Microphone { microphone } => self.microphone = Some(microphone),
@@ -118,15 +104,6 @@ impl Preferences {
             Change::SnapshotMedia { on } => self.snapshot_media = on,
             Change::RecordingsDir { dir } => {
                 self.recordings_dir = dir.filter(|dir| !dir.trim().is_empty());
-            }
-            Change::VideoDisplay { screen, display } => {
-                if screen == xhape_project::mapping::MAIN_SCREEN {
-                    self.video_display = None;
-                }
-                match display {
-                    Some(display) => self.video_displays.insert(screen, display),
-                    None => self.video_displays.remove(&screen),
-                };
             }
             Change::Route {
                 kind,

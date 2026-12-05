@@ -117,7 +117,3 @@ pub(super) fn validate(p: &Preferences) -> Result<(), String> {
     }
     Ok(())
 }
-
-pub(super) fn main_screen() -> String {
-    xhape_project::mapping::MAIN_SCREEN.into()
-}

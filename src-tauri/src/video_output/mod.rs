@@ -10,7 +10,7 @@
 //! the status command reports them.
 
 use crate::commands::SharedSession;
-use crate::preferences::{self, Change};
+use crate::preferences;
 use crate::transport_commands::SharedOutput;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
@@ -57,7 +57,7 @@ const LABEL_PREFIX: &str = "video-output-";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Display {
-    /// How the preference names it.
+    /// The display identifier saved by the project.
     pub id: String,
     pub width: u32,
     pub height: u32,
@@ -83,8 +83,10 @@ pub struct VideoOutputStatus {
 pub struct ScreenStatus {
     pub id: String,
     pub name: String,
-    /// The display chosen in the preferences.
+    /// The display chosen for this project.
     pub chosen: Option<String>,
+    /// The fullscreen override, or automatic when absent.
+    pub fullscreen: Option<bool>,
     /// The window is open and drawing.
     pub open: bool,
     /// The chosen display is not connected.
@@ -110,14 +112,12 @@ struct Live {
 
 /// The window of one screen.
 struct VideoOutput {
+    document: String,
     screen: String,
     live: Mutex<Option<Live>>,
     error: Mutex<Option<String>>,
     pattern: Arc<AtomicBool>,
     controls: Arc<Controls>,
-    /// `Some(true)` puts the window full screen even on the editor's display, `Some(false)` makes
-    /// it a window even on another; absent, it is full screen anywhere but the editor's display.
-    fullscreen: Mutex<Option<bool>>,
     deck: SharedDeck,
     /// The grid frame the windows share.
     frame: Arc<SharedFrame>,
@@ -149,8 +149,6 @@ pub struct VideoOutputs {
     frame: Arc<SharedFrame>,
     /// The app is quitting: no window opens again.
     closing: AtomicBool,
-    /// One sync at a time, so two never open the same window.
-    syncing: Mutex<()>,
     /// What the editor's monitor remembers of its last frame, for the composition's feedback.
     monitor: Mutex<MonitorFrames>,
     /// Independent high-resolution monitor for the Advanced Output.

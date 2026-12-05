@@ -3,28 +3,33 @@
 // and what is selected on the right. The backend keeps the mapping and every number in bounds; this
 // shows the live composition and a drag until it is let go.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { useT } from "../i18n";
-import { SelectField, TextField } from "../components/fields";
-import { CloseIcon, EyeIcon, EyeOffIcon, MaskIcon, PlusIcon, ScreenIcon, SliceIcon } from "../components/icons";
-import { dispatch, useDoc } from "../state/store";
+import { I18nProvider, useT } from "../i18n";
+import { TextField } from "../components/fields";
+import { EyeIcon, EyeOffIcon, MaskIcon, PlusIcon, ScreenIcon, SliceIcon } from "../components/icons";
+import { useDoc } from "../state/store";
+import { ErrorDialog } from "../components/ErrorDialog";
+import { MenuHost } from "../components/Menu";
+import { hasNativeWindow, WindowControls } from "../components/WindowControls";
+import { fail } from "../state/fail";
+import symbol from "../assets/xhape-symbol.svg";
+import { followAdvancedOutput, outputHistory } from "../video/outputWindow";
 import { DEFAULT_SIZE } from "../setup/MappingEditor";
 import { MaskFields, SliceFields } from "../setup/SliceFields";
-import { OFF, displayLabel, screenNote, useOutputStatus } from "../setup/VideoPage";
+import { OFF, ScreenPlacement, screenNote, useOutputStatus } from "../setup/VideoPage";
 import { MAIN_SCREEN, compositionSet, maskEdit, mappingEdit, screenEdit, showTestPattern, useComposition } from "../video/mapping";
 import { ScreenSwitch } from "../video/ScreenSwitch";
 import type { Mask, Size, Slice, VideoScreen } from "../video/mapping";
 import { TestCardFields } from "./TestCardFields";
-import { closeOutput } from "./menus";
 import { shortcutOf } from "./shortcuts";
-import { useVj } from "./store";
 import { useLivePicture } from "./OutputPreview";
 import { Stages } from "./OutputStages";
 import { OutputTools, readOutputTools, saveOutputTools } from "./OutputTools";
 import type { OutputToolsSettings, TransformMode } from "./OutputTools";
 import { NO_SELECTION, pickSurface, sameSurface } from "./outputSelection";
 import type { OutputSelection, Stage, Surface } from "./outputSelection";
+import "./vj.css";
 
 const NO_SCREENS: VideoScreen[] = [];
 
@@ -32,33 +37,44 @@ const NO_SLICES: Slice[] = [];
 
 const NO_MASKS: Mask[] = [];
 
-/** Opens with the Output menu; closes with its button or Escape. */
-export function AdvancedOutput() {
-  const open = useVj((vj) => vj.output);
-  return open ? <OutputDialog /> : null;
+function AdvancedOutput() {
+  const t = useT();
+  const native = hasNativeWindow();
+  const [ready, setReady] = useState(false);
+  useEffect(() => followAdvancedOutput(() => setReady(true)), []);
+  return (
+    <main className="vj-ao" aria-labelledby="vj-ao-title">
+      <header className="menubar vj-ao-titlebar" data-tauri-drag-region>
+        <div className="menubar-start" data-tauri-drag-region>
+          <img src={symbol} alt="" draggable={false} data-tauri-drag-region />
+          <h1 id="vj-ao-title" data-tauri-drag-region>{t("vj.ao.title")}</h1>
+        </div>
+        <div className="menubar-end" data-tauri-drag-region>
+          {native && <WindowControls />}
+        </div>
+      </header>
+      {ready ? <OutputEditor /> : <p className="vj-empty">{t("setup.video.loading")}</p>}
+      <MenuHost />
+      <ErrorDialog />
+    </main>
+  );
 }
 
-function OutputDialog() {
+function OutputEditor() {
   const t = useT();
-  const ref = useRef<HTMLDialogElement>(null);
-  const { status, choose } = useOutputStatus();
+  const status = useOutputStatus();
   const screens = useDoc((doc) => doc.project.output.screens ?? NO_SCREENS);
   const composition = useComposition();
   const [stage, setStage] = useState<Stage>("input");
   const [screenId, setScreenId] = useState(MAIN_SCREEN);
-  const live = useLivePicture(screenId);
   const [picked, setSelection] = useState<OutputSelection>(NO_SELECTION);
   const [settings, setSettings] = useState(readOutputTools);
   const [mode, setMode] = useState<TransformMode>("move");
   const [pattern, setPattern] = useState(false);
 
-  useEffect(() => {
-    ref.current?.showModal();
-    return () => void showTestPattern(false);
-  }, []);
-
   const listed = status?.screens ?? [];
   const current = listed.find((s) => s.id === screenId) ?? listed[0];
+  const live = useLivePicture(current?.id ?? MAIN_SCREEN);
   const screen = screens.find((s) => s.id === current?.id);
   const slices = screen?.slices ?? NO_SLICES;
   const masks = screen?.masks ?? NO_MASKS;
@@ -97,7 +113,7 @@ function OutputDialog() {
   };
 
   return (
-    <dialog ref={ref} className="vj-ao" aria-labelledby="vj-ao-title" onCancel={closeOutput}
+    <div className="vj-ao-editor"
       onKeyDown={(event) => {
         const target = event.target;
         if (target instanceof HTMLElement && (target.isContentEditable || target.matches("input, select, textarea"))) return;
@@ -105,10 +121,9 @@ function OutputDialog() {
         if (action !== "undo" && action !== "redo") return;
         event.preventDefault();
         setSelection({ surfaces, points: [] });
-        dispatch({ type: action });
+        void outputHistory(action).catch(fail);
       }}>
       <header className="vj-ao-head">
-        <h2 id="vj-ao-title">{t("vj.ao.title")}</h2>
         <div className="vj-segs" role="tablist" aria-label={t("vj.ao.stage")}>
           {(["input", "output"] as const).map((id) => (
             <button key={id} type="button" role="tab" aria-selected={stage === id} className={stage === id ? "on" : undefined} onClick={() => selectStage(id)}>
@@ -146,9 +161,6 @@ function OutputDialog() {
         >
           {t("setup.video.pattern")}
         </button>
-        <button type="button" className="icon-button" aria-label={t("setup.close")} title={t("setup.close")} onClick={closeOutput}>
-          <CloseIcon />
-        </button>
       </header>
       <div className="vj-ao-body">
         <nav className="vj-ao-tree" aria-label={t("setup.video.screens")}>
@@ -176,7 +188,7 @@ function OutputDialog() {
               const on = s.id === current?.id;
               return (
                 <li key={s.id} data-off={own?.enabled === false}>
-                  <div className="vj-ao-item vj-ao-head">
+                  <div className="vj-ao-item">
                     <ScreenSwitch id={s.id} />
                     <button
                       type="button"
@@ -272,18 +284,7 @@ function OutputDialog() {
                 <label htmlFor="screen-output">{t("vj.ao.screenOutput")}</label>
                 <ScreenSwitch id={current.id} switchId="screen-output" />
               </div>
-              <SelectField label={t("setup.video.display")} value={chosen} hint={t("setup.video.mainNote")} onChange={(id) => void choose(current.id, id)}>
-                <option value={OFF}>{t("setup.video.off")}</option>
-                {status?.displays.map((d, index) => (
-                  <option key={d.id} value={d.id}>
-                    {displayLabel(t, d, index)}
-                  </option>
-                ))}
-                {current.missing && <option value={chosen}>{t("setup.video.disconnected")}</option>}
-              </SelectField>
-              <p className="field-note" role="status">
-                {screenNote(t, current)}
-              </p>
+              <ScreenPlacement current={current} displays={status?.displays ?? []} />
               <dl className="vj-meta">
                 <div>
                   <dt>{t("vj.ao.slices")}</dt>
@@ -317,7 +318,7 @@ function OutputDialog() {
           )}
         </aside>
       </div>
-    </dialog>
+    </div>
   );
 }
 
@@ -355,4 +356,8 @@ function TreeRow({
       </button>
     </li>
   );
+}
+
+export default function AdvancedOutputWindow() {
+  return <I18nProvider><AdvancedOutput /></I18nProvider>;
 }

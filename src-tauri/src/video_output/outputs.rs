@@ -19,44 +19,43 @@ impl VideoOutputs {
         }
     }
 
-    /// Opens, moves, renames or closes a window for every screen of the project, as the
-    /// preferences place them.
-    pub fn sync(&self, app: &AppHandle) {
-        if self.closing.load(Ordering::Relaxed) {
-            return;
-        }
-        let _one = self.syncing.lock().unwrap_or_else(PoisonError::into_inner);
-        let screens = app
-            .state::<SharedSession>()
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .video_screens();
-        let prefs =
-            preferences::preferences_get(app.clone(), app.state::<preferences::Store>()).ok();
+    /// Reconciles the open windows with the assigned screens in this document.
+    fn sync(
+        &self,
+        app: &AppHandle,
+        document: Option<&str>,
+        routes: &[Route],
+        displays: &[(Display, Monitor)],
+    ) {
         let (gone, wanted) = {
             let mut outputs = self.outputs.lock().unwrap_or_else(PoisonError::into_inner);
-            let gone: Vec<Arc<VideoOutput>> = outputs
-                .extract_if(.., |id, _| !screens.iter().any(|screen| &screen.id == id))
+            if self.closing.load(Ordering::Relaxed) {
+                return;
+            }
+            let gone: Vec<_> = outputs
+                .extract_if(.., |id, output| {
+                    Some(output.document.as_str()) != document
+                        || !routes.iter().any(|route| &route.id == id)
+                })
                 .map(|(_, output)| output)
                 .collect();
-            let wanted: Vec<_> = screens
-                .iter()
-                .enumerate()
-                .map(|(index, screen)| {
-                    let output = outputs.entry(screen.id.clone()).or_insert_with(|| {
+            let wanted: Vec<_> = document
+                .into_iter()
+                .flat_map(|document| routes.iter().map(move |route| (document, route)))
+                .map(|(document, route)| {
+                    let output = outputs.entry(route.id.clone()).or_insert_with(|| {
                         Arc::new(VideoOutput {
-                            screen: screen.id.clone(),
+                            document: document.into(),
+                            screen: route.id.clone(),
                             live: Mutex::default(),
                             error: Mutex::default(),
                             pattern: Arc::clone(&self.pattern),
                             controls: Arc::clone(&self.controls),
-                            fullscreen: Mutex::default(),
                             deck: Arc::clone(&self.deck),
                             frame: Arc::clone(&self.frame),
                         })
                     });
-                    let display = prefs.as_ref().and_then(|p| p.video_display_for(&screen.id));
-                    (Arc::clone(output), display, screen.name.clone(), index)
+                    Arc::clone(output)
                 })
                 .collect();
             (gone, wanted)
@@ -64,35 +63,52 @@ impl VideoOutputs {
         for output in gone {
             output.close();
         }
-        for (output, display, name, index) in wanted {
-            output.apply(app, display.as_deref(), &name, index);
+        let session = app.state::<SharedSession>();
+        for (output, route) in wanted.into_iter().zip(routes) {
+            if self.closing.load(Ordering::Relaxed)
+                || session
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .document_id()
+                    != document
+            {
+                break;
+            }
+            let display = displays.iter().find(|(d, _)| d.id == route.display);
+            output.apply(app, route, display);
+            if self.closing.load(Ordering::Relaxed) {
+                output.close();
+            }
         }
     }
 
     fn status(&self, app: &AppHandle) -> VideoOutputStatus {
         let displays: Vec<Display> = displays(app).into_iter().map(|(d, _)| d).collect();
-        let prefs =
-            preferences::preferences_get(app.clone(), app.state::<preferences::Store>()).ok();
-        let screens = app
-            .state::<SharedSession>()
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .video_screens();
+        let (document, screens) = {
+            let session = app.state::<SharedSession>();
+            let session = session.lock().unwrap_or_else(PoisonError::into_inner);
+            (
+                session.document_id().map(str::to_owned),
+                session.video_screens(),
+            )
+        };
         let outputs = self.outputs.lock().unwrap_or_else(PoisonError::into_inner);
         let screens = screens
             .into_iter()
             .map(|screen| {
-                let chosen = prefs.as_ref().and_then(|p| p.video_display_for(&screen.id));
+                let chosen = screen.display;
                 let missing = chosen
                     .as_ref()
                     .is_some_and(|id| !displays.iter().any(|d| &d.id == id));
                 let (open, error) = outputs
                     .get(&screen.id)
+                    .filter(|output| Some(output.document.as_str()) == document.as_deref())
                     .map_or((false, None), |output| output.state());
                 ScreenStatus {
                     id: screen.id,
                     name: screen.name,
                     chosen,
+                    fullscreen: screen.fullscreen,
                     open,
                     missing,
                     error,
@@ -153,24 +169,76 @@ pub fn window_gone(app: &AppHandle, label: &str) {
     }
 }
 
-/// Opens the screens on the displays saved in the preferences, then keeps following the project:
-/// a screen added, removed or renamed, or another project opened, opens or closes its window.
-/// Called at start, off the main thread.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Route {
+    pub id: String,
+    pub name: String,
+    pub display: String,
+    pub fullscreen: Option<bool>,
+    pub index: usize,
+}
+
+/// Follows the open project and connected monitors. No project means no output windows.
 pub fn restore(app: &AppHandle) {
     let outputs = Arc::clone(&app.state::<SharedVideoOutput>());
     let session = Arc::clone(&app.state::<SharedSession>());
-    let mut seen = Vec::new();
+    let mut document = None;
+    let mut routes = Vec::new();
+    let mut screens = Vec::new();
+    let mut revision = None;
     while !outputs.closing.load(Ordering::Relaxed) {
-        let screens: Vec<(String, String)> = session
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .video_screens()
-            .into_iter()
-            .map(|screen| (screen.id, screen.name))
+        let update = {
+            let session = session.lock().unwrap_or_else(PoisonError::into_inner);
+            let key = (session.document_id(), session.revision().0);
+            if revision
+                .as_ref()
+                .is_some_and(|(id, rev): &(Option<String>, u64)| (id.as_deref(), *rev) == key)
+            {
+                None
+            } else {
+                revision = Some((key.0.map(str::to_owned), key.1));
+                Some(session.video_screens())
+            }
+        };
+        let next_document = revision.as_ref().and_then(|(id, _)| id.as_deref());
+        let new_document = document.as_deref() != next_document;
+        let next_routes: Option<Vec<_>> = update.map(|current| {
+            current
+                .into_iter()
+                .enumerate()
+                .filter_map(|(index, screen)| {
+                    Some(Route {
+                        id: screen.id,
+                        name: screen.name,
+                        display: screen.display?,
+                        fullscreen: screen.fullscreen,
+                        index,
+                    })
+                })
+                .collect()
+        });
+        let wanted = next_routes.as_deref().unwrap_or(&routes);
+        let available = if wanted.is_empty() {
+            Vec::new()
+        } else {
+            displays(app)
+        };
+        let next_screens: Vec<_> = available
+            .iter()
+            .map(|(display, _)| display.clone())
             .collect();
-        if screens != seen {
-            seen = screens;
-            outputs.sync(app);
+        if new_document {
+            outputs.pattern.store(false, Ordering::Relaxed);
+            outputs.controls.disabled.store(false, Ordering::Relaxed);
+            outputs.controls.card.store(false, Ordering::Relaxed);
+            document = next_document.map(str::to_owned);
+        }
+        if new_document || wanted != routes || next_screens != screens {
+            outputs.sync(app, next_document, wanted, &available);
+            screens = next_screens;
+        }
+        if let Some(next_routes) = next_routes {
+            routes = next_routes;
         }
         thread::sleep(Duration::from_millis(400));
     }
@@ -189,28 +257,4 @@ pub fn video_output_status_watch(
     watches.start(on_state, Duration::from_secs(2), move || {
         changes.next(output.status(&app))
     });
-}
-
-/// Chooses the display a screen opens on (`None` closes it), keeps the choice in the local
-/// preferences and opens or closes its window.
-#[tauri::command]
-pub async fn video_output_choose(
-    app: AppHandle,
-    output: State<'_, SharedVideoOutput>,
-    screen: String,
-    display: Option<String>,
-) -> Result<VideoOutputStatus, String> {
-    preferences::preferences_change(
-        app.clone(),
-        app.state::<preferences::Store>(),
-        Change::VideoDisplay { screen, display },
-    )?;
-    let output = Arc::clone(&output);
-    let worker_app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        output.sync(&worker_app);
-        output.status(&worker_app)
-    })
-    .await
-    .map_err(|err| err.to_string())
 }

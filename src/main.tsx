@@ -12,6 +12,7 @@ const routes = new Map([
   ["/cue", App],
   ["/vj", App],
   ["/graph", lazy(() => import("./graph/GraphEditor"))],
+  ["/advanced-video-output", lazy(() => import("./vj/AdvancedOutput"))],
 ]);
 
 function Router() {

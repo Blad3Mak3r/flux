@@ -3,7 +3,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { errorMessage } from "../project/api";
 import type { ProjectState } from "../project/types";
-import { dispatch, useDoc } from "../state/store";
+import { useDoc } from "../state/store";
+import { editOutputProject } from "./outputWindow";
 import { sayError } from "../state/ui";
 
 export interface Point {
@@ -133,8 +134,7 @@ export const mappingPreview = (screen: VideoScreen, transform: MappingTransform)
 export async function mappingTransform(screen: string, transform: MappingTransform, project: ProjectState["project"]): Promise<void> {
   if (project !== useDoc.getState().project) return;
   try {
-    const state = await invoke<ProjectState>("video_mapping_transform", { project, screen, transform });
-    if (project === useDoc.getState().project) dispatch({ type: "apply", ...state });
+    await editOutputProject("video_mapping_transform", { screen, transform });
   } catch (error) {
     sayError(errorMessage(error));
   }
@@ -146,6 +146,8 @@ export interface VideoScreen {
   name: string;
   slices?: Slice[];
   masks?: Mask[];
+  display?: string;
+  fullscreen?: boolean;
   /** Absent is on; off, the window stays open and black. */
   enabled?: boolean;
 }
@@ -162,6 +164,8 @@ export type ScreenOp =
   | { op: "add" }
   | { op: "remove"; id: string }
   | { op: "rename"; id: string; name: string }
+  | { op: "display"; id: string; display: string | null }
+  | { op: "fullscreen"; id: string; fullscreen: boolean | null }
   | { op: "enable"; id: string; enabled: boolean };
 
 export type MappingOp =
@@ -203,12 +207,7 @@ export async function mappingEdit(
   op: MappingOp,
 ): Promise<void> {
   try {
-    const state = await invoke<ProjectState>("video_mapping_edit", {
-      project: useDoc.getState().project,
-      screen,
-      op,
-    });
-    dispatch({ type: "apply", ...state });
+    await editOutputProject("video_mapping_edit", { screen, op });
   } catch (error) {
     sayError(errorMessage(error));
   }
@@ -217,12 +216,7 @@ export async function mappingEdit(
 /** Sends one edit of a screen's masks to the backend; the answer enters the undo history. */
 export async function maskEdit(screen: string, op: MaskOp): Promise<void> {
   try {
-    const state = await invoke<ProjectState>("video_mask_edit", {
-      project: useDoc.getState().project,
-      screen,
-      op,
-    });
-    dispatch({ type: "apply", ...state });
+    await editOutputProject("video_mask_edit", { screen, op });
   } catch (error) {
     sayError(errorMessage(error));
   }
@@ -245,25 +239,16 @@ export function useComposition(): { width: number; height: number; set: boolean 
 /** Sets the size of the composition; both sides empty go back to the first video's size. */
 export async function compositionSet(width: string, height: string): Promise<void> {
   try {
-    const state = await invoke<ProjectState>("video_composition_set", {
-      project: useDoc.getState().project,
-      width,
-      height,
-    });
-    dispatch({ type: "apply", ...state });
+    await editOutputProject("video_composition_set", { width, height });
   } catch (error) {
     sayError(errorMessage(error));
   }
 }
 
-/** Adds, removes or renames a screen; its window opens or closes on its own. */
+/** Edits a screen; its window follows the project. */
 export async function screenEdit(op: ScreenOp): Promise<void> {
   try {
-    const state = await invoke<ProjectState>("video_screen_edit", {
-      project: useDoc.getState().project,
-      op,
-    });
-    dispatch({ type: "apply", ...state });
+    await editOutputProject("video_screen_edit", { op });
   } catch (error) {
     sayError(errorMessage(error));
   }

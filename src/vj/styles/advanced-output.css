@@ -9,34 +9,43 @@
   --vj-ctl-hi: oklch(0.33 0.015 250);
   --vj-line: oklch(0.29 0.014 250);
 
-  display: none;
-  width: calc(100vw - 32px);
-  max-width: none;
-  height: calc(100vh - 32px);
-  max-height: none;
-  padding: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
   color: var(--ink);
   background: var(--vj-ground);
-  border: 1px solid var(--rule-strong);
+}
 
-  &[open] { display: flex; flex-direction: column; }
-  &::backdrop { background: oklch(0.1 0.01 250 / 0.75); }
+.vj-ao-titlebar {
+  grid-template-columns: minmax(0, 1fr) auto;
+  flex: none;
+
+  & .menubar-start { gap: 8px; }
+  & img { height: 18px; width: auto; }
+  & h1 { margin: 0; font-size: 13px; font-weight: 700; }
+}
+
+.vj-ao-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .vj-ao-head {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 14px;
-  height: 44px;
-  padding: 0 8px 0 16px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-height: 44px;
+  padding: 6px 12px;
   background: var(--vj-head);
   border-block-end: 1px solid var(--vj-line);
 
-  & h2 { margin: 0 8px 0 0; font-size: 14px; font-weight: 600; }
   & .vj-segs { flex: none; }
   & .vj-segs button { flex: none; padding: 0 12px; }
-  & > .icon-button { margin-inline-start: 4px; }
 }
 
 .vj-ao-comp {
@@ -49,7 +58,7 @@
 .vj-ao-body {
   display: grid;
   flex: 1;
-  grid-template-columns: 260px minmax(0, 1fr) 360px;
+  grid-template-columns: clamp(148px, 18%, 252px) minmax(0, 1fr) clamp(220px, 26%, 344px);
   gap: 4px;
   min-height: 0;
   padding: 4px;
@@ -165,7 +174,7 @@
 
 .vj-ao-canvas {
   position: relative;
-  width: min(100cqw - 48px, (100cqh - 48px) * var(--ar));
+  width: min(100cqw, 100cqh * var(--ar));
   background: #000;
   outline: 1px solid var(--rule-strong);
   touch-action: none;
@@ -188,9 +197,13 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: linear-gradient(to right, var(--vj-grid-ink) 1px, transparent 1px), linear-gradient(to bottom, var(--vj-grid-ink) 1px, transparent 1px);
-  background-size: var(--step-x) 100%, 100% var(--step-y);
-  --vj-grid-ink: color-mix(in oklch, var(--ink) 36%, transparent);
+  --grid-ink: color-mix(in oklch, var(--ink) 30%, transparent);
+  --line-x: min(1px, var(--step-x) / 8);
+  --line-y: min(1px, var(--step-y) / 8);
+
+  background-image:
+    repeating-linear-gradient(to right, transparent 0 calc(var(--step-x) - var(--line-x)), var(--grid-ink) 0 var(--step-x)),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--step-y) - var(--line-y)), var(--grid-ink) 0 var(--step-y));
 }
 
 .vj-ao-guide { position: absolute; z-index: 2; pointer-events: none; }
@@ -232,4 +245,9 @@
   padding: 14px;
   & .mapping-slice { max-width: none; }
   & .mapping-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (width <= 760px) {
+  .vj-ao-fit { padding: 16px; }
+  .vj-ao-props { padding: 8px; }
 }

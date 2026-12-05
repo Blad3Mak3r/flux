@@ -87,6 +87,7 @@ pub fn run() {
         .manage(timecode_in::SharedTimecodeIn::default())
         .manage(windows::PendingOpen::from_args(std::env::args_os().skip(1)))
         .manage(windows::GraphWindow::default())
+        .manage(windows::AdvancedOutputWindow::default())
         .setup(move |app| {
             recovery::start(app.handle())?;
             diagnostics::start(app.handle());
@@ -289,7 +290,8 @@ pub fn run() {
             video_output::menu::video_output_fullscreen,
             video_output::menu::video_output_snapshot,
             video_output::outputs::video_output_status_watch,
-            video_output::outputs::video_output_choose,
+            video_commands::video_output_preset_export,
+            video_commands::video_output_preset_import,
             commands::project_save,
             commands::project_set_autosave,
             recovery::recovery_list,
@@ -307,6 +309,8 @@ pub fn run() {
             windows::window_close_editor,
             windows::window_open_graph,
             windows::window_close_graph,
+            windows::window_open_advanced_output,
+            windows::window_close_advanced_output,
             audio_commands::audio_analyze,
             audio_commands::audio_detect_bpm,
             device_commands::devices_list_hosts,

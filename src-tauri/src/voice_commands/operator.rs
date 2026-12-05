@@ -96,8 +96,9 @@ pub async fn operator_preflight(
         // A screen on a display that is not connected is reported first; otherwise whether any
         // screen opens at all.
         let chosen: Vec<String> = xhape_project::mapping::screens(&project.output.screens)
-            .iter()
-            .filter_map(|screen| prefs.video_display_for(&screen.id))
+            .into_iter()
+            .filter(|screen| screen.enabled)
+            .filter_map(|screen| screen.display)
             .collect();
         let missing = chosen
             .iter()

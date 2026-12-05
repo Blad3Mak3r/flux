@@ -20,7 +20,7 @@ import type { Action } from "./keymap/actions";
 import { actionOf } from "./keymap/keys";
 import { vjKeyDown } from "./vj/menus";
 import { forwardKeyDown, forwardKeyUp, releaseKeys } from "./vj/keys";
-import { useVj } from "./vj/store";
+import { bindAdvancedOutput } from "./video/outputWindow";
 import { bindRemoteControl } from "./control/bind";
 import { MediaDialog } from "./media/MediaDialog";
 import { bindMedia, useMedia } from "./media/store";
@@ -135,7 +135,7 @@ function Shell({ devices }: { devices: Devices }) {
     const onKeyDown = (event: KeyboardEvent) => {
       // A dialog that is open owns the keyboard; the transport keys must not fire behind it.
       const ui = useUi.getState();
-      if (ui.errors.length || ui.pending || ui.setup || ui.showCheck || ui.about || ui.removing !== null || useVj.getState().output || useMedia.getState().open || isTyping(event.target)) return;
+      if (ui.errors.length || ui.pending || ui.setup || ui.showCheck || ui.about || ui.removing !== null || useMedia.getState().open || isTyping(event.target)) return;
       // A VJ show has keys of its own, and none of the timeline's.
       if (useDoc.getState().project.mode === "vj") {
         // A key a mapping waits for is the mapping's, not a shortcut's.
@@ -275,6 +275,7 @@ function Editor() {
   useEffect(bindVoice, []);
   useEffect(bindDocumentSync, []);
   useEffect(bindGraphProject, []);
+  useEffect(bindAdvancedOutput, []);
   useEffect(() => {
     if (!native) return;
     const listening = listen("recovery-error", () => sayError(t("autosave.failed")));
